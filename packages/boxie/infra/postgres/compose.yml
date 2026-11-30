@@ -1,7 +1,7 @@
 name: boxie-postgres
 services:
   postgres:
-    image: postgres:18.7@sha256:2ea8630df176ad090ec92136dee850397c5af8781e4bcf2e4162593691c61bbc
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     restart: unless-stopped
     environment:
       # Keep existing clusters and new installs on the same named volume.
