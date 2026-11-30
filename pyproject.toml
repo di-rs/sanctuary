@@ -11,11 +11,11 @@ dependencies = [
     "githubkit>=0.17.1,<0.18",
     "httpx",
     "anyio",
-    "pydantic>=2.14,<3",
+    "pydantic>=2.14.4,<3",
 ]
 
 [dependency-groups]
-pr-review = ["markdown-it-py>=4,<5", "pyyaml>=6.0.3"]
+pr-review = ["markdown-it-py>=4,<5", "pyyaml>=6.0.4"]
 dev = [
     "boxie-test-support",
     "mypy",
