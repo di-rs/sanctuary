@@ -21,66 +21,66 @@ pub fn get_lines(
     insensitive: bool,
     reporter: &impl Reporter,
 ) -> std::io::Result<()> {
-    let reader1 = get_lines_reader(reader1, insensitive);
-    let reader2 = get_lines_reader(reader2, insensitive);
-
-    traverse_lines(reader1, reader2, reporter)
-}
-
-fn get_lines_reader(
-    reader: impl BufRead,
-    insensitive: bool,
-) -> impl Iterator<Item = std::io::Result<String>> {
-    reader.lines().map(move |line| {
-        line.map(|line| {
-            if insensitive {
-                line.to_lowercase()
-            } else {
-                line
-            }
-        })
+    compare(reader1, reader2, insensitive, |column| {
+        reporter.report(column)
     })
 }
 
-fn traverse_lines<R1, R2>(
-    mut reader1: R1,
-    mut reader2: R2,
-    reporter: &impl Reporter,
-) -> std::io::Result<()>
-where
-    R1: Iterator<Item = std::io::Result<String>>,
-    R2: Iterator<Item = std::io::Result<String>>,
-{
-    let mut line1 = reader1.next().transpose()?;
-    let mut line2 = reader2.next().transpose()?;
-
-    while line1.is_some() || line2.is_some() {
-        match (&line1, &line2) {
-            (Some(val1), Some(val2)) => match val1.cmp(val2) {
-                Ordering::Equal => {
-                    reporter.report(Column::Col3(val1))?;
-                    line1 = reader1.next().transpose()?;
-                    line2 = reader2.next().transpose()?;
-                }
-                Ordering::Less => {
-                    reporter.report(Column::Col1(val1))?;
-                    line1 = reader1.next().transpose()?;
-                }
-                Ordering::Greater => {
-                    reporter.report(Column::Col2(val2))?;
-                    line2 = reader2.next().transpose()?;
-                }
-            },
-            (Some(val1), None) => {
-                reporter.report(Column::Col1(val1))?;
-                line1 = reader1.next().transpose()?;
-            }
-            (None, Some(val2)) => {
-                reporter.report(Column::Col2(val2))?;
-                line2 = reader2.next().transpose()?;
-            }
-            _ => (),
+/// Visit the selected column for each line from two sorted streams.
+///
+/// # Errors
+/// Returns decoding, input, or visitor output errors.
+pub fn compare(
+    mut left: impl BufRead,
+    mut right: impl BufRead,
+    insensitive: bool,
+    mut visit: impl FnMut(Column<'_>) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let (mut a, mut b) = (String::new(), String::new());
+    let mut has_left = next_line(&mut left, &mut a, insensitive)?;
+    let mut has_right = next_line(&mut right, &mut b, insensitive)?;
+    loop {
+        let order = match (has_left, has_right) {
+            (true, true) => a.cmp(&b),
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            (false, false) => return Ok(()),
+        };
+        visit(match order {
+            Ordering::Less => Column::Col1(&a),
+            Ordering::Greater => Column::Col2(&b),
+            Ordering::Equal => Column::Col3(&a),
+        })?;
+        if !order.is_gt() {
+            has_left = next_line(&mut left, &mut a, insensitive)?;
+        }
+        if !order.is_lt() {
+            has_right = next_line(&mut right, &mut b, insensitive)?;
         }
     }
-    Ok(())
+}
+
+fn next_line(
+    input: &mut impl BufRead,
+    line: &mut String,
+    insensitive: bool,
+) -> std::io::Result<bool> {
+    line.clear();
+    if input.read_line(line)? == 0 {
+        return Ok(false);
+    }
+    if line.ends_with('\n') {
+        line.pop();
+        if line.ends_with('\r') {
+            line.pop();
+        }
+    }
+    if insensitive {
+        if line.is_ascii() {
+            line.make_ascii_lowercase();
+        } else {
+            *line = line.to_lowercase();
+        }
+    }
+    Ok(true)
 }
