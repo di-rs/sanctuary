@@ -1,0 +1,19 @@
+use color_eyre::Result;
+
+mod cli;
+use cli::Cli;
+use touch::file_proceed;
+
+fn main() -> Result<std::process::ExitCode> {
+    <Cli as cli_schema::Schema>::run(|| {
+        color_eyre::install()?;
+        cli_log::try_run("touch", |cli| run(&cli))
+    })
+}
+
+fn run(cli: &Cli) -> Result<()> {
+    for file in &cli.files {
+        file_proceed(file, cli.timestamp, cli.skip_create)?;
+    }
+    Ok(())
+}

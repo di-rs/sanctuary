@@ -8,7 +8,7 @@ const previewPath = `/p/${environmentId}`;
 const metadataPath = `/api/environments/${environmentId}`;
 const metadata = {
   id: environmentId,
-  clis: ["catr"],
+  clis: ["cat"],
   pr: 42,
   sha: "0123456789abcdef0123456789abcdef01234567",
   revision: "0123456789abcdef0123456789abcdef01234567",
@@ -47,7 +47,7 @@ interface Session {
 async function mockTerminal(
   page: Page,
   identifier = environmentId,
-  names = ["catr"],
+  names = ["cat"],
 ): Promise<Session[]> {
   await page.route(`**/api/environments/${identifier}/revisions/*/catalog`, (route) => {
     const revision = route.request().url().split("/").at(-2)!;
@@ -164,7 +164,7 @@ test("loads the production terminal, fits the viewport, and inserts commands wit
   const sessions = await openPlayground(page);
   const session = sessions[0];
   expect(new URL(session.socket.url()).searchParams.get("revision")).toBe(metadata.sha);
-  await expect(page).toHaveTitle("catr / cli-playground");
+  await expect(page).toHaveTitle("cat / cli-playground");
   await expect(page.locator("#meta-pr")).toHaveText("PR #42 ↗");
   await expect(page.locator("#session-expiry")).toHaveAttribute("datetime", "2099-01-01T01:00:00Z");
   expect(
@@ -189,26 +189,26 @@ test("loads the production terminal, fits the viewport, and inserts commands wit
     .toBe(true);
 
   await openExplorer(page);
-  await page.getByRole("button", { name: "Insert catr", exact: true }).click();
-  await expect.poll(() => inputs(session)).toEqual(["catr "]);
+  await page.getByRole("button", { name: "Insert cat", exact: true }).click();
+  await expect.poll(() => inputs(session)).toEqual(["cat "]);
   await page.keyboard.press("Enter");
-  await expect.poll(() => inputs(session)).toEqual(["catr ", "\r"]);
+  await expect.poll(() => inputs(session)).toEqual(["cat ", "\r"]);
 
   await openSampleFiles(page);
   await page.getByRole("button", { name: "Insert command to read welcome.txt" }).click();
-  await expect.poll(() => inputs(session)).toEqual(["catr ", "\r", "cat welcome.txt"]);
+  await expect.poll(() => inputs(session)).toEqual(["cat ", "\r", "cat welcome.txt"]);
 
   await openExplorer(page);
   await page.getByText("Shell essentials", { exact: true }).click();
   await page.getByRole("button", { name: "Insert cat welcome.txt | wc -l: Pipe output" }).click();
   await expect
     .poll(() => inputs(session))
-    .toEqual(["catr ", "\r", "cat welcome.txt", "cat welcome.txt | wc -l"]);
+    .toEqual(["cat ", "\r", "cat welcome.txt", "cat welcome.txt | wc -l"]);
 
   await page.keyboard.type(" && printf 'manual'");
   await expect
     .poll(() => inputs(session).join(""))
-    .toBe("catr \rcat welcome.txtcat welcome.txt | wc -l && printf 'manual'");
+    .toBe("cat \rcat welcome.txtcat welcome.txt | wc -l && printf 'manual'");
 });
 
 test("the explorer restores keyboard focus and keeps the terminal across its desktop breakpoint", async ({
@@ -261,7 +261,7 @@ test("the explorer restores keyboard focus and keeps the terminal across its des
 
 for (const count of [3, 5, 10]) {
   test(`chooses among ${count} CLI buttons without replacing the terminal`, async ({ page }) => {
-    const clis = ["catr", ...Array.from({ length: count - 1 }, (_, index) => `tool${index + 1}`)];
+    const clis = ["cat", ...Array.from({ length: count - 1 }, (_, index) => `tool${index + 1}`)];
     await page.route(`**${metadataPath}`, (route) =>
       route.fulfill({ json: { ...metadata, clis } }),
     );
@@ -269,7 +269,7 @@ for (const count of [3, 5, 10]) {
     await page.goto(previewPath);
     await expect(page.locator("#connection-status")).toHaveText("Connected");
     const terminal = await page.locator("#terminal").elementHandle();
-    for (const name of [clis.at(-1)!, "catr"]) {
+    for (const name of [clis.at(-1)!, "cat"]) {
       await openExplorer(page);
       await expect(
         page.getByRole("group", { name: "CLIs", exact: true }).getByRole("button"),
@@ -316,18 +316,18 @@ for (const action of ["Reset session"]) {
           ...metadata,
           sha: "b".repeat(40),
           revision: "b".repeat(40),
-          clis: ["echor", "wcr"],
+          clis: ["echo", "wc"],
         },
       }),
     );
     await page.route(`**/api/environments/${environmentId}/revisions/*/catalog`, (route) =>
-      route.fulfill({ json: catalog("b".repeat(40), ["echor", "wcr"]) }),
+      route.fulfill({ json: catalog("b".repeat(40), ["echo", "wc"]) }),
     );
     await page.getByRole("button", { name: action, exact: true }).click();
     await expect(page.locator("#meta-sha")).toHaveText("bbbbbbb");
     await openExplorer(page);
 
-    await expect(page.getByRole("button", { name: "Insert echor", exact: true })).toBeEnabled();
+    await expect(page.getByRole("button", { name: "Insert echo", exact: true })).toBeEnabled();
     await expect(page).toHaveURL(previewPath);
     await expect.poll(() => sessions.length).toBe(2);
     expect(new URL(sessions[1].socket.url()).searchParams.get("revision")).toBe("b".repeat(40));
@@ -485,8 +485,8 @@ test("a failed newer build labels the retained session and polling errors leave 
   failRequest = true;
   await page.clock.fastForward(10_000);
   await openExplorer(page);
-  await page.getByRole("button", { name: "Insert catr", exact: true }).click();
-  await expect.poll(() => inputs(sessions[0])).toEqual(["catr "]);
+  await page.getByRole("button", { name: "Insert cat", exact: true }).click();
+  await expect.poll(() => inputs(sessions[0])).toEqual(["cat "]);
   expect(sessions).toHaveLength(1);
   expect(sessions[0].closed).toBe(false);
 });
@@ -647,7 +647,7 @@ test("typing filters and highlights commands, completion edits rather than dupli
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   const terminal = await page.locator("#terminal").elementHandle();
   await page.locator(".xterm-helper-textarea").focus();
-  await page.keyboard.type("catr t");
+  await page.keyboard.type("cat t");
   await openExplorer(page);
   await expect(page.getByRole("button", { name: "Complete text", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Complete bytes", exact: true })).toBeVisible();
@@ -660,9 +660,9 @@ test("typing filters and highlights commands, completion edits rather than dupli
   await openExplorer(page);
   await expect(
     page.getByRole("navigation", { name: "Current command" }).getByRole("button"),
-  ).toHaveText(["catr", "text"]);
+  ).toHaveText(["cat", "text"]);
   await page.getByRole("button", { name: "Insert --help", exact: true }).click();
-  await expect.poll(() => inputs(sessions[0]).at(-1)).toBe("catr text --help ");
+  await expect.poll(() => inputs(sessions[0]).at(-1)).toBe("cat text --help ");
   expect(inputs(sessions[0]).join("")).not.toContain("/opt/artifact/");
   expect(inputs(sessions[0]).join("")).not.toContain("\r");
   expect(await terminal!.evaluate((node) => node.isConnected)).toBe(true);
@@ -680,7 +680,7 @@ test("wrong commands hide suggestions and flag cards show change badges without 
   await expect(page.getByRole("group", { name: /^(CLIs|Flags)$/ })).toHaveCount(0);
   await page.getByRole("button", { name: "All CLIs", exact: true }).click();
   await openExplorer(page);
-  await page.getByRole("button", { name: "Insert catr", exact: true }).click();
+  await page.getByRole("button", { name: "Insert cat", exact: true }).click();
   await openExplorer(page);
   const flags = page.getByRole("group", { name: "Flags", exact: true });
   await expect(flags.getByRole("button", { name: "Insert --number" })).toContainText("~ Changed");
@@ -691,13 +691,13 @@ test("wrong commands hide suggestions and flag cards show change badges without 
   await openExplorer(page);
   await expect(page.getByRole("heading", { name: "Value for --format" })).toBeVisible();
   await page.getByRole("button", { name: "Complete json", exact: true }).click();
-  await expect.poll(() => inputs(session).at(-1)).toBe("catr --format json ");
+  await expect.poll(() => inputs(session).at(-1)).toBe("cat --format json ");
 });
 
 test("unsupported shell syntax and programs do not receive builder edits", async ({ page }) => {
   const [session] = await openPlayground(page);
   await page.locator(".xterm-helper-textarea").focus();
-  await page.keyboard.type("catr | wc");
+  await page.keyboard.type("cat | wc");
   await openExplorer(page);
   await expect(page.getByText("No command reference", { exact: true })).toBeVisible();
   output(session, Buffer.from("\x1b]133;C\x07\r\nRunning program"));
@@ -712,7 +712,7 @@ test("command output keeps the sidebar reference in place until the next prompt"
 }) => {
   const [session] = await openPlayground(page);
   await openExplorer(page);
-  output(session, Buffer.from("catr "));
+  output(session, Buffer.from("cat "));
   const flag = page.getByRole("button", { name: "Insert --number", exact: true });
   await expect(flag).toBeEnabled();
   const top = await flag.evaluate((node) => node.getBoundingClientRect().top);
@@ -722,7 +722,7 @@ test("command output keeps the sidebar reference in place until the next prompt"
   expect(await flag.evaluate((node) => node.getBoundingClientRect().top)).toBe(top);
   await expect(page.getByRole("group", { name: "CLIs", exact: true })).toHaveCount(0);
   output(session, Buffer.from("\r\n\x1b]133;A\x07$ \x1b]133;B\x07"));
-  await expect(page.getByRole("button", { name: "Insert catr", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Insert cat", exact: true })).toBeEnabled();
 });
 
 test("a quickly submitted command keeps the same CLI grid across terminal frames", async ({
@@ -733,7 +733,7 @@ test("a quickly submitted command keeps the same CLI grid across terminal frames
   await openExplorer(page);
   const grid = await page.getByRole("group", { name: "CLIs", exact: true }).elementHandle();
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1000)));
-  for (const frame of ["catr ", "\x1b]133;C\x07\r\n", "\x1b]133;A\x07$ \x1b]133;B\x07"]) {
+  for (const frame of ["cat ", "\x1b]133;C\x07\r\n", "\x1b]133;A\x07$ \x1b]133;B\x07"]) {
     const previous = session.messages.filter((message) => message.type === "ack").length;
     output(session, Buffer.from(frame));
     await expect
@@ -744,7 +744,7 @@ test("a quickly submitted command keeps the same CLI grid across terminal frames
       .toBeGreaterThan(previous);
   }
   await page.clock.runFor(250);
-  await expect(page.getByRole("button", { name: "Insert catr", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Insert cat", exact: true })).toBeEnabled();
   expect(await grid!.evaluate((node) => node.isConnected)).toBe(true);
 });
 
@@ -766,7 +766,7 @@ test("catalog stays pinned through build polling and metadata renders as text", 
   await page.goto(previewPath);
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   await openExplorer(page);
-  await page.getByRole("button", { name: "Insert catr", exact: true }).click();
+  await page.getByRole("button", { name: "Insert cat", exact: true }).click();
   await openExplorer(page);
   const explorer = page.locator("#explorer");
   await expect(explorer.getByText('<img src=x onerror="alert(1)">', { exact: true })).toBeVisible();
@@ -785,7 +785,7 @@ test("legacy catalogs remain usable with unavailable reference", async ({ page }
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   await openExplorer(page);
   await expect(page.getByText("Command reference unavailable")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Insert catr", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Insert cat", exact: true })).toBeEnabled();
 });
 
 test("retrying the catalog keeps the session and a fresh session reuses the verified catalog", async ({
@@ -803,7 +803,7 @@ test("retrying the catalog keeps the session and a fresh session reuses the veri
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   await openExplorer(page);
   await page.getByRole("button", { name: "Retry", exact: true }).click();
-  const cli = page.getByRole("button", { name: "Insert catr", exact: true });
+  const cli = page.getByRole("button", { name: "Insert cat", exact: true });
   await expect(cli).toHaveAttribute("title", "Read and concatenate files");
   expect(sessions).toHaveLength(1);
   expect(sessions[0].closed).toBe(false);
@@ -820,15 +820,15 @@ test("shell history redraws and wrapped input update choices without another con
   page,
 }) => {
   const [session] = await openPlayground(page);
-  output(session, Buffer.from("catr --format json"));
+  output(session, Buffer.from("cat --format json"));
   await openExplorer(page);
   await expect(page.getByRole("button", { name: "Insert --format", exact: true })).toBeDisabled();
   output(session, Buffer.from("\r\x1b[2K$ unknown"));
   await expect(page.getByText("No command found", { exact: true })).toBeVisible();
-  output(session, Buffer.from("\r\x1b[2K$ catr --format " + "x".repeat(300)));
+  output(session, Buffer.from("\r\x1b[2K$ cat --format " + "x".repeat(300)));
   await expect(
     page.getByRole("navigation", { name: "Current command" }).getByRole("button"),
-  ).toHaveText(["catr"]);
+  ).toHaveText(["cat"]);
   await expect(page.getByRole("button", { name: "Insert --number", exact: true })).toBeEnabled();
   expect(inputs(session)).toEqual([]);
   expect(session.closed).toBe(false);
@@ -837,7 +837,7 @@ test("shell history redraws and wrapped input update choices without another con
 test("Ctrl+D editing leaves the builder active and -- hides flag insertion", async ({ page }) => {
   const [session] = await openPlayground(page);
   await page.locator(".xterm-helper-textarea").focus();
-  await page.keyboard.type("catr");
+  await page.keyboard.type("cat");
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Control+d");
   await expect.poll(() => inputs(session).join("")).toContain("\x04");
@@ -846,7 +846,7 @@ test("Ctrl+D editing leaves the builder active and -- hides flag insertion", asy
   await expect(page.getByText("Waiting for a shell prompt…")).toHaveCount(0);
   await page.getByRole("button", { name: "All CLIs", exact: true }).click();
   await page.locator(".xterm-helper-textarea").focus();
-  await page.keyboard.type("catr --");
+  await page.keyboard.type("cat --");
   await openExplorer(page);
   await expect(page.getByText("Options end at", { exact: false })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Insert --/ })).toHaveCount(0);

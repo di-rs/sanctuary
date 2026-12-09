@@ -66,7 +66,7 @@ describe("public interface comparison", () => {
     const base = command();
     const head = command({
       long_about: "Detailed usage",
-      usage_override: "catr FILE",
+      usage_override: "cat FILE",
       args: [
         argument({
           long_help: "More detail",

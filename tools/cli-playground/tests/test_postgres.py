@@ -32,7 +32,7 @@ def test_publication_survives_new_engine_without_metadata_files(
         revision="a" * 40,
         artifact_id=uuid4(),
         sha256="b" * 64,
-        clis=["echor"],
+        clis=["echo"],
         expires_at=100,
     )
 
@@ -66,7 +66,7 @@ def test_cancelled_upload_stays_cancelled_after_reopen(postgres_dsn: str) -> Non
         revision="a" * 40,
         artifact_id=uuid4(),
         sha256="b" * 64,
-        clis=["echor"],
+        clis=["echo"],
         expires_at=100,
     )
 
@@ -104,7 +104,7 @@ def test_failed_transaction_keeps_pending_upload_and_previous_revision(
         revision="a" * 40,
         artifact_id=uuid4(),
         sha256="b" * 64,
-        clis=["echor"],
+        clis=["echo"],
         expires_at=100,
     )
     second = first.model_copy(
@@ -214,7 +214,7 @@ def test_cleanup_skips_tombstones_and_collects_without_locking_previews(postgres
                     revision="a" * 40,
                     artifact_id=uuid4(),
                     sha256="b" * 64,
-                    clis=["echor"],
+                    clis=["echo"],
                     expires_at=100,
                 )
                 for pr in range(1, 5)
@@ -307,7 +307,7 @@ def test_catalog_digest_conflicts_survive_pending_upload_and_committed_retry(
         revision="a" * 40,
         artifact_id=uuid4(),
         sha256="b" * 64,
-        clis=["echor"],
+        clis=["echo"],
         expires_at=100,
         catalog=reference,
         catalog_sha256=reference.digest(),

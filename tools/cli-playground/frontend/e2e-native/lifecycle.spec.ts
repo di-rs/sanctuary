@@ -39,7 +39,9 @@ test("native shell and same-page reconnect preserve the admitted session", async
     expect(sessionId).toBeTruthy();
     await page
       .locator(".xterm-helper-textarea")
-      .pressSequentially("echor 'native-'\"browser-ok\"\n");
+      .pressSequentially(
+        "[[ $(command -v echo) == /opt/artifact/echo ]] && echo 'native-'\"browser-ok\"\n",
+      );
     await expect(page.locator(".xterm-rows")).toContainText("native-browser-ok");
     await page.evaluate(() =>
       (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets.at(-1)!.close(),
@@ -59,11 +61,11 @@ test("native shell and same-page reconnect preserve the admitted session", async
     );
     expect(new URL(after).searchParams.get("session_id")).toBe(sessionId);
     await resizeTerminalViewport(page, { width: 900, height: 700 });
-    await page.locator(".xterm-helper-textarea").pressSequentially("echor 'after-'\"reconnect\"\n");
+    await page.locator(".xterm-helper-textarea").pressSequentially("echo 'after-'\"reconnect\"\n");
     await expect(page.locator(".xterm-rows")).toContainText("after-reconnect");
     await page.locator(".xterm-helper-textarea").pressSequentially("sleep 30\n");
     await page.locator(".xterm-helper-textarea").press("Control+c");
-    await page.locator(".xterm-helper-textarea").pressSequentially("echor 'after-'\"interrupt\"\n");
+    await page.locator(".xterm-helper-textarea").pressSequentially("echo 'after-'\"interrupt\"\n");
     await expect(page.locator(".xterm-rows")).toContainText("after-interrupt");
   } finally {
     const closed = await request.delete("/api/pull-requests/43210", {

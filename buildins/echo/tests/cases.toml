@@ -1,0 +1,40 @@
+schema = 1
+binary = "echo"
+checks = ["help", "schema"]
+reference = "echo"
+
+[references.echo]
+program = "/bin/echo"
+platform = "macos"
+
+[[cases]]
+name = "hello1"
+args = ["Hello there"]
+
+[[cases]]
+name = "hello2"
+args = ["Hello", "there"]
+
+[[cases]]
+name = "hello1n"
+args = ["-n", "Hello there"]
+
+[[cases]]
+name = "hello2n"
+args = ["-n", "Hello", "there"]
+
+[[cases]]
+name = "rejects_unknown_flag"
+args = ["--unknown"]
+origin = { manual = "Only declared options are accepted; unknown flags are argument errors." }
+expect = { exit = 2, stdout = "", stderr_contains = "unexpected argument '--unknown'" }
+
+[[cases]]
+name = "empty"
+args = []
+expect = { stdout = "\n" }
+
+[[cases]]
+name = "empty_without_newline"
+args = ["-n"]
+expect = { stdout = "" }

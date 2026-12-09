@@ -45,7 +45,7 @@ jobs:
       - name: 🏗️ Build Boxie sandbox and native CLI
         run: |
           docker build -f packages/boxie/sandbox/Dockerfile -t boxie-sandbox:lifecycle .
-          cargo build --release --package echor
+          cargo build --release --package echo
       - name: 🐳 Build Boxie image
         run: |
           docker build -f packages/boxie/infra/Boxie.Dockerfile -t boxie:lifecycle .

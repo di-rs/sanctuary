@@ -9,7 +9,7 @@ import {
 const identifier = "a".repeat(32);
 const metadata = {
   id: identifier,
-  clis: ["catr", "echor"],
+  clis: ["cat", "echo"],
   sha: "a".repeat(40),
   revision: "a".repeat(40),
   build: null,
@@ -21,7 +21,7 @@ describe("environment metadata", () => {
   it("loads all revision CLIs in one PR environment", () => {
     expect(parseEnvironment(metadata)).toEqual({
       id: identifier,
-      clis: ["catr", "echor"],
+      clis: ["cat", "echo"],
       sha: "a".repeat(40),
       revision: "a".repeat(40),
       build: null,
@@ -87,7 +87,7 @@ describe("environment metadata", () => {
       [],
       {},
       { ...metadata, id: null },
-      { ...metadata, clis: "catr" },
+      { ...metadata, clis: "cat" },
       { ...metadata, clis: [42] },
       { ...metadata, sha: 42 },
       { ...metadata, pr: 0 },
@@ -141,7 +141,7 @@ describe("environment metadata", () => {
       request = { url, options };
       return Response.json({ ...metadata, expires_at: "2099-01-01T00:00:00Z" });
     };
-    expect((await loadEnvironment(identifier, signal, fetcher)).clis).toEqual(["catr", "echor"]);
+    expect((await loadEnvironment(identifier, signal, fetcher)).clis).toEqual(["cat", "echo"]);
     expect(request).toEqual({
       url: `/api/environments/${identifier}`,
       options: { cache: "no-store", signal },

@@ -11,12 +11,12 @@ Python services and repository tools share a uv workspace.
 From the repository root with the pinned Rust toolchain installed:
 
 ```sh
-cargo run -p echor -- hello world
+cargo run -p echo -- hello world
 ```
 
 Run `make install-local` to put `sdev` in `~/.local/bin`. Add that directory to
 `PATH`, or set `PREFIX=/path` to use another prefix. From a checkout,
-`sdev check echor` runs package policy and native tests. The
+`sdev check echo` runs package policy and native tests. The
 [development launcher](tools/sanctuary-dev/README.md) also opens the fixture,
 benchmark, recording and playground tools.
 
@@ -54,27 +54,27 @@ service API. The [command index](#commands) includes the Rust applications.
 | Command | Purpose |
 | --- | --- |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
-| [calr](buildins/calr/README.md) | calr prints a month or year as a Sunday-first text calendar. |
-| [catr](buildins/catr/README.md) | catr concatenates UTF-8 text files or piped input to standard output. |
+| [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
+| [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
-| [commr](buildins/commr/README.md) | commr compares two sorted text inputs and prints lines unique to either input or common to both. |
-| [cutr](buildins/cutr/README.md) | cutr selects fields, Unicode characters, or bytes from text input. |
-| [echor](buildins/echor/README.md) | echor prints its text arguments separated by spaces. |
+| [comm](buildins/comm/README.md) | comm compares two sorted text inputs and prints lines unique to either input or common to both. |
+| [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
+| [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
-| [findr](buildins/findr/README.md) | findr recursively lists paths filtered by entry type and filename regular expressions. |
-| [grepr](buildins/grepr/README.md) | A tool to search files |
-| [headr](buildins/headr/README.md) | headr prints the beginning of files or piped input. |
+| [find](buildins/find/README.md) | find recursively lists paths filtered by entry type and filename regular expressions. |
+| [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
+| [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
-| [lsr](buildins/lsr/README.md) | lsr lists files and immediate directory contents on Unix systems. |
-| [mkdirr](buildins/mkdirr/README.md) | mkdirr creates directories, including missing parent directories by default. |
+| [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
+| [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
-| [pwdr](buildins/pwdr/README.md) | pwdr prints the current working directory as an absolute path. |
+| [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
-| [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |
-| [touchr](buildins/touchr/README.md) | touchr creates missing files and sets file modification times. |
+| [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
+| [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
-| [uniqr](buildins/uniqr/README.md) | uniqr collapses consecutive runs of matching text lines. |
-| [wcr](buildins/wcr/README.md) | wcr counts lines, words, characters, and bytes in UTF-8 text. |
+| [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
+| [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 
 <!-- END generated CLI index -->
 
