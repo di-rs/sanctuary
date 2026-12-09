@@ -48,6 +48,12 @@ the suite's cases without running the benchmark.
 suite's reference and uses `args`; a reference uses `reference_args` when supplied.
 Without either a reference or baseline, only the candidate is measured.
 
+Use a platform table when the contract or executable differs between systems.
+For example, `reference = { linux = "/usr/bin/namei" }` compares with util-linux
+on Linux and measures only the candidate on macOS. Explicit `--reference` and
+`--baseline` still take precedence. The runner reports a missing executable
+when the suite declares a reference for the current host.
+
 ## Suite format
 
 Keep suites in the CLI's `benches/` directory, with `binary` matching its package
