@@ -1,0 +1,6 @@
+binary="namei"
+reference = "/usr/bin/namei"
+
+[[cases]]
+name="root"
+args=["/"]

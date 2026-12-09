@@ -1,5 +1,7 @@
 #![doc = include_str!("../README.md")]
 
+pub mod display;
+
 use nix::sys::stat::{Mode, umask};
 use std::str::FromStr;
 
@@ -22,10 +24,34 @@ pub struct ModeSpec(Rules);
 
 /// Read the process creation mask before starting any threads.
 #[must_use]
+#[cfg_attr(
+    target_os = "linux",
+    allow(
+        clippy::useless_conversion,
+        reason = "mode_t is u16 on macOS and u32 on Linux"
+    )
+)]
 pub fn process_mask() -> u32 {
     let old = umask(Mode::empty());
     umask(old);
     u32::from(old.bits())
+}
+
+/// Convert permission bits into the system's mode type.
+///
+/// # Errors
+///
+/// Returns an error if the requested bits exceed the target's mode width.
+#[cfg_attr(
+    target_os = "linux",
+    allow(
+        clippy::useless_conversion,
+        reason = "mode_t is u16 on macOS and u32 on Linux"
+    )
+)]
+pub fn unix_mode(bits: u32) -> std::io::Result<Mode> {
+    let raw = nix::libc::mode_t::try_from(bits).map_err(std::io::Error::other)?;
+    Ok(Mode::from_bits_truncate(raw))
 }
 
 impl FromStr for ModeSpec {

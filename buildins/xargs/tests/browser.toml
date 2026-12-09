@@ -1,0 +1,4 @@
+[[cases]]
+name = "literal-paths"
+args = ["-n1", "/usr/bin/printf", "[%s]\\n"]
+stdin = "\"first file\" second\n"

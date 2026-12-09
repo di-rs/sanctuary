@@ -101,6 +101,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mountpoint](buildins/mountpoint/README.md) | Test whether a path is a filesystem mount point. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
+| [namei](buildins/namei/README.md) | Trace a pathname through directories and symbolic links. |
 | [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
 | [nl](buildins/nl/README.md) | Number lines within logical pages. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
@@ -115,7 +116,9 @@ service API. The [command index](#commands) includes the Rust applications.
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
+| [rg](buildins/rg/README.md) | Search source files with regular expressions and repository ignore rules. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
+| [sed](buildins/sed/README.md) | Edit byte streams with addressed commands and substitutions. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
 | [sha224sum](buildins/sha224sum/README.md) | Compute and verify SHA-224 checksums. |
 | [sha256sum](buildins/sha256sum/README.md) | Compute and verify SHA-256 checksums. |
@@ -149,6 +152,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
+| [xargs](buildins/xargs/README.md) | Build bounded command argument lists from an input stream. |
 | [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 | [zstd](buildins/zstd/README.md) | Compress or decompress Zstandard streams and files. |

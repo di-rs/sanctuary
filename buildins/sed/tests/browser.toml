@@ -1,0 +1,4 @@
+[[cases]]
+name = "rename-state"
+args = ["s/waiting/ready/"]
+stdin = "job: waiting\njob: done\n"

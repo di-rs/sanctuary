@@ -1,0 +1,7 @@
+binary = "sed"
+reference = "sed"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "substitute-text"
+args = ["s/a/A/g", "input.txt"]

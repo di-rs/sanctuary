@@ -1,0 +1,63 @@
+schema = 1
+binary = "rg"
+checks = ["help", "schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/rg"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "count"
+args = ["-c", "a", "-"]
+stdin = { mode = "pipe", text = "alpha\nb\nalpha" }
+expect = { exit = 0, stdout = "2\n" }
+
+[[cases]]
+name = "number"
+args = ["-n", "foo", "-"]
+stdin = { mode = "pipe", text = "foo\nfoo2" }
+expect = { exit = 0, stdout = "1:foo\n2:foo2\n" }
+
+[[cases]]
+name = "case"
+args = ["-i", "Foo", "-"]
+stdin = { mode = "pipe", text = "fOo\nFO\n" }
+expect = { exit = 0, stdout = "fOo\n" }
+
+[[cases]]
+name = "literal"
+args = ["-F", "[a]", "-"]
+stdin = { mode = "pipe", text = "a\n[a]\n" }
+expect = { exit = 0, stdout = "[a]\n" }
+
+[[cases]]
+name = "invert"
+args = ["-v", "x", "-"]
+stdin = { mode = "pipe", text = "a\nx\n" }
+expect = { exit = 0, stdout = "a\n" }
+
+[[cases]]
+name = "quiet"
+args = ["-q", "a", "-"]
+stdin = { mode = "pipe", text = "a\nb" }
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "absent"
+args = ["absent", "-"]
+stdin = { mode = "pipe", text = "alpha\n" }
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "multiple"
+args = ["-e", "^a", "-e", "b$", "-"]
+stdin = { mode = "pipe", text = "alpha\nclub\nx\n" }
+expect = { exit = 0, stdout = "alpha\nclub\n" }
+
+[[cases]]
+name = "file_label"
+args = ["-l", "a", "-"]
+stdin = { mode = "pipe", text = "alpha\n" }
+expect = { exit = 0, stdout = "<stdin>\n" }

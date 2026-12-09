@@ -1,10 +1,11 @@
 use chrono::{DateTime, Local, TimeZone};
 use clap::Parser;
+use cli_mode::display::{permissions, type_info};
 use cli_schema::Schema;
 use std::{
     fs::{self, Metadata},
     io::{self, Write},
-    os::unix::fs::{FileTypeExt, MetadataExt},
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -31,47 +32,6 @@ struct Args {
     files: Vec<PathBuf>,
 }
 
-fn type_info(meta: &Metadata) -> (char, &'static str) {
-    let t = meta.file_type();
-    if t.is_dir() {
-        ('d', "directory")
-    } else if t.is_symlink() {
-        ('l', "symbolic link")
-    } else if t.is_fifo() {
-        ('p', "fifo")
-    } else if t.is_socket() {
-        ('s', "socket")
-    } else if t.is_char_device() {
-        ('c', "character special file")
-    } else if t.is_block_device() {
-        ('b', "block special file")
-    } else if meta.len() == 0 {
-        ('-', "regular empty file")
-    } else {
-        ('-', "regular file")
-    }
-}
-
-fn permissions(meta: &Metadata) -> String {
-    let mut mode = String::from(type_info(meta).0);
-    let bits = meta.mode();
-    for (read, write, execute, special, upper, lower) in [
-        (0o400, 0o200, 0o100, 0o4000, 'S', 's'),
-        (0o040, 0o020, 0o010, 0o2000, 'S', 's'),
-        (0o004, 0o002, 0o001, 0o1000, 'T', 't'),
-    ] {
-        mode.push(if bits & read == 0 { '-' } else { 'r' });
-        mode.push(if bits & write == 0 { '-' } else { 'w' });
-        mode.push(match (bits & special != 0, bits & execute != 0) {
-            (true, true) => lower,
-            (true, false) => upper,
-            (false, true) => 'x',
-            (false, false) => '-',
-        });
-    }
-    mode
-}
-
 fn time(meta: &Metadata, kind: char) -> Option<DateTime<Local>> {
     let (sec, ns) = match kind {
         'w' | 'W' => return meta.created().ok().map(DateTime::from),
@@ -90,20 +50,6 @@ fn timestamp(meta: &Metadata, kind: char) -> String {
         value.map_or_else(
             || "-".into(),
             |date| date.format("%Y-%m-%d %H:%M:%S%.9f %z").to_string(),
-        )
-    }
-}
-
-const fn device(id: u64) -> (u64, u64) {
-    #[cfg(target_vendor = "apple")]
-    {
-        (id >> 24, id & 0xff_ffff)
-    }
-    #[cfg(not(target_vendor = "apple"))]
-    {
-        (
-            ((id >> 8) & 0xfff) | ((id >> 32) & 0xffff_f000),
-            (id & 0xff) | ((id >> 12) & 0xffff_ff00),
         )
     }
 }
@@ -146,8 +92,8 @@ fn formatted(output: &mut impl Write, fmt: &str, path: &Path, meta: &Metadata) -
             Some('s') => write!(output, "{}", meta.len())?,
             Some('u') => write!(output, "{}", meta.uid())?,
             Some('U') => output.write_all(owner(meta).as_bytes())?,
-            Some('t') => write!(output, "{:x}", device(meta.rdev()).0)?,
-            Some('T') => write!(output, "{:x}", device(meta.rdev()).1)?,
+            Some('t') => write!(output, "{:x}", cli_mounts::device_numbers(meta.rdev()).0)?,
+            Some('T') => write!(output, "{:x}", cli_mounts::device_numbers(meta.rdev()).1)?,
             Some(k @ ('x' | 'X' | 'y' | 'Y' | 'z' | 'Z' | 'w' | 'W')) => {
                 output.write_all(timestamp(meta, k).as_bytes())?;
             }
@@ -173,7 +119,7 @@ fn describe(output: &mut impl Write, path: &Path, meta: &Metadata) -> io::Result
         meta.blksize(),
         type_info(meta).1
     )?;
-    let (major, minor) = device(meta.dev());
+    let (major, minor) = cli_mounts::device_numbers(meta.dev());
     writeln!(
         output,
         "Device: {major},{minor}\tInode: {:<11} Links: {}",

@@ -1,0 +1,4 @@
+[[cases]]
+name = "numbered-search"
+setup = "printf 'alpha\\nbeta\\nalpha two\\n' > sample"
+args = ["-n", "^alpha", "sample"]

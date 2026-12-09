@@ -756,6 +756,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-regex"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "cli-schema"
 version = "0.1.0"
 dependencies = [
@@ -1040,6 +1047,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-input",
+ "cli-regex",
  "cli-schema",
  "cli-testing",
  "regex",
@@ -2459,6 +2467,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "namei"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+]
+
+[[package]]
 name = "nibble_vec"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3276,6 +3295,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rg"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "ignore",
+ "regex",
+]
+
+[[package]]
 name = "rlimit"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3374,6 +3404,19 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sed"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-regex",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+ "tempfile",
+]
 
 [[package]]
 name = "self_cell"
@@ -3720,6 +3763,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "cli-mode",
+ "cli-mounts",
  "cli-schema",
  "cli-testing",
  "uzers",
@@ -5168,6 +5213,15 @@ name = "writeable"
 version = "0.6.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
+
+[[package]]
+name = "xargs"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "xattr"

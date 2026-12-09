@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 clap.workspace = true
+cli-mode = { path = "../../utils/cli-mode" }
+cli-mounts = { path = "../../utils/cli-mounts" }
 chrono = "0.4"
 uzers = { version = "0.12", default-features = false }
 cli-schema.workspace = true

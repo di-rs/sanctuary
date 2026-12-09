@@ -1,0 +1,4 @@
+[[cases]]
+name="linked-path"
+args=["alias/file"]
+setup="mkdir -p dir && touch dir/file && ln -s dir alias"

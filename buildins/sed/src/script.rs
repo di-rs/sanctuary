@@ -1,0 +1,326 @@
+use regex::bytes::{Regex, RegexBuilder};
+use std::{io, iter::Peekable, str::Chars};
+
+enum Address {
+    Number(usize),
+    Last,
+    Search(Regex),
+}
+
+impl Address {
+    fn matches(&self, number: usize, last: bool, text: &[u8]) -> bool {
+        match self {
+            Self::Number(n) => number == *n,
+            Self::Last => last,
+            Self::Search(re) => re.is_match(text),
+        }
+    }
+}
+
+enum Action {
+    Print,
+    Delete,
+    Quit,
+    Number,
+    Hold,
+    Get,
+    Swap,
+    Substitute {
+        pattern: Regex,
+        replacement: Vec<u8>,
+        occurrence: usize,
+        global: bool,
+        print: bool,
+    },
+}
+
+pub struct Instruction {
+    first: Option<Address>,
+    end: Option<Address>,
+    active: bool,
+    invert: bool,
+    action: Action,
+}
+
+fn expression(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
+    if extended {
+        RegexBuilder::new(source)
+            .unicode(false)
+            .case_insensitive(insensitive)
+            .build()
+            .map_err(io::Error::other)
+    } else {
+        let basic = cli_regex::basic(source)?;
+        if insensitive {
+            RegexBuilder::new(basic.as_str())
+                .unicode(false)
+                .case_insensitive(true)
+                .build()
+                .map_err(io::Error::other)
+        } else {
+            Ok(basic)
+        }
+    }
+}
+
+fn segment(chars: &mut Peekable<Chars<'_>>, delimiter: char) -> io::Result<String> {
+    let mut text = String::new();
+    while let Some(ch) = chars.next() {
+        if ch == delimiter {
+            return Ok(text);
+        }
+        if ch == '\\' {
+            let next = chars
+                .next()
+                .ok_or_else(|| io::Error::other("unterminated escape"))?;
+            if next != delimiter {
+                text.push('\\');
+            }
+            text.push(next);
+        } else {
+            text.push(ch);
+        }
+    }
+    Err(io::Error::other("unterminated delimited expression"))
+}
+
+fn address(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Option<Address>> {
+    match chars.peek() {
+        Some('$') => {
+            chars.next();
+            Ok(Some(Address::Last))
+        }
+        Some('/') => {
+            chars.next();
+            Ok(Some(Address::Search(expression(
+                &segment(chars, '/')?,
+                extended,
+                false,
+            )?)))
+        }
+        Some('0'..='9') => {
+            let mut digits = String::new();
+            while let Some(ch) = chars.next_if(char::is_ascii_digit) {
+                digits.push(ch);
+            }
+            let n = digits.parse().map_err(io::Error::other)?;
+            if n == 0 {
+                return Err(io::Error::other("line numbers start at one"));
+            }
+            Ok(Some(Address::Number(n)))
+        }
+        _ => Ok(None),
+    }
+}
+
+fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Action> {
+    let delimiter = chars
+        .next()
+        .filter(|c| *c != '\n' && *c != '\\')
+        .ok_or_else(|| io::Error::other("invalid substitution delimiter"))?;
+    let source = segment(chars, delimiter)?;
+    let replacement = segment(chars, delimiter)?.into_bytes();
+    if source.is_empty() {
+        return Err(io::Error::other("empty substitution pattern"));
+    }
+    let mut global = false;
+    let mut print = false;
+    let mut ignore = false;
+    let mut count = String::new();
+    while let Some(ch) = chars.next_if(|c| !c.is_whitespace() && *c != ';') {
+        match ch {
+            'g' => global = true,
+            'p' => print = true,
+            'I' | 'i' => ignore = true,
+            '0'..='9' => count.push(ch),
+            _ => return Err(io::Error::other("unsupported substitution flag")),
+        }
+    }
+    let occurrence = if count.is_empty() {
+        1
+    } else {
+        count.parse().map_err(io::Error::other)?
+    };
+    if occurrence == 0 {
+        return Err(io::Error::other("substitution count must be positive"));
+    }
+    Ok(Action::Substitute {
+        pattern: expression(&source, extended, ignore)?,
+        replacement,
+        occurrence,
+        global,
+        print,
+    })
+}
+
+pub fn compile(source: &str, extended: bool) -> io::Result<Vec<Instruction>> {
+    let mut chars = source.chars().peekable();
+    let mut program = Vec::new();
+    loop {
+        while chars.next_if(|c| c.is_whitespace() || *c == ';').is_some() {}
+        if chars.peek().is_none() {
+            return Ok(program);
+        }
+        if chars.next_if_eq(&'#').is_some() {
+            for c in chars.by_ref() {
+                if c == '\n' {
+                    break;
+                }
+            }
+            continue;
+        }
+        let first = address(&mut chars, extended)?;
+        let end = if chars.next_if_eq(&',').is_some() {
+            Some(
+                address(&mut chars, extended)?
+                    .ok_or_else(|| io::Error::other("missing range end"))?,
+            )
+        } else {
+            None
+        };
+        while chars.next_if(|c| matches!(c, ' ' | '\t')).is_some() {}
+        let invert = chars.next_if_eq(&'!').is_some();
+        while chars.next_if(|c| matches!(c, ' ' | '\t')).is_some() {}
+        let action = match chars.next() {
+            Some('p') => Action::Print,
+            Some('d') => Action::Delete,
+            Some('q') => Action::Quit,
+            Some('=') => Action::Number,
+            Some('h') => Action::Hold,
+            Some('g') => Action::Get,
+            Some('x') => Action::Swap,
+            Some('s') => substitute(&mut chars, extended)?,
+            _ => return Err(io::Error::other("unsupported or missing sed command")),
+        };
+        if chars
+            .peek()
+            .is_some_and(|c| !c.is_whitespace() && *c != ';')
+        {
+            return Err(io::Error::other("expected command separator"));
+        }
+        program.push(Instruction {
+            first,
+            end,
+            active: false,
+            invert,
+            action,
+        });
+    }
+}
+
+fn expansion(bytes: &[u8], caps: &regex::bytes::Captures<'_>, out: &mut Vec<u8>) {
+    let mut iter = bytes.iter();
+    while let Some(&b) = iter.next() {
+        match b {
+            b'&' => {
+                if let Some(m) = caps.get(0) {
+                    out.extend_from_slice(m.as_bytes());
+                }
+            }
+            b'\\' => match iter.next() {
+                Some(digit @ b'0'..=b'9') => {
+                    if let Some(m) = caps.get(usize::from(digit.saturating_sub(b'0'))) {
+                        out.extend_from_slice(m.as_bytes());
+                    }
+                }
+                Some(b'n') => out.push(b'\n'),
+                Some(b't') => out.push(b'\t'),
+                Some(byte) => out.push(*byte),
+                None => out.push(b'\\'),
+            },
+            _ => out.push(b),
+        }
+    }
+}
+
+impl Instruction {
+    pub const fn needs_last(&self) -> bool {
+        matches!(self.first, Some(Address::Last)) || matches!(self.end, Some(Address::Last))
+    }
+    pub const fn reset(&mut self) {
+        self.active = false;
+    }
+
+    fn selected(&mut self, number: usize, last: bool, text: &[u8]) -> bool {
+        let entered = !self.active;
+        let selected = self.active
+            || self
+                .first
+                .as_ref()
+                .is_none_or(|a| a.matches(number, last, text));
+        if selected && let Some(end) = &self.end {
+            self.active = match end {
+                Address::Number(n) => number < *n,
+                Address::Last => !last,
+                Address::Search(_) => entered || !end.matches(number, last, text),
+            };
+        }
+        selected != self.invert
+    }
+}
+
+pub enum Flow {
+    Continue,
+    Delete,
+    Quit,
+}
+
+pub fn run(
+    program: &mut [Instruction],
+    number: usize,
+    last: bool,
+    text: &mut Vec<u8>,
+    hold: &mut Vec<u8>,
+    emit: &mut impl FnMut(&[u8], bool) -> io::Result<()>,
+) -> io::Result<Flow> {
+    for inst in program {
+        if !inst.selected(number, last, text) {
+            continue;
+        }
+        match &inst.action {
+            Action::Print => emit(text, false)?,
+            Action::Number => emit(number.to_string().as_bytes(), true)?,
+            Action::Delete => return Ok(Flow::Delete),
+            Action::Quit => return Ok(Flow::Quit),
+            Action::Hold => hold.clone_from(text),
+            Action::Get => text.clone_from(hold),
+            Action::Swap => std::mem::swap(text, hold),
+            Action::Substitute {
+                pattern,
+                replacement,
+                occurrence,
+                global,
+                print,
+            } => {
+                let mut result = Vec::new();
+                let mut start = 0;
+                let mut changed = false;
+                for (i, caps) in pattern.captures_iter(text).enumerate() {
+                    if i.saturating_add(1) < *occurrence {
+                        continue;
+                    }
+                    let Some(m) = caps.get(0) else { continue };
+                    if let Some(prefix) = text.get(start..m.start()) {
+                        result.extend_from_slice(prefix);
+                    }
+                    expansion(replacement, &caps, &mut result);
+                    start = m.end();
+                    changed = true;
+                    if !global {
+                        break;
+                    }
+                }
+                if changed {
+                    if let Some(tail) = text.get(start..) {
+                        result.extend_from_slice(tail);
+                    }
+                    *text = result;
+                    if *print {
+                        emit(text, false)?;
+                    }
+                }
+            }
+        }
+    }
+    Ok(Flow::Continue)
+}

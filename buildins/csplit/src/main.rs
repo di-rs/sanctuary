@@ -1,14 +1,14 @@
 use clap::Parser;
 use cli_schema::Schema;
-use regex::bytes::{Regex, RegexBuilder};
+use regex::bytes::Regex;
 use std::{
     ffi::OsString,
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs::OpenOptions,
+    io::{self, Read, Write},
     num::NonZeroUsize,
     ops::Range,
     os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::ExitCode,
 };
 
@@ -58,39 +58,6 @@ enum Pattern {
     },
 }
 
-fn basic(pattern: &str) -> io::Result<Regex> {
-    let mut converted = String::new();
-    let mut chars = pattern.chars();
-    let mut bracket = false;
-    while let Some(c) = chars.next() {
-        if c == '\\' {
-            let escaped = chars
-                .next()
-                .ok_or_else(|| io::Error::other("incomplete regex escape"))?;
-            if (!bracket && "+?{}()|".contains(escaped)) || matches!(escaped, '/' | '%') {
-                converted.push(escaped);
-            } else {
-                converted.extend(['\\', escaped]);
-            }
-        } else {
-            if !bracket && "+?{}()|".contains(c) {
-                converted.push('\\');
-            }
-            converted.push(c);
-            if c == '[' {
-                bracket = true;
-            }
-            if c == ']' {
-                bracket = false;
-            }
-        }
-    }
-    RegexBuilder::new(&converted)
-        .unicode(false)
-        .build()
-        .map_err(io::Error::other)
-}
-
 fn pattern(source: &str) -> io::Result<Pattern> {
     if let Ok(line) = source.parse() {
         return Ok(Pattern::Line(line));
@@ -110,7 +77,7 @@ fn pattern(source: &str) -> io::Result<Pattern> {
         amount.parse::<isize>().map_err(io::Error::other)?
     };
     Ok(Pattern::Search {
-        expression: basic(expression)?,
+        expression: cli_regex::basic(expression)?,
         offset,
         keep: delimiter == '/',
     })
@@ -233,15 +200,9 @@ fn main() -> io::Result<ExitCode> {
         if width > 255 {
             return Err(io::Error::other("suffix exceeds filename length"));
         }
+        let (source, mut input) = cli_input::open_with_metadata(&args.file)?;
         let mut data = Vec::new();
-        cli_input::for_each(std::slice::from_ref(&args.file), |input| {
-            input.read_to_end(&mut data).map(|_| ())
-        })?;
-        let source = fs::metadata(if args.file == Path::new("-") {
-            Path::new("/dev/stdin")
-        } else {
-            &args.file
-        })?;
+        input.read_to_end(&mut data)?;
         let mut out = io::BufWriter::new(io::stdout().lock());
         let pieces = segments(&data, &args.patterns)?;
         for (sequence, piece) in pieces
