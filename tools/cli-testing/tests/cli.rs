@@ -104,6 +104,18 @@ fn reference_package(expected: &[u8]) -> TestResult<TempDir> {
     fs::write(dir.path().join("Cargo.toml"), "[package]\nname = 'probe'\n")?;
     fs::write(dir.path().join("tests/inputs/raw"), b"\xff\0\r\nlast")?;
     fs::write(dir.path().join("tests/expected/raw"), expected)?;
+    // Inspect the inherited descriptor directly. Concurrent macOS processes can
+    // see a different file type when stat looks up /dev/stdin by name.
+    fs::write(
+        dir.path().join("check-stdin.py"),
+        r#"import os
+import stat
+import sys
+
+expected = {"file": stat.S_ISREG, "pipe": stat.S_ISFIFO}[sys.argv[1]]
+sys.exit(not expected(os.fstat(0).st_mode))
+"#,
+    )?;
     fs::write(
         dir.path().join("tests/cases.toml"),
         format!(
@@ -124,12 +136,12 @@ args = []
 inputs = ["all"]
 stdin = {{ mode = "pipe", files = ["raw"] }}
 env = {{ CLI_TESTING_PROBE = "case" }}
-origin = {{ reference = "shell", args = ["-c", 'test -p /dev/stdin && test "$CLI_TESTING_PROBE" = origin || exit 7; cat; exit 1'], env = {{ CLI_TESTING_PROBE = "origin" }}, exit = 1, reason = "The controlled reference probe checks its stdin and environment and exits 1; the candidate cat exits 0." }}
+origin = {{ reference = "shell", args = ["-c", 'python3 check-stdin.py pipe && test "$CLI_TESTING_PROBE" = origin || exit 7; cat; exit 1'], env = {{ CLI_TESTING_PROBE = "origin" }}, exit = 1, reason = "The controlled reference probe checks its stdin and environment and exits 1; the candidate cat exits 0." }}
 expect = {{ exit = 0, stdout_file = "raw", stderr = "" }}
 [[cases]]
 name = "native"
 execution = "rust"
-args = ["-c", 'test -f /dev/stdin && test "$CLI_TESTING_PROBE" = reference || exit 8; cat']
+args = ["-c", 'python3 check-stdin.py file && test "$CLI_TESTING_PROBE" = reference || exit 8; cat']
 stdin = {{ mode = "file", path = "raw" }}
 env = {{ CLI_TESTING_PROBE = "case" }}
 origin = {{ reference = "shell" }}
