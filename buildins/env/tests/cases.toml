@@ -1,0 +1,19 @@
+schema = 1
+binary = "env"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/env"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "clean"
+args = ["-i"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "assignment"
+args = ["-i", "TASK=inspect", "MODE=a=b", "TASK=done"]
+expect = { exit = 0, stdout = "TASK=done\nMODE=a=b\n" }

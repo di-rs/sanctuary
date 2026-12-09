@@ -1,0 +1,6 @@
+binary = "groups"
+reference = "/usr/bin/groups"
+
+[[cases]]
+name = "current-groups"
+args = []

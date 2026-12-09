@@ -1,0 +1,14 @@
+schema = 1
+binary = "getconf"
+checks = ["help", "schema"]
+reference = "glibc"
+
+[references.glibc]
+program = "/usr/bin/getconf"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "character-bits"
+args = ["CHAR_BIT"]
+expect = { exit = 0, stdout = "8\n" }

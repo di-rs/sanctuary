@@ -1,0 +1,5 @@
+[[cases]]
+name = "expand-variable"
+args = []
+setup = "export NAME=Sanctuary"
+stdin = "Hello, $NAME\n"

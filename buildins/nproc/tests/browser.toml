@@ -1,0 +1,4 @@
+[[cases]]
+name = "thread-budget"
+setup = "export OMP_NUM_THREADS=4 OMP_THREAD_LIMIT=3"
+args = ["--ignore=1"]

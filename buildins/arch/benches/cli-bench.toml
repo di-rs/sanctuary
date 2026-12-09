@@ -1,0 +1,7 @@
+binary = "arch"
+reference = "/usr/bin/uname"
+
+[[cases]]
+name = "machine"
+args = []
+reference_args = ["-m"]

@@ -1,0 +1,26 @@
+[package]
+name = "yes"
+description = "Repeatedly print a line until the output closes."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[package.metadata.cli-check]
+benchmark-exemption = "Output is unbounded. Throughput measurements require a reader that stops after a fixed byte count and closes the pipe."
+
+[dependencies]
+signal-hook = "0.3.18"
+clap.workspace = true
+cli-schema.workspace = true
+
+[dev-dependencies]
+wait-timeout = "0.2.1"
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

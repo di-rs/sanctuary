@@ -1,0 +1,4 @@
+[[cases]]
+name = "bounded-pipe"
+args = ["--version"]
+after = "yes ready | head -n 3"

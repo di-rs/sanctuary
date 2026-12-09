@@ -1,0 +1,6 @@
+binary = "getconf"
+reference = "/usr/bin/getconf"
+
+[[cases]]
+name = "character-bits"
+args = ["CHAR_BIT"]

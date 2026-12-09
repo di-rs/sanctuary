@@ -1,0 +1,4 @@
+[[cases]]
+name = "flush-file"
+setup = "printf data > data.bin"
+args = ["data.bin"]

@@ -1,0 +1,3 @@
+[[cases]]
+name = "locate-shell"
+args = ["/bin/sh"]

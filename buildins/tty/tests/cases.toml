@@ -1,0 +1,24 @@
+schema = 1
+binary = "tty"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/tty"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "pipe"
+args = []
+expect = { exit = 1, stdout = "not a tty\n" }
+
+[[cases]]
+name = "silent"
+args = ["-s"]
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "quiet"
+args = ["--quiet"]
+expect = { exit = 1, stdout = "" }

@@ -1,0 +1,6 @@
+binary = "uname"
+reference = "/usr/bin/uname"
+
+[[cases]]
+name = "kernel-name"
+args = ["-s"]

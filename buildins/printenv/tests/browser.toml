@@ -1,0 +1,4 @@
+[[cases]]
+name = "read-config"
+setup = "export SANCTUARY_COLOR=amber"
+args = ["SANCTUARY_COLOR"]

@@ -1,0 +1,7 @@
+binary = "sync"
+reference = "/usr/bin/sync"
+
+[[cases]]
+name = "flush-file"
+args = ["data.bin"]
+prepare = "printf data > data.bin"

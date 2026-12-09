@@ -1,0 +1,29 @@
+schema = 1
+binary = "sleep"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/sleep"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "zero"
+args = ["0"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "fraction"
+args = ["0.0001"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "sum_units"
+args = ["0d", "0h", "0m", "0.0001s"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "scientific"
+args = ["1e-4s"]
+expect = { exit = 0, stdout = "" }

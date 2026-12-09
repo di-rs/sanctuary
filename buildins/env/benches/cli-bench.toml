@@ -1,0 +1,6 @@
+binary = "env"
+reference = "/usr/bin/env"
+
+[[cases]]
+name = "isolated-environment"
+args = ["-i","MODE=test"]

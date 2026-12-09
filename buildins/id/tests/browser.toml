@@ -1,0 +1,3 @@
+[[cases]]
+name = "effective-uid"
+args = ["-u"]

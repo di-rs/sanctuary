@@ -1,0 +1,9 @@
+binary = "envsubst"
+reference = "/usr/bin/envsubst"
+env = { NAME = "Sanctuary" }
+
+[[cases]]
+name = "expand-variable"
+args = []
+prepare = "printf 'Hello, $NAME\\n' > input"
+stdin = "input"

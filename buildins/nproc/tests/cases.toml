@@ -1,0 +1,45 @@
+schema = 1
+binary = "nproc"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/nproc"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "omp_threads"
+args = []
+env = { OMP_NUM_THREADS = "3", OMP_THREAD_LIMIT = "8" }
+expect = { exit = 0, stdout = "3\n" }
+
+[[cases]]
+name = "omp_list"
+args = []
+env = { OMP_NUM_THREADS = "4,2", OMP_THREAD_LIMIT = "9" }
+expect = { exit = 0, stdout = "4\n" }
+
+[[cases]]
+name = "omp_limit"
+args = ["--ignore=1"]
+env = { OMP_NUM_THREADS = "9", OMP_THREAD_LIMIT = "3" }
+expect = { exit = 0, stdout = "2\n" }
+
+[[cases]]
+name = "floor"
+args = ["--ignore", "100"]
+env = { OMP_NUM_THREADS = "2", OMP_THREAD_LIMIT = "3" }
+expect = { exit = 0, stdout = "1\n" }
+
+[[cases]]
+name = "zero_limit_ignored"
+args = []
+env = { OMP_NUM_THREADS = "3", OMP_THREAD_LIMIT = "0" }
+expect = { exit = 0, stdout = "3\n" }
+
+[[cases]]
+name = "ignore_all"
+args = ["--all", "--ignore=1000000"]
+env = { OMP_NUM_THREADS = "8" }
+expect = { exit = 0, stdout = "1\n" }
