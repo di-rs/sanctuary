@@ -123,6 +123,20 @@ def discover(root: Path, *, timeout: float | None = None) -> list[Package]:
     return sorted(result, key=lambda package: package.directory)
 
 
+def cargo_selectors(root: Path, packages: list[Package]) -> dict[str, str]:
+    external = {
+        record["name"]
+        for record in tables(load_toml(root / "Cargo.lock")["package"])
+        if "source" in record
+    }
+    return {
+        package.name: f"path+{package.directory.as_uri()}#{package.name}"
+        if package.name in external
+        else package.name
+        for package in packages
+    }
+
+
 def select_cli(packages: list[Package], name: str) -> Package:
     for package in packages:
         if package.name == name and package.is_cli:

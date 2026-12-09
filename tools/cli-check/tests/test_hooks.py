@@ -86,6 +86,22 @@ def test_rust_source_includes_consumers_but_fixture_only_checks_owner(workspace:
     assert "--workspace" not in command
 
 
+def test_qualifies_workspace_package_with_external_namesake(workspace: Path) -> None:
+    with (workspace / "Cargo.lock").open("a") as lock:
+        lock.write(
+            '[[package]]\nname = "one"\nversion = "0.1.0"\n'
+            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+        )
+    path = "crates/one/tests/data"
+    qualified = f"path+{(workspace / 'crates/one').as_uri()}#one"
+    for hook in ("cargo-clippy", "cargo-nexttest"):
+        command = plan(workspace, hook, path)[0]
+        assert command[command.index("-p") + 1] == qualified
+    for hook in ("cli-check", "cargo-fmt"):
+        command = plan(workspace, hook, path)[0]
+        assert command[command.index("-p") + 1] == "one"
+
+
 def test_python_source_checks_consumers_without_unrelated_package(workspace: Path) -> None:
     assert plan(workspace, "python-tests", "apps/api/src/api.py") == [
         ["uv", "run", "pytest", "apps/api/tests", "apps/client/tests"]
