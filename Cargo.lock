@@ -1178,6 +1178,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "df"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+ "rustix",
+ "sysinfo 0.40.4",
+]
+
+[[package]]
 name = "diff"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,6 @@
+binary = "df"
+reference = "/bin/df"
+
+[[cases]]
+name = "root-capacity"
+args = ["-Pk","/"]

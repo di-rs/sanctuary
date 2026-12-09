@@ -1,0 +1,13 @@
+schema = 1
+binary = "df"
+checks = ["schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/df"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "root-target"
+args = ["--output=target","/"]

@@ -1,0 +1,121 @@
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+pub struct Mount {
+    pub source: String,
+    pub target: PathBuf,
+    pub kind: String,
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn unescape(bytes: &[u8]) -> Vec<u8> {
+    let mut input = bytes;
+    let mut output = Vec::new();
+    while let [head, tail @ ..] = input {
+        if *head == b'\\'
+            && let [a, b, c, rest @ ..] = tail
+            && [a, b, c].iter().all(|d| (b'0'..=b'7').contains(d))
+        {
+            let value = (u16::from(a & 7) << 6) | (u16::from(b & 7) << 3) | u16::from(c & 7);
+            if let Ok(value) = u8::try_from(value) {
+                output.push(value);
+                input = rest;
+                continue;
+            }
+        }
+        output.push(*head);
+        input = tail;
+    }
+    output
+}
+
+#[cfg(any(target_os = "linux", test))]
+fn linux_mount(line: &[u8]) -> Option<Mount> {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let mut fields = line.split(|&byte| byte == b' ');
+    let target = PathBuf::from(OsString::from_vec(unescape(fields.nth(4)?)));
+    fields.find(|field| *field == b"-")?;
+    let kind = String::from_utf8_lossy(fields.next()?).into_owned();
+    let source = String::from_utf8_lossy(&unescape(fields.next()?)).into_owned();
+    Some(Mount {
+        source,
+        target,
+        kind,
+    })
+}
+
+#[cfg(target_os = "linux")]
+pub fn list() -> io::Result<Vec<Mount>> {
+    Ok(std::fs::read("/proc/self/mountinfo")?
+        .split(|&byte| byte == b'\n')
+        .filter_map(linux_mount)
+        .collect())
+}
+
+#[cfg(target_os = "linux")]
+pub fn containing(path: &Path, mounts: &[Mount]) -> io::Result<Mount> {
+    let absolute = std::fs::canonicalize(path)?;
+    mounts
+        .iter()
+        .filter(|mount| absolute.starts_with(&mount.target))
+        .max_by_key(|mount| mount.target.as_os_str().len())
+        .map(|mount| Mount {
+            source: mount.source.clone(),
+            kind: mount.kind.clone(),
+            target: mount.target.clone(),
+        })
+        .ok_or_else(|| io::Error::other("no matching mount record"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn containing(path: &Path, _mounts: &[Mount]) -> io::Result<Mount> {
+    use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    fn bytes(chars: &[i8]) -> Vec<u8> {
+        chars
+            .iter()
+            .take_while(|&&c| c != 0)
+            .flat_map(|c| c.to_ne_bytes())
+            .collect()
+    }
+    let info = rustix::fs::statfs(path)?;
+    Ok(Mount {
+        source: String::from_utf8_lossy(&bytes(&info.f_mntfromname)).into_owned(),
+        target: PathBuf::from(OsString::from_vec(bytes(&info.f_mntonname))),
+        kind: String::from_utf8_lossy(&bytes(&info.f_fstypename)).into_owned(),
+    })
+}
+
+#[cfg(target_os = "macos")]
+pub fn list() -> io::Result<Vec<Mount>> {
+    use sysinfo::{DiskRefreshKind, Disks};
+    let disks = Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing())
+        .map_err(io::Error::other)?;
+    let mut mounts = vec![containing(Path::new("/"), &[])?];
+    for disk in &disks {
+        let mount = containing(disk.mount_point(), &[])?;
+        if !mounts.iter().any(|m| m.target == mount.target) {
+            mounts.push(mount);
+        }
+    }
+    Ok(mounts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_mountinfo_escaped_paths_and_optional_fields() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let mount =
+            linux_mount(b"32 27 8:1 / /some\\040dir rw shared:5 - ext4 /dev/mapper/a\\134b rw")
+                .ok_or("unparsed record")?;
+        if mount.target != Path::new("/some dir")
+            || mount.source != "/dev/mapper/a\\b"
+            || mount.kind != "ext4"
+        {
+            return Err("incorrect decoded mount information".into());
+        }
+        Ok(())
+    }
+}
