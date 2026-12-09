@@ -217,5 +217,8 @@ def test_monitoring_vendor_configurations() -> None:
         subprocess.run([*command, services[name]["image"], *arguments], check=True, timeout=180)
 
     check("collector", ["validate", "--config=/check/collector.yml"])
+    check(
+        "tempo", ["-config.file=/check/tempo.yml", "-config.verify", "-config.verify-errors-only"]
+    )
     check("prometheus", ["test", "rules", "/check/rules-test.yml"], "/bin/promtool")
     check("loki", ["-verify-config", "-config.file=/check/loki.yml"])

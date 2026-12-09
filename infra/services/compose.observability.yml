@@ -8,7 +8,7 @@ services:
       telemetry: {aliases: [otel]}
       store: {}
   tempo:
-    image: grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4
+    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
     restart: unless-stopped
     command: ["-config.file=/etc/tempo.yml"]
     volumes: [./monitoring/tempo.yml:/etc/tempo.yml:ro, "${STATE}/observability/tempo:/var/tempo"]
@@ -29,7 +29,7 @@ services:
       - ${STATE}/observability/prometheus:/prometheus
     networks: [store, telemetry]
   alerts:
-    image: prom/alertmanager:v0.35.0@sha256:e638797febd034838eca8b98cdbd46f951e9bf7f178777aa8669167406a9946c
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     restart: unless-stopped
     command: ["--config.file=/etc/alertmanager/config.yml", "--storage.path=/alertmanager", "--cluster.listen-address="]
     volumes:
