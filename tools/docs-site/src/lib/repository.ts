@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import GithubSlugger from "github-slugger"
 import MarkdownIt from "markdown-it"
@@ -40,6 +40,9 @@ function commandIndex(): Command[] {
 export const commands = commandIndex()
 const routes = new Map(commands.map(({ file, name }) => [file, `/commands/${name}/`]))
 routes.set("docs/cli-roadmap.md", "/roadmap/")
+routes.set("docs/cli-measurements.md", "/measurements/")
+export const measurementFiles = readdirSync(resolve(root, "docs/measurements")).filter((name) => name.endsWith(".csv")).sort()
+for (const name of measurementFiles) routes.set(`docs/measurements/${name}`, `/measurements/${name}`)
 
 function destination(href: string, file: string): string {
   if (href.startsWith("#")) return href
@@ -60,7 +63,11 @@ export function renderPage(file: string): string {
       token.attrSet("id", slugger.slug(title))
     }
     for (const child of token.children || []) {
-      if (child.type === "link_open") child.attrSet("href", destination(child.attrGet("href") || "", file))
+      if (child.type === "link_open") {
+        const href = destination(child.attrGet("href") || "", file)
+        child.attrSet("href", href)
+        if (href.startsWith("/measurements/") && href.endsWith(".csv")) child.attrSet("download", "")
+      }
       if (child.type === "image") {
         const image = child.attrGet("src")
         if (image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)

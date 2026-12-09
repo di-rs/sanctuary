@@ -1,0 +1,214 @@
+# Builtin measurements on macOS
+
+On December 9, 2026 (UTC), an Apple M5 Max ran 86 Sanctuary commands. Across 107 paired measurements, Sanctuary had a lower median time in 59. Every paired Sanctuary executable was larger on disk than its reference. These results cover the specific macOS workloads below. Linux and the repository’s pinned dependency set still need separate measurements.
+
+## Source revisions
+
+The measured binaries came from development checkouts based on `9129ca6a`, including command renames and implementations in progress. Each sample file identifies the actual executables by SHA-256. The documentation and implementation PRs can be reviewed independently. The measured command names reflect the development builds.
+
+- [Independent reference harness](https://github.com/di-rs/sanctuary/pull/461)
+- [Filesystem and pipeline commands](https://github.com/di-rs/sanctuary/pull/463)
+- [Host and stream utilities](https://github.com/di-rs/sanctuary/pull/464)
+- [Hostname and user identification](https://github.com/di-rs/sanctuary/pull/467)
+- [Text and number utilities](https://github.com/di-rs/sanctuary/pull/468)
+
+## First 27 commands
+
+- The host ran macOS 27.2.1 (26B131) on arm64. Hyperfine 2.0.0 took 20 wall-clock samples per command after three warm-ups. It ran the release binaries directly with output piped, locale `C`, timezone UTC and logging disabled. The harness checked output, exit status and declared file effects before timing. Each workload includes process startup.
+- The working tree contained the command renames, raw-byte fixes and new builtins on top of Sanctuary commit `9129ca6a`. The build used Cargo’s release profile and default features. The pinned December compiler and several dependency archives were unavailable locally. The measured build used the November 20 Rust nightly (1.102.0-nightly, 6905905bb), LLVM 23.1.6 and cached crates, including `clap 4.6.9`, `flexi_logger 0.31.10`, `serde 1.0.229`, `regex 1.13.1` and `sha2 0.11.1`. [Base revision](https://github.com/di-rs/sanctuary/commit/9129ca6a7f269133ad8b8c9d9c9900f0cd463e88)
+- macOS references were the system executables in `/bin` or `/usr/bin`. GNU references came from Homebrew coreutils 9.12. The calendar and listing suites have different output contracts from the system tools. The portable word-count suite also leaves its comparison unset because column widths and character counting vary by implementation and locale.
+- The CSV contains each measured executable’s SHA-256, byte length and all 20 wall-clock samples in nanoseconds. Ratios divide the Sanctuary median by the paired reference median. A value below 1 means the Sanctuary median was faster in this run. Submillisecond differences are sensitive to scheduling. [Download the samples](measurements/2026-12-09-macos-arm64.csv)
+
+The version inventory records the complete workspace resolution for the exploratory
+build and the repository lock at measurement time. Individual executables link
+their own dependency subsets. The offline build used the published RustCrypto
+0.11.0 tag sources for the MD5 and SHA-1 crates.
+[Resolved crate versions](measurements/2026-12-09-dependency-versions.csv)
+
+############ Workload timings
+
+| Command | Workload | Reference | Sanctuary (ms) | Reference (ms) | Ratio |
+| --- | --- | --- | ---: | ---: | ---: |
+| `basename` | multiple-names | GNU | 1.314 | 1.228 | 1.07× |
+| `basename` | multiple-names | macOS | 1.248 | 0.741 | 1.68× |
+| `basename` | strip-suffix | GNU | 1.344 | 1.353 | 0.99× |
+| `basename` | strip-suffix | macOS | 1.268 | 0.826 | 1.53× |
+| `cal` | leap-month | None | 2.397 | — | — |
+| `cal` | whole-year | None | 2.018 | — | — |
+| `cat` | copy-text | macOS | 4.833 | 2.898 | 1.67× |
+| `cat` | number-and-squeeze | macOS | 8.367 | 41.976 | 0.20× |
+| `comm` | all-columns | macOS | 52.368 | 14.056 | 3.73× |
+| `comm` | shared-only | macOS | 29.121 | 10.803 | 2.70× |
+| `cut` | select-bytes | macOS | 20.226 | 173.072 | 0.12× |
+| `cut` | select-fields | macOS | 24.001 | 76.141 | 0.32× |
+| `dirname` | multiple-parents | GNU | 1.296 | 1.222 | 1.06× |
+| `dirname` | multiple-parents | macOS | 1.316 | 0.744 | 1.77× |
+| `dirname` | parent | GNU | 1.375 | 1.347 | 1.02× |
+| `dirname` | parent | macOS | 1.382 | 0.755 | 1.83× |
+| `echo` | print-arguments | macOS | 2.359 | 0.840 | 2.81× |
+| `echo` | without-newline | macOS | 2.423 | 0.855 | 2.83× |
+| `false` | failure | macOS | 2.055 | 0.913 | 2.25× |
+| `find` | filtered-tree | macOS | 4.597 | 4.963 | 0.93× |
+| `grep` | count-alternation | macOS | 5.488 | 16.678 | 0.33× |
+| `grep` | matching-lines | macOS | 5.884 | 10.008 | 0.59× |
+| `head` | byte-prefix-stdin | macOS | 2.594 | 1.065 | 2.44× |
+| `head` | line-prefix | macOS | 4.459 | 4.840 | 0.92× |
+| `link` | create-hard-link | GNU | 1.604 | 1.517 | 1.06× |
+| `link` | create-hard-link | macOS | 1.610 | 1.065 | 1.51× |
+| `ls` | directory-entries | None | 2.674 | — | — |
+| `ls` | long-directory-listing | None | 40.847 | — | — |
+| `md5sum` | digest-file | GNU | 11.202 | 11.259 | 0.99× |
+| `mkdir` | nested-parents | macOS | 2.510 | 1.129 | 2.22× |
+| `mkdir` | sibling-directories | macOS | 2.548 | 1.076 | 2.37× |
+| `pwd` | physical-path | macOS | 2.237 | 1.210 | 1.85× |
+| `sha1sum` | digest-file | GNU | 4.426 | 5.408 | 0.82× |
+| `sha224sum` | digest-file | GNU | 4.223 | 5.031 | 0.84× |
+| `sha256sum` | digest-file | GNU | 4.276 | 5.042 | 0.85× |
+| `sha384sum` | digest-file | GNU | 6.233 | 7.292 | 0.85× |
+| `sha512sum` | digest-file | GNU | 6.036 | 6.879 | 0.88× |
+| `tail` | file-lines | macOS | 7.603 | 1.402 | 5.42× |
+| `tail` | last-bytes-file | macOS | 2.057 | 2.517 | 0.82× |
+| `tail` | last-lines-stdin | macOS | 7.956 | 0.866 | 9.19× |
+| `touch` | create-files | macOS | 2.741 | 1.083 | 2.53× |
+| `touch` | set-modification-time | macOS | 2.340 | 0.934 | 2.51× |
+| `true` | success | macOS | 2.129 | 1.102 | 1.93× |
+| `uniq` | collapse-runs | macOS | 10.646 | 13.605 | 0.78× |
+| `uniq` | retain-distinct-lines | macOS | 11.408 | 14.602 | 0.78× |
+| `unlink` | remove-entry | GNU | 1.416 | 1.305 | 1.09× |
+| `unlink` | remove-entry | macOS | 1.485 | 0.954 | 1.56× |
+| `wc` | all-counts | None | 16.362 | — | — |
+| `wc` | unicode-characters | None | 4.791 | — | — |
+
+The Sanctuary median was lower in 17 of 43 paired measurements. The table includes 6 candidate-only measurements. The `tail last-lines-stdin` workload uses a regular file redirected to stdin. Sanctuary reads that descriptor as a stream. A pipe needs a separate workload.
+
+############ Executable sizes
+
+These are on-disk executable bytes. Apple ships universal system binaries containing several architectures. The arm64e column reports one slice from `lipo -detailed_info`. Sanctuary and the GNU reference binaries each contain a single arm64 slice. Shared libraries and sandbox images are outside these byte counts. A dash means that implementation was outside the measured comparisons.
+
+| Command | Sanctuary bytes | macOS file bytes | macOS arm64e bytes | GNU file bytes |
+| --- | ---: | ---: | ---: | ---: |
+| `basename` | 1,052,768 | 166,912 | 52,224 | 93,544 |
+| `cal` | 1,848,960 | — | — | — |
+| `cat` | 1,848,256 | 184,336 | 53,264 | — |
+| `comm` | 1,865,184 | 167,008 | 52,320 | — |
+| `cut` | 1,930,496 | 167,824 | 53,136 | — |
+| `dirname` | 1,052,128 | 166,512 | 51,824 | 93,512 |
+| `echo` | 1,800,688 | 166,480 | 51,792 | — |
+| `false` | 1,466,032 | 133,184 | 34,880 | — |
+| `find` | 3,612,736 | 269,168 | 88,944 | — |
+| `grep` | 4,012,080 | 251,680 | 87,840 | — |
+| `head` | 1,851,808 | 167,296 | 52,608 | — |
+| `link` | 1,033,280 | 167,536 | 52,848 | 93,080 |
+| `ls` | 1,880,192 | — | — | — |
+| `md5sum` | 1,140,352 | — | — | 111,504 |
+| `mkdir` | 2,249,136 | 166,816 | 52,128 | — |
+| `pwd` | 2,249,424 | 166,560 | 51,872 | — |
+| `sha1sum` | 1,140,816 | — | — | 111,536 |
+| `sha224sum` | 1,141,216 | — | — | 111,712 |
+| `sha256sum` | 1,141,360 | — | — | 111,712 |
+| `sha384sum` | 1,141,216 | — | — | 111,712 |
+| `sha512sum` | 1,141,376 | — | — | 111,712 |
+| `tail` | 1,847,040 | 184,688 | 53,616 | — |
+| `touch` | 2,275,808 | 167,136 | 52,448 | — |
+| `true` | 1,466,032 | 133,184 | 34,880 | — |
+| `uniq` | 1,827,584 | 167,504 | 52,816 | — |
+| `unlink` | 1,035,280 | 184,544 | 53,472 | 93,048 |
+| `wc` | 1,845,184 | — | — | — |
+
+## Additional commands
+
+The second series used the same host, Hyperfine version and November Rust nightly. The release executables came from local builds with cached dependencies. The package suites used three or five warmups and 20, 30 or 35 measured runs per executable. The CSV records the exact count, executable hash, suite hash and input generator hash where applicable. [Download the additional samples](measurements/2026-12-09-macos-arm64-additional.csv)
+
+GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtime 1.0 `envsubst` reference. The `sponge` reference was a local build of moreutils. `mktemp` creates a random filename and its suite checks the resulting file. The size columns count whole executable files, including all slices in macOS system binaries. Each timing includes process startup.
+
+| Command | Workload | Reference | Runs | Sanctuary (ms) | Reference (ms) | Ratio | Sanctuary bytes | Reference bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `arch` | machine | macOS | 20 | 1.369 | 0.777 | 1.76× | 1,011,312 | 166,800 |
+| `base32` | encode-file | GNU | 35 | 6.145 | 11.149 | 0.55× | 1,232,688 | 110,552 |
+| `base64` | encode-file | GNU | 35 | 5.667 | 9.151 | 0.62× | 1,232,688 | 110,488 |
+| `basenc` | encode-file | GNU | 35 | 5.699 | 12.194 | 0.47× | 1,268,688 | 115,360 |
+| `cksum` | file | macOS | 20 | 17.752 | 14.386 | 1.23× | 1,080,960 | 199,840 |
+| `cmp` | equal-files | macOS | 35 | 6.258 | 15.513 | 0.40× | 1,122,128 | 167,648 |
+| `cp` | copy-one-mib | GNU | 20 | 1.886 | 1.458 | 1.29× | 1,120,960 | 177,216 |
+| `csplit` | split-sections | GNU | 20 | 3.068 | 8.394 | 0.37× | 2,859,744 | 170,456 |
+| `diff` | review-large-file | macOS | 20 | 4.430 | 6.338 | 0.70× | 1,214,832 | 367,936 |
+| `env` | isolated-environment | GNU | 20 | 1.382 | 1.803 | 0.77× | 1,113,664 | 132,560 |
+| `envsubst` | expand-variable | GNU gettext | 20 | 1.256 | 2.269 | 0.55× | 1,056,688 | 96,304 |
+| `envsubst` | template-stream | GNU gettext | 20 | 2.199 | 4.873 | 0.45× | 1,056,688 | 96,304 |
+| `expand` | tab-separated-values | GNU | 20 | 2.121 | 9.461 | 0.22× | 1,104,848 | 112,376 |
+| `factor` | semiprime | GNU | 20 | 3.560 | 1.783 | 2.00× | 1,075,504 | 129,456 |
+| `factor` | small-composite | GNU | 20 | 1.330 | 1.913 | 0.70× | 1,075,504 | 129,456 |
+| `fold` | fold-records | GNU | 20 | 10.012 | 40.723 | 0.25× | 1,078,528 | 111,320 |
+| `getconf` | character-bits | macOS | 20 | 1.267 | 0.846 | 1.50× | 1,053,648 | 183,632 |
+| `groups` | current-groups | GNU | 20 | 2.652 | 3.373 | 0.79× | 1,058,528 | 93,544 |
+| `hexdump` | canonical | macOS | 20 | 6.107 | 44.082 | 0.14× | 1,105,136 | 217,776 |
+| `hostname` | short-name | macOS | 20 | 1.462 | 1.196 | 1.22× | 1,034,480 | 166,528 |
+| `id` | effective-uid | GNU | 20 | 1.376 | 1.717 | 0.80× | 1,075,296 | 111,264 |
+| `join` | join-keys | GNU | 20 | 11.776 | 11.302 | 1.04× | 1,116,624 | 113,112 |
+| `ln` | create-hard-link | GNU | 20 | 1.488 | 1.414 | 1.05× | 1,098,416 | 133,488 |
+| `look` | sorted-prefix | macOS | 20 | 1.367 | 0.776 | 1.76× | 1,076,192 | 199,872 |
+| `mktemp` | create-private-file | None | 20 | 1.401 | — | — | 1,098,416 | — |
+| `mv` | rename-regular-file | GNU | 20 | 1.655 | 1.474 | 1.12× | 1,075,632 | 178,576 |
+| `nice` | current-priority | GNU | 20 | 1.374 | 1.710 | 0.80× | 1,099,088 | 93,176 |
+| `nl` | nl-records | GNU | 20 | 7.218 | 19.127 | 0.38× | 1,124,816 | 169,040 |
+| `nproc` | thread-budget | GNU | 30 | 1.227 | 1.389 | 0.88× | 1,057,600 | 93,208 |
+| `numfmt` | format-sizes | GNU | 20 | 14.694 | 23.837 | 0.62× | 1,107,024 | 130,632 |
+| `od` | hexadecimal-bytes | GNU | 20 | 1.890 | 18.509 | 0.10× | 1,166,912 | 114,000 |
+| `od` | integer-words | GNU | 20 | 3.205 | 6.206 | 0.52× | 1,166,912 | 114,000 |
+| `paste` | pair-files | macOS | 35 | 8.469 | 389.664 | 0.02× | 1,076,944 | 199,744 |
+| `printenv` | named-variable | GNU | 30 | 1.232 | 1.444 | 0.85× | 1,052,848 | 93,304 |
+| `printf` | format-repeated-rows | GNU | 20 | 1.350 | 1.309 | 1.03× | 1,055,712 | 110,664 |
+| `readlink` | read-stored-target | GNU | 20 | 1.317 | 1.206 | 1.09× | 1,074,224 | 112,232 |
+| `realpath` | resolve-directory-link | GNU | 20 | 1.335 | 1.364 | 0.98× | 1,074,160 | 112,808 |
+| `rev` | reverse-lines | macOS | 35 | 6.773 | 116.308 | 0.06× | 1,057,136 | 166,672 |
+| `rmdir` | remove-empty-parents | GNU | 20 | 1.378 | 1.292 | 1.07× | 1,054,592 | 93,688 |
+| `seq` | fractional-sequence | GNU | 20 | 1.517 | 1.954 | 0.78× | 1,072,528 | 110,848 |
+| `seq` | integer-sequence | GNU | 20 | 2.095 | 2.011 | 1.04× | 1,072,528 | 110,848 |
+| `shuf` | sample-records | GNU | 20 | 5.280 | 5.660 | 0.93× | 1,124,352 | 114,024 |
+| `sleep` | zero-duration | GNU | 30 | 1.238 | 1.410 | 0.88× | 1,052,048 | 93,528 |
+| `sort` | sort-records | GNU | 20 | 11.591 | 20.008 | 0.58× | 1,116,480 | 175,056 |
+| `split` | split-lines | GNU | 20 | 7.582 | 4.487 | 1.69× | 1,124,864 | 134,088 |
+| `sponge` | buffer-before-write | moreutils | 35 | 8.849 | 2.816 | 3.14× | 1,083,680 | 36,136 |
+| `strings` | full-file | macOS | 20 | 13.917 | 20.610 | 0.68× | 1,127,808 | 200,560 |
+| `sum` | bsd-file | GNU | 20 | 8.202 | 9.381 | 0.87× | 1,099,200 | 111,120 |
+| `sum` | sysv-file | GNU | 20 | 2.346 | 2.578 | 0.91× | 1,099,200 | 111,120 |
+| `sync` | flush-file | GNU | 20 | 4.531 | 1.289 | 3.51× | 1,051,904 | 93,240 |
+| `tac` | tac-records | GNU | 20 | 4.523 | 7.063 | 0.64× | 1,076,544 | 169,488 |
+| `tee` | copy-to-two-files | macOS | 35 | 9.488 | 8.775 | 1.08× | 1,106,736 | 166,576 |
+| `test` | compare-integers | GNU | 20 | 1.372 | 1.338 | 1.03× | 739,600 | 109,752 |
+| `timeout` | run-child | GNU | 20 | 4.298 | 4.542 | 0.95× | 1,299,760 | 111,544 |
+| `tr` | lowercase | GNU | 20 | 6.708 | 6.972 | 0.96× | 1,070,448 | 111,840 |
+| `truncate` | extend-one-file | GNU | 20 | 1.327 | 1.235 | 1.07× | 1,055,584 | 110,712 |
+| `tsort` | order-chain | GNU | 20 | 7.278 | 7.340 | 0.99× | 1,098,304 | 93,688 |
+| `tty` | terminal | macOS | 20 | 1.451 | 0.816 | 1.78× | 1,052,592 | 166,528 |
+| `uname` | kernel-name | GNU | 20 | 1.338 | 1.710 | 0.78× | 1,050,640 | 93,048 |
+| `unexpand` | compress-blank-runs | GNU | 20 | 4.725 | 12.540 | 0.38× | 1,105,344 | 112,488 |
+| `which` | explicit-path | macOS | 30 | 1.343 | 0.761 | 1.77× | 1,054,912 | 166,800 |
+| `whoami` | effective-user | GNU | 20 | 1.766 | 2.343 | 0.75× | 1,012,080 | 93,064 |
+| `xxd` | addressed-file | macOS | 35 | 39.260 | 163.331 | 0.24× | 1,139,968 | 216,752 |
+| `xxd` | plain-file | macOS | 35 | 20.037 | 291.809 | 0.07× | 1,139,968 | 216,752 |
+| `yes` | 64-MiB-pipe | GNU | 20 | 11.855 | 34.868 | 0.34× | 1,052,080 | 93,008 |
+
+The `yes` run timed a shell pipeline outside the harness because the command normally writes indefinitely. Both producers fed `/usr/bin/head -c 67108864 > /dev/null`. Verification checked the first 64 MiB byte for byte and confirmed that closing the pipe terminated each producer with SIGPIPE. The report retained all 20 samples and omitted the warmup count.
+
+## Buffered `comm` follow-up
+
+A later build of `comm` buffers output. The same two suites verified output against macOS `/usr/bin/comm`, then took 20 fresh samples per executable after three warmups. Both medians improved. The totals at the top of this page retain the original results. [Download the follow-up samples](measurements/2026-12-09-comm-buffered.csv)
+
+| Workload | Earlier Sanctuary (ms) | Earlier reference (ms) | Buffered Sanctuary (ms) | Fresh reference (ms) | Buffered/reference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| all-columns | 52.368 | 14.056 | 5.911 | 15.585 | 0.38× |
+| shared-only | 29.121 | 10.803 | 5.293 | 11.681 | 0.45× |
+
+A separate checkout at commit `7b149fb3` repeated these workloads with its own pinned November 20 nightly and locked dependencies. On `all-columns`, Sanctuary took 6.025 ms against 16.078 ms. On `shared-only`, it took 5.663 ms against 11.448 ms. Each number is a median of 20 new samples after three warmups. [Download the locked-build samples](measurements/2026-12-09-comm-locked.csv)
+
+## Repeat a workload
+
+From the repository root, build the selected command and the input generator. Supply the reference executable explicitly when several implementations are installed. For example, on macOS run the `true` startup workload. It requires no generated input.
+
+```sh
+cargo build --release --locked -p true
+uv run --locked sdev bench buildins/true/benches/cli-bench.toml --reference /usr/bin/true --warmup 3 --runs 20
+```
+
+The benchmark writes the suite, per-workload Hyperfine reports and execution metadata to `target/benchmarks/`. The case definitions specify input generators, arguments and setup. [Benchmark guide](../tools/cli-bench/README.md)

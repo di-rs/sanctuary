@@ -17,7 +17,8 @@ import { repositoryFile } from "../lib/repository"
     <h2>Measure the implementation</h2>
     <p>Each finite benchmark names its inputs and arguments. Build a release binary first, run the suite on the same host as the reference, and keep the raw measurements. For echor, the suite exercises a short list of operands with and without a final newline.</p>
     <CommandExample title="Run echor’s benchmark" value={'cargo build --release --locked -p echor\nuv run --locked sdev bench buildins/echor/benches/cli-bench.toml'} client:idle />
-    <p>Inspect the <a href={repositoryFile("buildins/echor/benches/cli-bench.toml")}>benchmark suite</a>, <a href={repositoryFile("tools/cli-bench/README.md")}>runner prerequisites</a> and <a href={repositoryFile(".github/workflows/cli-size.yml")}>binary size workflow</a> before drawing conclusions about speed or size.</p>
+    <p>The <a href="/measurements/">macOS benchmark results and raw samples</a> show how Sanctuary compares with native and GNU executables, including commands that took longer or produced larger binaries.</p>
+    <p><a href={repositoryFile("buildins/echor/benches/cli-bench.toml")}>Echo benchmark suite</a> · <a href={repositoryFile("tools/cli-bench/README.md")}>Runner prerequisites</a> · <a href={repositoryFile(".github/workflows/cli-size.yml")}>Binary size workflow</a></p>
     <h2>Review a change</h2>
     <p>The contributor documents supported flags and deliberate differences. Package-owned browser cases give reviewers a reproducible demonstration of a visible change. The <a href={repositoryFile("docs/cli-development.md")}>CLI development guide</a> covers creating a crate, recording its first demo and running the independent checks.</p>
   </article>
