@@ -1,0 +1,3 @@
+[[cases]]
+name = "utc-timestamp"
+args = ["-u", "-d", "@0", "+%FT%TZ"]

@@ -69,6 +69,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
+| [date](buildins/date/README.md) | Format the current time, a Unix timestamp, or a file modification time. |
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
