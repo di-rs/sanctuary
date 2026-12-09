@@ -1,0 +1,39 @@
+schema = 1
+binary = "sum"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+payload = "payload"
+
+[references.gnu]
+program = "/usr/bin/sum"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "bsd"
+args = []
+stdin = { mode = "pipe", text = "123456789" }
+
+[[cases]]
+name = "sysv"
+args = ["-s"]
+stdin = { mode = "pipe", text = "123456789" }
+
+[[cases]]
+name = "file"
+args = [{fixture="payload"}]
+
+[[cases]]
+name = "file-sysv"
+args = ["--sysv", {fixture="payload"}]
+
+[[cases]]
+name = "bsd-override"
+args = ["-s", "-r", "-"]
+stdin = { mode = "pipe", text = "abc" }

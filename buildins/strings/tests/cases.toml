@@ -1,0 +1,29 @@
+schema = 1
+binary = "strings"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+sample = "sample"
+
+[references.gnu]
+program = "/usr/bin/strings"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "scan-file"
+args = ["-a", {fixture="sample"}]
+
+[[cases]]
+name = "minimum"
+args = ["-a", "-n", "2", {fixture="sample"}]
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "stdin"
+args = ["-a"]
+stdin = { mode = "pipe", text = "hi\u0000toolchain" }

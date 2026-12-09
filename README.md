@@ -115,6 +115,8 @@ service API. The [command index](#commands) includes the Rust applications.
 | [sort](buildins/sort/README.md) | Sort records by byte value. |
 | [split](buildins/split/README.md) | Divide a file into numbered or alphabetic pieces. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
+| [strings](buildins/strings/README.md) | Extract printable ASCII runs and their offsets from raw files. |
+| [sum](buildins/sum/README.md) | Compute historical BSD and System V checksums. |
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
 | [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |

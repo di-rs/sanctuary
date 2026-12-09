@@ -1,0 +1,4 @@
+[[cases]]
+name = "system-v"
+args = ["-s"]
+stdin = "123456789"
