@@ -1,0 +1,27 @@
+schema=1
+binary="findmnt"
+checks=["help","schema"]
+reference="util-linux"
+
+[fixtures]
+table="table"
+
+[references.util-linux]
+program="/usr/bin/findmnt"
+platform="linux"
+version_args=["--version"]
+
+[[cases]]
+name="root-target"
+args=["-n","-o","TARGET","-M","/"]
+expect={stdout="/\n"}
+
+[[cases]]
+name="stored-source"
+args=["-n","-r","-F",{fixture="table"},"-S","tmpfs","-o","TARGET,FSTYPE"]
+expect={stdout="/mnt/data tmpfs\n"}
+
+[[cases]]
+name="stored-missing"
+args=["-n","-F",{fixture="table"},"-t","btrfs"]
+expect={exit=1,stdout=""}

@@ -1,0 +1,6 @@
+binary="findmnt"
+reference="findmnt"
+
+[[cases]]
+name="root-target"
+args=["-n","-o","TARGET","-M","/"]

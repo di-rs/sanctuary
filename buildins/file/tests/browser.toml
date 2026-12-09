@@ -1,0 +1,4 @@
+[[cases]]
+name="inspect-json"
+args=["--mime-type","sample"]
+setup="printf '{\"ready\":true}\\n' >sample"

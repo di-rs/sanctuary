@@ -1,0 +1,44 @@
+schema = 1
+binary = "fmt"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/fmt"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "join"
+args = ["-w32"]
+stdin = { mode = "pipe", text = "read the\nnext line\n" }
+
+[[cases]]
+name = "hard_limit"
+args = ["-w5"]
+stdin = { mode = "pipe", text = "aa bb cc dd ee\n" }
+
+[[cases]]
+name = "uniform"
+args = ["-u", "-w70"]
+stdin = { mode = "pipe", text = "one   two     three\nnext row\n" }
+
+[[cases]]
+name = "split"
+args = ["-s"]
+stdin = { mode = "pipe", text = "first short\nsecond short\n" }
+
+[[cases]]
+name = "indent"
+args = []
+stdin = { mode = "pipe", text = "  same\n  level\n new level\n" }
+
+[[cases]]
+name = "blank"
+args = []
+stdin = { mode = "pipe", text = "one\n\n\ntwo" }
+
+[[cases]]
+name = "overlong"
+args = ["-w4"]
+stdin = { mode = "pipe", text = "longword\n" }

@@ -9,9 +9,10 @@ pub struct Mount {
     pub source: String,
     pub target: PathBuf,
     pub kind: String,
+    pub options: String,
+    pub root: PathBuf,
 }
 
-#[cfg(any(target_os = "linux", test))]
 fn unescape(bytes: &[u8]) -> Vec<u8> {
     let mut input = bytes;
     let mut output = Vec::new();
@@ -33,29 +34,53 @@ fn unescape(bytes: &[u8]) -> Vec<u8> {
     output
 }
 
-#[cfg(any(target_os = "linux", test))]
 fn linux_mount(line: &[u8]) -> Option<Mount> {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
     let mut fields = line.split(|&byte| byte == b' ');
-    let target = PathBuf::from(OsString::from_vec(unescape(fields.nth(4)?)));
+    let root = PathBuf::from(OsString::from_vec(unescape(fields.nth(3)?)));
+    let target = PathBuf::from(OsString::from_vec(unescape(fields.next()?)));
+    let vfs = std::str::from_utf8(fields.next()?).ok()?;
     fields.find(|field| *field == b"-")?;
     let kind = String::from_utf8_lossy(fields.next()?).into_owned();
     let source = String::from_utf8_lossy(&unescape(fields.next()?)).into_owned();
+    let fs = std::str::from_utf8(fields.next()?).ok()?;
+    let mut options = vfs.split(',').collect::<Vec<_>>();
+    for flag in fs.split(',') {
+        if !options.contains(&flag) && !matches!(flag, "ro" | "rw") {
+            options.push(flag);
+        }
+    }
     Some(Mount {
+        root,
+        options: options.join(","),
         source,
         target,
         kind,
     })
 }
 
+/// # Errors
+/// Returns an error for an unreadable stream or a malformed mountinfo record.
+pub fn read_mountinfo(reader: impl io::BufRead) -> io::Result<Vec<Mount>> {
+    reader
+        .split(b'\n')
+        .filter_map(|line| match line {
+            Ok(bytes) if bytes.is_empty() => None,
+            Ok(bytes) => Some(linux_mount(&bytes).ok_or_else(|| {
+                io::Error::new(io::ErrorKind::InvalidData, "invalid mountinfo record")
+            })),
+            Err(error) => Some(Err(error)),
+        })
+        .collect()
+}
+
 #[cfg(target_os = "linux")]
 /// # Errors
 /// Returns an error when the system mount table cannot be read.
 pub fn list() -> io::Result<Vec<Mount>> {
-    Ok(std::fs::read("/proc/self/mountinfo")?
-        .split(|&byte| byte == b'\n')
-        .filter_map(linux_mount)
-        .collect())
+    read_mountinfo(io::BufReader::new(std::fs::File::open(
+        "/proc/self/mountinfo",
+    )?))
 }
 
 #[cfg(target_os = "linux")]
@@ -85,6 +110,8 @@ pub fn containing(path: &Path, _mounts: &[Mount]) -> io::Result<Mount> {
     }
     let info = rustix::fs::statfs(path)?;
     Ok(Mount {
+        options: if info.f_flags & 1 == 0 { "rw" } else { "ro" }.to_owned(),
+        root: PathBuf::from("/"),
         source: String::from_utf8_lossy(&bytes(&info.f_mntfromname)).into_owned(),
         target: PathBuf::from(OsString::from_vec(bytes(&info.f_mntonname))),
         kind: String::from_utf8_lossy(&bytes(&info.f_fstypename)).into_owned(),

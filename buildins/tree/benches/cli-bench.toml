@@ -1,0 +1,7 @@
+binary="tree"
+reference="tree"
+
+[[cases]]
+name="small-checkout"
+args=["--charset=ascii","--noreport","sample"]
+prepare="mkdir -p sample/src sample/tests && touch sample/README.md sample/src/main.rs sample/tests/cli.rs"

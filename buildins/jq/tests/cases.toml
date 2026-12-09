@@ -1,0 +1,46 @@
+schema=1
+binary="jq"
+checks=["help","schema"]
+reference="jq"
+[fixtures]
+records="records"
+[references.jq]
+program="/usr/bin/jq"
+platform="linux"
+version_args=["--version"]
+[[cases]]
+name="selection"
+args=["-r",".rows[] | select(.ready == true) | .name",{fixture="records"}]
+[[cases]]
+name="ordered-keys"
+args=["-c",".meta // {} | keys_unsorted",{fixture="records"}]
+[[cases]]
+name="map"
+args=["-c",".rows | map(.name)",{fixture="records"}]
+[[cases]]
+name="negative-index"
+args=["-r",".rows[-1].name",{fixture="records"}]
+[[cases]]
+name="quoted-key"
+args=["-r",".[\"odd.key\"] // \"missing\"",{fixture="records"}]
+[[cases]]
+name="slurp"
+args=["-sc","[.[] | .rows[] | .name]",{fixture="records"}]
+[[cases]]
+name="sorting"
+args=["-Sc",".meta",{fixture="records"}]
+[[cases]]
+name="raw-input"
+args=["-Rs","."]
+stdin={mode="pipe",text="one\ntwo"}
+[[cases]]
+name="false-status"
+args=["-ne","false"]
+expect={exit=1}
+
+[[cases]]
+name="binding"
+args=["-r","--arg","target","alpha",".rows[] | select(.name == $target) | .name",{fixture="records"}]
+[[cases]]
+name="typed-binding"
+args=["-nc","--argjson","number","1.0","1 == $number"]

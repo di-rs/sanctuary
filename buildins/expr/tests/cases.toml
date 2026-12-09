@@ -1,0 +1,38 @@
+schema = 1
+binary = "expr"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/expr"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "precedence"
+args = ["2", "+", "4", "*", "6"]
+
+[[cases]]
+name = "large"
+args = ["123456789012345678901234567890", "*", "9876543210123456789"]
+
+[[cases]]
+name = "group"
+args = ["(", "18", "-", "2", ")", "/", "4"]
+
+[[cases]]
+name = "short"
+args = ["1", "|", "2", "/", "0"]
+
+[[cases]]
+name = "capture"
+args = ["match", "file-12.log", "file-\\([0-9]*\\)"]
+
+[[cases]]
+name = "substring"
+args = ["substr", "bytes", "2", "3"]
+
+[[cases]]
+name = "false"
+args = ["3", "<", "2"]
+expect = { exit = 1 }

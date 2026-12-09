@@ -1,0 +1,7 @@
+binary = "column"
+reference = "column"
+
+[[cases]]
+name = "align-table"
+args = ["-t", "rows"]
+prepare = """awk 'BEGIN { for(i=1;i<=50000;i++) print "job" i, i, "complete" }' >rows"""

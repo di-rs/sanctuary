@@ -1,0 +1,4 @@
+[[cases]]
+name="ready-records"
+args=["-r",".rows[] | select(.ready == true) | .name"]
+stdin='{"rows":[{"name":"alpha","ready":true},{"name":"beta","ready":false}]}'

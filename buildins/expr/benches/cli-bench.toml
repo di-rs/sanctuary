@@ -1,0 +1,6 @@
+binary = "expr"
+reference = "expr"
+
+[[cases]]
+name = "calculate-block-count"
+args = ["(", "123456789123456789123456789", "+", "4095", ")", "/", "4096"]

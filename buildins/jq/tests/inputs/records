@@ -1,0 +1,2 @@
+{"meta":{"z":3,"a":2},"rows":[{"name":"alpha","ready":true},{"name":"beta","ready":false}],"odd.key":"value"}
+{"rows":[{"name":"gamma","ready":true}]}

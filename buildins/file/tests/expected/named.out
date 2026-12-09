@@ -1,0 +1,2 @@
+tests/inputs/text:  ASCII text
+tests/inputs/pixel: PNG image data, 1 x 1, 8-bit/color RGB, non-interlaced

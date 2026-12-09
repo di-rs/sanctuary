@@ -1,0 +1,3 @@
+[[cases]]
+name = "calculate-blocks"
+args = ["(", "1025", "+", "511", ")", "/", "512"]

@@ -65,6 +65,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
+| [column](buildins/column/README.md) | Align text into a table or a column-first list. |
 | [comm](buildins/comm/README.md) | comm compares two sorted text inputs and prints lines unique to either input or common to both. |
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
 | [cpio](buildins/cpio/README.md) | Create, inspect, and extract newc archives from streamed file lists. |
@@ -80,10 +81,14 @@ service API. The [command index](#commands) includes the Rust applications.
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
 | [envsubst](buildins/envsubst/README.md) | Substitute environment variables in a byte stream. |
 | [expand](buildins/expand/README.md) | Convert tabs to spaces at configurable tab stops. |
+| [expr](buildins/expr/README.md) | Evaluate integer, string, and matching expressions. |
 | [factor](buildins/factor/README.md) | Print the prime factors of unsigned integers. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
 | [fd](buildins/fd/README.md) | Find files by name, type and extension using repository ignore rules. |
+| [file](buildins/file/README.md) | Identify file contents, MIME types and character encodings. |
 | [find](buildins/find/README.md) | find recursively lists paths filtered by entry type and filename regular expressions. |
+| [findmnt](buildins/findmnt/README.md) | Find mounted filesystems by path, source or filesystem type. |
+| [fmt](buildins/fmt/README.md) | Join paragraphs and wrap text at word boundaries. |
 | [fold](buildins/fold/README.md) | Wrap lines to a fixed width. |
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
@@ -95,6 +100,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
 | [install](buildins/install/README.md) | Install files or create directories with explicit permissions. |
 | [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
+| [jq](buildins/jq/README.md) | Query streams of JSON values with path, selection and pipeline filters. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
@@ -147,6 +153,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [timeout](buildins/timeout/README.md) | Run a command with a deadline and optional kill grace period. |
 | [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
 | [tr](buildins/tr/README.md) | Translate, delete, or squeeze bytes in a stream. |
+| [tree](buildins/tree/README.md) | Display a sorted directory tree with depth limits and filename filters. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
 | [tsort](buildins/tsort/README.md) | Order dependency pairs topologically. |

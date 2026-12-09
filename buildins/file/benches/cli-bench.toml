@@ -1,0 +1,7 @@
+binary="file"
+reference="/usr/bin/file"
+
+[[cases]]
+name="json-content"
+args=["-b","--mime-type","sample"]
+prepare="printf '{\"ready\":true}\\n' >sample"

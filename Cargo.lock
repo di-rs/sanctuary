@@ -882,6 +882,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
+name = "column"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "unicode-width 0.2.3",
+]
+
+[[package]]
 name = "comm"
 version = "0.1.0"
 dependencies = [
@@ -1427,6 +1438,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "expr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-regex",
+ "cli-schema",
+ "cli-testing",
+ "num-bigint",
+]
+
+[[package]]
 name = "eyre"
 version = "0.6.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1498,6 +1520,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "file"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "serde_json",
+]
+
+[[package]]
 name = "filedescriptor"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1539,6 +1571,17 @@ name = "find-msvc-tools"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
+
+[[package]]
+name = "findmnt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
+ "serde_json",
+]
 
 [[package]]
 name = "flate2"
@@ -1617,6 +1660,16 @@ checksum = "54f0d287c53ffd184d04d8677f590f4ac5379785529e5e08b1c8083acdd5c198"
 dependencies = [
  "memchr",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fmt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -2093,6 +2146,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -2231,6 +2286,19 @@ dependencies = [
  "cli-input",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "jq"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "indexmap",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -4451,6 +4519,16 @@ dependencies = [
  "sharded-slab",
  "thread_local",
  "tracing-core",
+]
+
+[[package]]
+name = "tree"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "globset",
 ]
 
 [[package]]

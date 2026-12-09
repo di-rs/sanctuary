@@ -1,0 +1,3 @@
+[[cases]]
+name="root-mount"
+args=["-T","/","-o","TARGET,SOURCE,FSTYPE"]
