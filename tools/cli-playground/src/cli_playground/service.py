@@ -71,7 +71,6 @@ class CliPlaygroundService:
     async def retry_stops(self) -> None:
         for binding in await self.sessions.pending_stops():
             boxie = self.boxie.bound_client()
-            scope = boxie.sandbox_scope(binding.sandbox.id)
             with (
                 request_context(str(binding.stop_request_id) if binding.stop_request_id else None),
                 sandbox_context(binding.sandbox.id),
@@ -80,11 +79,11 @@ class CliPlaygroundService:
                     view = await boxie.terminate(binding.sandbox.id, binding.sandbox)
                     await self.sessions.change(
                         binding.id,
-                        partial(domain.confirm_stop, view=view, scope=scope),
+                        partial(domain.confirm_stop, view=view, scope=boxie.sandbox_scope(view.id)),
                         claimed=True,
                     )
                 except SandboxNotFound:
-                    if binding.sandbox_scope == scope:
+                    if binding.sandbox_scope == boxie.sandbox_scope(binding.sandbox.id):
                         await self.sessions.change(
                             binding.id,
                             partial(domain.confirm_stop_absent, expected=binding),

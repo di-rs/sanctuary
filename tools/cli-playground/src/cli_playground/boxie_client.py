@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import json
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -65,6 +66,7 @@ class HttpBoxieClient:
     def __init__(self, url: str, credential: str | Callable[[], str]) -> None:
         self.url = url.rstrip("/")
         self.credential = credential
+        self._sandbox_owner: str | None = None
         self._session: aiohttp.ClientSession | None = None
 
     def _secret(self) -> str:
@@ -72,16 +74,16 @@ class HttpBoxieClient:
 
     def bound_client(self) -> HttpBoxieClient:
         """Read the rotating credential once for a request and its persisted binding."""
-        if isinstance(self.credential, str):
-            return self
         client = HttpBoxieClient(self.url, self._secret())
         client._session = self._http()
         return client
 
     def sandbox_scope(self, identifier: UUID) -> str:
+        key = self._sandbox_owner or self._secret()
+        prefix = "playground-owner-sandbox" if self._sandbox_owner else "playground-sandbox"
         return hmac.digest(
-            self._secret().encode(),
-            f"playground-sandbox\0{self.url}\0{identifier}".encode(),
+            key.encode(),
+            f"{prefix}\0{self.url}\0{identifier}".encode(),
             "sha256",
         ).hex()
 
@@ -112,6 +114,11 @@ class HttpBoxieClient:
                 headers=self._headers(headers),
                 allow_redirects=False,
             ) as response:
+                if path == "/v1/sandboxes" or path.startswith("/v1/sandboxes/"):
+                    owner = response.headers.get("X-Boxie-Sandbox-Owner")
+                    if owner is not None and not re.fullmatch(r"[a-f0-9]{64}", owner):
+                        raise BoxieUnavailable("invalid sandbox owner response")
+                    self._sandbox_owner = owner
                 if (
                     method == "POST"
                     and path == "/v1/sandboxes"

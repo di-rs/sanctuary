@@ -3,6 +3,8 @@
 import asyncio
 import hashlib
 import json
+import secrets
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -10,6 +12,7 @@ from uuid import UUID
 import aiohttp
 import pytest
 from boxie_test_support.terminal_network import attach
+from boxie_test_support.terminal_network import network as serve_boxie
 from cli_playground import boxie_client as client_module
 from cli_playground.boxie_client import HttpBoxieClient
 from cli_playground.observability import current_request_id
@@ -30,9 +33,19 @@ def test_stop_reconciliation_after_boxie_forgets_sandbox(
 ) -> None:
     async def exercise() -> None:
         root = tmp_path / "product"
-        async with boxie_network(tmp_path / "supervisor") as network:
+        keys = tmp_path / "keys"
+        keys.mkdir()
+
+        def issue_key() -> tuple[str, Path]:
+            token = "sk1_" + secrets.token_hex(32)
+            record = keys / hashlib.sha256(token.encode()).hexdigest()
+            record.write_text(json.dumps({"consumer": "one", "expires_at": int(time.time()) + 180}))
+            return token, record
+
+        initial, initial_record = issue_key()
+        async with serve_boxie(tmp_path / "supervisor", consumer_key_directory=keys) as network:
             api_url = str(network.api.base_url)
-            async with product_server(root, api_url) as product:
+            async with product_server(root, api_url, credential=initial) as product:
                 preview = (await publish(product, "a" * 40)).json()["id"]
                 admitted = await admit(product, preview, "a" * 40)
                 identifier = UUID(admitted["id"])
@@ -71,6 +84,11 @@ def test_stop_reconciliation_after_boxie_forgets_sandbox(
                 assert await foreign.service.sessions.get(identifier) == pending
                 assert await foreign.service.store.inactive_identifiers() == {preview}
 
+            initial_record.unlink()
+            drain, _ = issue_key()
+            assert (
+                await network.api.get(path, headers={"Authorization": "Bearer " + initial})
+            ).status_code == 401
             remote = (await network.api.get(path)).json()
             assert remote["state"] == "terminated" and not remote["cleanup_pending"]
             # The admission fixture has no retention worker. Drop only the settled test record.
@@ -85,7 +103,7 @@ def test_stop_reconciliation_after_boxie_forgets_sandbox(
                 return await read(response)
 
             monkeypatch.setattr(client_module, "bounded_response", record_stop_attempt)
-            async with product_server(root, api_url) as restarted:
+            async with product_server(root, api_url, credential=drain) as restarted:
                 saved = await restarted.service.sessions.get(identifier)
                 assert saved is not None
                 assert saved.sandbox == binding.sandbox
@@ -99,7 +117,7 @@ def test_stop_reconciliation_after_boxie_forgets_sandbox(
                     await restarted.service.stop_session(saved)
                     assert await restarted.service.sessions.get(identifier) == saved
 
-            async with product_server(root, api_url) as restarted_again:
+            async with product_server(root, api_url, credential=drain) as restarted_again:
                 assert await restarted_again.service.sessions.get(identifier) == saved
                 assert attempts == ([request_id, request_id] if legacy_binding else [request_id])
 

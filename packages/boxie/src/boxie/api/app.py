@@ -1,5 +1,6 @@
 """Construct an unprivileged private API from injected application ports."""
 
+import hashlib
 from collections.abc import Awaitable, Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
@@ -51,6 +52,7 @@ def create_app(
     artifacts: ArtifactAccess,
     terminal: TerminalAccess,
     *,
+    installation_id: UUID | None = None,
     jobs: JobAccess | None = None,
     deliver: Callable[[UUID], Awaitable[None]] | None = None,
     request_completed: Callable[[str, str, str, float], None] | None = None,
@@ -70,7 +72,16 @@ def create_app(
             return boxie_error_response(error)
         if rejection is not None:
             return rejection
-        return await call_next(request)
+        response = await call_next(request)
+        if installation_id is not None and (
+            (request.method == "POST" and request.url.path == "/v1/sandboxes")
+            or (request.method == "DELETE" and request.url.path.startswith("/v1/sandboxes/"))
+        ):
+            owner = request.state.principal.consumer_id
+            response.headers["X-Boxie-Sandbox-Owner"] = hashlib.sha256(
+                f"{installation_id}\0{owner}".encode()
+            ).hexdigest()
+        return response
 
     @app.get("/healthz")
     async def health() -> dict[str, bool]:

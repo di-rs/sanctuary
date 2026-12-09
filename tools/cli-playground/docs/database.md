@@ -28,13 +28,15 @@ uploading an artifact or requesting a sandbox, and retries with the same UUID.
 Unclaimed admissions are compensated by stopping their sandboxes. Stops and
 artifact retirements remain pending until Boxie confirms them. A pending stop
 can also settle when Boxie reports that the sandbox is absent. Playground
-requires a matching fingerprint of the Boxie origin, the consumer credential,
-and the saved sandbox ID. It records `stop_absent` and preserves the original
+requires a matching fingerprint of the Boxie origin, installation, authenticated
+consumer, and saved sandbox ID. It records `stop_absent` and preserves the original
 request ID and last Boxie status. Closed-preview cleanup skips that settled stop.
 
 Old bindings begin without a fingerprint. A successful stop response matching
-the saved sandbox can establish one. After a credential or origin change, an
-absence response alone leaves the stop pending. Credential rejections are
+the saved sandbox can establish one. A rotated key or temporary drain key can
+reconcile a stop for the same consumer on the same installation. A change of
+consumer, installation, or origin leaves an absent stop pending. Older Boxie
+servers use the original credential as the binding. Credential rejections are
 logged separately from transient failures, and retries reuse the original
 request ID. A database error is an unavailable response and leaves work
 eligible for recovery.
