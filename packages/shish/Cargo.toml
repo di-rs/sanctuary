@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 anyhow.workspace = true
 brush-builtins = "0.2"
-brush-core = "0.5"
+brush-core = "0.6"
 brush-interactive = { version = "0.4", features = ["reedline", "minimal"] }
 brush-parser = "0.4"
 clap = { workspace = true, features = ["derive"] }
