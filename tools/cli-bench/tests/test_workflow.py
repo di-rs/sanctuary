@@ -116,7 +116,7 @@ def test_macos_comparisons_use_declared_references(suite_workflow: Path) -> None
     (gnu / "base64").touch()
     suites = {
         "encoded.toml": 'reference = "/usr/bin/base64"',
-        "native.toml": 'reference = "/usr/bin/xxd"',
+        "native.toml": 'reference = { darwin = "/usr/bin/base64" }',
         "base64.toml": 'binary = "base64"',
     }
     for name, content in suites.items():
