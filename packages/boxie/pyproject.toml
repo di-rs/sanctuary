@@ -8,7 +8,7 @@ dependencies = [
     "aiohttp>=3.13,<4",
     "alembic>=1.18,<2",
     "fastapi>=0.163.1",
-    "httpx>=0.28",
+    "httpx>=0.29.0",
     "pydantic>=2.14.3,<3",
     "pydantic-settings>=2,<3",
     "psycopg[binary]==3.3.9",
