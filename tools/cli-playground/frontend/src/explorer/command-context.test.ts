@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { commandContext, tokens } from "./command-context";
 import { indexCatalog } from "./catalog-diff";
 import { argument, catalog, command } from "../../testing/catalog";
-const reference = catalog("a".repeat(40), ["biggie", "echor"]);
+const reference = catalog("a".repeat(40), ["biggie", "echo"]);
 reference.clis[0].head.command.subcommands = [
   command({
     name: "text",
@@ -22,10 +22,10 @@ reference.clis[0].head.command.subcommands = [
   command({ name: "records" }),
 ];
 const commands = indexCatalog(reference);
-const context = (text: string) => commandContext(text, ["biggie", "echor"], commands);
+const context = (text: string) => commandContext(text, ["biggie", "echo"], commands);
 describe("terminal-driven command choices", () => {
   test("starts with CLI buttons and completes names without artifact paths", () => {
-    expect(context("").choices.map((choice) => choice.label)).toEqual(["biggie", "echor"]);
+    expect(context("").choices.map((choice) => choice.label)).toEqual(["biggie", "echo"]);
     expect(context("big").choices[0].value).toBe("biggie ");
   });
   test("filters subcommands by a substring and completes only the partial token", () => {
@@ -60,8 +60,8 @@ describe("terminal-driven command choices", () => {
       "biggie 'unfinished",
     ])
       expect(context(value).kind).toBe("unsupported");
-    expect(tokens("echor 'hello world'")?.map((token) => token.value)).toEqual([
-      "echor",
+    expect(tokens("echo 'hello world'")?.map((token) => token.value)).toEqual([
+      "echo",
       "hello world",
     ]);
   });
@@ -74,27 +74,27 @@ test("end-of-options stops flag and command suggestions", () => {
     expect(result.flags).toEqual([]);
     expect(result.choices).toEqual([]);
   }
-  const withOperand = catalog("a".repeat(40), ["echor"]);
+  const withOperand = catalog("a".repeat(40), ["echo"]);
   withOperand.clis[0].head.command.args.push(
     argument({ id: "text", short: null, long: null, index: 1 }),
   );
-  expect(commandContext("echor -- hello", ["echor"], indexCatalog(withOperand)).flags).toEqual([]);
+  expect(commandContext("echo -- hello", ["echo"], indexCatalog(withOperand)).flags).toEqual([]);
   expect(context("biggie text --lines --").endOfOptions).toBe(false);
   expect(context("biggie text --lines=--").flags.length).toBeGreaterThan(0);
 });
 
 test("flags after operands still request values and track used options", () => {
-  const reference = catalog("a".repeat(40), ["headr"]);
+  const reference = catalog("a".repeat(40), ["head"]);
   reference.clis[0].head.command.args.push(
     argument({ id: "file", short: null, long: null, index: 1 }),
     argument({ id: "lines", short: "n", long: "lines", num_args: { min: 1, max: 1 } }),
   );
   const commands = indexCatalog(reference);
-  const parse = (text: string) => commandContext(text, ["headr"], commands);
-  expect(parse("headr welcome.txt --lines").kind).toBe("value");
-  expect(parse("headr welcome.txt --lines").pending?.argument.id).toBe("lines");
-  expect(parse("headr welcome.txt --lines 5").used).toEqual(["lines"]);
-  expect(parse("headr welcome.txt --lines=5").used).toEqual(["lines"]);
-  expect(parse("headr welcome.txt --li").choices[0].value).toBe("headr welcome.txt --lines ");
-  expect(parse("headr -- welcome.txt --lines 5").used).toEqual([]);
+  const parse = (text: string) => commandContext(text, ["head"], commands);
+  expect(parse("head welcome.txt --lines").kind).toBe("value");
+  expect(parse("head welcome.txt --lines").pending?.argument.id).toBe("lines");
+  expect(parse("head welcome.txt --lines 5").used).toEqual(["lines"]);
+  expect(parse("head welcome.txt --lines=5").used).toEqual(["lines"]);
+  expect(parse("head welcome.txt --li").choices[0].value).toBe("head welcome.txt --lines ");
+  expect(parse("head -- welcome.txt --lines 5").used).toEqual([]);
 });

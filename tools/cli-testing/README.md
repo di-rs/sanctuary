@@ -51,10 +51,10 @@ reference is unavailable on this host; normal fixture tests remain usable.
 
 ```sh
 cli-testing --json discover --root . --limit 10
-cli-testing --suite buildins/cutr/tests/cases.toml list
-cli-testing --json --suite buildins/cutr/tests/cases.toml resolve schema_export
-cli-testing --suite buildins/cutr/tests/cases.toml explain schema_export
-cli-testing --suite buildins/cutr/tests/cases.toml validate
+cli-testing --suite buildins/cut/tests/cases.toml list
+cli-testing --json --suite buildins/cut/tests/cases.toml resolve schema_export
+cli-testing --suite buildins/cut/tests/cases.toml explain schema_export
+cli-testing --suite buildins/cut/tests/cases.toml validate
 ```
 
 `discover` recursively finds `tests/cases.toml` under `--root` (default: current
@@ -76,7 +76,7 @@ catalog as TOML, or its resolved model with `--json`. The resolved model include
 expectations; use the original TOML for editing. It does not run commands:
 
 ```sh
-cli-testing --json --suite buildins/cutr/tests/cases.toml catalog
+cli-testing --json --suite buildins/cut/tests/cases.toml catalog
 ```
 
 `--suite PATH` is required for every command except `doctor` and `discover`. It
@@ -92,8 +92,8 @@ reference. When adding byte-fixture cases, declare the reference executable and
 platform explicitly; GNU and BSD implementations are not interchangeable.
 
 ```sh
-cargo build -p cutr
-cli-testing --suite buildins/cutr/tests/cases.toml compare --candidate target/debug/cutr
+cargo build -p cut
+cli-testing --suite buildins/cut/tests/cases.toml compare --candidate target/debug/cut
 ```
 
 Add `--case schema_export` to select one case. Comparison checks the candidate's committed
@@ -116,7 +116,7 @@ specified upstream implementation and locale.
 Choose a new output directory outside the package's `tests/` directory:
 
 ```sh
-cli-testing --suite path/to/tests/cases.toml record --output /tmp/cutr-recording
+cli-testing --suite path/to/tests/cases.toml record --output /tmp/cut-recording
 ```
 
 The recording examples require a suite with explicit reference recipes; replace
@@ -138,9 +138,9 @@ Review `recording.json` and compare each raw stream with its declared fixture,
 including binary differences. Staging preserves raw bytes, including incomplete UTF-8. Once the changes have been reviewed, explicitly promote them:
 
 ```sh
-cli-testing --suite path/to/tests/cases.toml apply /tmp/cutr-recording --dry-run
-cli-testing --suite path/to/tests/cases.toml apply /tmp/cutr-recording
-cargo nextest run -p cutr --profile ci
+cli-testing --suite path/to/tests/cases.toml apply /tmp/cut-recording --dry-run
+cli-testing --suite path/to/tests/cases.toml apply /tmp/cut-recording
+cargo nextest run -p cut --profile ci
 ```
 
 `apply --dry-run` performs the same validation and lists files whose bytes would
@@ -169,7 +169,7 @@ prints exactly one schema-versioned envelope to stdout, including errors, with n
 human diagnostics mixed into stderr. It is a CLI envelope, not an API response:
 
 ```json
-{"schema":1,"ok":true,"data":{"suite":"/repo/buildins/cutr/tests/cases.toml","id":"tsv_b8","execution":"toml"},"error":null}
+{"schema":1,"ok":true,"data":{"suite":"/repo/buildins/cut/tests/cases.toml","id":"tsv_b8","execution":"toml"},"error":null}
 ```
 
 Failure example:
@@ -193,14 +193,14 @@ selected suite. Additive fields may appear within schema 1.
 | Command family | Example data |
 | --- | --- |
 | `doctor` | `{"version":"0.1.0","mode":"offline","auth":"not_required","suite":null,"fixtures_found":false,"references":[],"next_step":"discover --root DIR, then pass --suite PATH"}` |
-| `discover` | `{"root":"/repo","suites":[{"suite":"/repo/buildins/cutr/tests/cases.toml","binary":"cutr","cases":25}],"total":4,"next_offset":1}` |
-| `list` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","cases":[{"name":"tsv_b8","execution":"toml"}],"total":25,"next_offset":1}` (case objects include the full recipe) |
+| `discover` | `{"root":"/repo","suites":[{"suite":"/repo/buildins/cut/tests/cases.toml","binary":"cut","cases":25}],"total":4,"next_offset":1}` |
+| `list` | `{"suite":"/repo/buildins/cut/tests/cases.toml","cases":[{"name":"tsv_b8","execution":"toml"}],"total":25,"next_offset":1}` (case objects include the full recipe) |
 | `resolve` / `explain` | `resolve` returns the example envelope above; `explain` adds `binary`, `cwd`, `env`, `references`, and the full `case` object. |
-| `validate` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","cases":25,"unreferenced_expected":[]}` |
-| `catalog` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","catalog":{"schema":1,"binary":"cutr","cases":[]}}` (the catalog contains all recipes and references) |
-| `compare` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","candidate":"/repo/target/debug/cutr","cases":[{"id":"tsv_b8","status":"matched"}]}` |
-| `record` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","directory":"/tmp/cutr-recording","manifest":"/tmp/cutr-recording/recording.json","cases":24}` |
-| `apply` | `{"suite":"/repo/buildins/cutr/tests/cases.toml","directory":"/tmp/cutr-recording","dry_run":true,"changed_files":["expected/tsv_b8.out"]}` |
+| `validate` | `{"suite":"/repo/buildins/cut/tests/cases.toml","cases":25,"unreferenced_expected":[]}` |
+| `catalog` | `{"suite":"/repo/buildins/cut/tests/cases.toml","catalog":{"schema":1,"binary":"cut","cases":[]}}` (the catalog contains all recipes and references) |
+| `compare` | `{"suite":"/repo/buildins/cut/tests/cases.toml","candidate":"/repo/target/debug/cut","cases":[{"id":"tsv_b8","status":"matched"}]}` |
+| `record` | `{"suite":"/repo/buildins/cut/tests/cases.toml","directory":"/tmp/cut-recording","manifest":"/tmp/cut-recording/recording.json","cases":24}` |
+| `apply` | `{"suite":"/repo/buildins/cut/tests/cases.toml","directory":"/tmp/cut-recording","dry_run":true,"changed_files":["expected/tsv_b8.out"]}` |
 
 Comparison statuses are `matched`, `manual_matched`, `native_required`, and
 `failed`. On comparison failure, `data.cases` retains per-case statuses alongside

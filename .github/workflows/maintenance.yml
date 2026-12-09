@@ -210,4 +210,4 @@ jobs:
       - name: 🔬 Check parser library with Miri
         run: cargo miri test -p parsu --lib
       - name: 🔬 Check tail library consumer with Miri
-        run: cargo miri test -p tailr --test library
+        run: cargo miri test -p tail --test library

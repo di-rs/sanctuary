@@ -12,14 +12,14 @@ def test_report_records_reject_invalid_measurements_and_rows() -> None:
     with pytest.raises(ValueError):
         report.Measurement(
             system="ubuntu-24.04",
-            binary="tailr",
+            binary="tail",
             case="sample",
             candidate=0,
             comparison=None,
             kind="candidate",
         )
     with pytest.raises(ValueError):
-        report.Suite(binary="tailr", status="complete", runs=1, rows=["bad"])
+        report.Suite(binary="tail", status="complete", runs=1, rows=["bad"])
 
 
 def test_missing_token_has_actionable_error_without_traceback(
@@ -37,7 +37,7 @@ def test_renders_real_means_ratio_smoke_and_parallel_runner_timing(github: FakeG
     assert result is not None
     assert "`aaaaaaaaaaaa`" in result
     assert "https://github.com/di-rs/sanctuary/actions/runs/500" in result
-    assert "tailr" in result
+    assert "tail" in result
     assert "2.000 ms | 4.000 ms | 0.50×" in result
     assert "**Smoke check:** 1 measured run" in result
     assert "do not establish statistically significant performance changes" in result
@@ -66,12 +66,12 @@ def test_groups_both_platforms_by_cli_and_sorts_cases(github: FakeGitHub) -> Non
                 for system in ("macos-15", "ubuntu-24.04")
             ],
         )
-        for binary in ("wcr", "tailr")
+        for binary in ("wc", "tail")
     ]
     result = report.render(REPO, github.run, github.jobs, suites, {}, [])
     sections = result.split("<details>")[1:-1]
     assert len(sections) == 2
-    for section, binary in zip(sections, ("tailr", "wcr"), strict=True):
+    for section, binary in zip(sections, ("tail", "wc"), strict=True):
         assert f"<strong>{binary}</strong> · 2 cases · Linux, macOS" in section
         assert "| Case | Platform | This PR | System | Relative time |" in section
         assert "| `a-first` | Linux | 2.000 ms | 4.000 ms | 0.50× |" in section
@@ -105,18 +105,18 @@ def test_labels_comparison_source_and_omits_empty_columns(
     rows = [
         report.Measurement(
             system="ubuntu-24.04",
-            binary="tailr",
+            binary="tail",
             case="sample",
             candidate=0.002,
             comparison=comparison,
             kind=kind,
         )
     ]
-    suites = [report.Suite(binary="tailr", status="complete", runs=1, rows=rows)]
+    suites = [report.Suite(binary="tail", status="complete", runs=1, rows=rows)]
     result = report.render(REPO, github.run, github.jobs, suites, {}, [])
     section = result.split("<details>")[1]
     assert header + "\n" in section
-    assert "<strong>tailr</strong> · 1 case · Linux" in section
+    assert "<strong>tail</strong> · 1 case · Linux" in section
     if comparison is None:
         assert "Relative time" not in section
         assert "| `sample` | Linux | 2.000 ms |\n" in section
@@ -143,14 +143,14 @@ def test_grouped_results_keep_global_200_measurement_limit(github: FakeGitHub) -
                 for case in range(102)
             ],
         )
-        for binary in ("tailr", "wcr")
+        for binary in ("tail", "wc")
     ]
     result = report.render(REPO, github.run, github.jobs, suites, {}, [])
     assert result.count("| `case-") == 200
     assert result.count("<details>") == result.count("</details>") == 3
     assert "Showing the first 200 of 204 measurements" in result
     assert "full results are in the run artifacts" in result
-    assert "| `case-098`" not in result.split("<strong>wcr</strong>")[1]
+    assert "| `case-098`" not in result.split("<strong>wc</strong>")[1]
 
 
 @pytest.mark.parametrize(
@@ -168,7 +168,7 @@ def test_rejects_nonfinite_negative_boolean_or_string_means(mean: object) -> Non
     [
         {"../metadata.json": {}},
         {"large.json": "x" * (report.MAX_MEMBER + 1)},
-        suite_files() | {"coreutils-tailr-benches-cli-bench.toml/suite.toml": 'binary = "@all"'},
+        suite_files() | {"coreutils-tail-benches-cli-bench.toml/suite.toml": 'binary = "@all"'},
     ],
     ids=["traversal", "oversized-member", "markdown-identifier"],
 )
@@ -181,7 +181,7 @@ def test_rejects_traversal_oversized_members_and_markdown_identifiers(
 
 def test_rejects_inconsistent_measurement_count() -> None:
     files = suite_files()
-    files["coreutils-tailr-benches-cli-bench.toml/last-lines.json"] = benchmark(runs=20)
+    files["coreutils-tail-benches-cli-bench.toml/last-lines.json"] = benchmark(runs=20)
     with pytest.raises(ValueError):
         report.read_suites(archive(files), "ubuntu-24.04")
 
@@ -198,7 +198,7 @@ def test_invalid_artifact_is_omitted_without_publishing_untrusted_error_text(
 
 def test_selection_with_excessive_identifiers_is_rejected(github: FakeGitHub) -> None:
     github.responses[f"{BASE}/actions/artifacts/2/zip"] = archive(
-        {"selection.json": {"binaries": ["tailr"] * 10000, "runs": 1}}
+        {"selection.json": {"binaries": ["tail"] * 10000, "runs": 1}}
     )
     result = report.generate(github, REPO, 500)
     assert result is not None
@@ -222,7 +222,7 @@ def test_encrypted_or_unknown_zip_compression_is_omitted(
 def test_20_run_request_is_distinct_from_smoke(github: FakeGitHub) -> None:
     github.responses[f"{BASE}/actions/artifacts/1/zip"] = archive(suite_files(runs=20))
     github.responses[f"{BASE}/actions/artifacts/2/zip"] = archive(
-        {"selection.json": {"binaries": ["tailr"], "runs": 20, "warmup": 3}}
+        {"selection.json": {"binaries": ["tail"], "runs": 20, "warmup": 3}}
     )
     result = report.generate(github, REPO, 500)
     assert result is not None
@@ -271,7 +271,7 @@ def test_build_failure_still_reports_selection_and_timing(github: FakeGitHub) ->
     result = report.generate(github, REPO, 500)
     assert result is not None
     assert "**Failed**" in result
-    assert "tailr" in result
+    assert "tail" in result
     assert "No completed benchmark measurements" in result
 
 
@@ -325,7 +325,7 @@ def test_prior_attempt_artifacts_are_not_shown_as_current_results(github: FakeGi
 
 def test_summary_and_warnings_precede_details_and_ci_time(github: FakeGitHub) -> None:
     files = suite_files()
-    files["coreutils-tailr-benches-cli-bench.toml/metadata.json"] = {
+    files["coreutils-tail-benches-cli-bench.toml/metadata.json"] = {
         "status": "failed",
         "cases": ["last-lines", "missing"],
         "completed_cases": ["last-lines"],
@@ -335,8 +335,8 @@ def test_summary_and_warnings_precede_details_and_ci_time(github: FakeGitHub) ->
     result = report.generate(github, REPO, 500)
     assert result is not None
     assert "**Completed measurements:** 1" in result
-    assert "| `tailr` | Linux | 1/2 | Incomplete | System tool |" in result
-    assert "| `tailr` | macOS | 0/0 | Unavailable | — |" in result
+    assert "| `tail` | Linux | 1/2 | Incomplete | System tool |" in result
+    assert "| `tail` | macOS | 0/0 | Unavailable | — |" in result
     assert result.index("Some suites did not complete") < result.index("#### Measurements")
     assert (
         result.index("Package summary")
@@ -349,7 +349,7 @@ def test_mixed_comparisons_stay_explicit(github: FakeGitHub) -> None:
     rows = [
         report.Measurement(
             system="ubuntu-24.04",
-            binary="tailr",
+            binary="tail",
             case=kind,
             candidate=0.002,
             comparison=None if kind == "candidate" else 0.004,
@@ -357,7 +357,7 @@ def test_mixed_comparisons_stay_explicit(github: FakeGitHub) -> None:
         )
         for kind in ("reference", "baseline", "candidate")
     ]
-    suites = [report.Suite(binary="tailr", status="complete", runs=1, rows=rows)]
+    suites = [report.Suite(binary="tail", status="complete", runs=1, rows=rows)]
     result = report.render(REPO, github.run, github.jobs, suites, {}, [])
     assert "System tool, Previous executable, None" in result
     assert "4.000 ms (system)" in result

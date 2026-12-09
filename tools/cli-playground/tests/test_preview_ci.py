@@ -55,7 +55,7 @@ def test_build_script_runs_from_another_directory(tmp_path: Path) -> None:
 
 
 def archive(
-    names: str | list[str] = "echor",
+    names: str | list[str] = "echo",
     *,
     mode: int = 0o100755,
     payload: bytes = elf_binary(),
@@ -87,7 +87,7 @@ def cli_manifest(name: str) -> str:
 
 def workspace(root: Path) -> dict[str, str]:
     write_workspace(root, ["buildins/*", "utils/*"])
-    for name, directory in (("echor", "buildins/echor"), ("catr", "buildins/catr")):
+    for name, directory in (("echo", "buildins/echo"), ("cat", "buildins/cat")):
         target = root / directory
         (target / "src").mkdir(parents=True)
         (target / "Cargo.toml").write_text(cli_manifest(name))
@@ -97,9 +97,9 @@ def workspace(root: Path) -> dict[str, str]:
     (library / "Cargo.toml").write_text('[package]\nname = "shared"\nversion = "0.1.0"\n')
     (library / "src").mkdir()
     (library / "src/lib.rs").write_text("pub fn shared() {}\n")
-    with (root / "buildins/echor/Cargo.toml").open("a") as manifest:
+    with (root / "buildins/echo/Cargo.toml").open("a") as manifest:
         manifest.write('shared = { path = "../../utils/shared" }\n')
-    return {"catr": "buildins/catr", "echor": "buildins/echor"}
+    return {"cat": "buildins/cat", "echo": "buildins/echo"}
 
 
 def test_discovery_excludes_libraries_and_selection_uses_owning_packages(tmp_path: Path) -> None:
@@ -109,8 +109,8 @@ def test_discovery_excludes_libraries_and_selection_uses_owning_packages(tmp_pat
         preview_ci.select(
             packages,
             [
-                "buildins/echor/README.md",
-                "buildins/catr/tests/a.rs",
+                "buildins/echo/README.md",
+                "buildins/cat/tests/a.rs",
                 "tools/cli-check/src/cli_check/affected.py",
                 preview_ci.WORKFLOW,
             ],
@@ -128,10 +128,10 @@ def test_discovery_excludes_libraries_and_selection_uses_owning_packages(tmp_pat
 )
 def test_global_build_changes_select_all_packages(path: str) -> None:
     assert preview_ci.select(
-        {"echor": "buildins/echor", "catr": "buildins/catr"}, [path], "HEAD", "HEAD"
+        {"echo": "buildins/echo", "cat": "buildins/cat"}, [path], "HEAD", "HEAD"
     ) == [
-        "catr",
-        "echor",
+        "cat",
+        "echo",
     ]
 
 
@@ -147,19 +147,19 @@ def test_build_packages_only_affected_clis(tmp_path: Path, change: str) -> None:
     base = subprocess.check_output(
         ["git", "-C", str(tmp_path), "rev-parse", "HEAD"], env=env, text=True
     ).strip()
-    expected = ["echor"]
+    expected = ["echo"]
     if change in {"source", "library"}:
-        path = "buildins/echor/src/main.rs" if change == "source" else "utils/shared/src/lib.rs"
+        path = "buildins/echo/src/main.rs" if change == "source" else "utils/shared/src/lib.rs"
         (tmp_path / path).write_text("// changed\n")
     elif change == "lock":
         (tmp_path / "Cargo.lock").write_text(
             lock.replace('name = "shared"\nversion = "0.1.0"', 'name = "shared"\nversion = "0.2.0"')
         )
     elif change == "rename":
-        (tmp_path / "buildins/echor").rename(tmp_path / "buildins/touch")
+        (tmp_path / "buildins/echo").rename(tmp_path / "buildins/touch")
         manifest = tmp_path / "buildins/touch/Cargo.toml"
-        manifest.write_text(manifest.read_text().replace('name = "echor"', 'name = "touch"'))
-        (tmp_path / "Cargo.lock").write_text(lock.replace('name = "echor"', 'name = "touch"'))
+        manifest.write_text(manifest.read_text().replace('name = "echo"', 'name = "touch"'))
+        (tmp_path / "Cargo.lock").write_text(lock.replace('name = "echo"', 'name = "touch"'))
         expected = ["touch"]
     else:
         (tmp_path / "Cargo.lock").write_text(lock + "\n# comment\n")
@@ -213,7 +213,7 @@ def test_build_packages_only_affected_clis(tmp_path: Path, change: str) -> None:
 
 def test_discovery_rejects_an_additional_binary(tmp_path: Path) -> None:
     workspace(tmp_path)
-    extra = tmp_path / "buildins/echor/src/bin"
+    extra = tmp_path / "buildins/echo/src/bin"
     extra.mkdir()
     (extra / "other.rs").write_text("fn main() {}")
     with pytest.raises(ValueError):
@@ -232,17 +232,17 @@ def test_discovery_includes_root_package(tmp_path: Path) -> None:
 
 def test_discovery_rejects_explicit_binary_outside_main(tmp_path: Path) -> None:
     workspace(tmp_path)
-    package = tmp_path / "buildins/echor"
+    package = tmp_path / "buildins/echo"
     (package / "src/main.rs").unlink()
     with (package / "Cargo.toml").open("a") as manifest:
-        manifest.write('[[bin]]\nname = "echor"\npath = "app.rs"\n')
+        manifest.write('[[bin]]\nname = "echo"\npath = "app.rs"\n')
     (package / "app.rs").write_text("fn main() {}\n")
     with pytest.raises(ValueError, match="src/main.rs"):
         preview_ci.discover(tmp_path)
 
 
 def test_compressed_bundle_expansion_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    data = archive(["echor", "catr"], payload=elf_binary(bytes(1024)))
+    data = archive(["echo", "cat"], payload=elf_binary(bytes(1024)))
     assert len(data) < 512
     monkeypatch.setattr(artifacts, "MAX_ARCHIVE", 512)
     with pytest.raises(ValueError, match="bundle exceeds limits"):
@@ -430,7 +430,7 @@ def test_repeated_publication_reuses_this_pr_and_sha_deployment() -> None:
 def test_docs_followup_reuses_latest_trusted_deployment_by_binary_contents() -> None:
     github = FakeGitHub()
     base = f"repos/{REPO}"
-    binaries = {"catr": "a" * 64, "echor": "b" * 64}
+    binaries = {"cat": "a" * 64, "echo": "b" * 64}
     assert preview_ci.preview_deployment(github, base, 7, SHA, binaries) == 99
     created = github.writes[-1][1]
     assert isinstance(created, dict)
@@ -445,7 +445,7 @@ def test_docs_followup_reuses_latest_trusted_deployment_by_binary_contents() -> 
     reordered = dict(reversed(binaries.items()))
     assert preview_ci.preview_deployment(github, base, 7, head, reordered) == 88
     assert len(github.writes) == 1
-    for change in [{"catr": "a" * 64}, binaries | {"catr": "0" * 64}]:
+    for change in [{"cat": "a" * 64}, binaries | {"cat": "0" * 64}]:
         assert preview_ci.preview_deployment(github, base, 7, head, change) == 99
     other_deployments: list[dict[str, object]] = [
         {"creator": {"login": "another-bot"}},
@@ -462,7 +462,7 @@ def test_docs_followup_reuses_latest_trusted_deployment_by_binary_contents() -> 
 )
 def test_failed_batch_never_records_success_or_an_untrusted_link(failure: object) -> None:
     github = FakeGitHub()
-    github.payload = archive(["echor", "sorty"])
+    github.payload = archive(["echo", "sorty"])
     backend = Mock(
         side_effect=[
             failure,
@@ -696,7 +696,7 @@ def test_lifecycle_backend_transport_authenticates_deletion() -> None:
 
 
 def test_upload_sends_the_entire_zip_in_one_request() -> None:
-    bundle = archive(["echor", "catr"])
+    bundle = archive(["echo", "cat"])
     result = {"id": "a" * 32, "url": "https://play.example/p/" + "a" * 32}
     with backend_server(json.dumps(result).encode()) as (base, received):
         assert (
@@ -823,7 +823,7 @@ def test_ready_preview_is_not_relabelled_by_a_late_building_event() -> None:
 
 def test_upload_recovers_after_the_backend_is_busy_for_over_a_minute() -> None:
     delays: list[float] = []
-    bundle = archive(["echor", "catr"])
+    bundle = archive(["echo", "cat"])
     result = {"id": "a" * 32, "url": "https://play.example/p/" + "a" * 32}
     with backend_server(
         json.dumps(result).encode(), status=lambda: 429 if sum(delays) < 65 else 200
@@ -975,7 +975,7 @@ def test_backend_stalled_response_times_out(monkeypatch: pytest.MonkeyPatch) -> 
 def test_frontend_changes_do_not_build_rust_binaries() -> None:
     assert (
         preview_ci.select(
-            {"echor": "buildins/echor"},
+            {"echo": "buildins/echo"},
             ["tools/cli-playground/frontend/src/App.svelte"],
             "HEAD",
             "HEAD",
@@ -995,7 +995,7 @@ def test_invalid_artifacts_are_never_uploaded(artifact: str) -> None:
     elif artifact == "other_run":
         github.artifacts[0]["workflow_run"] = {"id": 501, "head_sha": SHA}
     elif artifact == "unsafe_member":
-        github.payload = archive(["echor", "../sorty"])
+        github.payload = archive(["echo", "../sorty"])
     elif artifact == "symlink":
         github.payload = archive(mode=0o120755)
     else:
@@ -1011,7 +1011,7 @@ def test_invalid_artifacts_are_never_uploaded(artifact: str) -> None:
 
 def test_publisher_bounds_zip_members_before_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
     github = FakeGitHub()
-    github.payload = archive(["echor", "catr", "wcr"])
+    github.payload = archive(["echo", "cat", "wc"])
     monkeypatch.setattr(artifacts, "MAX_CLIS", 1)
     parser = Mock(side_effect=AssertionError("eager ZIP parser called"))
     monkeypatch.setattr(zipfile, "ZipFile", parser)
@@ -1127,7 +1127,7 @@ def test_trusted_publisher_validates_catalog_without_running_uploaded_code(valid
     reference = catalog(SHA)
     if not valid:
         reference.head_sha = "b" * 40
-    github.payload = binary_bundle({"echor": elf_binary(), "catalog.json": reference.canonical()})
+    github.payload = binary_bundle({"echo": elf_binary(), "catalog.json": reference.canonical()})
     backend = Mock(return_value={"id": "a" * 32, "url": "https://play.example/p/" + "a" * 32})
     if valid:
         preview_ci.publish(github, REPO, 500, "https://play.example", "secret", backend=backend)

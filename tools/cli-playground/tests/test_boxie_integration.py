@@ -119,7 +119,7 @@ def test_authenticated_readiness_wait_is_not_an_abandoned_page_response(
                     "/api/environments",
                     params={"sha": "a" * 40, "pr": 123},
                     headers={"Authorization": "Bearer test-deployment-token"},
-                    content=binary_bundle({"echor": elf_binary()}),
+                    content=binary_bundle({"echo": elf_binary()}),
                 )
                 identifier = response.json()["id"]
                 origin = str(product.http.base_url).rstrip("/")

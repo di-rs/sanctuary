@@ -111,7 +111,7 @@ def test_run_identity_queries_are_all_or_none(api_client: TestClient) -> None:
         "/api/environments",
         headers=AUTH,
         params={"pr": 123, "sha": "a" * 40, "run_id": 1000},
-        content=binary_bundle({"echor": elf_binary()}),
+        content=binary_bundle({"echo": elf_binary()}),
     )
     assert response.status_code == 422
 
@@ -147,7 +147,7 @@ def test_supported_manifest_and_build_order_survive_restart(
 def test_one_pr_url_publishes_all_clis_and_tracks_the_latest_revision(
     api_client: TestClient,
 ) -> None:
-    binaries = {"echor": elf_binary(), "catr": elf_binary(b"cat")}
+    binaries = {"echo": elf_binary(), "cat": elf_binary(b"cat")}
     deployed = upload(api_client, clis=binaries)
     assert deployed["url"] == f"https://play.example/p/{deployed['id']}"
     metadata = api_client.get(f"/api/environments/{deployed['id']}").json()
@@ -155,14 +155,14 @@ def test_one_pr_url_publishes_all_clis_and_tracks_the_latest_revision(
         "id": deployed["id"],
         "pr": 123,
         "sha": "a" * 40,
-        "clis": ["catr", "echor"],
+        "clis": ["cat", "echo"],
         "expires_at": metadata["expires_at"],
         "revision": "a" * 40,
         "build": None,
     }
     assert upload(api_client, clis=binaries) == deployed
-    assert upload(api_client, cli="wcr", sha="b" * 40) == deployed
-    assert api_client.get(f"/api/environments/{deployed['id']}").json()["clis"] == ["wcr"]
+    assert upload(api_client, cli="wc", sha="b" * 40) == deployed
+    assert api_client.get(f"/api/environments/{deployed['id']}").json()["clis"] == ["wc"]
     assert upload(api_client, pr=456)["id"] != deployed["id"]
 
 
@@ -172,11 +172,11 @@ def test_a_published_revision_cannot_change_its_binary_or_cli_set(
 ) -> None:
     deployed = upload(api_client)
     binaries = (
-        {"echor": elf_binary(b"different")}
+        {"echo": elf_binary(b"different")}
         if change == "binary"
         else {
-            "echor": elf_binary(),
-            "catr": elf_binary(),
+            "echo": elf_binary(),
+            "cat": elf_binary(),
         }
     )
     response = api_client.post(
@@ -186,14 +186,14 @@ def test_a_published_revision_cannot_change_its_binary_or_cli_set(
         headers={"Authorization": "Bearer test-deployment-token"},
     )
     assert response.status_code == 409
-    assert api_client.get(f"/api/environments/{deployed['id']}").json()["clis"] == ["echor"]
+    assert api_client.get(f"/api/environments/{deployed['id']}").json()["clis"] == ["echo"]
 
 
 def test_upload_requires_the_correct_deployment_token(api_client: TestClient) -> None:
     headers = {"Authorization": "Bearer wrong"}
     response = api_client.post(
         "/api/environments?sha=" + "a" * 40 + "&pr=123",
-        content=binary_bundle({"echor": elf_binary()}),
+        content=binary_bundle({"echo": elf_binary()}),
         headers=headers,
     )
     assert response.status_code == 401
@@ -204,18 +204,18 @@ def test_streamed_upload_enforces_limit_and_removes_partial_files(
 ) -> None:
     response = api_client.post(
         "/api/environments?sha=" + "a" * 40 + "&pr=123",
-        content=binary_bundle({"echor": elf_binary(b"x" * 128)}),
+        content=binary_bundle({"echo": elf_binary(b"x" * 128)}),
         headers={"Authorization": "Bearer test-deployment-token"},
     )
     assert response.status_code == 413
-    assert not list((tmp_path / "data").rglob("echor"))
+    assert not list((tmp_path / "data").rglob("echo"))
 
 
 def test_upload_bounds_zip_directory_bytes_before_parsing(
     api_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     deployed = upload(api_client)
-    bundle = binary_bundle({"echor": elf_binary()})
+    bundle = binary_bundle({"echo": elf_binary()})
     monkeypatch.setattr(zip_metadata, "MAX_DIRECTORY_BYTES", 46)
     parser = Mock(side_effect=AssertionError("eager ZIP parser called"))
     monkeypatch.setattr(zipfile, "ZipFile", parser)
@@ -311,17 +311,17 @@ def test_subdomain_urls_bind_http_and_websocket_to_the_same_preview(
                 "run_number": 2,
                 "run_attempt": 1,
             },
-            content=binary_bundle({"echor": elf_binary(), "catalog.json": reference.canonical()}),
+            content=binary_bundle({"echo": elf_binary(), "catalog.json": reference.canonical()}),
             headers=AUTH,
         )
         assert published.status_code == 201, published.text
         current = published.json()
-        sibling = upload(client, cli="catr", pr=456)
+        sibling = upload(client, cli="cat", pr=456)
         authority = "pr-123.play.example"
         assert current["url"] == f"https://{authority}/p/{current['id']}"
         metadata = client.get(f"https://{authority}/api/environments/{current['id']}")
         assert metadata.status_code == 200
-        assert metadata.json()["clis"] == ["echor"]
+        assert metadata.json()["clis"] == ["echo"]
         revision = f"{reference.head_sha}-2-1"
         assert metadata.json()["revision"] == revision
         catalog_path = f"/api/environments/{current['id']}/revisions/{revision}/catalog"
@@ -391,7 +391,7 @@ def test_pr_close_removes_all_revisions_and_survives_restart(
     api_client: TestClient, tmp_path: Path
 ) -> None:
     first = upload(api_client)
-    second = upload(api_client, cli="catr", sha="b" * 40)
+    second = upload(api_client, cli="cat", sha="b" * 40)
     unrelated = upload(api_client, pr=456)
     path = "/api/pull-requests/123"
     assert api_client.delete(path).status_code == 401
@@ -414,7 +414,7 @@ def test_pr_close_removes_all_revisions_and_survives_restart(
     with TestClient(restarted, base_url="https://play.example") as client:
         response = client.post(
             "/api/environments?sha=" + "a" * 40 + "&pr=123",
-            content=binary_bundle({"echor": elf_binary()}),
+            content=binary_bundle({"echo": elf_binary()}),
             headers={"Authorization": "Bearer test-deployment-token"},
         )
         assert response.status_code == 409
@@ -443,7 +443,7 @@ def test_pr_close_rejects_an_upload_that_started_before_closure(tmp_path: Path) 
         started, release = asyncio.Event(), asyncio.Event()
 
         async def body() -> AsyncIterator[bytes]:
-            yield binary_bundle({"echor": elf_binary()})
+            yield binary_bundle({"echo": elf_binary()})
             started.set()
             await release.wait()
 
@@ -475,7 +475,7 @@ def test_invalid_batch_does_not_replace_the_live_revision(api_client: TestClient
     response = api_client.post(
         "/api/environments",
         params={"sha": "b" * 40, "pr": 123},
-        content=binary_bundle({"catr": elf_binary(), "echor": b"invalid"}),
+        content=binary_bundle({"cat": elf_binary(), "echo": b"invalid"}),
         headers={"Authorization": "Bearer test-deployment-token"},
     )
     assert response.status_code == 422
@@ -513,7 +513,7 @@ def test_identical_binary_retry_ignores_original_zip_timestamps(api_client: Test
     first = upload(api_client)
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as bundle:
-        bundle.writestr(zipfile.ZipInfo("echor", date_time=(2001, 2, 3, 4, 5, 6)), elf_binary())
+        bundle.writestr(zipfile.ZipInfo("echo", date_time=(2001, 2, 3, 4, 5, 6)), elf_binary())
     response = api_client.post(
         "/api/environments",
         params={"sha": "a" * 40, "pr": 123},

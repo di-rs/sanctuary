@@ -85,9 +85,9 @@ def test_readiness_timeout_reports_the_gateway_status_and_logs() -> None:
 
 @pytest.mark.integration
 def test_native_application_and_browser(tmp_path: Path) -> None:
-    binary = Path(os.environ.get("BOXIE_NATIVE_BINARY", ROOT / "target/release/echor"))
+    binary = Path(os.environ.get("BOXIE_NATIVE_BINARY", ROOT / "target/release/echo"))
     if not binary.is_file():
-        raise RuntimeError("native echor binary is required (BOXIE_NATIVE_BINARY)")
+        raise RuntimeError("native echo binary is required (BOXIE_NATIVE_BINARY)")
     token = secrets.token_hex(24)
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))

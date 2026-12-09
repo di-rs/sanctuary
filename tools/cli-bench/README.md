@@ -15,8 +15,8 @@ that workspace; if none is found, defaults are relative to the caller's director
 Explicit relative paths are always resolved from the caller's directory.
 
 ```sh
-cargo build --release -p tailr -p biggie
-uv run cli-bench buildins/tailr/benches/cli-bench.toml
+cargo build --release -p tail -p biggie
+uv run cli-bench buildins/tail/benches/cli-bench.toml
 ```
 
 The runner prints progress and the report directory. Use `--list` to inspect
@@ -54,7 +54,7 @@ Keep suites in the CLI's `benches/` directory, with `binary` matching its packag
 and executable name. For example:
 
 ```toml
-binary = "tailr"
+binary = "tail"
 reference = "tail"
 generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
 
@@ -226,7 +226,7 @@ The separate GitHub reporting script still uses `GH_TOKEN`/`GITHUB_TOKEN` and
 requires explicit `--post` to update a comment.
 
 JSON uses CLI envelopes, not external API pass-through. Listings return
-`{"ok":true,"data":{"binary":"tailr","cases":[...]}}`. Doctor returns
+`{"ok":true,"data":{"binary":"tail","cases":[...]}}`. Doctor returns
 `{"ok":true,"data":{"version":"0.1.0","mode":"local","auth":"not_required","root":"...","checks":[...]}}`;
 each check includes `name`, `ok`, and either `path` or `message`. Failed checks
 set the outer `ok` to false. Successful runs return

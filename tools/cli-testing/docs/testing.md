@@ -5,9 +5,9 @@ reference recipe in one named test case. Use TOML for straightforward cases,
 `#[test_case]` for a case with Rust customization, and ordinary Rust tests for
 multiple commands, signals, or custom pipes. These conventions apply to every CLI
 in the repository. The current interface-only catalogs are
-[catr](../../../buildins/catr/tests/cases.toml),
-[cutr](../../../buildins/cutr/tests/cases.toml), and
-[grepr](../../../buildins/grepr/tests/cases.toml).
+[cat](../../../buildins/cat/tests/cases.toml),
+[cut](../../../buildins/cut/tests/cases.toml), and
+[grep](../../../buildins/grep/tests/cases.toml).
 
 Add `cli-testing.workspace = true` under the consuming package's
 `[dev-dependencies]`. Ordinary tests use committed fixtures, never execute the
@@ -21,7 +21,7 @@ Put the first runnable example in the README's first section, in a top-level
 with POSIX shell commands before the invocation or pipe a `printf` into it.
 
 In `tests/cli.rs`, register the expected exit status and exact stdout. For
-example, the [echor README](../../../buildins/echor/README.md) prints a greeting.
+example, the [echo README](../../../buildins/echo/README.md) prints a greeting.
 
 ```rust,ignore
 cli_testing::readme_example!(0, "hello world\n");
@@ -36,7 +36,7 @@ in a temporary directory with logging disabled, C locale, and UTC. It sets
 For a case that needs fixtures or file assertions, name the native test
 `readme_example`. Create a workspace with `cx.workspace()?` and keep it alive
 while you run `workspace.readme_cmd()?` and check the results. The
-[touchr case](../../../buildins/touchr/tests/cli.rs) checks the file that its
+[touch case](../../../buildins/touch/tests/cli.rs) checks the file that its
 example creates. Give OS-specific cases a reference or platform condition.
 The [Kara case](../../../packages/kara/tests/cli.rs) uses a PTY driven by Python 3
 on Linux and macOS to check the saved bytes and the terminal output.
@@ -66,9 +66,9 @@ Invalid catalogs produce a failing `catalog_is_valid` test. For example, from
 the repository root:
 
 ```sh
-cargo test -p cutr --test catalog -- --list
-cargo test -p cutr --test catalog schema_export -- --exact
-cargo nextest run -p cutr --profile ci -E 'test(=schema_export) | test(=help_long)'
+cargo test -p cut --test catalog -- --list
+cargo test -p cut --test catalog schema_export -- --exact
+cargo nextest run -p cut --profile ci -E 'test(=schema_export) | test(=help_long)'
 ```
 
 Both generated checks belong to `catalog`; command-specific native tests stay in `cli`.
@@ -80,7 +80,7 @@ refer to its stable fixture ID; output filenames default to the case name:
 
 ```toml
 schema = 1
-binary = "catr"
+binary = "cat"
 reference = "cat"
 
 [fixtures]
@@ -162,7 +162,7 @@ use cli_testing::{Context, Result, test_case};
 
 #[test_case("tsv_b1_8")]
 fn tsv_b1_8(cx: &mut Context) -> Result<()> {
-    // BSD cut emits raw bytes; cutr replaces incomplete UTF-8 sequences.
+    // BSD cut emits raw bytes; cut replaces incomplete UTF-8 sequences.
     cx.map_expected_stdout(|bytes| {
         String::from_utf8_lossy(bytes).into_owned().into_bytes()
     })?;
@@ -229,7 +229,7 @@ combine it with `#[test]` or `#[should_panic]`. The body owns all execution and
 assertions: the wrapper does not load a catalog, launch a command, or run final
 checks. Pass `cx` to helpers that need commands, fixtures, or workspaces.
 
-This example belongs to touchr. A workspace exposes `assert_fs::ChildPath` through
+This example belongs to touch. A workspace exposes `assert_fs::ChildPath` through
 `child()`, its directory through `path()`, and raw fixture copying through
 `copy_input("source.txt", "nested/destination.txt")`. Workspaces are independent;
 copying does not mutate committed fixtures. `TestContext::case(name)` also exposes
@@ -270,7 +270,7 @@ Enable the shared help contract once at the top level of the catalog:
 
 ```toml
 schema = 1
-binary = "calr"
+binary = "cal"
 checks = ["help"]
 ```
 
@@ -284,8 +284,8 @@ checks, and collisions with explicit case names are rejected. Commands such as
 Expanded checks and explicit cases are individually discoverable and filterable:
 
 ```sh
-cargo nextest run -p calr --profile ci -E 'test(=help_long) | test(=rejects_year_zero)'
-cli-testing --suite buildins/calr/tests/cases.toml explain rejects_year_zero
+cargo nextest run -p cal --profile ci -E 'test(=help_long) | test(=rejects_year_zero)'
+cli-testing --suite buildins/cal/tests/cases.toml explain rejects_year_zero
 ```
 
 `list` and `explain` show the effective invocation, matching modes, and rationale,
@@ -297,7 +297,7 @@ defaults unless they explicitly select a substring mode.
 Use Rust for filesystem effects, variable metadata, logging, timing, signals, and
 multi-command scenarios. For a catalog case that mutates files, use `#[test_case]`
 and `cx.workspace()`; assert filesystem effects in the body and let the wrapper
-verify status and streams. Findr's unordered traversal fixtures remain native-owned
+verify status and streams. Find's unordered traversal fixtures remain native-owned
 in `tests/expected/`; its interface catalog reserves `tests/contract-expected/`
 through `[paths]`, so catalog ownership checks do not claim the legacy fixtures.
 
@@ -322,11 +322,11 @@ to `expected/`; `[paths]` overrides these directories.
 | `adapt` | `expected_stdout = "utf8-lossy"` and nonempty `reason`. Applies only to expected stdout; requires a reference origin. No other named adaptations are supported. |
 
 Reference status and stderr default to the candidate's declared contract.
-For grepr's no-match behavior, retain the default candidate exit `0`, declare
+For grep's no-match behavior, retain the default candidate exit `0`, declare
 `origin.exit = 1`, and explain the difference. For a manual expectation, record its independent
 specification or worked example; reference overrides and adaptations are invalid.
 
-The TOML UTF-8 adaptation in [cutr's catalog](../../../buildins/cutr/tests/cases.toml)
+The TOML UTF-8 adaptation in [cut's catalog](../../../buildins/cut/tests/cases.toml)
 and the Rust adaptation above both retain raw reference fixture bytes. Neither
 transforms captured candidate output. Prefer an explicit Rust assertion for a
 more involved contract instead of expanding TOML into a programming language.

@@ -207,7 +207,7 @@ def test_failed_upload_recovery_logs_saved_origin(
     monkeypatch.setattr(service.boxie, "upload", unavailable)
 
     async def chunks() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         with request_context("11111111-1111-1111-1111-111111111111"):
