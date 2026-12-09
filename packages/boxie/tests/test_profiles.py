@@ -172,12 +172,12 @@ def test_service_sighup_reload_is_atomic(
                     data["shell"]["image_digest"] = replacement
                     config.profiles_file.write_text(json.dumps(data))
                     process.send_signal(signal.SIGHUP)
-                    for _ in range(200):
-                        result = await client.post("/v1/profiles/resolve", json=payload)
-                        if result.json()["image_digest"] == replacement:
-                            break
-                        await asyncio.sleep(0.01)
-                    assert result.json()["image_digest"] == replacement
+                    async with asyncio.timeout(5):
+                        while True:
+                            result = await client.post("/v1/profiles/resolve", json=payload)
+                            if result.json()["image_digest"] == replacement:
+                                break
+                            await asyncio.sleep(0.01)
                     config.profiles_file.write_text('{"shell":{"image_digest":"untrusted:tag"}}')
                     process.send_signal(signal.SIGHUP)
                     await asyncio.sleep(0.05)

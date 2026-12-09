@@ -62,7 +62,7 @@ def create_supervisor_app(
         finally:
             await supervisor.close()
 
-    app = create_transport_app(
+    return create_transport_app(
         supervisor,
         artifacts,
         credential=credential,
@@ -70,7 +70,6 @@ def create_supervisor_app(
         lifespan=lifespan,
         request_completed=request_completed,
     )
-    return app
 
 
 def _main(metrics: Metrics, config_path: Path) -> None:
