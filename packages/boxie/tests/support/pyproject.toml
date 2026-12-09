@@ -2,10 +2,10 @@
 name = "boxie-test-support"
 version = "0.1.0"
 requires-python = ">=3.15"
-dependencies = ["boxie", "httpx>=0.29.0", "uvicorn>=0.40", "websockets>=16"]
+dependencies = ["boxie", "httpx>=0.29.0", "uvicorn>=0.55.0", "websockets>=16"]
 
 [build-system]
-requires = ["uv_build==0.13.10"]
+requires = ["uv_build==0.13.13"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
