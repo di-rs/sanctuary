@@ -91,6 +91,42 @@ def test_stdin_named_null_is_a_file_not_hyperfine_null_device(bench: Bench) -> N
     assert engine[engine.index("--input") + 1] == str(Path(event["cwd"]) / "null")
 
 
+def test_bounded_output_checks_bytes_and_closed_pipe(bench: Bench) -> None:
+    body = (
+        "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL)\n"
+        "while True: os.write(1, sys.argv[1].encode() * 4096)"
+    )
+    bench.candidate = bench.executable("candidate with spaces", body)
+    bench.baseline = bench.executable("reference", body)
+    bench.write_suite('name = "sample"\nargs = ["$quoted"]\nstdout_prefix_bytes = 128')
+    result = bench.run_bench()
+    assert result.returncode == 0, result.stderr
+    engine = next(event["hyperfine"] for event in bench.events() if "hyperfine" in event)
+    assert "--output=null" in engine
+    assert shlex.split(engine[-1])[-2:] == [str(bench.candidate), "$quoted"]
+
+
+@pytest.mark.parametrize(
+    ("body", "diagnostic"),
+    [
+        ("sys.stdout.write('short')", "exited"),
+        ("import signal; os.kill(os.getpid(), signal.SIGPIPE)", "exited"),
+        (
+            "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL); "
+            "os.kill(os.getpid(), signal.SIGPIPE)",
+            "incomplete stdout prefix",
+        ),
+    ],
+)
+def test_bounded_output_rejects_premature_exit(bench: Bench, body: str, diagnostic: str) -> None:
+    bench.candidate = bench.executable("candidate", body)
+    bench.write_suite('name = "sample"\nargs = []\nstdout_prefix_bytes = 128')
+    result = bench.run_bench(compare=False)
+    assert_failed_unpublished(bench, result)
+    assert diagnostic in result.stderr
+    assert not any("hyperfine" in event for event in bench.events())
+
+
 def test_stdout_mismatch_stops_before_timing(bench: Bench) -> None:
     bench.write_suite()
     bench.baseline = bench.executable("different", "print('different')")
@@ -155,6 +191,12 @@ def test_nonzero_expected_exit_must_match_measured_exit(bench: Bench) -> None:
     [
         pytest.param('name = "sample"\nargs = []\nargz = []', id="unknown-field"),
         pytest.param('name = "sample"\nargs = []\nexpected_exit = true', id="boolean-exit"),
+        pytest.param('name = "sample"\nargs = []\nstdout_prefix_bytes = 0', id="zero-prefix"),
+        pytest.param('name = "sample"\nargs = []\nstdout_prefix_bytes = true', id="boolean-prefix"),
+        pytest.param(
+            'name = "sample"\nargs = []\nstdout_prefix_bytes = 2\nexpected_exit = 1',
+            id="failing-pipeline",
+        ),
         pytest.param('name = "../escape"\nargs = []', id="escaping-name"),
         pytest.param('name = "sample"\nargs = []\nstdin = "../escape"', id="escaping-stdin"),
         pytest.param(

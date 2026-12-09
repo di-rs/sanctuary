@@ -83,6 +83,7 @@ args = ["-n", "1000", "input.txt"]
 | `args` | Required argument array for the candidate |
 | `reference_args` | Alternate argument array for a reference |
 | `stdin` | Input file relative to the temporary working directory; absolute paths and `..` are rejected |
+| `stdout_prefix_bytes` | For an unbounded producer, read this many bytes with `/usr/bin/head -c` and require the producer to terminate with SIGPIPE |
 | `prepare` | Shell command before each preflight command and each timed run |
 | `check` | Shell command after each preflight command, for checking side effects |
 | `expected_exit` | Expected exit status, from 0 to 255; defaults to `0` |
@@ -91,6 +92,9 @@ args = ["-n", "1000", "input.txt"]
 
 Unknown fields are rejected. Generation and cases share a temporary working
 directory, so a case that modifies inputs should restore them in `prepare`.
+
+A bounded-output workload includes the startup of Bash, the producer and the reader. The runner verifies the byte count and both process statuses, then compares the captured bytes. During timing, the reader discards the prefix into the null device. The producer still writes through the pipe.
+
 Hooks execute shell commands: run only trusted suites. `stdin` benchmarks read
 from a regular file, so they do not measure a producer feeding a pipe.
 

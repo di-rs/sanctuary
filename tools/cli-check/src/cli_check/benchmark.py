@@ -14,6 +14,7 @@ class Case(TypedDict):
     args: list[str]
     reference_args: NotRequired[list[str]]
     stdin: NotRequired[str]
+    stdout_prefix_bytes: NotRequired[int]
     prepare: NotRequired[str]
     check: NotRequired[str]
     expected_exit: NotRequired[int]
@@ -92,7 +93,16 @@ def load_suite(path: Path) -> Suite:
     for raw_case in cast(list[object], cases):
         case = fields(
             raw_case,
-            {"name", "args", "reference_args", "stdin", "prepare", "check", "expected_exit"},
+            {
+                "name",
+                "args",
+                "reference_args",
+                "stdin",
+                "stdout_prefix_bytes",
+                "prepare",
+                "check",
+                "expected_exit",
+            },
             "case",
         )
         name = case.get("name")
@@ -119,6 +129,15 @@ def load_suite(path: Path) -> Suite:
                 and not Path(value).is_absolute()
                 and ".." not in Path(value).parts,
                 f"{name}: stdin must be a relative filename within the working directory",
+            )
+        if "stdout_prefix_bytes" in case:
+            limit = case["stdout_prefix_bytes"]
+            require(
+                type(limit) is int and limit > 0, f"{name}: stdout_prefix_bytes must be positive"
+            )
+            require(
+                case.get("expected_exit", 0) == 0,
+                f"{name}: stdout_prefix_bytes requires a successful pipeline",
             )
         expected = case.get("expected_exit", 0)
         require(
