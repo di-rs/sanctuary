@@ -34,6 +34,9 @@ updates:
     commit-message:
       prefix: ':arrow_up: deps'
       include: scope
+    groups:
+      codeql-action:
+        patterns: ["github/codeql-action/*"]
   - package-ecosystem: uv
     directory: /
     labels: ["dependencies", "type:dependencies"]
