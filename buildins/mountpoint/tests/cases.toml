@@ -1,0 +1,19 @@
+schema=1
+binary="mountpoint"
+checks=["help","schema"]
+reference="util-linux"
+
+[references.util-linux]
+program="/usr/bin/mountpoint"
+platform="linux"
+version_args=["--version"]
+
+[[cases]]
+name="root"
+args=["/"]
+expect={stdout="/ is a mountpoint\n"}
+
+[[cases]]
+name="quiet"
+args=["-q","/"]
+expect={stdout=""}

@@ -1,0 +1,6 @@
+binary = "mountpoint"
+reference = "mountpoint"
+
+[[cases]]
+name = "root"
+args = ["/"]

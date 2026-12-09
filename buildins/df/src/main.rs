@@ -1,5 +1,5 @@
-mod mounts;
 use clap::{Parser, ValueEnum};
+use cli_mounts as mounts;
 use cli_schema::Schema;
 use mounts::Mount;
 use nix::sys::statvfs::statvfs;

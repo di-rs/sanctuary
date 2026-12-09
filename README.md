@@ -99,6 +99,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mkfifo](buildins/mkfifo/README.md) | Create named pipes with Unix permission modes. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
+| [mountpoint](buildins/mountpoint/README.md) | Test whether a path is a filesystem mount point. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
 | [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
 | [nl](buildins/nl/README.md) | Number lines within logical pages. |

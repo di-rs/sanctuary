@@ -748,6 +748,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-mounts"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "sysinfo 0.40.4",
+]
+
+[[package]]
 name = "cli-schema"
 version = "0.1.0"
 dependencies = [
@@ -1192,11 +1200,10 @@ name = "df"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-mounts",
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
- "rustix",
- "sysinfo 0.40.4",
 ]
 
 [[package]]
@@ -2428,6 +2435,16 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "tempfile",
+]
+
+[[package]]
+name = "mountpoint"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]

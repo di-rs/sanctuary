@@ -1,6 +1,6 @@
 binary = "df"
-reference = "/bin/df"
+reference = "df"
 
 [[cases]]
-name = "root-capacity"
-args = ["-Pk","/"]
+name = "root-mount"
+args = ["--output=source,target","/"]

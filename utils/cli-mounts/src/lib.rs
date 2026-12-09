@@ -1,7 +1,10 @@
+#![doc = include_str!("../README.md")]
+
 use std::{
     io,
     path::{Path, PathBuf},
 };
+#[derive(Clone)]
 pub struct Mount {
     pub source: String,
     pub target: PathBuf,
@@ -46,6 +49,8 @@ fn linux_mount(line: &[u8]) -> Option<Mount> {
 }
 
 #[cfg(target_os = "linux")]
+/// # Errors
+/// Returns an error when the system mount table cannot be read.
 pub fn list() -> io::Result<Vec<Mount>> {
     Ok(std::fs::read("/proc/self/mountinfo")?
         .split(|&byte| byte == b'\n')
@@ -54,21 +59,21 @@ pub fn list() -> io::Result<Vec<Mount>> {
 }
 
 #[cfg(target_os = "linux")]
+/// # Errors
+/// Returns an error when the path or its enclosing mount cannot be resolved.
 pub fn containing(path: &Path, mounts: &[Mount]) -> io::Result<Mount> {
     let absolute = std::fs::canonicalize(path)?;
     mounts
         .iter()
         .filter(|mount| absolute.starts_with(&mount.target))
         .max_by_key(|mount| mount.target.as_os_str().len())
-        .map(|mount| Mount {
-            source: mount.source.clone(),
-            kind: mount.kind.clone(),
-            target: mount.target.clone(),
-        })
+        .cloned()
         .ok_or_else(|| io::Error::other("no matching mount record"))
 }
 
 #[cfg(target_os = "macos")]
+/// # Errors
+/// Returns an error when the path or its enclosing mount cannot be resolved.
 pub fn containing(path: &Path, _mounts: &[Mount]) -> io::Result<Mount> {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
     fn bytes(chars: &[i8]) -> Vec<u8> {
@@ -87,6 +92,8 @@ pub fn containing(path: &Path, _mounts: &[Mount]) -> io::Result<Mount> {
 }
 
 #[cfg(target_os = "macos")]
+/// # Errors
+/// Returns an error when the system mount table cannot be read.
 pub fn list() -> io::Result<Vec<Mount>> {
     use sysinfo::{DiskRefreshKind, Disks};
     let disks = Disks::new_with_refreshed_list_specifics(DiskRefreshKind::nothing())
@@ -99,6 +106,21 @@ pub fn list() -> io::Result<Vec<Mount>> {
         }
     }
     Ok(mounts)
+}
+
+#[must_use]
+pub const fn device_numbers(id: u64) -> (u64, u64) {
+    #[cfg(target_vendor = "apple")]
+    {
+        (id >> 24, id & 0xff_ffff)
+    }
+    #[cfg(not(target_vendor = "apple"))]
+    {
+        (
+            ((id >> 8) & 0xfff) | ((id >> 32) & 0xffff_f000),
+            (id & 0xff) | ((id >> 12) & 0xffff_ff00),
+        )
+    }
 }
 
 #[cfg(test)]
