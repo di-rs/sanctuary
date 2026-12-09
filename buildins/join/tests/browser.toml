@@ -1,0 +1,5 @@
+[[cases]]
+name = "pair-jobs"
+setup = "printf '1 build\\n2 test\\n' > jobs"
+args = ["jobs", "-"]
+stdin = "1 passed\n2 failed\n"

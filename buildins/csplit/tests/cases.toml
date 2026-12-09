@@ -1,0 +1,39 @@
+schema = 1
+binary = "csplit"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/csplit"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "absolute"
+args = ["-", "2", "4"]
+stdin = { mode = "pipe", text = "a\nb\nc\nd\n" }
+
+[[cases]]
+name = "regex"
+args = ["-", "/^==/", "{*}"]
+stdin = { mode = "pipe", text = "first\n== two\n2\n== three\n3" }
+
+[[cases]]
+name = "skip"
+args = ["-", "%start%"]
+stdin = { mode = "pipe", text = "header\nstart\na\n" }
+
+[[cases]]
+name = "offset"
+args = ["-", "/two/+1"]
+stdin = { mode = "pipe", text = "one\ntwo\nthree" }
+
+[[cases]]
+name = "empty_piece"
+args = ["-", "1"]
+stdin = { mode = "pipe", text = "a\n" }
+
+[[cases]]
+name = "elide"
+args = ["-z", "-", "1"]
+stdin = { mode = "pipe", text = "a\n" }

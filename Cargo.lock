@@ -999,6 +999,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "csplit"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
 name = "csv"
 version = "1.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2036,6 +2047,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
+name = "join"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2310,6 +2331,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "nice"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+]
+
+[[package]]
 name = "nix"
 version = "0.28.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2434,6 +2465,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cabcc654086861f9e1bc5115258de62ef92c79b20f4615a1b0cc57c4e82027d4"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "numfmt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -3473,6 +3513,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "split"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "sponge"
 version = "0.1.0"
 dependencies = [
@@ -3821,6 +3871,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f50febec83f5ee1df3015341d8bd429f2d1cc62bcba7ea2076759d315084683"
 
 [[package]]
+name = "test"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "thiserror"
 version = "1.0.69"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3985,6 +4044,15 @@ dependencies = [
  "cli-testing",
  "color-eyre",
  "predicates",
+]
+
+[[package]]
+name = "tr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]

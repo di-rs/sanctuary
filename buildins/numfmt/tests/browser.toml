@@ -1,0 +1,4 @@
+[[cases]]
+name = "human-sizes"
+args = ["--to=iec-i"]
+stdin = "1024\n1536\n"

@@ -1,0 +1,68 @@
+schema = 1
+checks = ["schema"]
+binary = "test"
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/test"
+platform = "linux"
+
+[[cases]]
+name = "empty"
+args = []
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "nonempty"
+args = ["!"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "flag_operand"
+args = ["--help"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "negated_empty"
+args = ["!", ""]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "negative_zero"
+args = ["-000", "-eq", "+0"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "big_negative"
+args = ["-12345678901234567890123456789012345678901", "-lt", "-2"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "grouped"
+args = ["(", "hello", ")"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "negated_file"
+args = ["!", "-d", "/"]
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "string_compare"
+args = ["<", "<", "z"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "punctuation_equality"
+args = ["!", "=", "!"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "char_device"
+args = ["-c", "/dev/null"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "empty_string"
+args = ["-z", ""]
+expect = { exit = 0, stdout = "" }

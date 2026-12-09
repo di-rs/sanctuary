@@ -66,6 +66,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
 | [commr](buildins/commr/README.md) | commr compares two sorted text inputs and prints lines unique to either input or common to both. |
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
+| [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cutr](buildins/cutr/README.md) | cutr selects fields, Unicode characters, or bytes from text input. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
 | [echor](buildins/echor/README.md) | echor prints its text arguments separated by spaces. |
@@ -82,6 +83,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [headr](buildins/headr/README.md) | headr prints the beginning of files or piped input. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
+| [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
@@ -89,8 +91,10 @@ service API. The [command index](#commands) includes the Rust applications.
 | [mkdirr](buildins/mkdirr/README.md) | mkdirr creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
+| [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
 | [nl](buildins/nl/README.md) | Number lines within logical pages. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
+| [numfmt](buildins/numfmt/README.md) | Format numeric input with decimal or binary unit suffixes. |
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
@@ -109,12 +113,15 @@ service API. The [command index](#commands) includes the Rust applications.
 | [shuf](buildins/shuf/README.md) | Shuffle records or sample an integer range. |
 | [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |
 | [sort](buildins/sort/README.md) | Sort records by byte value. |
+| [split](buildins/split/README.md) | Divide a file into numbered or alphabetic pieces. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
 | [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
+| [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
 | [touchr](buildins/touchr/README.md) | touchr creates missing files and sets file modification times. |
+| [tr](buildins/tr/README.md) | Translate, delete, or squeeze bytes in a stream. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
 | [tsort](buildins/tsort/README.md) | Order dependency pairs topologically. |

@@ -1,0 +1,5 @@
+[[cases]]
+name = "split-records"
+args = ["-l2", "-", "piece"]
+stdin = "a\nb\nc\n"
+after = "cat pieceab"

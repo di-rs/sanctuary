@@ -1,0 +1,8 @@
+binary = "csplit"
+reference = "csplit"
+
+[[cases]]
+name = "split-sections"
+args = ["-f", "part", "log", "/^SECTION/", "{*}"]
+prepare = """awk 'BEGIN { for(i=1;i<=100000;i++) if (i%10000==0) print "SECTION", i; else print "record", i }' > log"""
+check = "cat part* | cmp - log && test -f part10 && test ! -f part11"

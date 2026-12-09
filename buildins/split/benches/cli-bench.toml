@@ -1,0 +1,9 @@
+binary = "split"
+reference = "split"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "split-lines"
+args = ["-l", "10000", "input.txt", "piece"]
+prepare = "rm -f piece*"
+check = "cat piece* | cmp - input.txt && test -f pieceaj && test ! -f pieceak"

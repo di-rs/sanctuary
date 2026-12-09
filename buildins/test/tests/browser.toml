@@ -1,0 +1,4 @@
+[[cases]]
+name = "compare-integers"
+args = ["17", "-gt", "4"]
+after = "printf 'status=%s\\n' \"$?\""

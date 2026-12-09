@@ -1,0 +1,6 @@
+binary = "test"
+reference = "test"
+
+[[cases]]
+name = "compare-integers"
+args = ["123456789012345678901234567890", "-gt", "999999999999999999999"]

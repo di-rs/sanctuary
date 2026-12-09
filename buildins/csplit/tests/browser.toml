@@ -1,0 +1,5 @@
+[[cases]]
+name = "split-sections"
+args = ["-f", "section-", "-", "/^==/"]
+stdin = "build\n== test ==\npass\n"
+after = "cat section-01"
