@@ -3,8 +3,9 @@
 import asyncio
 import hmac
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from uuid import UUID
 
@@ -28,6 +29,7 @@ from cli_playground.sandbox import (
 )
 from cli_playground.terminal_protocol import TerminalEvent
 from cli_playground.terminal_protocol import response as terminal_response
+from cli_playground.upload_staging import run_staging, staging_resource
 
 
 class NoRedirectConnect(connect):
@@ -60,20 +62,31 @@ class HttpTerminal:
 
 
 class HttpBoxieClient:
-    def __init__(self, url: str, credential: str) -> None:
+    def __init__(self, url: str, credential: str | Callable[[], str]) -> None:
         self.url = url.rstrip("/")
-        self._credential = credential
+        self.credential = credential
         self._session: aiohttp.ClientSession | None = None
+
+    def _secret(self) -> str:
+        return self.credential() if callable(self.credential) else self.credential
+
+    def bound_client(self) -> HttpBoxieClient:
+        """Read the rotating credential once for a request and its persisted binding."""
+        if isinstance(self.credential, str):
+            return self
+        client = HttpBoxieClient(self.url, self._secret())
+        client._session = self._http()
+        return client
 
     def sandbox_scope(self, identifier: UUID) -> str:
         return hmac.digest(
-            self._credential.encode(),
+            self._secret().encode(),
             f"playground-sandbox\0{self.url}\0{identifier}".encode(),
             "sha256",
         ).hex()
 
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
-        result = {"Authorization": f"Bearer {self._credential}"} | (extra or {})
+        result = {"Authorization": f"Bearer {self._secret()}"} | (extra or {})
         if request_id := current_request_id():
             result["X-Request-ID"] = request_id
         return result
@@ -123,10 +136,10 @@ class HttpBoxieClient:
 
     async def upload(self, identifier: UUID, digest: str, archive: Path) -> None:
         async def chunks() -> AsyncIterator[bytes]:
-            with archive.open("rb") as stream:
-                while data := stream.read(65536):
+            async with staging_resource(lambda: archive.open("rb")) as stream:
+                read_chunk = partial(stream.read, 65536)
+                while data := await run_staging(read_chunk):
                     yield data
-                    await asyncio.sleep(0)
 
         try:
             async with self._http().put(

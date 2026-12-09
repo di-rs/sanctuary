@@ -10,8 +10,9 @@ import psycopg
 import pytest
 from psycopg import sql
 
+# Keep the disposable test server on the deployed PostgreSQL major.
 POSTGRES_IMAGE = (
-    "postgres:17.11@sha256:2d2b8998d31037bf721cfdf764d76ba74171b4fab3431b7f72c27c56ddbdf9e3"
+    "postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
 )
 
 

@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           version: '0.13.0'
       - name: Report function metrics without failing on findings
@@ -70,7 +70,7 @@ jobs:
           fi
           cat target/complexity/functions.txt
           echo 'Function metrics are advisory: CCN >15, nesting >4, and nonblank length >100 are review signals, not CI gates. Production and test code are included. No legacy-function baseline is enforced.' >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         if: hashFiles('tools/cli-playground/frontend/**/*.svelte') != ''
         with:
           node-version: '24'

@@ -32,6 +32,7 @@ def test_create_sends_only_the_artifact_id() -> None:
         async def create(request: Request) -> dict[str, object]:
             requests.append(await request.body())
             assert request.headers["Idempotency-Key"] == "create-once"
+            assert request.headers["Authorization"] == "Bearer first-consumer-secret"
             return {
                 "id": str(sandbox_id),
                 "state": "accepted",
@@ -42,9 +43,18 @@ def test_create_sends_only_the_artifact_id() -> None:
             }
 
         async with serve(peer) as url:
-            client = HttpBoxieClient(url, "private-consumer-secret")
+            secret = "first-consumer-secret"
+            client = HttpBoxieClient(url, lambda: secret)
             try:
-                result = await client.create("create-once", SandboxRequest(artifact_id=artifact_id))
+                bound = client.bound_client()
+                secret = "rotated-consumer-secret"
+                result = await bound.create("create-once", SandboxRequest(artifact_id=artifact_id))
+                assert bound.sandbox_scope(sandbox_id) == HttpBoxieClient(
+                    url, "first-consumer-secret"
+                ).sandbox_scope(sandbox_id)
+                assert bound.sandbox_scope(sandbox_id) != client.bound_client().sandbox_scope(
+                    sandbox_id
+                )
                 assert result.id == sandbox_id
                 assert requests == [f'{{"artifact_id":"{artifact_id}"}}'.encode()]
             finally:

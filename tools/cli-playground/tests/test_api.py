@@ -1,17 +1,21 @@
 """Exercise the public preview and authenticated deployment contract."""
 
 import asyncio
+import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
+from unittest.mock import Mock
 
 import httpx
 import pytest
+from cli_playground import zip_metadata
 from cli_playground.app import create_app
 from cli_playground.service import CliPlaygroundService
 from fastapi.testclient import TestClient
 from starlette.testclient import WebSocketDenialResponse
 
 from .boxie_fake import FakeBoxie
+from .catalog_fixtures import catalog
 from .helpers import (
     AUTH,
     MutableClock,
@@ -207,6 +211,28 @@ def test_streamed_upload_enforces_limit_and_removes_partial_files(
     assert not list((tmp_path / "data").rglob("echor"))
 
 
+def test_upload_bounds_zip_directory_bytes_before_parsing(
+    api_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    deployed = upload(api_client)
+    bundle = binary_bundle({"echor": elf_binary()})
+    monkeypatch.setattr(zip_metadata, "MAX_DIRECTORY_BYTES", 46)
+    parser = Mock(side_effect=AssertionError("eager ZIP parser called"))
+    monkeypatch.setattr(zipfile, "ZipFile", parser)
+
+    response = api_client.post(
+        "/api/environments",
+        params={"sha": "b" * 40, "pr": 123},
+        content=bundle,
+        headers=AUTH,
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == "ZIP central directory is too large"
+    parser.assert_not_called()
+    assert api_client.get(f"/api/environments/{deployed['id']}").json()["sha"] == "a" * 40
+    assert not list((tmp_path / "data").glob(".upload-*"))
+
+
 def test_websocket_rejects_a_foreign_origin(api_client: TestClient) -> None:
     deployed = upload(api_client)
     binding = admission(api_client, deployed["id"], "a" * 40)
@@ -275,12 +301,42 @@ def test_subdomain_urls_bind_http_and_websocket_to_the_same_preview(
     with TestClient(
         create_app(settings, boxie=FakeBoxie(), static_dir=static_dir), base_url=settings.public_url
     ) as client:
-        current, sibling = upload(client), upload(client, cli="catr", pr=456)
+        reference = catalog()
+        published = client.post(
+            "/api/environments",
+            params={
+                "pr": 123,
+                "sha": reference.head_sha,
+                "run_id": 10,
+                "run_number": 2,
+                "run_attempt": 1,
+            },
+            content=binary_bundle({"echor": elf_binary(), "catalog.json": reference.canonical()}),
+            headers=AUTH,
+        )
+        assert published.status_code == 201, published.text
+        current = published.json()
+        sibling = upload(client, cli="catr", pr=456)
         authority = "pr-123.play.example"
         assert current["url"] == f"https://{authority}/p/{current['id']}"
         metadata = client.get(f"https://{authority}/api/environments/{current['id']}")
         assert metadata.status_code == 200
         assert metadata.json()["clis"] == ["echor"]
+        revision = f"{reference.head_sha}-2-1"
+        assert metadata.json()["revision"] == revision
+        catalog_path = f"/api/environments/{current['id']}/revisions/{revision}/catalog"
+        control_catalog = client.get(catalog_path)
+        assert control_catalog.status_code == 200
+        assert control_catalog.json() == reference.model_dump(by_alias=True)
+        owner_catalog = client.get(httpx.URL(current["url"]).copy_with(path=catalog_path))
+        assert owner_catalog.status_code == 200, owner_catalog.text
+        assert owner_catalog.json() == control_catalog.json()
+        sibling_url = httpx.URL(sibling["url"])
+        assert client.get(sibling_url.copy_with(path=catalog_path)).status_code == 404
+        legacy_path = f"/api/environments/{sibling['id']}/revisions/{reference.head_sha}/catalog"
+        legacy_catalog = client.get(sibling_url.copy_with(path=legacy_path))
+        assert legacy_catalog.status_code == 200
+        assert legacy_catalog.json() is None
         assert client.get(current["url"]).status_code == 200
         assert (
             client.get(f"https://{current['id']}.play.example/p/{current['id']}").status_code == 400
@@ -299,6 +355,16 @@ def test_subdomain_urls_bind_http_and_websocket_to_the_same_preview(
             ).status_code
             == 404
         )
+        for method, path in (
+            ("POST", "/api/environments"),
+            ("DELETE", "/api/pull-requests/123"),
+            ("POST", "/api/pull-requests/123/reopen"),
+            ("POST", catalog_path),
+        ):
+            assert (
+                client.request(method, f"https://{authority}{path}", headers=AUTH).status_code
+                == 404
+            )
         assert (
             client.get(f"https://{authority}/api/environments/{sibling['id']}").status_code == 404
         )
@@ -485,3 +551,34 @@ def test_json_body_limit_precedes_authentication(api_client: TestClient) -> None
         headers={"Content-Type": "application/json"},
     )
     assert response.status_code == 413
+
+
+def test_production_and_preview_renew_only_current_revision(
+    api_client: TestClient, clock: MutableClock
+) -> None:
+    from cli_playground.domain import identifier
+
+    for number in (0, 17):
+        assert upload(api_client, pr=number)["id"] == identifier(number)
+        path = f"/api/deployments/{number}/renew"
+        assert api_client.post(path, params={"sha": "a" * 40}).status_code == 401
+        assert api_client.post(path, params={"sha": "b" * 40}, headers=AUTH).status_code == 404
+    clock.now += 6 * 86400
+    for number in (0, 17):
+        assert (
+            api_client.post(
+                f"/api/deployments/{number}/renew", params={"sha": "a" * 40}, headers=AUTH
+            ).status_code
+            == 200
+        )
+    clock.now += 2 * 86400
+    for number in (0, 17):
+        state = api_client.get(f"/api/environments/{identifier(number)}")
+        assert state.status_code == 200 and state.json()["pr"] == number
+    assert api_client.delete("/api/pull-requests/17?drain=true", headers=AUTH).status_code == 200
+    assert (
+        api_client.post(
+            "/api/deployments/17/renew", params={"sha": "a" * 40}, headers=AUTH
+        ).status_code
+        == 404
+    )

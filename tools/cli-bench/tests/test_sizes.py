@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import cast
 
 import collect_sizes
 import pytest
@@ -77,14 +78,22 @@ def test_selection_without_benchmark_suites(
     before, after = tmp_path / "base", tmp_path / "head"
     snapshot(before)
     snapshot(after)
-    assert collect_sizes.selected_packages(before, after, paths) == expected
+    assert (
+        collect_sizes.selected_packages(
+            before, after, paths, before_members=discover(before), after_members=discover(after)
+        )
+        == expected
+    )
 
 
 def test_added_removed_and_lock_changes_select_both_revisions(tmp_path: Path) -> None:
     before, after = tmp_path / "base", tmp_path / "head"
     snapshot(before)
     snapshot(after, ("first", "added"))
-    assert collect_sizes.selected_packages(before, after, ["Cargo.lock"]) == {"second", "added"}
+    before_members = discover(before)
+    assert collect_sizes.selected_packages(
+        before, after, ["Cargo.lock"], before_members=before_members, after_members=discover(after)
+    ) == {"second", "added"}
     manifest = after / "utils/helper/Cargo.toml"
     manifest.write_text(manifest.read_text().replace("0.1.0", "0.2.0"))
     lock = after / "Cargo.lock"
@@ -93,7 +102,9 @@ def test_added_removed_and_lock_changes_select_both_revisions(tmp_path: Path) ->
             'name = "helper"\nversion = "0.1.0"', 'name = "helper"\nversion = "0.2.0"'
         )
     )
-    assert collect_sizes.selected_packages(before, after, ["Cargo.lock"]) == {
+    assert collect_sizes.selected_packages(
+        before, after, ["Cargo.lock"], before_members=before_members, after_members=discover(after)
+    ) == {
         "first",
         "second",
         "added",
@@ -202,9 +213,11 @@ def test_size_totals_added_removed_unchanged_and_failed(github: FakeGitHub) -> N
     assert delta(0, 50) == "+50 B | —"
     assert delta(100, 0) == "-100 B | -100.00%"
     document.rows[0].head = Build(status="failed")
+    document.rows[1].head = Build(status="failed")
     rendered = render_size(REPO, github.run, document)
     assert "**Incomplete:**" in rendered and "Affected-set total" not in rendered
     assert "| `first` | `first` | 100 B | — | — | — | Unavailable |" in rendered
+    assert "| `new` | `new` | — | — | — | — | Unavailable |" in rendered
 
 
 @pytest.mark.parametrize(
@@ -261,6 +274,30 @@ def test_size_publication_is_sticky_owned_and_ordered(size_github: FakeGitHub) -
 
 def test_size_rejects_previous_attempt_archive(size_github: FakeGitHub) -> None:
     size_github.jobs[0]["started_at"] = "2026-10-13T00:04:00Z"
+    result = report.generate(size_github, REPO, 500, kind="size")
+    assert result is not None and "artifact unavailable or invalid" in result
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"expired": True},
+        {"created_at": "2026-10-12T23:59:59Z"},
+        {"size_in_bytes": report.MAX_ZIP + 1},
+    ],
+    ids=["expired", "previous-attempt", "oversized"],
+)
+def test_size_does_not_fall_back_to_an_older_archive(
+    size_github: FakeGitHub, change: dict[str, object]
+) -> None:
+    responses = size_github.responses
+    metadata = cast(
+        dict[str, object], responses[f"{BASE}/actions/runs/500/artifacts?per_page=100&page=1"]
+    )
+    artifacts = cast(list[dict[str, object]], metadata["artifacts"])
+    artifacts.insert(0, artifacts[0] | {"id": 2} | change)
+    responses[f"{BASE}/actions/artifacts/2/zip"] = responses[f"{BASE}/actions/artifacts/1/zip"]
+
     result = report.generate(size_github, REPO, 500, kind="size")
     assert result is not None and "artifact unavailable or invalid" in result
 
@@ -346,18 +383,21 @@ def test_real_collector_builds_two_revisions_and_handles_added_removed(
 
 def test_long_size_report_bounds_comment_but_keeps_full_totals(github: FakeGitHub) -> None:
     document = size_document()
+    changed_indices = range(1, 238, 2)
     document.rows = [
         BinarySize(
-            package=f"package-{i:03}-" + "a" * 60,
+            package=f"package-{index:03}-" + "a" * 60,
             binary="b" * 80,
             base=Build(status="complete", bytes=10**12),
-            head=Build(status="complete", bytes=10**12 - 1),
+            head=Build(status="complete", bytes=10**12 - (index in changed_indices)),
         )
-        for i in range(256)
+        for index in reversed(range(256))
     ]
     result = render_size(REPO, github.run, document)
     assert "Showing 120 of 256 binaries" in result
-    assert "255,999,999,999,744 B" in result
+    assert "255,999,999,999,881 B" in result
+    visible = [line.split("`")[1] for line in result.splitlines() if line.startswith("| `")]
+    assert visible == [f"package-{index:03}-" + "a" * 60 for index in (*changed_indices, 0)]
     assert len(result) < 65536
 
 
@@ -394,39 +434,27 @@ def test_size_archive_limits_are_enforced(
 
 
 def test_reporting_only_pr_skips_builds_and_writes_summary(
-    repo: Repository,
-    monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
+    repo: Repository, tmp_path: Path
 ) -> None:
     repo.write("rust-toolchain.toml", (TOOLS.parents[1] / "rust-toolchain.toml").read_text())
     base = repo.commit()
     repo.write("tools/cli-bench/report.py", "# reporting-only change\n")
     head = repo.commit()
-    for key in list(os.environ):
-        if key.startswith("GIT_") and key not in repo.env:
-            monkeypatch.delenv(key)
-    for key, value in repo.env.items():
-        if key.startswith("GIT_"):
-            monkeypatch.setenv(key, value)
-    # Keep the collector's toolchain and target settings local to this test.
-    monkeypatch.setenv("RUSTUP_TOOLCHAIN", os.environ.get("RUSTUP_TOOLCHAIN", ""))
-    monkeypatch.setenv("CARGO_BUILD_TARGET", os.environ.get("CARGO_BUILD_TARGET", ""))
-
-    def unexpected_build(*args: object, **kwargs: object) -> None:
-        pytest.fail("an unaffected PR must never invoke the build function")
-
-    monkeypatch.setattr(collect_sizes, "build_sizes", unexpected_build)
+    calls = tmp_path / "metadata-calls"
+    cargo = fixture_executable(
+        tmp_path,
+        "cargo",
+        "assert sys.argv[1] == 'metadata', 'reporting-only changes must skip builds'\n"
+        f"with open({str(calls)!r}, 'a') as log: print(os.path.basename(os.getcwd()), file=log)\n"
+        f"os.execv({shutil.which('cargo')!r}, ['cargo', *sys.argv[1:]])",
+    )
     output = tmp_path / "report.json"
     summary = tmp_path / "summary.md"
-    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    monkeypatch.setenv("GITHUB_RUN_NUMBER", "10")
-    monkeypatch.setenv("GITHUB_RUN_ID", "500")
-    monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
-    monkeypatch.setattr(
-        sys,
-        "argv",
+    result = subprocess.run(
         [
-            "collect_sizes.py",
+            sys.executable,
+            "-E",
+            str(TOOLS / "collect_sizes.py"),
             "--root",
             str(repo.root),
             "--base",
@@ -436,7 +464,23 @@ def test_reporting_only_pr_skips_builds_and_writes_summary(
             "--output",
             str(output),
         ],
+        cwd=tmp_path,
+        env=repo.env
+        | {
+            "PATH": str(cargo.parent) + os.pathsep + repo.env["PATH"],
+            "GITHUB_STEP_SUMMARY": str(summary),
+            "GITHUB_RUN_NUMBER": "10",
+            "GITHUB_RUN_ID": "500",
+            "GITHUB_REPOSITORY": REPO,
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
     )
-    collect_sizes.main()
+    assert result.returncode == 0, result.stderr
+    assert calls.read_text().splitlines() == ["base", "head"]
+    assert result.stdout == "No affected binary packages; skipping all builds.\n"
+    assert result.stderr == ""
     assert SizeReport.model_validate_json(output.read_bytes()).rows == []
     assert "No affected binary packages; no builds were needed." in summary.read_text()

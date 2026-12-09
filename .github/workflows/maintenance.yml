@@ -5,6 +5,11 @@ on:
     - cron: '17 4 * * *'
     - cron: '23 4 * * 2'
   workflow_dispatch:
+    inputs:
+      merge_policy_only:
+        description: Run only the default-branch merge policy check
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,9 +23,28 @@ defaults:
     shell: bash
 
 jobs:
+  merge-policy:
+    name: Check default-branch merge policy
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.13.0'
+      - name: Install locked dependencies
+        run: uv sync --locked --no-dev --no-install-workspace
+      - name: Compare active GitHub rules and merge settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: uv run --no-sync python tools/repository_policy/check.py
+
   audit:
     # The daily schedule already audits dependencies before Tuesday's extended checks.
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '17 4 * * *'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '17 4 * * *'
     name: 📦 Refresh dependency vulnerability and license checks
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -30,7 +54,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install dependency audit tools
-        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-audit@0.22.2,cargo-deny@0.20.2,cargo-machete@0.9.2
           fallback: none
@@ -42,7 +66,7 @@ jobs:
 
   remote-links:
     name: 🔗 Check external documentation links
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '23 4 * * 2'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -62,12 +86,12 @@ jobs:
         # Allow transient upstream failures to recover without ignoring broken links.
         run: |
           git ls-files -z -- '*.md' | xargs -0 lychee \
-            --include-fragments=anchor-only --max-concurrency 8 \
+            -vv --no-progress --include-fragments=anchor-only --max-concurrency 8 \
             --max-retries 4 --retry-wait-time 2 --timeout 30 --
 
   coverage:
     name: 📊 Collect Rust test coverage
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '23 4 * * 2'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -80,7 +104,7 @@ jobs:
       - name: 🛠️ Install LLVM coverage tools
         run: rustup component add llvm-tools-preview
       - name: 🛠️ Install Rust test and coverage tools
-        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.146,cargo-llvm-cov@0.9.1
           fallback: none
@@ -105,7 +129,7 @@ jobs:
 
   toolchains:
     name: 🦀 Rust compatibility (${{ matrix.toolchain }})
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '23 4 * * 2'
     strategy:
       fail-fast: false
       matrix:
@@ -122,7 +146,7 @@ jobs:
           PROBE_TOOLCHAIN: ${{ matrix.toolchain }}
         run: rustup toolchain install "$PROBE_TOOLCHAIN" --profile minimal
       - name: 🛠️ Install Rust test runner
-        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.146
           fallback: none
@@ -147,7 +171,7 @@ jobs:
 
   optimized-tests:
     name: ⚡ Rust release-mode tests and doctests
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '23 4 * * 2'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -156,7 +180,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Rust test runner
-        uses: taiki-e/install-action@4a76afe23f9e08d2d9550fb56e556444e8611d21 # v2.90.4
+        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
           tool: cargo-nextest@0.9.146
           fallback: none
@@ -171,7 +195,7 @@ jobs:
 
   miri:
     name: 🔬 Check Rust memory safety with Miri
-    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '23 4 * * 2'
+    if: (github.event_name == 'workflow_dispatch' && !inputs.merge_policy_only) || github.event.schedule == '23 4 * * 2'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

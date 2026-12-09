@@ -4,14 +4,13 @@ import asyncio
 import hashlib
 import logging
 import secrets
-import shutil
 import time
 import zipfile
 import zlib
 from asyncio import timeout
 from collections.abc import AsyncIterable, Callable
+from contextlib import AsyncExitStack
 from functools import partial
-from pathlib import Path
 from uuid import UUID, uuid4
 
 from anyio import CancelScope
@@ -40,7 +39,7 @@ from cli_playground.sandbox import (
     SandboxRequest,
     SandboxView,
 )
-from cli_playground.upload_staging import UploadStaging, run_staging
+from cli_playground.upload_staging import UploadStaging, run_staging, staging_resource
 
 logger = logging.getLogger(__name__)
 
@@ -71,13 +70,14 @@ class CliPlaygroundService:
 
     async def retry_stops(self) -> None:
         for binding in await self.sessions.pending_stops():
-            scope = self.boxie.sandbox_scope(binding.sandbox.id)
+            boxie = self.boxie.bound_client()
+            scope = boxie.sandbox_scope(binding.sandbox.id)
             with (
                 request_context(str(binding.stop_request_id) if binding.stop_request_id else None),
                 sandbox_context(binding.sandbox.id),
             ):
                 try:
-                    view = await self.boxie.terminate(binding.sandbox.id, binding.sandbox)
+                    view = await boxie.terminate(binding.sandbox.id, binding.sandbox)
                     await self.sessions.change(
                         binding.id,
                         partial(domain.confirm_stop, view=view, scope=scope),
@@ -103,8 +103,7 @@ class CliPlaygroundService:
         await self.store.collect_artifacts()
 
     async def retry_retirements(self) -> None:
-        for identifier in await self.sessions.retirements():
-            origin = await self.sessions.retirement_request_id(identifier)
+        for identifier, origin in await self.sessions.retirements():
             with request_context(str(origin) if origin else None):
                 try:
                     await self.boxie.retire(identifier)
@@ -131,12 +130,13 @@ class CliPlaygroundService:
             await self.boxie.upload(
                 artifact.artifact_id, artifact.sha256, self.staging.archive(artifact.artifact_id)
             )
+            remove_staged = partial(self.staging.remove, artifact.artifact_id)
             try:
                 environment = await self.store.finish_upload(artifact, intent.build)
             except ArtifactConflictError:
-                self.staging.remove(artifact.artifact_id)
+                await run_staging(remove_staged)
                 raise
-            self.staging.remove(artifact.artifact_id)
+            await run_staging(remove_staged)
             await self.collect_artifacts()
             return environment
 
@@ -162,9 +162,10 @@ class CliPlaygroundService:
                 continue
             with request_context(str(intent.request_id) if intent.request_id else None):
                 try:
-                    sandbox = await self.boxie.create(str(intent.id), intent.spec)
+                    boxie = self.boxie.bound_client()
+                    sandbox = await boxie.create(str(intent.id), intent.spec)
                     await self.sessions.recover_creation(
-                        intent, sandbox, scope=self.boxie.sandbox_scope(sandbox.id)
+                        intent, sandbox, scope=boxie.sandbox_scope(sandbox.id)
                     )
                 except AdmissionRejected:
                     await self.sessions.claimed(intent.id)
@@ -262,14 +263,15 @@ class CliPlaygroundService:
         self.active_creates.add(intent.id)
         try:
             with request_context(str(intent.request_id)):
-                sandbox = await self.boxie.create(str(intent.id), intent.spec)
+                boxie = self.boxie.bound_client()
+                sandbox = await boxie.create(str(intent.id), intent.spec)
             binding = SessionBinding(
                 id=intent.id,
                 preview_id=preview_id,
                 revision=revision,
                 credential_hash=intent.credential_hash,
                 sandbox=sandbox,
-                sandbox_scope=self.boxie.sandbox_scope(sandbox.id),
+                sandbox_scope=boxie.sandbox_scope(sandbox.id),
             )
             await self.sessions.save(binding)
             current = await self.store.get(preview_id)
@@ -338,19 +340,21 @@ class CliPlaygroundService:
             await asyncio.wait_for(self.uploads.acquire(), timeout=1)
         except TimeoutError as error:
             raise UploadBusyError from error
-        temporary: Path | None = None
         try:
-            async with timeout(60):
+            async with AsyncExitStack() as resources, timeout(60):
                 await self.cleanup_inactive()
-                temporary = self.staging.temporary_directory()
+                temporary = await resources.enter_async_context(
+                    staging_resource(self.staging.temporary_directory)
+                )
                 size = 0
                 archive = temporary / "bundle.zip"
-                with archive.open("wb") as binary:
+                async with staging_resource(lambda: archive.open("wb")) as binary:
                     async for chunk in chunks:
                         size += len(chunk)
                         if size > self.settings.max_archive_bytes:
                             raise UploadTooLargeError
-                        binary.write(chunk)
+                        if chunk:
+                            await run_staging(partial(binary.write, chunk))
                 staged = temporary / "binaries"
                 canonical = temporary / "canonical.zip"
 
@@ -418,16 +422,20 @@ class CliPlaygroundService:
                     build=build,
                     previous_revision=current.revision if current else None,
                 )
-                await run_staging(partial(self.staging.stage, metadata.artifact_id, canonical))
+                remove_staged = partial(self.staging.remove, metadata.artifact_id)
+                try:
+                    await run_staging(partial(self.staging.stage, metadata.artifact_id, canonical))
+                except asyncio.CancelledError, OSError:
+                    await run_staging(remove_staged)
+                    raise
+                # Keep the archive if the intent transaction's outcome is uncertain.
                 try:
                     await self.sessions.upload_intent(intent)
                 except ArtifactConflictError:
-                    await run_staging(partial(self.staging.remove, metadata.artifact_id))
+                    await run_staging(remove_staged)
                     raise
                 return await self.finish_upload(intent)
         finally:
-            if temporary is not None:
-                shutil.rmtree(temporary, ignore_errors=True)
             self.uploads.release()
 
     async def close_pull_request(self, pr: int) -> int:

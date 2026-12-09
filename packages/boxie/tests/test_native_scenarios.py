@@ -35,7 +35,7 @@ def test_collection_observer_reaches_actual_supervisor_bootstrap(
 
     observed: list[str] = []
 
-    def inspect_store(self: Any, *args: object) -> None:
+    def inspect_store(self: Any, *args: object, **kwargs: object) -> None:
         observed.append(type(self).__name__)
         raise ReachedStore
 
@@ -44,7 +44,9 @@ def test_collection_observer_reaches_actual_supervisor_bootstrap(
         config.SupervisorConfig,
         "from_file",
         lambda _: SimpleNamespace(
-            lifecycle=SimpleNamespace(postgres_dsn_file="unused"), data_dir=tmp_path
+            lifecycle=SimpleNamespace(postgres_dsn_file="unused"),
+            data_dir=tmp_path,
+            artifact_quota=None,
         ),
     )
     monkeypatch.setattr(supervisor, "database_for", pool)
@@ -106,7 +108,7 @@ def test_native_published_endpoint_survives_process_restart(
 ) -> None:
     # Exercise the actual native fixture's publish specification against Docker.
     config = yaml.safe_load(
-        (ROOT / "packages/boxie/infra/compose.test.yml").read_text().replace("!override", "")
+        (ROOT / "packages/boxie/native-test/compose.test.yml").read_text().replace("!override", "")
     )
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
