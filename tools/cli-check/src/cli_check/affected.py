@@ -4,7 +4,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
-from .workspace import discover, string, strings, tables
+from .workspace import Package, discover, string, strings, tables
 
 type PackageId = tuple[str, str, str]
 type Closure = dict[PackageId, dict[str, object]]
@@ -35,8 +35,19 @@ def production_change(path: str, directory: str) -> bool:
     return relative in {"Cargo.toml", "build.rs"} or relative.startswith("src/")
 
 
+def source_changed_packages(root: Path, members: list[Package], paths: list[str]) -> set[str]:
+    root = root.resolve()
+    changed: set[str] = set()
+    for member in members:
+        directory = member.directory.relative_to(root).as_posix()
+        if any(production_change(path, directory) for path in paths):
+            changed.add(member.name)
+    return changed
+
+
 def lock_closures(content: str) -> dict[str, Closure]:
     records: Closure = {}
+    identities: dict[tuple[str, ...], PackageId | None] = {}
     for record in tables(tomllib.loads(content).get("package", [])):
         key = (
             string(record.get("name"), "package.name"),
@@ -46,27 +57,23 @@ def lock_closures(content: str) -> dict[str, Closure]:
         if key in records:
             raise ValueError(f"Duplicate locked package: {key}")
         records[key] = record
-    edges: dict[PackageId, set[PackageId]] = {}
+        name, version, source = key
+        # A spelling shared by multiple packages cannot resolve a dependency.
+        for spelling in ((name,), (name, version), (name, version, f"({source})")):
+            identities[spelling] = None if spelling in identities else key
+
+    graph: dict[PackageId, tuple[dict[str, object], set[PackageId]]] = {}
     for key, record in records.items():
         dependencies: set[PackageId] = set()
         for dependency in strings(record.get("dependencies", []), "package.dependencies"):
-            parts = dependency.split(" ", 2)
-            matches = [
-                candidate
-                for candidate in records
-                if candidate[0] == parts[0]
-                and (len(parts) < 2 or candidate[1] == parts[1])
-                and (len(parts) < 3 or f"({candidate[2]})" == parts[2])
-            ]
-            if len(matches) != 1:
+            target = identities.get(tuple(dependency.split(" ", 2)))
+            if target is None:
                 raise ValueError(f"Cannot resolve locked dependency: {dependency}")
-            dependencies.add(matches[0])
-        edges[key] = dependencies
-    normalized = {
-        key: record | {"dependencies": sorted(edges[key])} for key, record in records.items()
-    }
+            dependencies.add(target)
+        graph[key] = record | {"dependencies": sorted(dependencies)}, dependencies
+
     result: dict[str, Closure] = {}
-    for root in records:
+    for root in graph:
         if root[2]:
             continue
         closure: Closure = {}
@@ -74,24 +81,24 @@ def lock_closures(content: str) -> dict[str, Closure]:
         while pending:
             key = pending.pop()
             if key not in closure:
-                closure[key] = normalized[key]
-                pending.extend(edges[key])
+                record, dependencies = graph[key]
+                closure[key] = record
+                pending.extend(dependencies)
         if root[0] in result:
             raise ValueError(f"Ambiguous local package: {root[0]}")
         result[root[0]] = closure
     return result
 
 
+def dependencies_changed(before: Closure | None, after: Closure | None, changed: set[str]) -> bool:
+    return before != after or any(
+        not source and name in changed for name, _, source in (after or {})
+    )
+
+
 def affected_packages(root: Path, base: str, head: str, paths: list[str]) -> set[str]:
     members = discover(root)
-    changed = {
-        member.name
-        for member in members
-        if any(
-            production_change(path, member.directory.relative_to(root.resolve()).as_posix())
-            for path in paths
-        )
-    }
+    changed = source_changed_packages(root, members, paths)
     if "Cargo.lock" not in paths and not changed:
         return changed
     merge_base = git(root, "merge-base", base, head).strip()
@@ -100,10 +107,7 @@ def affected_packages(root: Path, base: str, head: str, paths: list[str]) -> set
     for member in members:
         if member.name not in after:
             raise ValueError(f"Package missing from Cargo.lock: {member.name}")
-        closure = after[member.name]
-        if before.get(member.name) != closure or any(
-            not source and name in changed for name, _, source in closure
-        ):
+        if dependencies_changed(before.get(member.name), after[member.name], changed):
             changed.add(member.name)
     return changed
 
