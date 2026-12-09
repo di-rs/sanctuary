@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 anyhow.workspace = true
-brush-builtins = "0.2"
+brush-builtins = "0.3"
 brush-core = "0.5"
 brush-interactive = { version = "0.4", features = ["reedline", "minimal"] }
 brush-parser = "0.4"
