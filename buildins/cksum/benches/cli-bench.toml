@@ -1,0 +1,7 @@
+binary = "cksum"
+reference = "/usr/bin/cksum"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "file"
+args = ["input.txt"]

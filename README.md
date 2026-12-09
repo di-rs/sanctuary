@@ -54,10 +54,14 @@ service API. The [command index](#commands) includes the Rust applications.
 | Command | Purpose |
 | --- | --- |
 | [arch](buildins/arch/README.md) | Print the machine hardware name. |
+| [base32](buildins/base32/README.md) | Encode or decode Base32 data. |
+| [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
+| [basenc](buildins/basenc/README.md) | Encode and decode binary data using a selected alphabet. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [calr](buildins/calr/README.md) | calr prints a month or year as a Sunday-first text calendar. |
 | [catr](buildins/catr/README.md) | catr concatenates UTF-8 text files or piped input to standard output. |
+| [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
 | [commr](buildins/commr/README.md) | commr compares two sorted text inputs and prints lines unique to either input or common to both. |
@@ -97,6 +101,10 @@ service API. The [command index](#commands) includes the Rust applications.
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
+| [sha224sum](buildins/sha224sum/README.md) | Compute and verify SHA-224 checksums. |
+| [sha256sum](buildins/sha256sum/README.md) | Compute and verify SHA-256 checksums. |
+| [sha384sum](buildins/sha384sum/README.md) | Compute and verify SHA-384 checksums. |
+| [sha512sum](buildins/sha512sum/README.md) | Compute and verify SHA-512 checksums. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
 | [shuf](buildins/shuf/README.md) | Shuffle records or sample an integer range. |
 | [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |

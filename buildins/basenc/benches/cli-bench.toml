@@ -1,0 +1,7 @@
+binary = "basenc"
+reference = "basenc"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "encode-file"
+args = ["--base64url", "input.txt"]

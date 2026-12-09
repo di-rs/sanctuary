@@ -1,0 +1,57 @@
+schema = 1
+binary = "sha224sum"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+sample = "example"
+manifest = "checksums"
+tagged = "tagged"
+mismatch = "mismatch"
+
+[references.gnu]
+program = "/usr/bin/sha224sum"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "standard_input"
+args = []
+stdin = { mode = "pipe", text = "abc" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "binary"
+args = ["-b", { fixture = "sample" }]
+
+[[cases]]
+name = "zero"
+args = ["-z", { fixture = "sample" }]
+
+[[cases]]
+name = "tag"
+args = ["--tag", { fixture = "sample" }]
+
+[[cases]]
+name = "verify"
+args = ["-c", { fixture = "manifest" }]
+inputs = ["sample"]
+
+[[cases]]
+name = "verify_tagged"
+args = ["-c", { fixture = "tagged" }]
+inputs = ["sample"]
+
+[[cases]]
+name = "quiet"
+args = ["-c", "--quiet", { fixture = "manifest" }]
+inputs = ["sample"]
+
+[[cases]]
+name = "reject_mismatch"
+args = ["-c", "--status", { fixture = "mismatch" }]
+inputs = ["sample"]
+expect = { exit = 1, stdout = "", stderr = "" }

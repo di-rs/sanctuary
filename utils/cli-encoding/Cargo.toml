@@ -1,0 +1,14 @@
+[package]
+name = "cli-encoding"
+version = "0.1.0"
+description = "Binary-to-text transformations for Sanctuary CLIs"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+data-encoding = "2.11"
+num-bigint = "0.4"
+
+[lints]
+workspace = true

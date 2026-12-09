@@ -1,0 +1,4 @@
+[[cases]]
+name = "encode-stream"
+args = ["--base64url"]
+stdin = "Sanctuary"

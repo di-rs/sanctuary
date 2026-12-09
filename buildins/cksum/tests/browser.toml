@@ -1,0 +1,4 @@
+[[cases]]
+name = "nine-digits"
+args = []
+stdin = "123456789"

@@ -1,0 +1,15 @@
+[package]
+name = "cli-digest"
+version = "0.1.0"
+description = "Streaming checksum calculation and verification for Sanctuary CLIs"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bstr = "1.13"
+clap.workspace = true
+hex = "0.4"
+sha2 = "0.11"
+
+[lints]
+workspace = true

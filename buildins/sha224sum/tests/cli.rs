@@ -1,0 +1,4 @@
+cli_testing::readme_example!(
+    0,
+    "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7  -\n"
+);

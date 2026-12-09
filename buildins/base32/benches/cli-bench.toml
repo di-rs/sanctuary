@@ -1,0 +1,7 @@
+binary = "base32"
+reference = "base32"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "encode-file"
+args = ["input.txt"]

@@ -1,0 +1,36 @@
+schema = 1
+binary = "cksum"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+digits = "digits"
+binary = "binary"
+
+[references.gnu]
+program = "/usr/bin/cksum"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "digits"
+args = []
+stdin = { mode = "pipe", text = "123456789" }
+
+[[cases]]
+name = "binary"
+args = []
+stdin = { mode = "file", path = "binary" }
+
+[[cases]]
+name = "repeated-stdin"
+args = ["-", "-"]
+stdin = { mode = "pipe", text = "123456789" }
+
+[[cases]]
+name = "files"
+args = [{ fixtures = ["digits", "binary"] }]

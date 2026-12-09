@@ -1,0 +1,131 @@
+schema = 1
+binary = "basenc"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/basenc"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+binary = "binary"
+
+[[cases]]
+name = "encode_binary"
+args = ["--base64url"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "encode_file"
+args = ["--base64url", { fixture = "binary" }]
+
+[[cases]]
+name = "empty"
+args = ["--base64url"]
+
+[[cases]]
+name = "narrow_wrap"
+args = ["--base64url", "-w3"]
+stdin = { mode = "pipe", text = "0123456789" }
+
+[[cases]]
+name = "no_wrap"
+args = ["--base64url", "-w0"]
+stdin = { mode = "pipe", text = "data" }
+
+[[cases]]
+name = "decode"
+args = ["--base64url", "-d"]
+stdin = { mode = "pipe", text = "_wABgFJ1c3Q=" }
+
+[[cases]]
+name = "ignore_noise"
+args = ["--base64url", "-di"]
+stdin = { mode = "pipe", text = "_wA!!\nBgFJ1c3Q=" }
+
+[[cases]]
+name = "invalid_character"
+args = ["--base64url", "-d"]
+stdin = { mode = "pipe", text = "!" }
+expect = { exit = 1, stderr = "basenc: invalid input\n" }
+
+[[cases]]
+name = "base64_encode"
+args = ["--base64", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base64_decode"
+args = ["--base64", "-d"]
+stdin = { mode = "pipe", text = "/wABgFJ1c3Q=" }
+
+[[cases]]
+name = "base64url_encode"
+args = ["--base64url", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base64url_decode"
+args = ["--base64url", "-d"]
+stdin = { mode = "pipe", text = "_wABgFJ1c3Q=" }
+
+[[cases]]
+name = "base32_encode"
+args = ["--base32", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base32_decode"
+args = ["--base32", "-d"]
+stdin = { mode = "pipe", text = "74AADACSOVZXI===" }
+
+[[cases]]
+name = "base32hex_encode"
+args = ["--base32hex", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base32hex_decode"
+args = ["--base32hex", "-d"]
+stdin = { mode = "pipe", text = "VS00302IELPN8===" }
+
+[[cases]]
+name = "base16_encode"
+args = ["--base16", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base16_decode"
+args = ["--base16", "-d"]
+stdin = { mode = "pipe", text = "FF00018052757374" }
+
+[[cases]]
+name = "base2msbf_encode"
+args = ["--base2msbf", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base2msbf_decode"
+args = ["--base2msbf", "-d"]
+stdin = { mode = "pipe", text = "1111111100000000000000011000000001010010011101010111001101110100" }
+
+[[cases]]
+name = "base2lsbf_encode"
+args = ["--base2lsbf", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "base2lsbf_decode"
+args = ["--base2lsbf", "-d"]
+stdin = { mode = "pipe", text = "1111111100000000100000000000000101001010101011101100111000101110" }
+
+[[cases]]
+name = "z85_encode"
+args = ["--z85", "-w0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "z85_decode"
+args = ["--z85", "-d"]
+stdin = { mode = "pipe", text = "@@r7IqGW55" }
