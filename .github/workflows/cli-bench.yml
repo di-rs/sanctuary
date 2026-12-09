@@ -115,13 +115,18 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           test -x "$(brew --prefix coreutils)/libexec/gnubin/nproc" || brew install --skip-link coreutils
-          echo "BENCHMARK_REFERENCE_DIRS=$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gettext)/bin:$(brew --prefix moreutils)/bin" >> "$GITHUB_ENV"
+          echo "BENCHMARK_REFERENCE_DIRS=$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gettext)/bin:$(brew --prefix moreutils)/bin:$(brew --prefix zstd)/bin" >> "$GITHUB_ENV"
       - name: Install sponge on macOS
         if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'sponge')
         run: test -x "$(brew --prefix moreutils)/bin/sponge" || brew install --skip-link moreutils
       - name: Install envsubst on macOS
         if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'envsubst')
         run: test -x "$(brew --prefix gettext)/bin/envsubst" || brew install --skip-link gettext
+      - name: Install Zstandard for round-trip checks on macOS
+        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'zstd')
+        run: |
+          test -x "$(brew --prefix zstd)/bin/zstd" || brew install --skip-link zstd
+          echo "$(brew --prefix zstd)/bin" >> "$GITHUB_PATH"
       - name: Install Linux benchmark references
         if: runner.os == 'Linux'
         env:
@@ -135,7 +140,7 @@ jobs:
 
           providers = {
               "envsubst": "gettext-base", "hexdump": "bsdextrautils",
-              "look": "bsdextrautils", "sponge": "moreutils", "xxd": "xxd",
+              "look": "bsdextrautils", "sponge": "moreutils", "xxd": "xxd", "zstd": "zstd",
           }
           selected = json.loads(os.environ["PACKAGES"])
           missing = sorted({providers[name] for name in selected if name in providers and not shutil.which(name)})
