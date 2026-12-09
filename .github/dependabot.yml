@@ -70,18 +70,17 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
   - package-ecosystem: docker
-    directories:
-      - /infra/images
-      - /tools/cli-playground
+    directory: /tools/cli-playground
     patterns: ['*']
     multi-ecosystem-group: container-images
   - package-ecosystem: docker
     directories:
+      - /infra/images
       - /packages/boxie/sandbox
       - /packages/boxie/tests/integration
     patterns: ['*']
     multi-ecosystem-group: container-images
-    # Refresh the Ubuntu digest within the supported sandbox release series.
+    # Build native CLI bundles on the same Ubuntu release as the sandbox.
     ignore:
       - dependency-name: ubuntu
         versions: ['< 24.04', '>= 24.05']
