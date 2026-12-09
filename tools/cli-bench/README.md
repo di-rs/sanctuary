@@ -103,7 +103,12 @@ again in the hyperfine report.
 
 Each completed case produces `<name>.json` and `<name>.md`. The output directory
 also contains `suite.toml` and `metadata.json`, which records settings, executable
-paths, completed cases, and overall status. If a run fails, inspect its error and
+paths, completed cases, and overall status. The `binary_bytes` field gives
+the candidate and comparison executable sizes on that host. Symlinks count the
+target's full file size, including a complete multicall binary. Shared libraries,
+debug sidecars and other installed files need separate accounting for a deployment
+size comparison. The runner preserves each invocation name and rejects references
+that point to the candidate through a symlink or hard link. If a run fails, inspect its error and
 metadata, then rerun with a new output directory. Temporary inputs are removed.
 
 Progress and the results path go to stdout; runner errors go to stderr. Exit
