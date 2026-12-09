@@ -70,6 +70,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
+| [du](buildins/du/README.md) | Summarize allocated disk space and apparent file sizes. |
 | [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
 | [envsubst](buildins/envsubst/README.md) | Substitute environment variables in a byte stream. |
@@ -81,6 +82,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
+| [gzip](buildins/gzip/README.md) | Compress or decompress gzip streams and files. |
 | [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
 | [hexdump](buildins/hexdump/README.md) | Display binary files as hexadecimal words or canonical hex and ASCII. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
@@ -119,6 +121,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [sort](buildins/sort/README.md) | Sort records by byte value. |
 | [split](buildins/split/README.md) | Divide a file into numbered or alphabetic pieces. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
+| [stat](buildins/stat/README.md) | Inspect Unix file metadata or select fields for scripts. |
 | [strings](buildins/strings/README.md) | Extract printable ASCII runs and their offsets from raw files. |
 | [sum](buildins/sum/README.md) | Compute historical BSD and System V checksums. |
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
@@ -142,6 +145,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
 | [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
+| [zstd](buildins/zstd/README.md) | Compress or decompress Zstandard streams and files. |
 
 <!-- END generated CLI index -->
 

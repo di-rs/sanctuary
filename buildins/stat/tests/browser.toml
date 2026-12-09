@@ -1,0 +1,4 @@
+[[cases]]
+name = "file-mode-and-size"
+args = ["-c","%n %A %s bytes","sample"]
+setup = "printf sanctuary >sample"

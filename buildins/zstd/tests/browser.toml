@@ -1,0 +1,4 @@
+[[cases]]
+name = "compress-file"
+setup = "printf 'build output\\n' > log.txt"
+args = ["-k", "log.txt"]

@@ -1,0 +1,28 @@
+schema = 1
+binary = "du"
+checks = ["schema"]
+reference = "gnu"
+
+[fixtures]
+sample = "sample"
+
+[references.gnu]
+program = "/usr/bin/du"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "bytes"
+args = ["-b",{fixture="sample"}]
+
+[[cases]]
+name = "total"
+args = ["-bc",{fixture="sample"},{fixture="sample"}]
+
+[[cases]]
+name = "count-links"
+args = ["-bcl",{fixture="sample"},{fixture="sample"}]
+
+[[cases]]
+name = "null"
+args = ["-b0",{fixture="sample"}]

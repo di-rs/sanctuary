@@ -1,0 +1,20 @@
+# gzip
+
+Compress or decompress gzip streams and files.
+
+## Compress a file
+
+<!-- cli-example -->
+
+```sh
+printf 'build output\n' > log.txt
+cargo run -q -p gzip -- -k log.txt
+```
+
+The command writes `log.txt.gz` and keeps `log.txt`. Use `-dc log.txt.gz` to restore the bytes on stdout. Use `-t` to check the encoded stream.
+
+## File and stream behavior
+
+With no files or with a `-` operand, the command reads stdin. `-c` selects stdout. Without `-c`, named files are written beside the input. An existing destination requires `-f`. Corrupt input fails validation and leaves any existing destination intact. Successful file conversion removes the source by default. `-k` retains it. Multiple operands are processed in order. The encoder uses its default compression level and the decoder supports concatenated streams. File names and timestamps are omitted from gzip headers.
+
+[Command index](../../README.md)

@@ -1,0 +1,9 @@
+binary = "zstd"
+reference = "/usr/bin/zstd"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "compress-file"
+args = ["-kf", "data"]
+reference_args = ["-qkf", "data"]
+check = "zstd -qdc data.zst | cmp - data"

@@ -1,0 +1,8 @@
+binary = "gzip"
+reference = "/usr/bin/gzip"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "compress-file"
+args = ["-kf", "data"]
+check = "gzip -dc data.gz | cmp - data"

@@ -1,0 +1,7 @@
+binary = "du"
+reference = "/usr/bin/du"
+
+[[cases]]
+name = "summary"
+args = ["-ks","tree"]
+prepare = "mkdir -p tree/child && printf 'sanctuary' >tree/child/sample"

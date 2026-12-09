@@ -1,0 +1,17 @@
+schema = 1
+binary = "stat"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+sample = "sample"
+empty = "empty"
+
+[references.gnu]
+program = "/usr/bin/stat"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "types-and-sizes"
+args = ["-c","%n: %F %s %B %%", {fixtures=["sample","empty"]}]
