@@ -67,6 +67,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
 | [comm](buildins/comm/README.md) | comm compares two sorted text inputs and prints lines unique to either input or common to both. |
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
+| [cpio](buildins/cpio/README.md) | Create, inspect, and extract newc archives from streamed file lists. |
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [date](buildins/date/README.md) | Format the current time, a Unix timestamp, or a file modification time. |
@@ -140,6 +141,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
 | [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
+| [tar](buildins/tar/README.md) | Create, list, and extract tar or gzip-compressed tar archives. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
 | [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
 | [timeout](buildins/timeout/README.md) | Run a command with a deadline and optional kill grace period. |

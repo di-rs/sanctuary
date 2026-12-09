@@ -1,0 +1,8 @@
+binary = "tar"
+reference = "/usr/bin/tar"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "create-archive"
+args = ["-cf", "bundle.tar", "data"]
+check = "/usr/bin/tar -xOf bundle.tar data | cmp - data"

@@ -1,0 +1,4 @@
+[[cases]]
+name = "list-archive"
+setup = "printf 'build log\\n' > log.txt && /usr/bin/tar -cf bundle.tar log.txt"
+args = ["-tf", "bundle.tar"]

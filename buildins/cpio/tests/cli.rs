@@ -1,0 +1,106 @@
+use cli_testing::{TestContext, cli_test};
+use std::{fs, process::Command};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[cli_test]
+fn readme_example(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    dir.readme_cmd()?.assert().success().stdout("").stderr("");
+    let dest = dir.path().join("native");
+    fs::create_dir(&dest)?;
+    let result = Command::new("/usr/bin/cpio")
+        .current_dir(&dest)
+        .args(["-i", "--quiet", "-F"])
+        .arg(dir.path().join("bundle.cpio"))
+        .output()?;
+    if !result.status.success() || fs::read(dest.join("status.txt"))? != b"ready\n" {
+        return Err("native cpio failed to decode README archive".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn upstream_file_list_is_restored_only_to_new_files(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    let fixture = include_bytes!("inputs/reference.cpio");
+    cx.cmd()
+        .current_dir(dir.path())
+        .args(["-id", "--quiet"])
+        .write_stdin(fixture.as_slice())
+        .assert()
+        .success()
+        .stderr("");
+    let file = dir.path().join("nested/sample");
+    if fs::read(&file)? != b"alpha\0\xff\nbeta\n" {
+        return Err("member bytes differ".into());
+    }
+    fs::write(&file, b"keep")?;
+    cx.cmd()
+        .current_dir(dir.path())
+        .args(["-id", "--quiet"])
+        .write_stdin(fixture.as_slice())
+        .assert()
+        .code(2);
+    if fs::read(&file)? != b"keep" {
+        return Err("existing member changed".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn accepts_nul_separated_input_and_rejects_short_data(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("line\nbreak"), b"data")?;
+    cx.cmd()
+        .current_dir(dir.path())
+        .args(["-o0", "--quiet", "-F", "new.cpio"])
+        .write_stdin(b"line\nbreak\0".as_slice())
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("");
+    let result = Command::new("/usr/bin/cpio")
+        .current_dir(dir.path())
+        .args(["-it", "--quiet", "-F", "new.cpio"])
+        .output()?;
+    if !result.status.success() || result.stdout != b"line\nbreak\n" {
+        return Err("native cpio did not find the NUL-delimited filename".into());
+    }
+    cx.cmd()
+        .current_dir(dir.path())
+        .args(["-it", "--quiet"])
+        .write_stdin(b"0707010001".as_slice())
+        .assert()
+        .code(2);
+    Ok(())
+}
+
+#[cli_test]
+fn crc_failures_leave_no_partial_file(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    let fixture = include_bytes!("inputs/reference-crc.cpio");
+    cx.cmd()
+        .args(["-it", "--quiet"])
+        .write_stdin(fixture.as_slice())
+        .assert()
+        .success()
+        .stdout("nested/sample\n")
+        .stderr("");
+    let mut damaged = fixture.to_vec();
+    let position = damaged
+        .windows(5)
+        .position(|s| s == b"alpha")
+        .ok_or("missing reference data")?;
+    *damaged.get_mut(position).ok_or("missing byte")? = b'A';
+    cx.cmd()
+        .current_dir(dir.path())
+        .args(["-id", "--quiet"])
+        .write_stdin(damaged)
+        .assert()
+        .code(2);
+    if dir.path().join("nested/sample").exists() {
+        return Err("incomplete member created after checksum failure".into());
+    }
+    Ok(())
+}

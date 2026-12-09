@@ -697,6 +697,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "cli-archive"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
 name = "cli-compression"
 version = "0.1.0"
 dependencies = [
@@ -952,6 +960,17 @@ dependencies = [
  "cli-testing",
  "predicates",
  "rustix",
+ "tempfile",
+]
+
+[[package]]
+name = "cpio"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
  "tempfile",
 ]
 
@@ -1487,6 +1506,16 @@ dependencies = [
  "libc",
  "thiserror 1.0.69",
  "winapi",
+]
+
+[[package]]
+name = "filetime"
+version = "0.2.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c287a33c7f0a620c38e641e7f60827713987b3c0f26e8ddc9462cc69cf75759"
+dependencies = [
+ "cfg-if",
+ "libc",
 ]
 
 [[package]]
@@ -4084,6 +4113,29 @@ dependencies = [
  "exitcode",
  "predicates",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tar"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
+ "flate2",
+ "tar 0.4.46",
+ "tempfile",
+]
+
+[[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
 ]
 
 [[package]]

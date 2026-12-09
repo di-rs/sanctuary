@@ -2,6 +2,7 @@
 extend-exclude = ["**/tests/inputs/**", "**/tests/expected/**", "**/benches/data/**", "docs/superpowers/**", ".agents/**", ".codex/**", "**/node_modules/**", "**/target/**", "**/generated/**", "**/vendor/**", "**/fixtures/**", "Cargo.lock", "uv.lock", "**/pnpm-lock.yaml", "**/package-lock.json", "tools/cli-playground/src/cli_playground/static/**"]
 
 [default.extend-identifiers]
+WRONLY = "WRONLY"
 # README section named after the buildins directory.
 Buildins = "Buildins"
 buildins = "buildins"

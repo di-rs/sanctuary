@@ -1,0 +1,23 @@
+[package]
+name = "cpio"
+version = "0.1.0"
+description = "Create, inspect, and extract newc archives from streamed file lists."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-archive = { path = "../../utils/cli-archive" }
+tempfile = "3.27"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

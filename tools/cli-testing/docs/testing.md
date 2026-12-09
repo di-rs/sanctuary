@@ -17,7 +17,9 @@ reference, and never update expectations.
 
 Put the first runnable example in the README's first section, in a top-level
 `sh` fence preceded by the `<!-- cli-example -->` comment. End the example with
-`cargo run -q -p NAME --` and its arguments on one line. You can prepare inputs
+`cargo run -q -p NAME --` and its arguments on one line. For a package that
+shares its name with a dependency, use
+`cargo run -q --manifest-path buildins/NAME/Cargo.toml --`. You can prepare inputs
 with POSIX shell commands before the invocation or pipe a `printf` into it.
 
 In `tests/cli.rs`, register the expected exit status and exact stdout. For

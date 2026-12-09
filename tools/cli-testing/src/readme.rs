@@ -37,16 +37,25 @@ pub fn script(readme: &Path, binary: &Path) -> Result<String> {
     let invocation = block
         .pop()
         .ok_or_else(|| bad_example("the introductory example is empty"))?;
-    let (setup, arguments) = invocation
-        .strip_prefix(&cargo)
-        .map(|args| ("", args))
-        .or_else(|| {
+    let manifest = format!("cargo run -q --manifest-path buildins/{name}/Cargo.toml --");
+    let (setup, arguments) = [&cargo, &manifest]
+        .into_iter()
+        .find_map(|command| {
             invocation
-                .rsplit_once(&format!(" | {cargo}"))
-                .filter(|(producer, _)| producer.starts_with("printf "))
+                .strip_prefix(command)
+                .map(|args| ("", args))
+                .or_else(|| {
+                    invocation
+                        .rsplit_once(&format!(" | {command}"))
+                        .filter(|(producer, _)| producer.starts_with("printf "))
+                })
         })
         .filter(|(_, args)| args.is_empty() || args.starts_with(' '))
-        .ok_or_else(|| bad_example(&format!("end the introductory example with `{cargo}`")))?;
+        .ok_or_else(|| {
+            bad_example(&format!(
+                "end the introductory example with `{cargo}` or `{manifest}`"
+            ))
+        })?;
     let command = if setup.is_empty() {
         format!("exec \"$1\"{arguments}")
     } else {
