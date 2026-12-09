@@ -1,0 +1,4 @@
+[[cases]]
+name = "tac-records"
+args = []
+stdin = "first\nsecond\n"

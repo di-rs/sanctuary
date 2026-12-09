@@ -1,0 +1,4 @@
+[[cases]]
+name = "nl-records"
+args = ["-b", "a", "-w1"]
+stdin = "build\n\ntest\n"

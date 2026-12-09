@@ -1,0 +1,4 @@
+[[cases]]
+name = "tsort-records"
+args = []
+stdin = "build test\ntest publish\n"

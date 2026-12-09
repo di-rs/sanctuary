@@ -1,0 +1,52 @@
+schema = 1
+binary = "sort"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/sort"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = ["-u"]
+stdin = { mode = "pipe", text = "z\na\nz\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "fold_case"
+args = ["-fu"]
+stdin = { mode = "pipe", text = "Z\na\nA\nz\ny" }
+
+[[cases]]
+name = "reverse"
+args = ["-r"]
+stdin = { mode = "pipe", text = "a\n\nzz\nb\n" }
+
+[[cases]]
+name = "zero"
+args = ["-z"]
+stdin = { mode = "pipe", text = "x\u0000a\u0000" }
+
+[fixtures]
+one = "one"
+two = "two"
+
+[[cases]]
+name = "files"
+args = [{ fixture = "one" }, "-", { fixture = "two" }]
+stdin = { mode = "pipe", text = "via stdin\n" }
+
+[[cases]]
+name = "numeric"
+args = ["-n"]
+stdin = { mode = "pipe", text = "010\n-12abc\n.125\n10.00000000000000000001\n-0.001\n  9\n.09\nx\n-0\n+3\n\n" }
+
+[[cases]]
+name = "unique_quantities"
+args = ["-nu"]
+stdin = { mode = "pipe", text = "0010a\n10b\n-00.00a\n0b\n-.1\n" }

@@ -1,0 +1,26 @@
+schema = 1
+binary = "factor"
+checks = ["schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/factor"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "zero_and_one"
+args = ["0","1"]
+
+[[cases]]
+name = "decimal"
+args = ["+21","00032","450"]
+
+[[cases]]
+name = "large"
+args = ["18446744073709551557","18446743979220271189","18446744073709551615"]
+
+[[cases]]
+name = "stdin"
+args = []
+stdin = { mode = "pipe", text = " 42\t13\n9" }

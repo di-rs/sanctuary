@@ -1,0 +1,24 @@
+[package]
+name = "expand"
+description = "Convert tabs to spaces at configurable tab stops."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "cli_tabs"
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

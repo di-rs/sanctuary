@@ -1,0 +1,7 @@
+binary = "nl"
+reference = "nl"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "nl-records"
+args = ["input.txt"]

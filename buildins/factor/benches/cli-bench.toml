@@ -1,0 +1,10 @@
+binary = "factor"
+reference = "/usr/bin/factor"
+
+[[cases]]
+name = "small-composite"
+args = ["360"]
+
+[[cases]]
+name = "semiprime"
+args = ["18446743979220271189"]

@@ -1,0 +1,4 @@
+[[cases]]
+name = "tabular-output"
+args = ["-t", "4"]
+stdin = "ID\tNAME\n1\tAda\n"

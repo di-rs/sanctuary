@@ -1,0 +1,36 @@
+schema = 1
+binary = "shuf"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/shuf"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = ["-r", "-n3"]
+stdin = { mode = "pipe", text = "red\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "echo_one"
+args = ["-e", "hello"]
+stdin = { mode = "pipe", text = " " }
+
+[[cases]]
+name = "range_one"
+args = ["-i", "17-17"]
+
+[[cases]]
+name = "zero"
+args = ["-z", "-n2", "-r"]
+stdin = { mode = "pipe", text = "x\u0000" }
+
+[[cases]]
+name = "empty_range"
+args = ["-i", "1-0"]

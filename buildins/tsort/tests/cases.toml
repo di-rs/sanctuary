@@ -1,0 +1,33 @@
+schema = 1
+binary = "tsort"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/tsort"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = []
+stdin = { mode = "pipe", text = "build test\ntest publish\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "duplicate"
+args = []
+stdin = { mode = "pipe", text = "a b a b b c c c" }
+
+[[cases]]
+name = "isolated"
+args = []
+stdin = { mode = "pipe", text = "single single" }
+
+[[cases]]
+name = "order"
+args = []
+stdin = { mode = "pipe", text = "y z\nx y\n" }

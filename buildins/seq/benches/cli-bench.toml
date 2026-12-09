@@ -1,0 +1,10 @@
+binary = "seq"
+reference = "/usr/bin/seq"
+
+[[cases]]
+name = "integer-sequence"
+args = ["100000"]
+
+[[cases]]
+name = "fractional-sequence"
+args = ["-s", ",", "0", "0.125", "500"]

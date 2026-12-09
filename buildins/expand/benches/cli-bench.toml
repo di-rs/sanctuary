@@ -1,0 +1,7 @@
+binary = "expand"
+reference = "/usr/bin/expand"
+generate = [["records", "--record", "item\tvalue\tcount", "--record", "\tdata", "--cycles", "20000", "columns.txt"]]
+
+[[cases]]
+name = "tab-separated-values"
+args = ["-t", "4", "columns.txt"]

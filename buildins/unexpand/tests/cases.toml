@@ -1,0 +1,90 @@
+schema = 1
+binary = "unexpand"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+columns = "columns.bin"
+binary = "binary.bin"
+prefix = "prefix.bin"
+suffix = "suffix.bin"
+
+[references.gnu]
+program = "/usr/bin/unexpand"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "default_stops"
+args = []
+stdin = { mode = "pipe", text = "        one       two\n\ta\tb\n" }
+expect = { exit = 0, stdout = "\tone       two\n\ta\tb\n" }
+
+[[cases]]
+name = "width_four"
+args = ["-t", "4"]
+stdin = { mode = "pipe", text = "   \tA   B\tZ\n" }
+expect = { exit = 0, stdout = "\tA\tB\tZ\n" }
+
+[[cases]]
+name = "finite_stops"
+args = ["-t", "2,6"]
+stdin = { mode = "pipe", text = "  x   \t      \t\n" }
+expect = { exit = 0, stdout = "\tx\t\t      \t\n" }
+
+[[cases]]
+name = "absolute_repeat"
+args = ["-t", "3,/4"]
+stdin = { mode = "pipe", text = "  \t   \t\t\n" }
+expect = { exit = 0, stdout = "\t\t\t\t\n" }
+
+[[cases]]
+name = "relative_repeat"
+args = ["-t", "3,+4"]
+stdin = { mode = "pipe", text = " \t\t  x    \t" }
+expect = { exit = 0, stdout = "\t\t  x\t\t" }
+
+[[cases]]
+name = "binary"
+args = [{ fixture = "binary" }]
+
+[[cases]]
+name = "cross_file_line"
+args = [{ fixture = "prefix" }, { fixture = "suffix" }]
+expect = { exit = 0, stdout = "123    \tx\n\t" }
+
+[[cases]]
+name = "stdin_between_files"
+args = [{ fixture = "prefix" }, "-", { fixture = "columns" }]
+stdin = { mode = "pipe", text = "    \t" }
+expect = { exit = 0, stdout = "123    \t\tA\tB\n\t\tvalue\t" }
+
+[[cases]]
+name = "terminal_blanks"
+args = []
+stdin = { mode = "pipe", text = "         \n\t   \n   " }
+expect = { exit = 0, stdout = "\t \n\t   \n   " }
+
+[[cases]]
+name = "empty_stdin"
+args = []
+stdin = { mode = "pipe", text = "" }
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "all_blanks"
+args = ["-a"]
+stdin = { mode = "pipe", text = "1234567 \n1234567  \n1234567 \t\na       b" }
+expect = { exit = 0, stdout = "1234567 \n1234567\t \n1234567\t\t\na\tb" }
+
+[[cases]]
+name = "first_only"
+args = ["-at", "4", "--first-only"]
+stdin = { mode = "pipe", text = "    head    tail\n\t    \tX" }
+expect = { exit = 0, stdout = "\thead    tail\n\t\t\tX" }
+
+[[cases]]
+name = "backspace"
+args = ["-at", "4"]
+stdin = { mode = "pipe", text = "ab\b   \t\n \b   z" }
+expect = { exit = 0, stdout = "ab\b\t\t\n \b   z" }

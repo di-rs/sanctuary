@@ -67,8 +67,11 @@ service API. The [command index](#commands) includes the Rust applications.
 | [echor](buildins/echor/README.md) | echor prints its text arguments separated by spaces. |
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
 | [envsubst](buildins/envsubst/README.md) | Substitute environment variables in a byte stream. |
+| [expand](buildins/expand/README.md) | Convert tabs to spaces at configurable tab stops. |
+| [factor](buildins/factor/README.md) | Print the prime factors of unsigned integers. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
 | [findr](buildins/findr/README.md) | findr recursively lists paths filtered by entry type and filename regular expressions. |
+| [fold](buildins/fold/README.md) | Wrap lines to a fixed width. |
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
 | [grepr](buildins/grepr/README.md) | A tool to search files |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
@@ -82,7 +85,9 @@ service API. The [command index](#commands) includes the Rust applications.
 | [mkdirr](buildins/mkdirr/README.md) | mkdirr creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
+| [nl](buildins/nl/README.md) | Number lines within logical pages. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
+| [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
@@ -91,22 +96,29 @@ service API. The [command index](#commands) includes the Rust applications.
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
+| [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
+| [shuf](buildins/shuf/README.md) | Shuffle records or sample an integer range. |
 | [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |
+| [sort](buildins/sort/README.md) | Sort records by byte value. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
+| [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
 | [touchr](buildins/touchr/README.md) | touchr creates missing files and sets file modification times. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
+| [tsort](buildins/tsort/README.md) | Order dependency pairs topologically. |
 | [tty](buildins/tty/README.md) | Print the terminal device connected to standard input. |
 | [uname](buildins/uname/README.md) | Print selected kernel and machine information. |
+| [unexpand](buildins/unexpand/README.md) | Compress blank runs into tabs at configurable tab stops. |
 | [uniqr](buildins/uniqr/README.md) | uniqr collapses consecutive runs of matching text lines. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
 | [wcr](buildins/wcr/README.md) | wcr counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
+| [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 
 <!-- END generated CLI index -->

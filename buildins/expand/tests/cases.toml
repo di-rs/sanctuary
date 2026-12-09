@@ -1,0 +1,78 @@
+schema = 1
+binary = "expand"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+columns = "columns.bin"
+binary = "binary.bin"
+prefix = "prefix.bin"
+suffix = "suffix.bin"
+
+[references.gnu]
+program = "/usr/bin/expand"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "default_stops"
+args = []
+stdin = { mode = "pipe", text = "        one       two\n\ta\tb\n" }
+expect = { exit = 0, stdout = "        one       two\n        a       b\n" }
+
+[[cases]]
+name = "width_four"
+args = ["-t", "4"]
+stdin = { mode = "pipe", text = "   \tA   B\tZ\n" }
+expect = { exit = 0, stdout = "    A   B   Z\n" }
+
+[[cases]]
+name = "finite_stops"
+args = ["-t", "2,6"]
+stdin = { mode = "pipe", text = "  x   \t      \t\n" }
+expect = { exit = 0, stdout = "  x           \n" }
+
+[[cases]]
+name = "absolute_repeat"
+args = ["-t", "3,/4"]
+stdin = { mode = "pipe", text = "  \t   \t\t\n" }
+expect = { exit = 0, stdout = "            \n" }
+
+[[cases]]
+name = "relative_repeat"
+args = ["-t", "3,+4"]
+stdin = { mode = "pipe", text = " \t\t  x    \t" }
+expect = { exit = 0, stdout = "         x     " }
+
+[[cases]]
+name = "binary"
+args = [{ fixture = "binary" }]
+
+[[cases]]
+name = "cross_file_line"
+args = [{ fixture = "prefix" }, { fixture = "suffix" }]
+expect = { exit = 0, stdout = "123     x\n        " }
+
+[[cases]]
+name = "stdin_between_files"
+args = [{ fixture = "prefix" }, "-", { fixture = "columns" }]
+stdin = { mode = "pipe", text = "    \t" }
+expect = { exit = 0, stdout = "123             A       B\n                value   " }
+
+[[cases]]
+name = "terminal_blanks"
+args = []
+stdin = { mode = "pipe", text = "         \n\t   \n   " }
+expect = { exit = 0, stdout = "         \n           \n   " }
+
+[[cases]]
+name = "empty_stdin"
+args = []
+stdin = { mode = "pipe", text = "" }
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "initial_only"
+args = ["-i"]
+stdin = { mode = "pipe", text = "  \t \ta\t\n\b\t\nx\t\t" }
+expect = { exit = 0, stdout = "                a\t\n\b\t\nx\t\t" }

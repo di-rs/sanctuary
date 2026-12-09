@@ -1,0 +1,108 @@
+schema = 1
+binary = "xxd"
+checks = ["help", "schema"]
+reference = "vim"
+
+[references.vim]
+program = "/usr/bin/xxd"
+platform = "linux"
+version_args = ["-v"]
+
+[fixtures]
+binary = "binary"
+zeros = "zeros"
+dump = "dump"
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "addressed_dump"
+args = []
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "hexadecimal_upper"
+args = ["-u"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "plain"
+args = ["-p"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "postscript"
+args = ["-ps"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "unwrapped"
+args = ["-p", "-c0"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "bits"
+args = ["-b"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "little_endian"
+args = ["-e"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "c_initializer"
+args = ["-i"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "named_c_array"
+args = ["-i", "-C", "-n", "sample-bytes"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "ebcdic"
+args = ["-E"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "custom_columns"
+args = ["-g1", "-c5"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "limited"
+args = ["-s", "2", "-l", "0x8"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "display_offset"
+args = ["-o", "256", "-d"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "sparse"
+args = ["-a"]
+stdin = { mode = "pipe", files = ["zeros"] }
+
+[[cases]]
+name = "restore"
+args = ["-r"]
+stdin = { mode = "pipe", files = ["dump"] }
+
+[[cases]]
+name = "restore_plain"
+args = ["-r", "-p"]
+stdin = { mode = "pipe", text = "52 75\n7374\n" }
+
+[[cases]]
+name = "forward_gap"
+args = ["-r"]
+stdin = { mode = "pipe", text = "00000002: 61\n00000005: 62\n" }
+
+[[cases]]
+name = "reverse_offset"
+args = ["-r", "-s2"]
+stdin = { mode = "pipe", text = "00000001: 61\n" }

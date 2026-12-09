@@ -1,0 +1,8 @@
+binary = "shuf"
+reference = "shuf"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "sample-records"
+args = ["-n", "5000", "-o", "sample.txt", "input.txt"]
+check = """awk 'NR == FNR { available[$0]++; next } { if (--available[$0] < 0) invalid = 1; sampled++ } END { exit (invalid || sampled != 5000) }' input.txt sample.txt"""

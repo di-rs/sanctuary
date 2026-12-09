@@ -1,0 +1,11 @@
+binary = "od"
+reference = "/usr/bin/od"
+generate = [["bytes", "--seed", "42", "--bytes", "262144", "input.bin"]]
+
+[[cases]]
+name = "hexadecimal-bytes"
+args = ["-An", "-tx1", "-v", "input.bin"]
+
+[[cases]]
+name = "integer-words"
+args = ["-Ax", "-tu4", "--endian=little", "-v", "input.bin"]

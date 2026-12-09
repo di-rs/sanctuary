@@ -1,0 +1,4 @@
+[[cases]]
+name = "fold-records"
+args = ["-w4"]
+stdin = "abcdefgh\n"

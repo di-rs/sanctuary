@@ -1,0 +1,5 @@
+[[cases]]
+name = "compress-indentation"
+setup = "printf '        item\\n' > indented.txt"
+args = ["indented.txt"]
+after = "unexpand indented.txt | od -An -tx1"

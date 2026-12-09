@@ -1,0 +1,4 @@
+[[cases]]
+name = "inspect-bytes"
+args = ["-g1"]
+stdin = "Sanctuary"
