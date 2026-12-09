@@ -121,6 +121,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 lifecycle,
                 supervisor,
                 supervisor,
+                installation_id=config.identity.installation_id,
                 jobs=lifecycle,
                 request_completed=metrics.http_completed,
                 deliver=CommandDelivery(

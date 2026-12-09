@@ -26,8 +26,20 @@ the persisted upload intent.
 Remote operations still need recovery. Playground persists an intent before
 uploading an artifact or requesting a sandbox, and retries with the same UUID.
 Unclaimed admissions are compensated by stopping their sandboxes. Stops and
-artifact retirements remain pending until Boxie confirms them. A database error
-is an unavailable response, never an empty state or permission to discard work.
+artifact retirements remain pending until Boxie confirms them. A pending stop
+can also settle when Boxie reports that the sandbox is absent. Playground
+requires a matching fingerprint of the Boxie origin, installation, authenticated
+consumer, and saved sandbox ID. It records `stop_absent` and preserves the original
+request ID and last Boxie status. Closed-preview cleanup skips that settled stop.
+
+Old bindings begin without a fingerprint. A successful stop response matching
+the saved sandbox can establish one. A rotated key or temporary drain key can
+reconcile a stop for the same consumer on the same installation. A change of
+consumer, installation, or origin leaves an absent stop pending. Older Boxie
+servers use the original credential as the binding. Credential rejections are
+logged separately from transient failures, and retries reuse the original
+request ID. A database error is an unavailable response and leaves work
+eligible for recovery.
 
 ## What stays on disk
 
@@ -57,7 +69,10 @@ The installed wheel includes Alembic scripts; the container includes `alembic.in
 and runs the standard `alembic upgrade head` command. Startup checks the schema version
 and fails if it is missing or incompatible. It does not create or upgrade tables.
 
-The gateway checks for `0004_production` on startup. This migration reserves environment number zero for the production release and preserves existing positive PR identifiers. Apply it before starting the production gateway. A downgrade requires retiring environment zero first.
+The gateway checks for `0005_stop_reconciliation` on startup. Its parent,
+`0004_production`, reserves environment zero for production. Downgrading to that
+parent requeues stops recorded as absent and preserves their original request
+IDs. Retire environment zero before downgrading further.
 
 ### Author a migration
 

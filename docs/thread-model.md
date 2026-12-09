@@ -27,6 +27,12 @@ Advisory secret scans must not publish credential values and run without credent
 - **Playground to Boxie:** The [private API](../packages/boxie/README.md) derives
   consumer identity from credentials and enforces resource ownership. Keep
   consumer and supervisor credentials separate and out of browser responses.
+  Boxie authenticates each sandbox request and includes an opaque fingerprint of
+  its installation ID and the resolved consumer in its private response. Playground
+  binds it to the Boxie origin and sandbox ID before accepting a later stop 404.
+  A rotated or temporary drain key proves the same ownership only when Boxie
+  authenticates it for that consumer on the same installation. Assign a new
+  installation ID when replacing Boxie.
   Operators grant job profiles to individual consumer IDs. Job consumers
   select an owned artifact and an exact command from a granted profile. Treat
   captured stdout and stderr as private consumer data in PostgreSQL and backups.

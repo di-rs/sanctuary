@@ -5,12 +5,15 @@ import stat
 import subprocess
 import time
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import AsyncMock, Mock, patch
+from uuid import UUID, uuid4
 
 import pytest
+from boxie.api.app import ApiConfig, create_app
 from boxie.api.auth import ConsumerAuth
 from boxie.domain.errors import BoxieError
 from cli_playground.app import read_boxie_key
+from fastapi.testclient import TestClient
 
 from infra.control.bucket import Bucket
 from infra.control.host import Host
@@ -179,6 +182,63 @@ def test_partial_retirement_revokes_before_attempting_proxy(tmp_path: Path) -> N
         host.remove("pr-2")
     assert not auth.accepts(bearer)
     site.psql.assert_not_called()
+
+
+def test_temporary_drain_key_keeps_authenticated_sandbox_owner(tmp_path: Path) -> None:
+    directory = tmp_path / "keys"
+    key = tmp_path / "instances/pr-2/client/key"
+    key_for(directory, key, "pr-2", None)
+    (key.parents[1] / "version").write_text(SHA)
+    foreign = tmp_path / "foreign/key"
+    key_for(directory, foreign, "pr-3", None)
+    lifecycle = AsyncMock()
+    lifecycle.terminate.side_effect = BoxieError(404, "sandbox not found")
+    config = ApiConfig(release="test", consumers={}, consumer_key_directory=directory)
+
+    def api(installation: UUID) -> TestClient:
+        return TestClient(
+            create_app(config, lifecycle, Mock(), Mock(), installation_id=installation)
+        )
+
+    sandbox = uuid4()
+    request_id = str(uuid4())
+
+    def missing(client: TestClient, token: str) -> str:
+        response = client.delete(
+            f"/v1/sandboxes/{sandbox}",
+            headers={"Authorization": "Bearer " + token, "X-Request-ID": request_id},
+        )
+        assert response.status_code == 404 and response.json() == {"detail": "sandbox not found"}
+        assert response.headers["X-Request-ID"] == request_id
+        owner = response.headers.get("X-Boxie-Sandbox-Owner")
+        assert isinstance(owner, str) and len(owner) == 64
+        return owner
+
+    site = Mock(spec=Site)
+    site.state = tmp_path
+    host = Host(site, Mock(spec=Bucket))
+    original = read_boxie_key(key)
+    with api(uuid4()) as client, api(uuid4()) as replacement:
+        scope = missing(client, original)
+        assert missing(replacement, original) != scope
+        assert missing(client, read_boxie_key(foreign)) != scope
+
+        def compose(*args: str) -> None:
+            if "close" in args:
+                drain = read_boxie_key(key)
+                assert drain != original
+                denied = client.delete(
+                    f"/v1/sandboxes/{sandbox}", headers={"Authorization": "Bearer " + original}
+                )
+                assert denied.status_code == 401 and "X-Boxie-Sandbox-Owner" not in denied.headers
+                assert missing(client, drain) == scope
+
+        site.compose.side_effect = compose
+        with patch.object(host, "proxy"), patch("infra.control.host.APP_UID", os.getuid()):
+            host.remove("pr-2")
+        assert any("close" in call.args for call in site.compose.call_args_list)
+        site.psql.assert_called_once()
+        assert not key.exists()
 
 
 def test_blob_integrity_failure_leaves_no_local_artifact(tmp_path: Path) -> None:
