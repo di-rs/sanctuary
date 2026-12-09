@@ -280,3 +280,40 @@ fn missing_expectation_fails_before_customization() -> Result {
     assert!(!dir.path().join("marker").exists());
     Ok(())
 }
+
+#[test]
+fn isolated_candidate_and_reference_work_on_separate_fixture_copies() -> Result {
+    let dir = package(&format!(
+        r#"
+isolated = true
+reference = "shell"
+[references.shell]
+program = "/bin/sh"
+platform = "{}"
+[fixtures]
+tree = "directory"
+[[cases]]
+name = "edit"
+args = ["-ec", "test ! -e marker; cat \"$1/nested\"; echo changed > \"$1/nested\"; touch marker", "sh", {{ fixture = "tree" }}]
+expect = {{ stdout = "original" }}
+"#,
+        std::env::consts::OS
+    ))?;
+    let source = dir.path().join("tests/inputs/directory");
+    fs::create_dir_all(&source)?;
+    fs::write(source.join("nested"), b"original")?;
+    let cx = TestContext::new("/bin/sh", dir.path());
+    let suite = cx.suite()?;
+    let case = suite.case("edit")?;
+    for _ in 0..2 {
+        cx.case("edit")?.check()?;
+        let reference = cli_testing::reference::run(&suite, case)?;
+        if reference.output.stdout != b"original" {
+            return Err("reference did not receive pristine inputs".into());
+        }
+    }
+    if dir.path().join("marker").exists() || fs::read(source.join("nested"))? != b"original" {
+        return Err("case modified the package or original fixture".into());
+    }
+    Ok(())
+}

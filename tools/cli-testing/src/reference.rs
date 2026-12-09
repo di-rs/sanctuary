@@ -84,6 +84,10 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
     env.extend(reference.env.clone());
     env.extend(case.origin.env.clone());
     let mut command = crate::std_command(&reference.program, suite.package_dir());
+    let directory = suite.case_directory(case)?;
+    if let Some(directory) = &directory {
+        command.current_dir(directory.path());
+    }
     command.args(&args).envs(&env);
     let input = match &case.stdin {
         Some(Input::File { path }) => {
