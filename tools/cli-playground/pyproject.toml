@@ -7,7 +7,7 @@ dependencies = [
     "prometheus-client==0.26.0",
     "alembic>=1.18,<2",
     "psycopg[binary]==3.3.9",
-    "sqlalchemy[asyncio]>=2.1.9,<2.2",
+    "sqlalchemy[asyncio]>=2.1.10,<2.2",
     "sqlmodel>=0.0.37,<0.1",
     "aiohttp>=3.13,<4",
     "anyio>=4.16.0",
