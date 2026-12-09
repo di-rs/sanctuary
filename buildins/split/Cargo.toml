@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
+memchr = "2"
 cli-input = { path = "../../utils/cli-input" }
 
 [dev-dependencies]

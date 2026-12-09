@@ -145,7 +145,6 @@ impl Args {
             pinned: 0,
             exhausted: false,
         };
-        let mut line = Vec::new();
         while !input.fill_buf()?.is_empty() {
             let name = names.next()?;
             let file: File = OpenOptions::new()
@@ -164,13 +163,23 @@ impl Args {
             if let Some(bytes) = self.bytes {
                 io::copy(&mut (&mut *input).take(bytes.get()), &mut out)?;
             } else {
-                let count = self.lines.map_or(1000, NonZeroUsize::get);
-                for _ in 0..count {
-                    line.clear();
-                    if input.read_until(b'\n', &mut line)? == 0 {
+                let mut remaining = self.lines.map_or(1000, NonZeroUsize::get);
+                while remaining > 0 {
+                    let bytes = input.fill_buf()?;
+                    if bytes.is_empty() {
                         break;
                     }
-                    out.write_all(&line)?;
+                    let mut stop = bytes.len();
+                    for index in memchr::memchr_iter(b'\n', bytes) {
+                        remaining = remaining.saturating_sub(1);
+                        if remaining == 0 {
+                            stop = index.saturating_add(1);
+                            break;
+                        }
+                    }
+                    let (portion, _) = bytes.split_at(stop);
+                    out.write_all(portion)?;
+                    input.consume(stop);
                 }
             }
             out.flush()?;
