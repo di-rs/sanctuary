@@ -1,0 +1,36 @@
+schema = 1
+binary = "timeout"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/timeout"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "completes"
+args = ["2", "/bin/sh", "-c", "printf ready"]
+
+[[cases]]
+name = "exit_code"
+args = ["2", "/bin/sh", "-c", "exit 7"]
+expect = { exit = 7 }
+
+[[cases]]
+name = "expired"
+args = ["0.03", "/bin/sleep", "2"]
+expect = { exit = 124 }
+
+[[cases]]
+name = "zero"
+args = ["0", "/bin/sh", "-c", "printf done"]
+
+[[cases]]
+name = "forward_args"
+args = ["1s", "/bin/sh", "-c", "printf %s \"$1\"", "sh", "--flag"]
+
+[[cases]]
+name = "preserve"
+args = ["--preserve-status", "0.03", "/bin/sleep", "2"]
+expect = { exit = 143 }

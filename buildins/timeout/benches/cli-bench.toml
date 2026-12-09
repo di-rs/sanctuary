@@ -1,0 +1,6 @@
+binary = "timeout"
+reference = "timeout"
+
+[[cases]]
+name = "run-child"
+args = ["1", "/bin/sh", "-c", "printf ready"]

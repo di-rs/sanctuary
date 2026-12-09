@@ -1,0 +1,37 @@
+schema = 1
+binary = "printf"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/printf"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "repeat"
+args = ["%s=%04d\\n", "a", "12", "b", "5"]
+
+[[cases]]
+name = "prefix"
+args = ["%#08x %#o %+6d", "0xff", "8", "-12"]
+
+[[cases]]
+name = "bytes"
+args = ["%b", "x\\0001y\\tend\\cignored"]
+
+[[cases]]
+name = "characters"
+args = ["%.2s:%-4c:%%", "words", "x"]
+
+[[cases]]
+name = "defaults"
+args = ["%d:%s:%c"]
+
+[[cases]]
+name = "escapes"
+args = ["\\101\\x42\\n"]
+
+[[cases]]
+name = "unsigned"
+args = ["%u", "-1"]

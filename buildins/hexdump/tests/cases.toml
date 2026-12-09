@@ -1,0 +1,32 @@
+schema = 1
+binary = "hexdump"
+checks = ["help", "schema"]
+reference = "util-linux"
+
+[fixtures]
+repeated = "repeated"
+
+[references.util-linux]
+program = "/usr/bin/hexdump"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "empty"
+args = ["-C"]
+
+[[cases]]
+name = "squeezed"
+args = ["-C", {fixture="repeated"}]
+
+[[cases]]
+name = "verbose"
+args = ["-C","-v", {fixture="repeated"}]
+
+[[cases]]
+name = "window"
+args = ["-C","-s","15","-n","3",{fixture="repeated"}]
+
+[[cases]]
+name = "past-end"
+args = ["-C","-s","120",{fixture="repeated"}]

@@ -1,0 +1,38 @@
+schema = 1
+binary = "look"
+checks = ["help", "schema"]
+reference = "util-linux"
+
+[fixtures]
+words = "words"
+folded = "folded"
+
+[references.util-linux]
+program = "/usr/bin/look"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "prefix"
+args = ["ap", {fixture="words"}]
+
+[[cases]]
+name = "absent"
+args = ["q", {fixture="words"}]
+expect = {exit=1, stdout=""}
+
+[[cases]]
+name = "final"
+args = ["z", {fixture="words"}]
+
+[[cases]]
+name = "folded"
+args = ["-d","-f","APP", {fixture="folded"}]
+
+[[cases]]
+name = "terminated"
+args = ["-t","p","apricot", {fixture="words"}]
+
+[[cases]]
+name = "all"
+args = ["", {fixture="words"}]

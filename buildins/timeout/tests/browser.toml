@@ -1,0 +1,3 @@
+[[cases]]
+name = "run-with-deadline"
+args = ["2", "/bin/sh", "-c", "printf ready"]

@@ -1,0 +1,4 @@
+[[cases]]
+name = "canonical"
+args = ["-C"]
+stdin = "Sanctuary"

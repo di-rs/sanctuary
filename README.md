@@ -68,6 +68,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cutr](buildins/cutr/README.md) | cutr selects fields, Unicode characters, or bytes from text input. |
+| [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
 | [echor](buildins/echor/README.md) | echor prints its text arguments separated by spaces. |
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
@@ -81,12 +82,14 @@ service API. The [command index](#commands) includes the Rust applications.
 | [grepr](buildins/grepr/README.md) | A tool to search files |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
 | [headr](buildins/headr/README.md) | headr prints the beginning of files or piped input. |
+| [hexdump](buildins/hexdump/README.md) | Display binary files as hexadecimal words or canonical hex and ASCII. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
 | [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
+| [look](buildins/look/README.md) | Find records beginning with a prefix in a sorted dictionary. |
 | [lsr](buildins/lsr/README.md) | lsr lists files and immediate directory contents on Unix systems. |
 | [mkdirr](buildins/mkdirr/README.md) | mkdirr creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
@@ -99,6 +102,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
+| [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwdr](buildins/pwdr/README.md) | pwdr prints the current working directory as an absolute path. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
@@ -122,6 +126,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
 | [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
+| [timeout](buildins/timeout/README.md) | Run a command with a deadline and optional kill grace period. |
 | [touchr](buildins/touchr/README.md) | touchr creates missing files and sets file modification times. |
 | [tr](buildins/tr/README.md) | Translate, delete, or squeeze bytes in a stream. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |

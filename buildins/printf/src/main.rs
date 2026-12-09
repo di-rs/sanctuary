@@ -1,0 +1,326 @@
+use clap::Parser;
+use cli_schema::Schema;
+use std::{
+    ffi::OsString,
+    io::{self, Write},
+    process::ExitCode,
+};
+
+#[derive(Parser, Schema)]
+#[command(version, about)]
+struct Args {
+    #[arg(
+        value_name = "FORMAT",
+        help = "Output format with directives and backslash escapes"
+    )]
+    format: OsString,
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        value_name = "ARGUMENT",
+        help = "Values consumed by the format, repeated as needed"
+    )]
+    values: Vec<OsString>,
+}
+
+fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bool> {
+    while let Some((&byte, tail)) = bytes.split_first() {
+        bytes = tail;
+        if byte != b'\\' {
+            out.push(byte);
+            continue;
+        }
+        let Some((&value, tail)) = bytes.split_first() else {
+            out.push(byte);
+            break;
+        };
+        bytes = tail;
+        let direct = match value {
+            b'a' => 7,
+            b'b' => 8,
+            b'e' | b'E' => 27,
+            b'f' => 12,
+            b'n' => 10,
+            b'r' => 13,
+            b't' => 9,
+            b'v' => 11,
+            b'\\' => b'\\',
+            b'"' => b'"',
+            b'c' => return Ok(true),
+            _ => {
+                let (base, limit, mut number, mut any) = match value {
+                    b'0' if argument => (8, 3, 0, true),
+                    b'0'..=b'7' if !argument => (8, 2, u32::from(value.saturating_sub(b'0')), true),
+                    b'x' => (16, 2, 0, false),
+                    b'u' => (16, 4, 0, false),
+                    b'U' => (16, 8, 0, false),
+                    _ => {
+                        out.extend_from_slice(&[b'\\', value]);
+                        continue;
+                    }
+                };
+                for _ in 0..limit {
+                    let Some((&digit, rest)) = bytes.split_first() else {
+                        break;
+                    };
+                    let Some(part) = char::from(digit).to_digit(base) else {
+                        break;
+                    };
+                    number = number
+                        .checked_mul(base)
+                        .and_then(|n| n.checked_add(part))
+                        .ok_or_else(|| io::Error::other("escape overflow"))?;
+                    any = true;
+                    bytes = rest;
+                }
+                if !any {
+                    return Err(io::Error::other("escape requires digits"));
+                }
+                if matches!(value, b'u' | b'U') {
+                    let ch = char::from_u32(number)
+                        .ok_or_else(|| io::Error::other("invalid Unicode scalar"))?;
+                    out.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
+                    continue;
+                }
+                number.to_le_bytes().first().copied().unwrap_or_default()
+            }
+        };
+        out.push(direct);
+    }
+    Ok(false)
+}
+
+fn integer(value: &[u8]) -> io::Result<(bool, u64)> {
+    if let Some(tail) = value
+        .strip_prefix(b"'")
+        .or_else(|| value.strip_prefix(b"\""))
+    {
+        return Ok((false, u64::from(tail.first().copied().unwrap_or(0))));
+    }
+    if value.is_empty() {
+        return Ok((false, 0));
+    }
+    let text = std::str::from_utf8(value)
+        .map_err(io::Error::other)?
+        .trim_start();
+    let negative = text.starts_with('-');
+    let unsigned = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let (digits, radix) = unsigned
+        .strip_prefix("0x")
+        .or_else(|| unsigned.strip_prefix("0X"))
+        .map_or_else(
+            || (unsigned, if unsigned.starts_with('0') { 8 } else { 10 }),
+            |hex| (hex, 16),
+        );
+    Ok((
+        negative,
+        u64::from_str_radix(digits, radix).map_err(io::Error::other)?,
+    ))
+}
+
+fn pad(out: &mut impl Write, byte: u8, mut count: usize) -> io::Result<()> {
+    let buf = [byte; 128];
+    while count > 0 {
+        let n = count.min(buf.len());
+        let (part, _) = buf.split_at(n);
+        out.write_all(part)?;
+        count = count.saturating_sub(n);
+    }
+    Ok(())
+}
+
+#[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "Each flag corresponds to an independent printf format modifier"
+)]
+struct Spec {
+    left: bool,
+    plus: bool,
+    space: bool,
+    alt: bool,
+    zero: bool,
+    width: usize,
+    precision: Option<usize>,
+}
+
+fn digits(source: &[u8]) -> io::Result<(usize, &[u8])> {
+    let length = source.iter().take_while(|c| c.is_ascii_digit()).count();
+    let (number, rest) = source.split_at(length);
+    let n = if number.is_empty() {
+        0
+    } else {
+        std::str::from_utf8(number)
+            .map_err(io::Error::other)?
+            .parse()
+            .map_err(io::Error::other)?
+    };
+    Ok((n, rest))
+}
+
+impl Spec {
+    fn parse(mut source: &[u8]) -> io::Result<(Self, u8, &[u8])> {
+        let mut spec = Self::default();
+        while let Some((&flag, rest)) = source.split_first() {
+            match flag {
+                b'-' => spec.left = true,
+                b'+' => spec.plus = true,
+                b' ' => spec.space = true,
+                b'#' => spec.alt = true,
+                b'0' => spec.zero = true,
+                _ => break,
+            }
+            source = rest;
+        }
+        (spec.width, source) = digits(source)?;
+        if let Some(rest) = source.strip_prefix(b".") {
+            let (n, tail) = digits(rest)?;
+            spec.precision = Some(n);
+            source = tail;
+        }
+        let (&directive, rest) = source
+            .split_first()
+            .ok_or_else(|| io::Error::other("missing format directive"))?;
+        Ok((spec, directive, rest))
+    }
+
+    fn field(
+        &self,
+        out: &mut impl Write,
+        prefix: &[u8],
+        body: &[u8],
+        zeros: usize,
+        numeric: bool,
+    ) -> io::Result<()> {
+        let spare = self.width.saturating_sub(
+            prefix
+                .len()
+                .saturating_add(body.len())
+                .saturating_add(zeros),
+        );
+        let zero = self.zero && !self.left && self.precision.is_none() && numeric;
+        if !self.left && !zero {
+            pad(out, b' ', spare)?;
+        }
+        out.write_all(prefix)?;
+        pad(
+            out,
+            b'0',
+            zeros.saturating_add(if zero { spare } else { 0 }),
+        )?;
+        out.write_all(body)?;
+        if self.left {
+            pad(out, b' ', spare)?;
+        }
+        Ok(())
+    }
+
+    fn emit(&self, kind: u8, data: &[u8], out: &mut impl Write) -> io::Result<bool> {
+        match kind {
+            b's' | b'c' | b'b' => {
+                let mut buffer = Vec::new();
+                let cancel = kind == b'b' && escaped(data, true, &mut buffer)?;
+                let body = if kind == b'b' {
+                    buffer.as_slice()
+                } else {
+                    data
+                };
+                let n = if kind == b'c' {
+                    1.min(body.len())
+                } else {
+                    self.precision.unwrap_or(body.len()).min(body.len())
+                };
+                let (body, _) = body.split_at(n);
+                self.field(
+                    out,
+                    b"",
+                    if kind == b'c' && body.is_empty() {
+                        b"\0"
+                    } else {
+                        body
+                    },
+                    0,
+                    false,
+                )?;
+                Ok(cancel)
+            }
+            b'd' | b'i' | b'u' | b'o' | b'x' | b'X' => {
+                let (negative, magnitude) = integer(data)?;
+                let signed = matches!(kind, b'd' | b'i');
+                let value = if negative && !signed {
+                    magnitude.wrapping_neg()
+                } else {
+                    magnitude
+                };
+                let formatted = if self.precision == Some(0) && value == 0 {
+                    String::new()
+                } else {
+                    match kind {
+                        b'o' => format!("{value:o}"),
+                        b'x' => format!("{value:x}"),
+                        b'X' => format!("{value:X}"),
+                        _ => value.to_string(),
+                    }
+                };
+                let zeros = self.precision.unwrap_or(0).saturating_sub(formatted.len());
+                let prefix: &[u8] = match kind {
+                    b'd' | b'i' if negative && value != 0 => b"-",
+                    b'd' | b'i' if self.plus => b"+",
+                    b'd' | b'i' if self.space => b" ",
+                    b'o' if self.alt && zeros == 0 && !formatted.starts_with('0') => b"0",
+                    b'x' if self.alt && value != 0 => b"0x",
+                    b'X' if self.alt && value != 0 => b"0X",
+                    _ => b"",
+                };
+                self.field(out, prefix, formatted.as_bytes(), zeros, true)?;
+                Ok(false)
+            }
+            _ => Err(io::Error::other("unsupported conversion directive")),
+        }
+    }
+}
+
+fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
+    let mut values = args.values.iter().peekable();
+    loop {
+        let mut used = false;
+        let mut text = args.format.as_encoded_bytes();
+        while !text.is_empty() {
+            let index = text.iter().position(|b| *b == b'%').unwrap_or(text.len());
+            let (literal, rest) = text.split_at(index);
+            let mut bytes = Vec::new();
+            let stop = escaped(literal, false, &mut bytes)?;
+            out.write_all(&bytes)?;
+            if stop {
+                return Ok(());
+            }
+            let Some(tail) = rest.strip_prefix(b"%") else {
+                break;
+            };
+            if let Some(remaining) = tail.strip_prefix(b"%") {
+                out.write_all(b"%")?;
+                text = remaining;
+                continue;
+            }
+            let (spec, directive, remaining) = Spec::parse(tail)?;
+            let value = values.next().map_or(&[][..], |s| s.as_encoded_bytes());
+            if spec.emit(directive, value, out)? {
+                return Ok(());
+            }
+            used = true;
+            text = remaining;
+        }
+        if !used || values.peek().is_none() {
+            return Ok(());
+        }
+    }
+}
+
+fn main() -> io::Result<ExitCode> {
+    Args::run(|| {
+        let mut out = io::BufWriter::new(io::stdout().lock());
+        format(&Args::parse(), &mut out)?;
+        out.flush()?;
+        Ok(ExitCode::SUCCESS)
+    })
+}

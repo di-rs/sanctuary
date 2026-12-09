@@ -1,0 +1,46 @@
+schema = 1
+binary = "diff"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/diff"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+left = "left"
+right = "right"
+case = "case"
+unfinished = "unfinished"
+
+[[cases]]
+name = "unified"
+args = ["-u", "-L", "before", "-L", "after", { fixture = "left" }, { fixture = "right" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "normal"
+args = [{ fixture = "left" }, { fixture = "right" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "zero_context"
+args = ["-U0", "-L", "before", "-L", "after", { fixture = "left" }, { fixture = "right" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "empty_left"
+args = ["-u", "-L", "a", "-L", "b", "-", { fixture = "right" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "unfinished"
+args = ["-u", "-L", "a", "-L", "b", "-", { fixture = "unfinished" }]
+stdin = { mode = "pipe", text = "two" }
+expect = { exit = 1 }
+
+[[cases]]
+name = "identical"
+args = ["-i", { fixture = "case" }, "-"]
+stdin = { mode = "pipe", text = "HELLO\n" }

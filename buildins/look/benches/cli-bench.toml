@@ -1,0 +1,7 @@
+binary = "look"
+reference = "/usr/bin/look"
+
+[[cases]]
+name = "sorted-prefix"
+args = ["09999","words"]
+prepare = "awk 'BEGIN { for (i = 0; i < 100000; i++) printf \"%06d\\n\", i }' > words"

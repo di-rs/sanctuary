@@ -1,0 +1,4 @@
+[[cases]]
+name = "prefix"
+args = ["ap", "words"]
+setup = "printf 'apple\\napricot\\nbanana\\n' > words"
