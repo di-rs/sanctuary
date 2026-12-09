@@ -26,6 +26,7 @@ from boxie.persistence.database import database as session_database
 from boxie.persistence.migrate import migrate
 from boxie.persistence.models import (
     Artifact,
+    ArtifactUpload,
     Outbox,
     Sandbox,
     SandboxArtifactRef,
@@ -228,9 +229,17 @@ def test_only_fenced_confirmed_removal_releases_capacity_and_references(
         async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
             view = await life.submit(OWNER, "fence", await upload(artifacts))
             assert not view.cleanup_pending
-            boot = uuid4()
+            boot, other_boot = uuid4(), uuid4()
+            other_host = replace(config.identity, host_id="another-host")
             assert hasattr(life, "bind_supervisor_boot"), "authenticated boot binding missing"
+            assert not await life.bind_supervisor_boot(OWNER, other_host, view.id, 1, None, boot)
+            assert not await life.bind_supervisor_boot(
+                OWNER, config.identity, view.id, 1, other_boot, boot
+            )
             assert await life.bind_supervisor_boot(OWNER, config.identity, view.id, 1, None, boot)
+            assert not await life.bind_supervisor_boot(
+                OWNER, config.identity, view.id, 1, None, other_boot
+            )
             observation = SupervisorObservation(
                 view.id,
                 OWNER,
@@ -253,6 +262,7 @@ def test_only_fenced_confirmed_removal_releases_capacity_and_references(
                 replace(confirmed, generation=2),
                 replace(confirmed, principal=Principal("other")),
                 replace(confirmed, identity=SupervisorIdentity(uuid4(), config.identity.host_id)),
+                replace(confirmed, identity=other_host),
                 replace(confirmed, event_version=1),
             ):
                 assert not await life.record_observation(bad)
@@ -400,6 +410,12 @@ def test_published_orphan_and_retirement_deletion_retry(
                 and (orphans[0] / "files/nested/hello.txt").read_bytes() == b"ordinary text\n"
             )
             os.utime(orphans[0], (time.time() - 7200, time.time() - 7200))
+            async with sessions.begin() as session:
+                await session.exec(
+                    update(ArtifactUpload).values(
+                        created_at=func.clock_timestamp() - timedelta(hours=2)
+                    )
+                )
             assert await artifacts.collect_orphans() == 1
             assert not orphans[0].exists()
             assert real_remove is shutil.rmtree
@@ -883,5 +899,42 @@ def test_command_recovery_is_scoped_to_the_physical_owner(
             pending = await PostgresOutbox(sessions, config.identity).pending()
             assert [event.sandbox_id for event in pending] == [first.id]
             assert not await PostgresOutbox(sessions, config.identity).pending(second.id)
+
+    asyncio.run(exercise())
+
+
+def test_shared_preview_quota_and_reserved_production_slots(
+    tmp_path: Path, postgres_dsn: str
+) -> None:
+    from boxie.application.admission import JobPolicy
+    from database_support import database, upload
+
+    async def exercise() -> None:
+        async with database(postgres_dsn, tmp_path) as (lifecycle, artifacts, _, _):
+            lifecycle.job_policy = JobPolicy(
+                priority_consumers=frozenset({"playground"}), reserved_slots=2, per_consumer_slots=1
+            )
+            first = Principal("pr-1")
+            spec = await upload(artifacts, first)
+            results = await asyncio.gather(
+                lifecycle.submit(first, "a", spec),
+                lifecycle.submit(first, "b", spec),
+                return_exceptions=True,
+            )
+            assert (
+                sum(isinstance(result, BoxieError) and result.status == 429 for result in results)
+                == 1
+            )
+            for number in range(2, 7):
+                owner = Principal(f"pr-{number}")
+                await lifecycle.submit(owner, "first", await upload(artifacts, owner))
+            owner = Principal("pr-7")
+            with pytest.raises(BoxieError) as full:
+                await lifecycle.submit(owner, "first", await upload(artifacts, owner))
+            assert full.value.status == 429
+            production = Principal("playground")
+            prod = await upload(artifacts, production)
+            await lifecycle.submit(production, "a", prod)
+            await lifecycle.submit(production, "b", prod)
 
     asyncio.run(exercise())

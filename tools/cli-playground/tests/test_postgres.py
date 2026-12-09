@@ -1,6 +1,7 @@
 """Real PostgreSQL persistence and transaction boundaries."""
 
 import asyncio
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -54,6 +55,7 @@ def test_publication_survives_new_engine_without_metadata_files(
 
 def test_cancelled_upload_stays_cancelled_after_reopen(postgres_dsn: str) -> None:
     from cli_playground.domain import ArtifactConflictError, UploadIntent
+    from cli_playground.observability import request_context
     from cli_playground.session_store import SessionStore
     from cli_playground.storage import EnvironmentStore
 
@@ -79,11 +81,53 @@ def test_cancelled_upload_stays_cancelled_after_reopen(postgres_dsn: str) -> Non
             )
             await store.close_pull_request(123)
             await store.reopen_pull_request(123)
-            with pytest.raises(ArtifactConflictError, match="cancelled"):
-                await store.finish_upload(artifact, None)
+            with request_context(str(uuid4())):
+                with pytest.raises(ArtifactConflictError, match="cancelled"):
+                    await store.finish_upload(artifact, None)
             assert await store.get(EnvironmentStore.identifier(123)) is None
             assert await operations.uploads() == []
-            assert await operations.retirements() == [artifact.artifact_id]
+            assert await operations.retirements() == [(artifact.artifact_id, None)]
+
+    asyncio.run(exercise())
+
+
+def test_redundant_upload_retires_only_the_unused_artifact(postgres_dsn: str) -> None:
+    from cli_playground.domain import UploadIntent
+    from cli_playground.session_store import SessionStore
+    from cli_playground.storage import EnvironmentStore
+
+    from .helpers import database, migrate
+
+    migrate(postgres_dsn)
+    original = ArtifactMetadata(
+        pr=123,
+        sha="a" * 40,
+        revision="a" * 40,
+        artifact_id=uuid4(),
+        sha256="b" * 64,
+        clis=["echor"],
+        expires_at=100,
+    )
+    redundant = original.model_copy(update={"artifact_id": uuid4()})
+    origin = uuid4()
+
+    async def exercise() -> None:
+        async with database(postgres_dsn) as sessions:
+            store = EnvironmentStore(sessions, preview_seconds=100, clock=lambda: 1)
+            operations = SessionStore(sessions)
+            saved = await store.publish(original, None)
+            await operations.upload_intent(
+                UploadIntent(
+                    artifact=redundant,
+                    build=None,
+                    previous_revision=original.revision,
+                    request_id=origin,
+                )
+            )
+            assert await store.finish_upload(redundant, None) == saved
+            assert await store.get(saved.id) == saved
+            assert await operations.uploads() == []
+            assert await operations.retirements() == [(redundant.artifact_id, origin)]
 
     asyncio.run(exercise())
 
@@ -137,6 +181,7 @@ def test_failed_transaction_keeps_pending_upload_and_previous_revision(
             assert await operations.uploads() == []
             # Replaying after a lost commit acknowledgement preserves the committed UUID.
             assert await store.finish_upload(second, None) == after
+            assert await operations.retirements() == []
 
     asyncio.run(exercise())
 
@@ -191,8 +236,65 @@ def test_correlation_upgrade_preserves_pending_legacy_retirements(postgres_dsn: 
         engine.dispose()
 
 
+def test_stop_reconciliation_upgrade_preserves_pending_binding(postgres_dsn: str) -> None:
+    from alembic import command
+    from alembic.config import Config
+    from sqlalchemy import create_engine, text
+
+    config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
+    config.set_main_option("sqlalchemy.url", postgres_dsn.replace("%", "%%"))
+    command.upgrade(config, "0004_production")
+    identifier, request_id = uuid4(), uuid4()
+    sandbox = {
+        "id": str(uuid4()),
+        "state": "terminating",
+        "created_at": "2026-11-19T00:00:00Z",
+        "absolute_deadline": "2026-11-19T01:00:00Z",
+        "reason": "requested",
+        "cleanup_pending": True,
+    }
+    engine = create_engine(postgres_dsn)
+    try:
+        with engine.begin() as connection:
+            connection.execute(
+                text("INSERT INTO preview (pr, id, closed) VALUES (123, 'pr', true)")
+            )
+            connection.execute(
+                text(
+                    """
+                    INSERT INTO session_binding (
+                        id, preview_id, revision, credential_hash, sandbox, pending_stop,
+                        stop_request_id, attached, attachment_claim
+                    ) VALUES (
+                        :id, 'pr', 'rev', 'digest', CAST(:sandbox AS jsonb), true, :request_id, true, 1
+                    )
+                    """
+                ),
+                {"id": identifier, "request_id": request_id, "sandbox": json.dumps(sandbox)},
+            )
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            assert connection.execute(
+                text(
+                    "SELECT id, stop_request_id, pending_stop, sandbox_scope, stop_absent, sandbox "
+                    "FROM session_binding"
+                )
+            ).one() == (identifier, request_id, True, None, False, sandbox)
+            connection.execute(
+                text("UPDATE session_binding SET pending_stop = false, stop_absent = true")
+            )
+        command.downgrade(config, "0004_production")
+        with engine.connect() as connection:
+            assert connection.execute(
+                text("SELECT id, stop_request_id, pending_stop FROM session_binding")
+            ).one() == (identifier, request_id, True)
+    finally:
+        engine.dispose()
+
+
 def test_cleanup_skips_tombstones_and_collects_without_locking_previews(postgres_dsn: str) -> None:
     from cli_playground.domain import UploadIntent
+    from cli_playground.observability import request_context
     from cli_playground.session_store import SessionStore
     from cli_playground.storage import EnvironmentStore
     from cli_playground.tables import Preview
@@ -234,13 +336,15 @@ def test_cleanup_skips_tombstones_and_collects_without_locking_previews(postgres
             assert await store.remove(inactive) == 3
             assert await store.inactive_identifiers() == set()
             assert await store.is_closed(1)
+            origin = uuid4()
             # Collection must not wait for an unrelated preview mutation.
             async with sessions.begin() as session:
                 await session.exec(select(Preview).where(Preview.pr == 4).with_for_update())
-                await asyncio.wait_for(store.collect_artifacts(), timeout=1)
-            assert await operations.retirements() == [artifacts[0].artifact_id]
+                with request_context(str(origin)):
+                    await asyncio.wait_for(store.collect_artifacts(), timeout=1)
+            assert await operations.retirements() == [(artifacts[0].artifact_id, origin)]
             await store.collect_artifacts()
-            assert await operations.retirements() == [artifacts[0].artifact_id]
+            assert await operations.retirements() == [(artifacts[0].artifact_id, origin)]
 
     asyncio.run(exercise())
 

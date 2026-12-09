@@ -103,3 +103,8 @@ the team's requirements with less work.
 | A change reviewer received a dependency diagram for the wrong ticket revision. | [Download the diagram for the open revision](terraform-diagram-download.md) |
 | A mentor repeats the same shell exercise for each new responder. | [Practice a runbook handoff in a private browser terminal](on-call-handoff-drill.md) |
 | A screen-reader user needs to copy an earlier error while the command keeps printing. | [Read and search earlier terminal output](read-terminal-output.md) |
+| A warehouse needs to amend pick lists issued against a stock file that its supplier has since corrected. | [Trace pick lists to the stock revision each used](trace-stock-corrections.md) |
+| An operator needs to find a Grafana dashboard with a local assistant whose context window limits its choice of tools. | [Test which Grafana tools fit the first request](local-assistant-tool-budget.md) |
+| A Python SDK team wants its Boxie release check to catch the same failures as its Dev Container. | [Compare the two runners on known good and bad releases](dev-container-release-check.md) |
+| A build watcher must react to a matching log line while the process is still running. | [Check when a log filter emits the match](check-live-log-filter.md) |
+| A repair technician needs to show a parts clerk which drawing supports an order while working offline. | [Verify a part number against its drawing and manual edition](offline-parts-manual-lookup.md) |

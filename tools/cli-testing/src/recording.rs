@@ -52,12 +52,9 @@ pub fn record(suite: &Suite, output: &Path) -> Result<usize> {
     let catalog_sha256 = catalog_hash(suite)?;
     let files = snapshot(suite)?;
     let output = new_recording_directory(suite, output)?;
+    let recipes = reference_cases(suite);
     let mut cases = Vec::new();
-    for case in suite
-        .cases
-        .iter()
-        .filter(|case| case.origin.reference.is_some())
-    {
+    for case in recipes.clone() {
         let captured = reference::run(suite, case)?;
         let stdout = save_artifact(
             &output,
@@ -101,7 +98,7 @@ pub fn record(suite: &Suite, output: &Path) -> Result<usize> {
         files,
         cases,
     };
-    replacements(suite, &output, &recording)?;
+    replacements(suite, &output, recipes.zip(&recording.cases))?;
     let bytes = serde_json::to_vec_pretty(&recording)
         .map_err(|error| Error::caused_by("cannot serialize recording", error))?;
     fs::write(output.join("recording.json"), bytes)?;
@@ -140,25 +137,37 @@ fn new_recording_directory(suite: &Suite, output: &Path) -> Result<PathBuf> {
 /// Rejects incomplete, stale, tampered or conflicting recordings before writes.
 /// An I/O failure during promotion reports which writes already completed.
 pub fn apply(suite: &Suite, directory: &Path) -> Result<Vec<PathBuf>> {
-    let replacements = prepare_apply(suite, directory)?;
+    promote(suite, prepare_apply(suite, directory)?)
+}
+
+fn promote(suite: &Suite, replacements: BTreeMap<PathBuf, Vec<u8>>) -> Result<Vec<PathBuf>> {
     let mut written = Vec::new();
     for (relative, bytes) in replacements {
-        let path = suite.fixture_path(&relative)?;
-        if fs::read(&path)? == bytes {
-            continue;
-        }
-        fs::write(&path, bytes).map_err(|error| {
+        if replace_fixture(suite, &relative, &bytes).map_err(|error| {
+            let destination = suite.package_dir().join("tests").join(&relative);
             Error::caused_by(
                 format!(
                     "cannot promote {}; already wrote {written:?}",
-                    path.display()
+                    destination.display()
                 ),
                 error,
             )
-        })?;
-        written.push(relative);
+        })? {
+            written.push(relative);
+        }
     }
     Ok(written)
+}
+
+fn replace_fixture(suite: &Suite, relative: &Path, bytes: &[u8]) -> Result<bool> {
+    let path = suite.fixture_path(relative)?;
+    let current =
+        fs::read(&path).map_err(|error| Error::caused_by("cannot read destination", error))?;
+    if current == bytes {
+        return Ok(false);
+    }
+    fs::write(&path, bytes).map_err(|error| Error::caused_by("cannot write destination", error))?;
+    Ok(true)
 }
 
 /// Preflight a recording and list fixtures whose bytes would change.
@@ -195,27 +204,25 @@ fn prepare_apply(suite: &Suite, directory: &Path) -> Result<BTreeMap<PathBuf, Ve
             "stale recording: catalog, inputs, or expected fixtures changed",
         ));
     }
-    let expected: Vec<_> = suite
-        .cases
-        .iter()
-        .filter(|case| case.origin.reference.is_some())
-        .map(|case| &case.name)
-        .collect();
-    if expected
-        != recording
-            .cases
-            .iter()
-            .map(|case| &case.name)
-            .collect::<Vec<_>>()
-    {
+    let recipes = reference_cases(suite);
+    let expected_names = recipes.clone().map(|case| &case.name);
+    if !expected_names.eq(recording.cases.iter().map(|case| &case.name)) {
         return Err(Error::new(
             "incomplete recording: reference case set differs from catalog",
         ));
     }
-    for recorded in &recording.cases {
-        verify_identity(suite, recorded)?;
+    let pairs = recipes.zip(&recording.cases);
+    for (case, recorded) in pairs.clone() {
+        verify_identity(suite, case, recorded)?;
     }
-    replacements(suite, directory, &recording)
+    replacements(suite, directory, pairs)
+}
+
+fn reference_cases(suite: &Suite) -> impl Iterator<Item = &Case> + Clone {
+    suite
+        .cases
+        .iter()
+        .filter(|case| case.origin.reference.is_some())
 }
 
 fn catalog_hash(suite: &Suite) -> Result<String> {
@@ -283,8 +290,7 @@ fn snapshot_path(suite: &Suite, relative: &Path, result: &mut BTreeMap<PathBuf, 
     Ok(())
 }
 
-fn verify_identity(suite: &Suite, recorded: &RecordedCase) -> Result {
-    let case = suite.case(&recorded.name)?;
+fn verify_identity(suite: &Suite, case: &Case, recorded: &RecordedCase) -> Result {
     let name = case
         .origin
         .reference
@@ -296,13 +302,8 @@ fn verify_identity(suite: &Suite, recorded: &RecordedCase) -> Result {
         .ok_or_else(|| Error::new("unknown reference"))?;
     let identity =
         reference::identity(&reference.program.canonicalize()?, &reference.version_args)?;
-    let mut env = crate::default_environment();
-    env.extend(suite.env.clone());
-    env.extend(case.env.clone());
-    env.extend(reference.env.clone());
-    env.extend(case.origin.env.clone());
-    let args = case.origin.args.as_ref().unwrap_or(&case.args);
-    if identity != recorded.identity || args != &recorded.args || env != recorded.env {
+    let (args, env) = reference::invocation(suite, case, reference);
+    if identity != recorded.identity || args != recorded.args.as_slice() || env != recorded.env {
         return Err(Error::new(format!(
             "stale reference identity or invocation for {:?}",
             case.name
@@ -311,14 +312,13 @@ fn verify_identity(suite: &Suite, recorded: &RecordedCase) -> Result {
     Ok(())
 }
 
-fn replacements(
+fn replacements<'a>(
     suite: &Suite,
     directory: &Path,
-    recording: &Recording,
+    pairs: impl Iterator<Item = (&'a Case, &'a RecordedCase)>,
 ) -> Result<BTreeMap<PathBuf, Vec<u8>>> {
     let mut writes = BTreeMap::new();
-    for recorded in &recording.cases {
-        let case = suite.case(&recorded.name)?;
+    for (case, recorded) in pairs {
         if recorded.exit != case.origin.exit.unwrap_or(case.expect.exit) {
             return Err(Error::new(format!(
                 "invalid recorded status for {:?}",
@@ -425,4 +425,72 @@ fn promote_stream(
         )?;
     }
     Ok(())
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[allow(
+        clippy::panic_in_result_fn,
+        reason = "Assertions verify the error and disk state; Result propagates setup failures."
+    )]
+    fn promotion_reports_completed_writes_on_lookup_and_read_failure() -> Result {
+        use std::error::Error as _;
+
+        for (replace_with_directory, operation) in
+            [(false, "cannot inspect"), (true, "cannot read destination")]
+        {
+            let package = assert_fs::TempDir::new()
+                .map_err(|error| Error::caused_by("cannot create test package", error))?;
+            let root = package.path();
+            fs::create_dir_all(root.join("tests/expected"))?;
+            fs::write(root.join("Cargo.toml"), "[package]\nname = 'probe'\n")?;
+            let catalog = root.join("tests/cases.toml");
+            fs::write(
+                &catalog,
+                r#"
+schema = 1
+binary = "probe"
+[[cases]]
+name = "probe"
+args = []
+origin = { manual = "Fixed test bytes." }
+expect = { exit = 0, stdout_file = "first.out", stderr_file = "second.out" }
+"#,
+            )?;
+            let first = PathBuf::from("expected/first.out");
+            let second = PathBuf::from("expected/second.out");
+            let first_path = root.join("tests").join(&first);
+            let second_path = root.join("tests").join(&second);
+            fs::write(&first_path, b"old")?;
+            fs::write(&second_path, b"old")?;
+            let suite = Suite::load(&catalog)?;
+
+            // Change the second destination after loading, before the write phase.
+            fs::remove_file(&second_path)?;
+            if replace_with_directory {
+                fs::create_dir(&second_path)?;
+            }
+            let replacements =
+                BTreeMap::from([(first, b"first".to_vec()), (second, b"second".to_vec())]);
+            let Err(error) = promote(&suite, replacements) else {
+                return Err(Error::new("promotion unexpectedly succeeded"));
+            };
+            let message = error.to_string();
+            assert!(message.contains("tests/expected/second.out"), "{error}");
+            assert!(
+                message.contains(r#"already wrote ["expected/first.out"]"#),
+                "{error}"
+            );
+            assert!(
+                error
+                    .source()
+                    .is_some_and(|source| source.to_string().contains(operation))
+            );
+            assert_eq!(fs::read(&first_path)?, b"first");
+        }
+        Ok(())
+    }
 }

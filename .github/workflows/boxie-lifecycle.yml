@@ -5,11 +5,14 @@ on:
     branches: [master]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
+      - '.github/scripts/install-gvisor.sh'
       - '.github/workflows/boxie-lifecycle.yml'
       - 'packages/boxie/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
+      - 'LICENSE'
+      - 'infra/images/**'
   workflow_dispatch:
 
 permissions:
@@ -33,35 +36,26 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🛡️ Install signed gVisor and configure sandbox runtime
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apt-transport-https ca-certificates curl gnupg
-          curl --fail --silent --show-error --location --max-time 60 https://gvisor.dev/archive.key \
-            | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
-          printf '%s\n' 'deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main' \
-            | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
-          sudo apt-get update
-          sudo apt-get install -y runsc
-          sudo runsc install -- --platform=systrap --fdlimit=4096
-          sudo systemctl restart docker
-          runsc --version
+        run: bash .github/scripts/install-gvisor.sh
       - name: 🏗️ Build Boxie sandbox
         if: github.event_name == 'workflow_dispatch'
         run: |
           docker build -f packages/boxie/sandbox/Dockerfile -t boxie-sandbox:lifecycle .
-      - name: 🐳 Build Boxie image
-        run: |
-          docker build -f packages/boxie/infra/Boxie.Dockerfile -t boxie:lifecycle .
       - name: 📦 Install locked Python workspace dependencies
         run: |
-          uv sync --package sanctuary-tools --package boxie --package boxie-infra
+          uv sync --locked --all-packages
+      - name: 📦 Build and test the Boxie image
+        shell: bash
+        run: |
+          docker build -f infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie -t boxie:lifecycle .
+          uv run --locked pytest -m '' packages/boxie/tests/test_packaging.py
       - name: Verify packaged job capture executables
         run: |
           uv run --no-project packages/boxie/sandbox/build-capture.py --check
@@ -110,17 +104,29 @@ jobs:
           sudo journalctl --flush
       - name: 🧪 Test PostgreSQL and Temporal cancellation, replay and diagnostics
         timeout-minutes: 9
-        run: |
-          uv run pytest -m integration packages/boxie/tests/test_temporal_deployment.py packages/boxie/tests/test_outbox.py packages/boxie/tests/integration/test_artifact_commit.py packages/boxie/tests/test_migrations.py packages/boxie/tests/test_observability_lifecycle.py packages/boxie/tests/test_observability_logging.py packages/boxie/tests/test_observability_native.py -vv --durations=10
+        run: >-
+          uv run --locked pytest -m integration
+          packages/boxie/tests/test_temporal_deployment.py
+          packages/boxie/tests/test_outbox.py
+          packages/boxie/tests/integration/test_artifact_commit.py
+          packages/boxie/tests/test_profiles.py
+          packages/boxie/tests/test_observability_lifecycle.py
+          packages/boxie/tests/test_observability_logging.py
+          -vv --durations=10
       - name: 🔐 Test native credential permissions and endpoint restarts
         timeout-minutes: 3
         run: |
           uv run pytest -m integration packages/boxie/tests/test_native_permissions.py packages/boxie/tests/test_native_scenarios.py -vv --durations=10
-      - name: 🗃️ Test PostgreSQL restart journal recovery
-        timeout-minutes: 3
-        run: |
-          uv run pytest -m integration packages/boxie/tests/test_postgres.py -k failed_restart_journal -vv --durations=10
-      # Optional until the native suite's hang is resolved; never blocks a PR.
+      - name: 🗃️ Test PostgreSQL admission, concurrency, recovery and migrations
+        timeout-minutes: 6
+        run: >-
+          uv run --locked pytest -m integration
+          packages/boxie/tests/test_postgres.py
+          packages/boxie/tests/test_api.py
+          packages/boxie/tests/test_activity_cleanup.py
+          packages/boxie/tests/test_activity_context.py
+          packages/boxie/tests/test_migrations.py
+          -vv --durations=10
       - name: 🎭 Run optional native lifecycle tests
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 20

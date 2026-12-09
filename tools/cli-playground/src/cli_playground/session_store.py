@@ -4,15 +4,20 @@ from collections.abc import Callable
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, text
-from sqlalchemy.dialects.postgresql import insert
 from sqlmodel import col, delete, select, update
 
 from cli_playground.database import SessionFactory, connection
-from cli_playground.domain import CreateIntent, SessionBinding, UploadIntent, check_build
+from cli_playground.domain import (
+    CreateIntent,
+    SessionBinding,
+    UploadIntent,
+    check_build,
+    request_stop,
+)
 from cli_playground.models import BuildIdentity
 from cli_playground.observability import current_request_id
 from cli_playground.sandbox import BoxieUnavailable, SandboxView, validate_sandbox
-from cli_playground.storage import artifact_value, locked_preview, preview_value
+from cli_playground.storage import artifact_value, enqueue_retirement, locked_preview, preview_value
 from cli_playground.tables import Binding, Creation, Retirement, Upload
 
 
@@ -137,28 +142,19 @@ class SessionStore:
 
     async def retire(self, identifier: UUID, *, request_id: UUID | None = None) -> None:
         async with connection(self.sessions, write=True) as session:
-            await session.exec(
-                insert(Retirement)
-                .values(
-                    artifact_id=identifier,
-                    completed=False,
-                    request_id=request_id or UUID(current_request_id() or str(uuid4())),
-                )
-                .on_conflict_do_nothing()
-            )
+            origin = request_id or UUID(current_request_id() or str(uuid4()))
+            await enqueue_retirement(session, identifier, request_id=origin)
 
-    async def retirement_request_id(self, identifier: UUID) -> UUID | None:
+    async def retirements(self) -> list[tuple[UUID, UUID | None]]:
         async with connection(self.sessions) as session:
-            row = await session.get(Retirement, identifier)
-            return row.request_id if row else None
-
-    async def retirements(self) -> list[UUID]:
-        async with connection(self.sessions) as session:
-            return list(
-                await session.exec(
-                    select(Retirement.artifact_id).where(col(Retirement.completed).is_(False))
+            return [
+                (artifact_id, request_id)
+                for artifact_id, request_id in await session.exec(
+                    select(Retirement.artifact_id, Retirement.request_id).where(
+                        col(Retirement.completed).is_(False)
+                    )
                 )
-            )
+            ]
 
     async def retired(self, identifier: UUID) -> None:
         async with connection(self.sessions, write=True) as session:
@@ -178,15 +174,13 @@ class SessionStore:
             )
             for row in rows:
                 binding = SessionBinding.model_validate(row.model_dump())
-                if binding.sandbox.cleanup_pending or binding.sandbox.state not in {
-                    "terminated",
-                    "failed",
-                }:
-                    if not row.pending_stop:
-                        row.stop_request_id = UUID(current_request_id() or str(uuid4()))
-                    row.pending_stop = True
+                request_stop(binding, UUID(current_request_id() or str(uuid4())))
+                row.stop_request_id = binding.stop_request_id
+                row.pending_stop = binding.pending_stop
 
-    async def recover_creation(self, intent: CreateIntent, sandbox: SandboxView) -> None:
+    async def recover_creation(
+        self, intent: CreateIntent, sandbox: SandboxView, *, scope: str
+    ) -> None:
         async with connection(self.sessions, write=True) as session:
             row = (
                 await session.exec(select(Binding).where(Binding.id == intent.id).with_for_update())
@@ -194,7 +188,12 @@ class SessionStore:
             pending = await session.get(Creation, intent.id, with_for_update=True)
             if pending is None or (
                 row is not None
-                and (row.attached or row.attachment_deadline is not None or row.pending_stop)
+                and (
+                    row.attached
+                    or row.attachment_deadline is not None
+                    or row.pending_stop
+                    or row.stop_absent
+                )
             ):
                 return
             if row is not None:
@@ -205,6 +204,7 @@ class SessionStore:
                 revision=intent.revision,
                 credential_hash=intent.credential_hash,
                 sandbox=sandbox,
+                sandbox_scope=scope,
                 pending_stop=True,
                 stop_request_id=UUID(current_request_id() or str(uuid4())),
             )

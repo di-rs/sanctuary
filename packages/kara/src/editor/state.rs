@@ -88,7 +88,7 @@ impl EditorState {
                     super::search::SearchDirection::Forward => "/",
                     super::search::SearchDirection::Backward => "?",
                 };
-                self.prompt = Some(Prompt::new(label, "", self.terminal_size));
+                self.prompt = Some(Prompt::new(label, ""));
             }
             EditorCommand::RepeatSearch(direction) => self.repeat_search(direction),
             EditorCommand::ClearSearch => self.search.visible = false,
@@ -156,7 +156,7 @@ impl EditorState {
                     }
                     self.search_snapshot = None;
                     self.message_bar
-                        .set(format!("{} matches", self.search.matches.len()));
+                        .set(format!("{} matches", self.search.match_count()));
                     self.change_mode(EditorMode::View);
                 } else if let Some(prompt) = &mut self.prompt {
                     prompt.handle_edit(edit_command);
@@ -202,7 +202,7 @@ impl EditorState {
             .select(self.buffer.cursor().position, direction, false);
         self.search.visible = true;
         self.reveal_search_match();
-        if self.search.matches.is_empty() {
+        if self.search.match_count() == 0 {
             self.message_bar.set("No matches".to_owned());
         }
     }
@@ -224,9 +224,6 @@ impl EditorState {
             height: height.saturating_sub(2),
             width,
         });
-        if let Some(prompt) = &mut self.prompt {
-            prompt.resize(Size { height: 1, width });
-        }
     }
 
     pub(super) fn change_mode(&mut self, mode: EditorMode) {
@@ -237,9 +234,9 @@ impl EditorState {
                     scroll_offset: self.view.scroll_offset,
                     previous: std::mem::take(&mut self.search),
                 });
-                self.prompt = Some(Prompt::new("/", "", self.terminal_size));
+                self.prompt = Some(Prompt::new("/", ""));
             }
-            EditorMode::Command => self.prompt = Some(Prompt::new(":", "", self.terminal_size)),
+            EditorMode::Command => self.prompt = Some(Prompt::new(":", "")),
             mode => {
                 if let Some(snapshot) = self.search_snapshot.take() {
                     self.buffer.restore_cursor(snapshot.cursor);
@@ -266,13 +263,14 @@ impl EditorState {
                 }
             }
         } else {
-            self.prompt = Some(Prompt::new(":", "w ", self.terminal_size));
+            self.prompt = Some(Prompt::new(":", "w "));
             self.mode = EditorMode::Command;
         }
     }
 
     pub(super) fn report_save(&mut self, outcome: document::SaveOutcome) {
         let message = match outcome {
+            document::SaveOutcome::Unchanged => "No changes to save.".to_owned(),
             document::SaveOutcome::Saved => "File saved successfully.".to_owned(),
             document::SaveOutcome::DurabilityWarning(error) => {
                 let message = format!("WARNING: File saved, but directory sync failed: {error}");

@@ -6,12 +6,11 @@ would let an operator bring Boxie, Sanctuary's sandbox runtime, and its
 dependencies onto a disconnected Linux host in one transfer. An application
 developer could then submit a first job through the site's private API.
 
-Boxie already disables networking inside each job. On a fresh host, its native
-setup fetches build dependencies and builds images from the checkout. Its
-shared-host release pulls the image for the API and supervisor, then pulls the
-sandbox image in a separate stage.
+Boxie already disables networking inside each job. The native test suite builds images on a disposable Linux host. For a
+production release, GitHub Actions publishes the API, supervisor and sandbox
+image to private storage for the host to fetch.
 [Native host setup](../../packages/boxie/docs/deployment.md#configure-a-disposable-native-linux-host)
-and [shared-host releases](../../infra/docs/releases.md#what-a-release-changes)
+and [shared-host releases](../../infra/docs/releases.md)
 
 ## What E2B and Replicated ship
 
@@ -43,7 +42,7 @@ alongside the archive. [Hauler quickstart](https://docs.hauler.dev/docs/getting-
    Compose services alone would miss it. Pack the Compose definitions and
    bootstrap files for these services, offline instructions and a small job
    client with its sample ZIP.
-   [Temporal services](../../packages/boxie/infra/temporal/compose.yml) and
+   [Temporal services](../../infra/services/compose.temporal.yml) and
    [sandbox container configuration](../../packages/boxie/src/boxie/sandbox/docker.py)
 2. On the target, use a previously trusted public key to verify the signed
    inventory for that release. Check the archive and Hauler binary against the
@@ -56,7 +55,7 @@ alongside the archive. [Hauler quickstart](https://docs.hauler.dev/docs/getting-
    consumer. Start PostgreSQL, set up the Temporal schemas, start Temporal and
    create its namespace. Apply the Boxie migration before starting the
    supervisor and API on their private networks.
-   [Boxie deployment prerequisites](../../packages/boxie/docs/deployment.md#deployment-prerequisites)
+   [Boxie deployment prerequisites](../../packages/boxie/docs/deployment.md)
 
 On the private consumer network, the client would authenticate, upload a ZIP
 containing `input.txt` with `hello` and a newline, then submit the approved

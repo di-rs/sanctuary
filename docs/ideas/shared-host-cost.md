@@ -47,11 +47,11 @@ at 12 CI minutes and put five in the next hour.
 
 ## From seven days of records to a monthly CSV
 
-Boxie's Grafana capacity panel shows how many slots are reserved across the
+The pilot's Grafana panel showed the total number of reserved slots on the
 host. For ownership, query the lifecycle rows using the authenticated app's
 `consumer_id`. Have the operator record which team owns each ID for the period.
 An ID used by both teams would appear as shared.
-[Boxie capacity dashboard](../../packages/boxie/infra/observability/grafana/dashboards/boxie.json)
+[Boxie capacity dashboard used for the pilot](https://github.com/di-rs/sanctuary/blob/cc37dfe66d1be0b3e3a36c3bf03ad984657bdd21/packages/boxie/infra/observability/grafana/dashboards/boxie.json)
 and [consumer identities](../../packages/boxie/docs/configuration.md#consumer-credentials-and-transport)
 
 Run the query for a completed period whose start is still within the

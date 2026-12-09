@@ -1,11 +1,11 @@
 # Share a private Boxie worker alert with support
 
-When a private Boxie installation raises `BoxieWorkerUnavailable`, the
+In the pilot configuration, when Boxie raises `BoxieWorkerUnavailable`, the
 on-site operator can inspect Temporal, the service Boxie's supervisor
 polls for work. A support engineer outside the network may see only the
 alert pasted into a ticket. A proposed local report would show the
 engineer which queues had recent polls and which lookups failed.
-[Boxie alert rules](../../packages/boxie/infra/observability/rules/boxie.yml)
+[Boxie alert rules used for the pilot](https://github.com/di-rs/sanctuary/blob/cc37dfe66d1be0b3e3a36c3bf03ad984657bdd21/packages/boxie/infra/observability/rules/boxie.yml)
 
 A Temporal user shared startup logs from a healthy Kubernetes pod while
 trying to find out why a workflow was waiting. The pod ran part of the
