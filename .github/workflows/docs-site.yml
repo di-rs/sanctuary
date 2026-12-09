@@ -1,0 +1,36 @@
+name: Documentation site
+on:
+  pull_request:
+    paths:
+      - README.md
+      - buildins/*/README.md
+      - buildins/echor/tests/expected/hello1.out
+      - packages/*/README.md
+      - tools/cli-testing/README.md
+      - docs/cli-roadmap.md
+      - tools/docs-site/**
+      - tools/cli-playground/frontend/biome.json
+      - .github/workflows/docs-site.yml
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tools/docs-site
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '26'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320
+        with:
+          package_json_file: tools/docs-site/package.json
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build

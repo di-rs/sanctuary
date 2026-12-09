@@ -1,0 +1,71 @@
+import { readFileSync } from "node:fs"
+import { resolve } from "node:path"
+import GithubSlugger from "github-slugger"
+import MarkdownIt from "markdown-it"
+
+const root = resolve(process.cwd(), "../..")
+const markdown = new MarkdownIt()
+const revision = process.env["VERCEL_GIT_COMMIT_SHA"] || process.env["GITHUB_SHA"] || "master"
+const ref = encodeURIComponent(revision)
+const source = new URL(`https://github.com/di-rs/sanctuary/blob/${ref}/`)
+const rawSource = new URL(`https://raw.githubusercontent.com/di-rs/sanctuary/${ref}/`)
+
+export const repositoryFile = (file: string) => new URL(file, source).href
+export const read = (file: string) => readFileSync(resolve(root, file), "utf8")
+
+export interface Command {
+  name: string
+  file: string
+  purpose: string
+}
+
+function commandIndex(): Command[] {
+  const section = read("README.md").match(/<!-- BEGIN generated CLI index -->([\s\S]+?)<!-- END generated CLI index -->/u)?.[1]
+  if (!section) throw new Error("Missing generated command index in README.md")
+
+  const cells = markdown.parse(section, {}).filter((token) => token.type === "inline").slice(2)
+  const commands: Command[] = []
+  for (let i = 0; i < cells.length; i += 2) {
+    const link = cells[i]?.children
+    const file = link?.at(0)?.attrGet("href")
+    const name = link?.at(1)?.content
+    const purpose = cells[i + 1]?.children?.map((token) => token.content).join("")
+    if (!file || !name || !purpose) throw new Error("Invalid command in generated index")
+    commands.push({ name, file, purpose })
+  }
+  if (!commands.length) throw new Error("The generated command index is empty")
+  return commands
+}
+
+export const commands = commandIndex()
+const routes = new Map(commands.map(({ file, name }) => [file, `/commands/${name}/`]))
+routes.set("docs/cli-roadmap.md", "/roadmap/")
+
+function destination(href: string, file: string): string {
+  if (href.startsWith("#")) return href
+  const url = new URL(href, repositoryFile(file))
+  if (url.origin !== source.origin || !url.pathname.startsWith(source.pathname)) return url.href
+  const path = url.pathname.slice(source.pathname.length)
+  if (path === "README.md" && (!url.hash || url.hash === "#commands")) return "/commands/"
+  return (routes.get(path) || repositoryFile(path)) + url.search + url.hash
+}
+
+export function renderPage(file: string): string {
+  const body = read(file).replace(/^<!-- cli-example -->$/gmu, "")
+  const tokens = markdown.parse(body, {})
+  const slugger = new GithubSlugger()
+  for (const [index, token] of tokens.entries()) {
+    if (token.type === "heading_open") {
+      const title = tokens[index + 1]?.children?.map((child) => child.content).join("") || ""
+      token.attrSet("id", slugger.slug(title))
+    }
+    for (const child of token.children || []) {
+      if (child.type === "link_open") child.attrSet("href", destination(child.attrGet("href") || "", file))
+      if (child.type === "image") {
+        const image = child.attrGet("src")
+        if (image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)
+      }
+    }
+  }
+  return markdown.renderer.render(tokens, markdown.options, {})
+}
