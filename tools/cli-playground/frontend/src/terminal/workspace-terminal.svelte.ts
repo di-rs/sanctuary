@@ -12,7 +12,7 @@ export class WorkspaceTerminal {
   });
   draft = $state.raw<Draft>({ text: "", ready: false });
   connected = $derived(this.session.phase === "connected");
-  #browser?: BrowserTerminal;
+  #browser: BrowserTerminal | undefined;
 
   attach(host: HTMLDivElement, environment: RunnableEnvironment, onError: () => void) {
     let mounted = true;

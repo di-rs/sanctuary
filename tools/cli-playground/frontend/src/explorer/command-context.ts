@@ -9,8 +9,7 @@ interface Token {
 // Deliberately a single simple shell command, not a shell evaluator. Expansions,
 // pipes, redirects and compound syntax get no potentially misleading suggestions.
 export function tokens(text: string): Token[] | null {
-  // eslint-disable-next-line no-control-regex
-  if (/[\x00-\x1f\x7f-\x9f]/u.test(text)) return null;
+  if (/\p{Cc}/u.test(text)) return null;
   const result: Token[] = [];
   let value = "",
     start = -1,
@@ -60,7 +59,7 @@ export interface Context {
   flags: ArgumentView[];
   used: string[];
   endOfOptions?: boolean;
-  pending?: ArgumentView;
+  pending?: ArgumentView | undefined;
 }
 
 const isCurrent = ({ change }: { change: Change }) => change !== "removed";

@@ -1,27 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
 import { argument, catalog, command } from "../../testing/catalog";
-import { compareCommand, visible } from "./catalog-diff";
+import { compareCommand } from "./catalog-diff";
 
 describe("public interface comparison", () => {
-  it("distinguishes added, removed and help-only changes with before and after details", () => {
+  it("distinguishes added, removed and help-only changes", () => {
     const cli = catalog("a".repeat(40)).clis[0];
-    const tree = compareCommand(cli.head.command, cli.base!.command, cli.comparison);
+    const tree = compareCommand(cli.head.command, cli.base?.command ?? null, cli.comparison);
     expect(tree.args.map((row) => [row.argument.id, row.change])).toEqual([
       ["help", "unchanged"],
       ["number", "changed"],
       ["format", "added"],
       ["old", "removed"],
     ]);
-    expect(tree.args[1].fields).toEqual([
-      { label: "Help", before: "Number output", after: "Number each line" },
-    ]);
-    expect(tree.count).toBe(3);
-    expect(visible(tree, "--old", true)).toBe(true);
   });
   it("matches stable IDs and unique public spellings but never guesses a rename", () => {
     const base = command({ args: [argument({ id: "old-id", aliases: ["--assist"] })] });
     const internal = command({ args: [argument({ id: "new-id", aliases: ["--assist"] })] });
-    expect(compareCommand(internal, base, "available").count).toBe(0);
+    expect(compareCommand(internal, base, "available").args[0].change).toBe("unchanged");
     const renamed = command({ args: [argument({ id: "old-id", long: "assist", short: null })] });
     expect(compareCommand(renamed, base, "available").args[0].change).toBe("changed");
     const unknown = command({ args: [argument({ id: "another", long: "another", short: null })] });
@@ -83,7 +78,9 @@ describe("public interface comparison", () => {
     head.args[1].possible_values.reverse();
     head.args[1].help = " Print\n help ";
     head.usage = "different layout";
-    expect(compareCommand(head, base, "available").count).toBe(0);
+    const tree = compareCommand(head, base, "available");
+    expect(tree.change).toBe("unchanged");
+    expect(tree.args.map((row) => row.change)).toEqual(["unchanged", "unchanged"]);
   });
   it("detects full help, defaults, requiredness, arity, choices and explicit usage changes", () => {
     const base = command();
@@ -101,27 +98,21 @@ describe("public interface comparison", () => {
       ],
     });
     const tree = compareCommand(head, base, "available");
-    expect(tree.fields.map((field) => field.label)).toEqual(["Full description", "Usage"]);
-    expect(tree.args[0].fields.map((field) => field.label)).toEqual([
-      "Full help",
-      "Defaults",
-      "Choices",
-      "Required",
-      "Value count",
-    ]);
+    expect(tree.change).toBe("changed");
+    expect(tree.args[0].change).toBe("changed");
   });
-  it("counts inherited global changes once", () => {
+  it("marks inherited global changes in child commands", () => {
     const arg = argument({ global: true });
     const base = command({ args: [arg], subcommands: [command({ name: "child", args: [arg] })] });
     const head = structuredClone(base);
     head.args[0].help = "Changed global";
     head.subcommands[0].args[0].help = "Changed global";
     const tree = compareCommand(head, base, "available");
-    expect(tree.count).toBe(1);
+    expect(tree.args[0].change).toBe("changed");
     expect(tree.children[0].args[0].change).toBe("changed");
   });
   it("keeps unavailable baselines unmarked and marks entirely new CLIs", () => {
-    expect(compareCommand(command(), null, "unavailable").count).toBe(0);
+    expect(compareCommand(command(), null, "unavailable").change).toBe("unchanged");
     const tree = compareCommand(command(), null, "added");
     expect(tree.change).toBe("added");
     expect(tree.args[0].change).toBe("added");

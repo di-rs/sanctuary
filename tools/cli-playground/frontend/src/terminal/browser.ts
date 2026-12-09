@@ -94,8 +94,7 @@ export function createBrowserTerminal(
   try {
     input = createInputIntent(terminal);
     draftInput = input.onInput(({ data, source }) => {
-      // eslint-disable-next-line no-control-regex
-      if (source === "user" && /[\r\n\x03]/u.test(data)) draft.invalidate();
+      if (source === "user" && (/[\r\n]/u.test(data) || data.includes("\x03"))) draft.invalidate();
     });
     terminal.loadAddon(fitAddon);
     terminal.open(host);

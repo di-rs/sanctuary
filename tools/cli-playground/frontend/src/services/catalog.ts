@@ -4,9 +4,8 @@ const token = z
   .string()
   .min(1)
   .max(128)
-  // Control characters must never become terminal tokens.
-  // eslint-disable-next-line no-control-regex
-  .regex(/^[^\x00-\x20\x7f-\x9f]+$/);
+
+  .regex(/^[^\p{Cc} ]+$/u);
 const text = z.string().max(8192);
 const argumentSchema = z.object({
   id: token,

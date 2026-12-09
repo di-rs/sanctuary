@@ -65,7 +65,7 @@
     </div>
   </div>
   <TerminalPanel {environment} {terminal} {onTerminalError} {restart}>
-    <Button id="explorer-button" variant="toolbar" class="border border-neutral-700 px-2 desktop:hidden"
+    <Button id="explorer-button" variant="ghost" size="sm" class="border border-neutral-700 px-2 desktop:hidden"
       aria-label="Explore" aria-controls="explorer" aria-expanded={drawerOpen}
       onclick={() => drawerOpen = true}>Explore</Button>
   </TerminalPanel>

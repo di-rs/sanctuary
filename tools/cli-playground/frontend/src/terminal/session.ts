@@ -149,11 +149,12 @@ export function createSession({ terminal, input, geometry, prepare, onState }: S
     next.binaryType = "arraybuffer";
     const current = () => !disposed && !suspended && socket === next && pending === attempt;
     const owner = sandbox;
+    const credential = binding.credential;
     let lastResponse = Date.now(),
       nonce = 0,
       lastPong = 0;
     const open = () => {
-      if (current()) send({ type: "auth", credential: binding!.credential });
+      if (current()) send({ type: "auth", credential });
     };
     const message = (event: MessageEvent<unknown>) => {
       if (!current()) return;
@@ -356,13 +357,7 @@ export function createSession({ terminal, input, geometry, prepare, onState }: S
     },
     replaceLine: (command: string) => {
       // Fixed Readline binding; uploaded metadata cannot supply control bytes.
-      if (
-        state.phase === "connected" &&
-        !disposed &&
-        !suspended &&
-        // eslint-disable-next-line no-control-regex
-        !/[\x00-\x1f\x7f-\x9f]/u.test(command)
-      ) {
+      if (state.phase === "connected" && !disposed && !suspended && !/\p{Cc}/u.test(command)) {
         send({ type: "input", epoch, source: "user", data: "\x1b[99~" });
         terminal.paste(command);
         terminal.focus();

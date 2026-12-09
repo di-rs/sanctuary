@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CodeBlock from "../ui/CodeBlock.svelte";
   import type { CommandView } from "./catalog-diff";
 
   let { node, cli }: { node: CommandView; cli: string } = $props();
@@ -16,8 +17,8 @@
 
 {#if operands.length}
   <div class="-mt-1 mb-5 wrap-anywhere" role="group" aria-label="Argument usage">
-    <code class="block text-sm leading-relaxed text-neutral-200">{[cli, ...node.path].join(" ")}<span class="text-detail">{` ${operands.map((op) => op.usage).join(" ")}`}</span></code>
-    {#each operands as { argument, name }}
+    <CodeBlock code={[cli, ...node.path, ...operands.map((op) => op.usage)].join(" ")} />
+    {#each operands as { argument, name } (argument.id)}
       <p class="mt-1 text-xs leading-relaxed">
         {#if operands.length > 1}<code class="text-detail">{name}</code>: {/if}{argument.help.split("\n")[0]}
         <span class="text-muted"> · {argument.required ? "required" : "optional"}{#if argument.default_values.length} · defaults to <code class="text-detail">{argument.default_values.join(", ")}</code>{/if}</span>
