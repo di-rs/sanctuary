@@ -1,0 +1,25 @@
+schema = 1
+isolated = true
+binary = "chmod"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/chmod"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+file = "file"
+
+[[cases]]
+name = "octal"
+args = ["640", { fixture = "file" }]
+
+[[cases]]
+name = "symbolic"
+args = ["u+x,g=r,o=", { fixture = "file" }]
+
+[[cases]]
+name = "copy_mode"
+args = ["g=u", { fixture = "file" }]

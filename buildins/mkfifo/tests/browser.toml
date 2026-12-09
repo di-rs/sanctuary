@@ -1,0 +1,4 @@
+[[cases]]
+name = "create-pipe"
+args = ["-m", "640", "events"]
+after = "test -p events && echo FIFO"

@@ -1,0 +1,5 @@
+[[cases]]
+name = "make-executable"
+setup = "touch script"
+args = ["u+x", "script"]
+after = "stat -c %A script"

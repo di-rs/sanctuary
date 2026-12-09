@@ -61,6 +61,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
 | [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
+| [chmod](buildins/chmod/README.md) | Change Unix permission bits on files and directories. |
 | [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
@@ -94,6 +95,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [look](buildins/look/README.md) | Find records beginning with a prefix in a sorted dictionary. |
 | [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
+| [mkfifo](buildins/mkfifo/README.md) | Create named pipes with Unix permission modes. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
 | [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
@@ -103,6 +105,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
+| [pathchk](buildins/pathchk/README.md) | Check pathnames for portability and filesystem limits. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |

@@ -611,6 +611,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chmod"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "chrono"
 version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -727,6 +738,13 @@ dependencies = [
  "flexi_logger",
  "log",
  "serde_json",
+]
+
+[[package]]
+name = "cli-mode"
+version = "0.1.0"
+dependencies = [
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -2370,6 +2388,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mkfifo"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "mktemp"
 version = "0.1.0"
 dependencies = [
@@ -2696,6 +2725,16 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "pathchk"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]

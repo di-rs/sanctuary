@@ -1,0 +1,26 @@
+schema = 1
+isolated = true
+binary = "mkfifo"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/mkfifo"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "default"
+args = ["events"]
+
+[[cases]]
+name = "mode"
+args = ["-m", "640", "events"]
+
+[[cases]]
+name = "multiple"
+args = ["one", "two"]
+
+[[cases]]
+name = "symbolic"
+args = ["-m", "u=rw,g=r,o=", "events"]
