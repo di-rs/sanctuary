@@ -172,9 +172,7 @@ def cancel_attachment(
 
 
 def request_stop(binding: SessionBinding, request_id: UUID | None = None) -> None:
-    if binding.stop_absent or (
-        binding.sandbox.state in {"terminated", "failed"} and not binding.sandbox.cleanup_pending
-    ):
+    if binding.stop_absent or binding.sandbox.cleanup_complete:
         return
     if not binding.pending_stop:
         binding.stop_request_id = request_id
@@ -190,7 +188,7 @@ def confirm_stop(binding: SessionBinding, view: SandboxView, *, scope: str) -> N
     binding.sandbox = view
     binding.sandbox_scope = scope
     binding.attachment_deadline = None
-    binding.pending_stop = view.cleanup_pending or view.state not in {"terminated", "failed"}
+    binding.pending_stop = not view.cleanup_complete
 
 
 def confirm_stop_absent(binding: SessionBinding, *, expected: SessionBinding) -> None:
