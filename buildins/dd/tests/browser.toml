@@ -1,0 +1,4 @@
+[[cases]]
+name = "copy-two-records"
+args = ["bs=2", "skip=1", "count=2", "status=none"]
+stdin = "abcdefgh"

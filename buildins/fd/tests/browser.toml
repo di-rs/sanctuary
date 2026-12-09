@@ -1,0 +1,4 @@
+[[cases]]
+name = "find-source"
+setup = "mkdir -p fd-demo && touch fd-demo/main.rs"
+args = ["-t", "f", "-e", "rs", "^main", "fd-demo"]

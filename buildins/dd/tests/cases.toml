@@ -1,0 +1,58 @@
+schema = 1
+binary = "dd"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/dd"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "slice"
+args = ["bs=2", "skip=1", "count=2", "status=none"]
+stdin = { mode = "pipe", text = "abcdefgh" }
+
+[[cases]]
+name = "empty"
+args = ["status=none"]
+stdin = { mode = "pipe", text = "" }
+
+[[cases]]
+name = "pad"
+args = ["ibs=4", "obs=3", "conv=sync", "status=none"]
+stdin = { mode = "pipe", text = "ab" }
+
+[[cases]]
+name = "zero"
+args = ["count=0", "status=none"]
+stdin = { mode = "pipe", text = "ignored" }
+
+[[cases]]
+name = "multiply"
+args = ["bs=2x3", "count=1", "status=none"]
+stdin = { mode = "pipe", text = "0123456789" }
+
+[[cases]]
+name = "records"
+args = ["bs=3", "status=noxfer"]
+stdin = { mode = "pipe", text = "12345678" }
+expect = { exit = 0, stderr = "2+1 records in\n2+1 records out\n" }
+
+[[cases]]
+name = "full_input"
+args = ["iflag=fullblock", "ibs=3", "obs=2", "status=noxfer"]
+stdin = { mode = "pipe", text = "abcdefgh" }
+expect = { exit = 0, stderr = "2+1 records in\n4+0 records out\n" }
+
+[[cases]]
+name = "invalid_count"
+args = ["count=-1"]
+origin = { manual = "GNU dd exits 1 for an invalid record count. Diagnostic wording differs." }
+expect = { exit = 1, stdout = "", stderr_contains = "invalid number" }
+
+[[cases]]
+name = "zero_blocks"
+args = ["bs=0"]
+origin = { manual = "GNU dd exits 1 for a zero block size. Diagnostic wording differs." }
+expect = { exit = 1, stdout = "", stderr_contains = "zero block size" }

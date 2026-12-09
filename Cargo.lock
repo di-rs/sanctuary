@@ -1176,6 +1176,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "dd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1445,6 +1454,18 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "fd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "globset",
+ "ignore",
+ "regex",
+]
 
 [[package]]
 name = "fd-lock"
@@ -2091,6 +2112,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "install"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+ "tempfile",
 ]
 
 [[package]]
@@ -3312,6 +3345,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f35ee2729c56bb610f6dba436bf78135f728b7373bdffae2ec815b2d3eb98cc3"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rm"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]

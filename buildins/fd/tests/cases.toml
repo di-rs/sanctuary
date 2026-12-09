@@ -1,0 +1,52 @@
+schema = 1
+binary = "fd"
+checks = ["help", "schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/fdfind"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+project = "project"
+
+[[cases]]
+name = "extension"
+args = ["-e", "rs", "", { fixture = "project" }]
+expect = { exit = 0, stdout = "tests/inputs/project/main.rs\n" }
+
+[[cases]]
+name = "smart_case"
+args = ["mAin", { fixture = "project" }]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "literal_glob"
+args = ["-g", "*.txt", { fixture = "project" }]
+expect = { exit = 0, stdout = "tests/inputs/project/readme.txt\n" }
+
+[[cases]]
+name = "type"
+args = ["-t", "f", "^main", { fixture = "project" }]
+expect = { exit = 0, stdout = "tests/inputs/project/main.rs\n" }
+
+[[cases]]
+name = "missing"
+args = ["-q", "not-here", { fixture = "project" }]
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "exists"
+args = ["-q", "main", { fixture = "project" }]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "no_depth"
+args = ["-d", "0", "", { fixture = "project" }]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "full_path"
+args = ["-p", "project/readme", { fixture = "project" }]
+expect = { exit = 0, stdout = "tests/inputs/project/readme.txt\n" }

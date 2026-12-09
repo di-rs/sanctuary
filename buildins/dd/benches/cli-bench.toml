@@ -1,0 +1,8 @@
+binary = "dd"
+reference = "/usr/bin/dd"
+generate = [["text", "--seed", "42", "--lines", "100000", "input"]]
+
+[[cases]]
+name = "copy-64k-records"
+args = ["if=input", "of=copy", "bs=64K", "status=none"]
+check = "cmp input copy"

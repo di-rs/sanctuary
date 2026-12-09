@@ -1,0 +1,8 @@
+binary = "rm"
+reference = "rm"
+
+[[cases]]
+name = "remove-tree"
+args = ["-r", "fixture"]
+prepare = """mkdir -p fixture/nested && awk 'BEGIN { for(i=0;i<500;i++) {f="fixture/nested/" i; print i > f; close(f)} }' && printf keep >preserve"""
+check = "test ! -e fixture && grep -qx keep preserve"

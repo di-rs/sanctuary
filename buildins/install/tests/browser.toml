@@ -1,0 +1,5 @@
+[[cases]]
+name = "install-script"
+setup = "printf 'echo hi\n' > script"
+args = ["-D", "-m", "755", "script", "bin/hello"]
+after = "cat bin/hello && test -x bin/hello"

@@ -70,6 +70,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [date](buildins/date/README.md) | Format the current time, a Unix timestamp, or a file modification time. |
+| [dd](buildins/dd/README.md) | Copy byte blocks with configurable sizes, offsets and record counts. |
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
@@ -80,6 +81,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [expand](buildins/expand/README.md) | Convert tabs to spaces at configurable tab stops. |
 | [factor](buildins/factor/README.md) | Print the prime factors of unsigned integers. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
+| [fd](buildins/fd/README.md) | Find files by name, type and extension using repository ignore rules. |
 | [find](buildins/find/README.md) | find recursively lists paths filtered by entry type and filename regular expressions. |
 | [fold](buildins/fold/README.md) | Wrap lines to a fixed width. |
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
@@ -90,6 +92,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [hexdump](buildins/hexdump/README.md) | Display binary files as hexadecimal words or canonical hex and ASCII. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
+| [install](buildins/install/README.md) | Install files or create directories with explicit permissions. |
 | [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
@@ -117,6 +120,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rg](buildins/rg/README.md) | Search source files with regular expressions and repository ignore rules. |
+| [rm](buildins/rm/README.md) | Remove files, symlinks, and directory trees. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
 | [sed](buildins/sed/README.md) | Edit byte streams with addressed commands and substitutions. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
