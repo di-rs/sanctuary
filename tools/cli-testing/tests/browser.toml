@@ -3,6 +3,18 @@ name = "doctor"
 args = ["doctor", "--json"]
 
 [[cases]]
+name = "host-references"
+setup = """\
+mkdir -p platform/tests && \
+  printf '[package]\\nname = "probe"\\n' > platform/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "probe"' 'reference = "echo"' \
+    '[references.echo]' 'program = "/bin/echo"' 'platform = "linux"' \
+    '[[cases]]' 'name = "greeting"' 'args = ["hello"]' \
+    'origin = { reference = "echo", args = ["-n", "hello"], reason = "printf writes the text without a newline." }' \
+    'expect = { stdout = "hello" }' > platform/tests/cases.toml"""
+args = ["--suite", "platform/tests/cases.toml", "compare", "--host-references", "--candidate", "/usr/bin/printf"]
+
+[[cases]]
 name = "list"
 setup = """\
 mkdir -p demo/tests/expected demo/tests/inputs && \

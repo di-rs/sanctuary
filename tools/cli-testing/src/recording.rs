@@ -306,8 +306,7 @@ fn verify_identity(suite: &Suite, recorded: &RecordedCase) -> Result {
         .references
         .get(name)
         .ok_or_else(|| Error::new("unknown reference"))?;
-    let identity =
-        reference::identity(&reference.program.canonicalize()?, &reference.version_args)?;
+    let identity = reference::identity(&reference.program, &reference.version_args)?;
     let mut env = crate::default_environment();
     env.extend(suite.env.clone());
     env.extend(case.env.clone());

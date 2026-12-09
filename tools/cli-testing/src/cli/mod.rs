@@ -81,6 +81,9 @@ pub enum Action {
         candidate: PathBuf,
         #[arg(long)]
         case: Option<String>,
+        /// Compare the automatic cases whose independent reference declares this operating system.
+        #[arg(long, conflicts_with = "case")]
+        host_references: bool,
     },
     /// Stage raw independent reference outputs and provenance for review.
     Record {
@@ -195,7 +198,11 @@ fn execute_catalog(suite: &Suite, action: &Action) -> Result<Report> {
                 ),
             )
         }
-        Action::Compare { candidate, case } => return compare(suite, candidate, case.as_deref()),
+        Action::Compare {
+            candidate,
+            case,
+            host_references,
+        } => return compare(suite, candidate, case.as_deref(), *host_references),
         Action::Record { output } => {
             let count = recording::record(suite, output)?;
             let directory = output.canonicalize()?;
@@ -260,17 +267,44 @@ fn doctor(path: Option<&Path>) -> Result<Report> {
     ))
 }
 
-fn compare(suite: &Suite, candidate: &Path, name: Option<&str>) -> Result<Report> {
+fn compare(
+    suite: &Suite,
+    candidate: &Path,
+    name: Option<&str>,
+    host_references: bool,
+) -> Result<Report> {
     let candidate = candidate
         .canonicalize()
         .context("candidate executable is unavailable")?;
     let cases = if let Some(name) = name {
         vec![suite.case(name)?]
+    } else if host_references {
+        suite
+            .cases
+            .iter()
+            .filter(|case| {
+                case.execution == Execution::Toml
+                    && case
+                        .origin
+                        .reference
+                        .as_ref()
+                        .and_then(|id| suite.references.get(id))
+                        .is_some_and(|reference| reference.platform == std::env::consts::OS)
+            })
+            .collect()
     } else {
         suite.cases.iter().collect()
     };
     let mut results = Vec::new();
     let mut text = String::new();
+    if cases.is_empty() && host_references {
+        let _ = writeln!(
+            text,
+            "{}: no automatic references for {}",
+            suite.binary,
+            std::env::consts::OS
+        );
+    }
     let mut failed = false;
     for case in cases {
         let (status, message) = if case.execution == Execution::Rust {
