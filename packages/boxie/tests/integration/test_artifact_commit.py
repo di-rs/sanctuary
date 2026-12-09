@@ -437,7 +437,9 @@ def test_quota_upgrade_accounts_for_existing_files_and_legacy_staging(
 ) -> None:
     async def exercise() -> None:
         async with database(postgres_dsn, tmp_path) as (_, store, sessions, _):
-            identifier = (await upload(store)).artifact_id
+            identifier, data = uuid4(), bundle()
+            digest = hashlib.sha256(data).hexdigest()
+            await store.put(OWNER, identifier, digest, archive_chunks(data))
             path = await store.path(OWNER, identifier)
             legacy = store.root / ".upload-previous"
             legacy.mkdir()
@@ -451,10 +453,7 @@ def test_quota_upgrade_accounts_for_existing_files_and_legacy_staging(
                 sessions, store.root, quota=ArtifactQuota(total_objects=2)
             )
             await restarted.prepare()
-            data = bundle()
-            retry = await restarted.put(
-                OWNER, identifier, hashlib.sha256(data).hexdigest(), archive_chunks(data)
-            )
+            retry = await restarted.put(OWNER, identifier, digest, archive_chunks(data))
             assert not retry.created
             async with sessions() as session:
                 row = await session.get_one(Artifact, identifier)
