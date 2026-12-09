@@ -1,0 +1,6 @@
+binary = "hostname"
+reference = "/bin/hostname"
+
+[[cases]]
+name = "short-name"
+args = ["-s"]

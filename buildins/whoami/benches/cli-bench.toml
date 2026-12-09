@@ -1,0 +1,6 @@
+binary = "whoami"
+reference = "/usr/bin/whoami"
+
+[[cases]]
+name = "effective-user"
+args = []
