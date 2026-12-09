@@ -1,6 +1,6 @@
 services:
   collector:
-    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    image: otel/opentelemetry-collector-contrib:0.166.0@sha256:3e18fe04181de50bdd72e23ad4a4d6214b54351e63d496f1c58127cc4541ad7f
     restart: unless-stopped
     command: ["--config=/etc/collector.yml"]
     volumes: [./monitoring/collector.yml:/etc/collector.yml:ro]
@@ -14,7 +14,7 @@ services:
     volumes: [./monitoring/tempo.yml:/etc/tempo.yml:ro, "${STATE}/observability/tempo:/var/tempo"]
     networks: [store]
   loki:
-    image: grafana/loki:3.7.10@sha256:b43c257ccfc925d4a50b8717cac61a3b51df8c48d01847936057e5c4075a24a7
+    image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
     restart: unless-stopped
     command: ["-config.file=/etc/loki.yml"]
     volumes: [./monitoring/loki.yml:/etc/loki.yml:ro, "${STATE}/observability/loki:/loki"]
@@ -38,7 +38,7 @@ services:
       - ${STATE}/observability/alertmanager:/alertmanager
     networks: [store, outbound]
   host-metrics:
-    image: prom/node-exporter:v1.10.2@sha256:3ac34ce007accad95afed72149e0d2b927b7e42fd1c866149b945b84737c62c3
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     restart: unless-stopped
     command: ["--collector.disable-defaults", "--collector.textfile", "--collector.textfile.directory=/text"]
     volumes: ["${STATE}/metrics:/text:ro"]

@@ -22,7 +22,7 @@ dev = [
     "pytest>=9.2.0",
     { include-group = "pr-review" },
     "ruff",
-    "types-pyyaml>=6.0.12.20261113",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [tool.uv]
