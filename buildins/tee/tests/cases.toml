@@ -1,0 +1,36 @@
+schema = 1
+binary = "tee"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/tee"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+binary = "binary"
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "binary"
+args = []
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "appending_without_files"
+args = ["-a"]
+stdin = { mode = "pipe", text = "bytes\n" }
+
+[[cases]]
+name = "ignore_interrupts"
+args = ["-i"]
+stdin = { mode = "pipe", text = "ok" }
+
+[[cases]]
+name = "pipe_mode"
+args = ["-p"]
+stdin = { mode = "pipe", text = "ok" }

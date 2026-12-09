@@ -1,0 +1,5 @@
+[[cases]]
+name = "copy-file"
+setup = "printf 'contents' > source"
+args = ["source", "copy"]
+after = "cat copy"

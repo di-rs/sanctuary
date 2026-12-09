@@ -1,0 +1,9 @@
+binary = "sponge"
+reference = "sponge"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "buffer-before-write"
+args = ["result"]
+stdin = "input.txt"
+check = "/usr/bin/cmp input.txt result"

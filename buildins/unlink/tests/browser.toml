@@ -1,0 +1,5 @@
+[[cases]]
+name = "remove-symlink"
+setup = "mkdir unlink-demo && printf 'target remains\n' > unlink-demo/target && ln -s target unlink-demo/alias"
+args = ["unlink-demo/alias"]
+after = "ls unlink-demo && cat unlink-demo/target"
