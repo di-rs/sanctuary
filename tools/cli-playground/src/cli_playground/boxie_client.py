@@ -1,6 +1,8 @@
 """Product-owned adapter for Boxie's private consumer HTTP/WebSocket API."""
 
 import asyncio
+import hmac
+import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -16,7 +18,9 @@ from cli_playground.observability import current_request_id
 from cli_playground.sandbox import (
     AdmissionRejected,
     ArtifactReply,
+    BoxieCredentialRejected,
     BoxieUnavailable,
+    SandboxNotFound,
     SandboxRequest,
     SandboxView,
     TerminalPort,
@@ -63,9 +67,26 @@ class HttpBoxieClient:
         self.credential = credential
         self._session: aiohttp.ClientSession | None = None
 
+    def _secret(self) -> str:
+        return self.credential() if callable(self.credential) else self.credential
+
+    def bound_client(self) -> HttpBoxieClient:
+        """Read the rotating credential once for a request and its persisted binding."""
+        if isinstance(self.credential, str):
+            return self
+        client = HttpBoxieClient(self.url, self._secret())
+        client._session = self._http()
+        return client
+
+    def sandbox_scope(self, identifier: UUID) -> str:
+        return hmac.digest(
+            self._secret().encode(),
+            f"playground-sandbox\0{self.url}\0{identifier}".encode(),
+            "sha256",
+        ).hex()
+
     def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
-        secret = self.credential() if callable(self.credential) else self.credential
-        result = {"Authorization": f"Bearer {secret}"} | (extra or {})
+        result = {"Authorization": f"Bearer {self._secret()}"} | (extra or {})
         if request_id := current_request_id():
             result["X-Request-ID"] = request_id
         return result
@@ -97,8 +118,17 @@ class HttpBoxieClient:
                     and response.status in {404, 409, 429}
                 ):
                     raise AdmissionRejected("sandbox admission rejected")
+                stopping = method == "DELETE" and path.startswith("/v1/sandboxes/")
+                if stopping and response.status in {401, 403}:
+                    raise BoxieCredentialRejected("sandbox stop credential rejected")
                 data = await bounded_response(response)
-                if response.status not in {200, 201, 202, 204} or len(data) > 65536:
+                if (
+                    stopping
+                    and response.status == 404
+                    and json.loads(data) == {"detail": "sandbox not found"}
+                ):
+                    raise SandboxNotFound("sandbox not found")
+                if response.status not in {200, 201, 202, 204}:
                     raise BoxieUnavailable("sandbox service unavailable")
                 return data
         except (aiohttp.ClientError, TimeoutError, ValueError) as error:
