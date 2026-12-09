@@ -107,7 +107,7 @@ class Host:
         inst = self.root / "instances" / name
         if (inst / "revoked").exists():
             raise RuntimeError("deployment key has been revoked")
-        version_file = inst / "version"
+        version_file = inst / "deployed-version"
         same_bundle = previous and previous.commit == value.commit and previous.blobs == value.blobs
         if same_bundle and version_file.is_file() and version_file.read_text() == version:
             self.client_key(name, value.expires or None)
@@ -118,7 +118,9 @@ class Host:
                 pass
         host = self.site.configure_web(name)
         self.client_key(name, value.expires or None)
-        # Keep enough state to tear down an interrupted first deployment.
+        # A partial rollout must be retried, even when the desired version rolls back.
+        version_file.unlink(missing_ok=True)
+        # Teardown needs the Compose version even if this first deployment fails.
         write_atomic(inst / "version", version.encode())
         self.site.compose(name, version, "run", "--rm", "--no-deps", "migrate")
         self.site.compose(name, version, "up", "-d", "--no-deps", "web")
@@ -139,6 +141,7 @@ class Host:
             0o644,
         )
         self.proxy()
+        write_atomic(version_file, version.encode())
 
     def apply(self, value: Release) -> None:
         name, rev = value.name, value.commit
@@ -160,7 +163,7 @@ class Host:
             if name != "playground" and not name.startswith("pr-"):
                 return
             inst = self.root / "instances" / name
-            version_file = inst / "version"
+            version_file = inst / "deployed-version"
             if (
                 version_file.is_file()
                 and version_file.read_text() == version

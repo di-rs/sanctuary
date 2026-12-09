@@ -133,6 +133,37 @@ def test_preview_activates_only_with_protected_gateway(tmp_path: Path) -> None:
     assert Release.decode("pr-42", (tmp_path / "applied/pr-42.json").read_bytes()) == preview
 
 
+def test_preview_retries_a_failed_gateway_upgrade(tmp_path: Path) -> None:
+    site = Mock(spec=Site)
+    site.state = tmp_path
+    prod = Release("playground", "c" * 40, {"bundle": BLOB, "playground": "d" * 64})
+    preview = Release("pr-42", SHA, {"bundle": BLOB}, int(time.time()) + 3600)
+    site.applied.side_effect = lambda name: prod if name == "playground" else preview
+    host = Host(site, Mock(spec=Bucket))
+    instance = tmp_path / "instances/pr-42"
+    instance.mkdir(parents=True)
+    (instance / "version").write_text("e" * 40)
+    (instance / "deployed-version").write_text("e" * 40)
+    stamp = tmp_path / "applied/pr-42.json"
+    stamp.parent.mkdir()
+    stamp.write_bytes(preview.encode())
+    with (
+        patch.object(host, "client_key"),
+        patch.object(host, "proxy"),
+        patch.object(host, "gateway") as gateway,
+        patch.object(host, "blob", return_value=tmp_path / "bundle"),
+    ):
+        site.compose.side_effect = subprocess.CalledProcessError(1, "migrate")
+        with pytest.raises(subprocess.CalledProcessError):
+            host.apply(preview)
+        assert (instance / "version").read_text() == prod.commit
+        assert not (instance / "deployed-version").exists()
+        site.compose.side_effect = None
+        host.apply(preview)
+        assert [call.args[2] for call in gateway.call_args_list] == ["health", "upload"]
+        assert (instance / "deployed-version").read_text() == prod.commit
+
+
 def test_partial_retirement_revokes_before_attempting_proxy(tmp_path: Path) -> None:
     site = Mock(spec=Site)
     site.state = tmp_path
