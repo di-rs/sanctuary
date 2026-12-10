@@ -10,7 +10,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "gimli",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -264,7 +264,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "miniz_oxide 0.8.9",
- "object",
+ "object 0.37.3",
  "rustc-demangle",
  "windows-link",
 ]
@@ -1898,12 +1898,6 @@ dependencies = [
 
 [[package]]
 name = "foldhash"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
-
-[[package]]
-name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
@@ -2156,22 +2150,13 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.15.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
-dependencies = [
- "foldhash 0.1.5",
-]
-
-[[package]]
-name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
 ]
 
 [[package]]
@@ -2182,7 +2167,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
 ]
 
 [[package]]
@@ -2936,7 +2921,6 @@ dependencies = [
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
- "serde_json",
 ]
 
 [[package]]
@@ -3151,7 +3135,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3291,7 +3275,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
  "tempfile",
 ]
 
@@ -3302,7 +3286,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3311,8 +3295,17 @@ version = "0.37.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
 dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "object"
+version = "0.39.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+dependencies = [
  "crc32fast",
- "hashbrown 0.15.5",
+ "hashbrown 0.17.1",
  "indexmap",
  "memchr",
 ]
@@ -3464,7 +3457,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3946,7 +3939,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
  "tempfile",
 ]
 
@@ -4024,7 +4017,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -4579,7 +4572,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -4706,7 +4699,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.39.1",
 ]
 
 [[package]]
@@ -6471,18 +6464,18 @@ dependencies = [
 
 [[package]]
 name = "zstd-safe"
-version = "7.2.4"
+version = "7.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f49c4d5f0abb602a93fb8736af2a4f4dd9512e36f7f570d66e65ff867ed3b9d"
+checksum = "1c8ea04668f5de8d8d51051714ba560c9536519cadcdb8829bba4fe2ad159b03"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.1.0+zstd.1.5.7"
+version = "2.1.2+zstd.1.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ef0a8027ec3ee71300ab3bcbcd0393f434aa72b91ca6d635a39941deae8eea0"
+checksum = "481ada9c543b2323cbb7bbdbb5249177fbf0188ed959ed2c15e4b22421c84ed3"
 dependencies = [
  "cc",
  "pkg-config 0.3.34",
