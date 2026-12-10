@@ -1,0 +1,4 @@
+[[cases]]
+name="decimal-rate"
+args=["-q"]
+stdin="scale=3; total=17; total/8\n"

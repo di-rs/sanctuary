@@ -63,6 +63,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
 | [basenc](buildins/basenc/README.md) | Encode and decode binary data using a selected alphabet. |
 | [bat](buildins/bat/README.md) | Read source files with syntax colors, line numbers and line ranges. |
+| [bc](buildins/bc/README.md) | Evaluate infix decimal expressions and assignments from files or stdin. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
 | [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |

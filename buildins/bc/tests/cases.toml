@@ -1,0 +1,103 @@
+schema=1
+binary="bc"
+checks=["help","schema"]
+reference="bc"
+[references.bc]
+program="/usr/bin/bc"
+platform="linux"
+
+[[cases]]
+name="simple"
+args=["-q"]
+stdin = { mode = "pipe", text = "2 + 7 * 4\n" }
+expect={stdout="30\n"}
+
+[[cases]]
+name="parens"
+args=["-q"]
+stdin = { mode = "pipe", text = "(2+7)*4\n" }
+expect={stdout="36\n"}
+
+[[cases]]
+name="scale"
+args=["-q"]
+stdin = { mode = "pipe", text = "scale=4; 1/6\n" }
+expect={stdout=".1666\n"}
+
+[[cases]]
+name="right_power"
+args=["-q"]
+stdin = { mode = "pipe", text = "2^3^2\n" }
+expect={stdout="512\n"}
+
+[[cases]]
+name="negative"
+args=["-q"]
+stdin = { mode = "pipe", text = "-2^2\n" }
+expect={stdout="4\n"}
+
+[[cases]]
+name="assign"
+args=["-q"]
+stdin = { mode = "pipe", text = "build=7; jobs=2; build*jobs\n" }
+expect={stdout="14\n"}
+
+[[cases]]
+name="length"
+args=["-q"]
+stdin = { mode = "pipe", text = "length(.0004010);length(.0000)\n" }
+expect={stdout="4\n4\n"}
+
+[[cases]]
+name="precision"
+args=["-q"]
+stdin = { mode = "pipe", text = "scale(1.200)\n" }
+expect={stdout="3\n"}
+
+[[cases]]
+name="comment"
+args=["-q"]
+stdin = { mode = "pipe", text = "/* notes */ 16*3\n" }
+expect={stdout="48\n"}
+
+[[cases]]
+name="remainder"
+args=["-q"]
+stdin = { mode = "pipe", text = "31 % 7\n" }
+expect={stdout="3\n"}
+
+[[cases]]
+name="negative_power"
+args=["-q"]
+stdin = { mode = "pipe", text = "scale=4; 2^-3\n" }
+expect={stdout=".1250\n"}
+
+[[cases]]
+name="last_result"
+args=["-q"]
+stdin = { mode = "pipe", text = "16; last * 2\n" }
+expect={stdout="16\n32\n"}
+
+[[cases]]
+name="sequence"
+args=["-q"]
+stdin = { mode = "pipe", text = "scale=3; x=1.50; x*2.00; x/6\n" }
+expect={stdout="3.000\n.250\n"}
+
+[[cases]]
+name="zero_variable"
+args=["-q"]
+stdin = { mode = "pipe", text = "unknown + 1\n" }
+expect={stdout="1\n"}
+
+[[cases]]
+name="nested"
+args=["-q"]
+stdin = { mode = "pipe", text = "(((1+2)*3)+3)^2\n" }
+expect={stdout="144\n"}
+
+[[cases]]
+name="quit"
+args=["-q"]
+stdin = { mode = "pipe", text = "12; quit; 99\n" }
+expect={stdout="12\n"}
