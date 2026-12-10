@@ -2,16 +2,18 @@ import assert from "node:assert/strict"
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
-import { commands } from "../src/lib/repository.ts"
+import { commands, renderPage } from "../src/lib/repository.ts"
 
 const dist = resolve("dist")
 const page = (route) => readFileSync(resolve(dist, route, "index.html"), "utf8")
 
 test("the published directory links to every rendered command manual", () => {
   const directory = page("commands")
-  for (const { name } of commands) {
+  for (const { name, file } of commands) {
     assert.ok(directory.includes(`href="/commands/${name}/"`), name)
-    assert.match(page(`commands/${name}`), /<h1\b/u, name)
+    const heading = renderPage(file).match(/<h1\b[^>]*>.*?<\/h1>/u)?.[0]
+    assert.ok(heading, file)
+    assert.ok(page(`commands/${name}`).includes(heading), name)
   }
 })
 
