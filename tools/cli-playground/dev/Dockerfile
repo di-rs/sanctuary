@@ -22,7 +22,7 @@ ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
         binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
         dos2unix fd-find file findutils gettext-base grep gzip \
-        hostname jq moreutils patch pkg-config procps psmisc \
+        hostname jq libxml2-utils moreutils patch pkg-config procps psmisc \
         python3 ripgrep sed tar tree unzip util-linux \
         xxd xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
