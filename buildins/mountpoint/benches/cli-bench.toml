@@ -1,5 +1,5 @@
 binary = "mountpoint"
-reference = "mountpoint"
+reference = { linux = "/usr/bin/mountpoint" }
 
 [[cases]]
 name = "root"

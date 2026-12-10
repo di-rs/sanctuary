@@ -1,5 +1,6 @@
 """Process-level regressions; fixture executables replace external tools only."""
 
+import fcntl
 import json
 import shlex
 import subprocess
@@ -90,6 +91,42 @@ def test_stdin_named_null_is_a_file_not_hyperfine_null_device(bench: Bench) -> N
     assert engine[engine.index("--input") + 1] == str(Path(event["cwd"]) / "null")
 
 
+def test_bounded_output_checks_bytes_and_closed_pipe(bench: Bench) -> None:
+    body = (
+        "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL)\n"
+        "while True: os.write(1, sys.argv[1].encode() * 4096)"
+    )
+    bench.candidate = bench.executable("candidate with spaces", body)
+    bench.baseline = bench.executable("reference", body)
+    bench.write_suite('name = "sample"\nargs = ["$quoted"]\nstdout_prefix_bytes = 128')
+    result = bench.run_bench()
+    assert result.returncode == 0, result.stderr
+    engine = next(event["hyperfine"] for event in bench.events() if "hyperfine" in event)
+    assert "--output=null" in engine
+    assert shlex.split(engine[-1])[-2:] == [str(bench.candidate), "$quoted"]
+
+
+@pytest.mark.parametrize(
+    ("body", "diagnostic"),
+    [
+        ("sys.stdout.write('short')", "exited"),
+        ("import signal; os.kill(os.getpid(), signal.SIGPIPE)", "exited"),
+        (
+            "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL); "
+            "os.kill(os.getpid(), signal.SIGPIPE)",
+            "incomplete stdout prefix",
+        ),
+    ],
+)
+def test_bounded_output_rejects_premature_exit(bench: Bench, body: str, diagnostic: str) -> None:
+    bench.candidate = bench.executable("candidate", body)
+    bench.write_suite('name = "sample"\nargs = []\nstdout_prefix_bytes = 128')
+    result = bench.run_bench(compare=False)
+    assert_failed_unpublished(bench, result)
+    assert diagnostic in result.stderr
+    assert not any("hyperfine" in event for event in bench.events())
+
+
 def test_stdout_mismatch_stops_before_timing(bench: Bench) -> None:
     bench.write_suite()
     bench.baseline = bench.executable("different", "print('different')")
@@ -154,6 +191,12 @@ def test_nonzero_expected_exit_must_match_measured_exit(bench: Bench) -> None:
     [
         pytest.param('name = "sample"\nargs = []\nargz = []', id="unknown-field"),
         pytest.param('name = "sample"\nargs = []\nexpected_exit = true', id="boolean-exit"),
+        pytest.param('name = "sample"\nargs = []\nstdout_prefix_bytes = 0', id="zero-prefix"),
+        pytest.param('name = "sample"\nargs = []\nstdout_prefix_bytes = true', id="boolean-prefix"),
+        pytest.param(
+            'name = "sample"\nargs = []\nstdout_prefix_bytes = 2\nexpected_exit = 1',
+            id="failing-pipeline",
+        ),
         pytest.param('name = "../escape"\nargs = []', id="escaping-name"),
         pytest.param('name = "sample"\nargs = []\nstdin = "../escape"', id="escaping-stdin"),
         pytest.param(
@@ -195,7 +238,7 @@ def test_existing_output_is_not_overwritten(bench: Bench) -> None:
 def test_timeout_stops_process_tree_and_records_failure(
     bench: Bench, hanging_process: tuple[str, Path], phase: str
 ) -> None:
-    body, pids = hanging_process
+    body, lock_path = hanging_process
     hanging = bench.executable("hanging", body, version="hyperfine 2.0.0")
     case, top = 'name = "sample"\nargs = []', ""
     if phase in ("prepare", "check"):
@@ -212,17 +255,13 @@ def test_timeout_stops_process_tree_and_records_failure(
     bench.write_suite(case, top)
     started = time.monotonic()
     result = bench.run_bench("--timeout", "0.5", compare=False)
-    assert time.monotonic() - started < 4
     assert_failed_unpublished(bench, result)
     metadata = json.loads((bench.output / "metadata.json").read_text())
     assert "timed out" in metadata["error"]
     assert metadata["completed_cases"] == []
-    # Orphaned zombies may await init on Linux; neither process may still execute.
-    for pid in json.loads(pids.read_text()):
-        state = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
-        ).stdout.strip()
-        assert not state or state.startswith("Z"), (pid, state)
+    with lock_path.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    assert time.monotonic() - started < 4
 
 
 @pytest.mark.parametrize("timeout", ["0", "-1", "nan", "inf"])

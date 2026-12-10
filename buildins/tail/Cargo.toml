@@ -7,7 +7,6 @@ edition = "2024"
 [dependencies]
 cli-log.workspace = true
 clap = { version = "4.5.0", features = ["derive"] }
-thiserror = "2.0.20"
 exitcode = "1.1.2"
 cli-schema.workspace = true
 
