@@ -222,7 +222,12 @@ pub fn identify(bytes: &[u8]) -> Kind {
         _ => return Kind::new("data", "application/octet-stream", "binary"),
     };
     if let Some((name, mime)) = interpreter(bytes) {
-        return Kind::new(format!("{name} script text executable, {desc}"), mime, enc);
+        let description = if name == "Perl" {
+            String::from("Perl script text executable")
+        } else {
+            format!("{name} script, {desc} executable")
+        };
+        return Kind::new(description, mime, enc);
     }
     if matches!(
         bytes.iter().find(|b| !b.is_ascii_whitespace()),

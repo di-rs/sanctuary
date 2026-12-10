@@ -1,0 +1,8 @@
+---
+import Layout from "../components/Layout.astro"
+import { renderPage } from "../lib/repository"
+---
+<Layout title="Command roadmap" description="Candidate Linux commands, implementation priorities, and the evidence required before a command joins the collection.">
+  <div class="breadcrumbs"><a href="/commands/">Command reference</a> / Roadmap</div>
+  <article class="prose" set:html={renderPage("docs/cli-roadmap.md")} />
+</Layout>

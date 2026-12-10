@@ -114,6 +114,9 @@ fn main() -> ExitCode {
         while let Some(task) = stack.pop() {
             let (path, result) = match task {
                 Task::Visit(path, explicit) => {
+                    if explicit {
+                        visited.clear();
+                    }
                     let result = args.visit(path.clone(), mask, explicit, &mut visited, &mut stack);
                     (path, result)
                 }
