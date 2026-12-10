@@ -55,3 +55,13 @@ fn compares_non_utf8_operands(cx: &TestContext) {
         .stdout("")
         .stderr("");
 }
+
+#[cli_test]
+fn empty_parentheses_are_a_syntax_error(cx: &TestContext) {
+    cx.cmd()
+        .args(["(", ")"])
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr("test: invalid expression\n");
+}

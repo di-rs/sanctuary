@@ -12,19 +12,28 @@ struct Args {
     short: bool,
 }
 
+fn short_name(name: &[u8]) -> &[u8] {
+    name.split(|&b| b == b'.').next().unwrap_or_default()
+}
+
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
         let hostname = nix::unistd::gethostname()?;
         let name = hostname.as_encoded_bytes();
-        let value = if args.short {
-            name.split(|&b| b == b'.').next().unwrap_or_default()
-        } else {
-            name
-        };
+        let value = if args.short { short_name(name) } else { name };
         let mut output = io::stdout().lock();
         output.write_all(value)?;
         output.write_all(b"\n")?;
         Ok(ExitCode::SUCCESS)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn short_query_keeps_bytes_through_the_first_label() {
+        assert_eq!(super::short_name(b"host\xff.zone.example"), b"host\xff");
+        assert_eq!(super::short_name(b"single"), b"single");
+    }
 }

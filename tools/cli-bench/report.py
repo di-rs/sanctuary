@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tomllib
 import zipfile
+from collections import defaultdict
 from datetime import datetime
 from itertools import groupby
 from pathlib import Path, PurePosixPath
@@ -31,6 +32,7 @@ from github_transport import (  # noqa: E402
 
 MAX_ZIP = 8 * 1024 * 1024
 MAX_MEMBER = 1024 * 1024
+ARTIFACT_DATA_ERRORS = (ValueError, KeyError, zipfile.BadZipFile, RecursionError)
 SYSTEMS = ("ubuntu-24.04", "macos-15")
 PLATFORMS = {"ubuntu-24.04": "Linux", "macos-15": "macOS"}
 WORKFLOW = ".github/workflows/cli-bench.yml"
@@ -239,42 +241,8 @@ def measurement_tables(rows: list[Measurement]) -> list[str]:
     return lines
 
 
-def render(
-    repo: str,
-    run: dict[str, object],
-    jobs: list[dict[str, object]],
-    suites: list[Suite],
-    selection: dict[str, object],
-    warnings: list[str],
-) -> str:
-    number, run_id, attempt = (integer(run[key]) for key in ("run_number", "id", "run_attempt"))
-    sha = str(run["head_sha"])
-    binaries = [identifier(value) for value in array(selection.get("binaries", []))]
-    binaries = sorted(set(binaries or [suite.binary for suite in suites]))[:64]
-    counts = {suite.runs for suite in suites}
-    if "runs" in selection:
-        counts.add(integer(selection["runs"], 1000))
-    mode = (
-        "**Smoke check:** 1 measured run per command. These samples check execution; "
-        "they do not establish statistically significant performance changes."
-        if counts == {1}
-        else "**Requested benchmark:** 20 measured runs per command. "
-        "Relative times are descriptive; no statistical regression test was performed."
-        if counts == {20}
-        else "Measurement count unavailable or inconsistent."
-    )
-    status = result_label(run["conclusion"])
+def diagnostics_lines(jobs: list[dict[str, object]]) -> list[str]:
     lines = [
-        f"<!-- cli-bench-report number={number} run={run_id} attempt={attempt} -->",
-        "### CLI benchmarks",
-        "",
-        f"**{status}** · `{sha[:12]}` · "
-        f"[Run {number}, attempt {attempt}](https://github.com/{repo}/actions/runs/{run_id}/attempts/{attempt})",
-        "",
-        "**Selected CLIs:** " + (", ".join(f"`{name}`" for name in binaries) or "unavailable"),
-        "",
-        f"> {mode}",
-        "",
         "<details>",
         "<summary>CI time and diagnostics</summary>",
         "",
@@ -308,22 +276,21 @@ def render(
         "Elapsed spans the first job start to the last finish. Runner time adds parallel jobs "
         "and selection, excluding queue time. Platforms: Ubuntu 24.04 and macOS 15.",
         "",
+        "</details>",
     ]
-    lines += ["</details>", ""]
-    # Keep measurements and incomplete-result notices above runner diagnostics.
-    diagnostics_start = lines.index("<details>")
-    diagnostics = lines[diagnostics_start:]
-    lines = lines[:diagnostics_start]
-    rows = [row for suite in suites for row in suite.rows]
-    lines += [f"**Completed measurements:** {len(rows)}", ""]
-    notices = list(warnings)
-    if any(suite.status != "complete" for suite in suites):
-        notices.append("Some suites did not complete; only completed cases are shown.")
-    if run["conclusion"] != "success":
-        notices.append("The workflow did not succeed; inspect the linked run for failures.")
-    lines += [
-        *(f"> {notice}" for notice in notices),
-        "",
+    return lines
+
+
+def package_summary_lines(binaries: list[str], suites: list[Suite]) -> list[str]:
+    by_package_platform: dict[tuple[str, str], list[Suite]] = defaultdict(list)
+    for suite in suites:
+        # A suite with no results can still report a status on its declared system.
+        systems = {row.system for row in suite.rows}
+        systems.add(suite.system)
+        for system in systems:
+            by_package_platform[suite.binary, system].append(suite)
+
+    lines = [
         "#### Package summary",
         "",
         "| Package | Platform | Completed cases | Status | Comparison |",
@@ -331,12 +298,7 @@ def render(
     ]
     for binary in binaries:
         for system in SYSTEMS:
-            matched = [
-                suite
-                for suite in suites
-                if suite.binary == binary
-                and (suite.system == system or any(row.system == system for row in suite.rows))
-            ]
+            matched = by_package_platform.get((binary, system), [])
             measured = [row for suite in matched for row in suite.rows if row.system == system]
             kinds = {row.kind for row in measured}
             comparison = (
@@ -364,12 +326,68 @@ def render(
             lines.append(
                 f"| `{binary}` | {PLATFORMS[system]} | {len(measured)}/{expected} | {state} | {comparison} |"
             )
-    lines.append("")
-    if rows:
-        lines += measurement_tables(rows)
-    else:
-        lines.append("No completed benchmark measurements were available.")
-    lines.extend(["", *diagnostics])
+    return lines
+
+
+def render(
+    repo: str,
+    run: dict[str, object],
+    jobs: list[dict[str, object]],
+    suites: list[Suite],
+    selection: dict[str, object],
+    warnings: list[str],
+) -> str:
+    number, run_id, attempt = (integer(run[key]) for key in ("run_number", "id", "run_attempt"))
+    sha = str(run["head_sha"])
+    binaries = [identifier(value) for value in array(selection.get("binaries", []))]
+    binaries = sorted(set(binaries or [suite.binary for suite in suites]))[:64]
+    counts = {suite.runs for suite in suites}
+    if "runs" in selection:
+        counts.add(integer(selection["runs"], 1000))
+    mode = (
+        "**Smoke check:** 1 measured run per command. These samples check execution; "
+        "they do not establish statistically significant performance changes."
+        if counts == {1}
+        else "**Requested benchmark:** 20 measured runs per command. "
+        "Relative times are descriptive; no statistical regression test was performed."
+        if counts == {20}
+        else "Measurement count unavailable or inconsistent."
+    )
+    status = result_label(run["conclusion"])
+    diagnostics = diagnostics_lines(jobs)
+    rows = [row for suite in suites for row in suite.rows]
+    notices = list(warnings)
+    if any(suite.status != "complete" for suite in suites):
+        notices.append("Some suites did not complete; only completed cases are shown.")
+    if run["conclusion"] != "success":
+        notices.append("The workflow did not succeed; inspect the linked run for failures.")
+    summary = package_summary_lines(binaries, suites)
+    measurements = (
+        measurement_tables(rows)
+        if rows
+        else ["No completed benchmark measurements were available."]
+    )
+    lines = [
+        f"<!-- cli-bench-report number={number} run={run_id} attempt={attempt} -->",
+        "### CLI benchmarks",
+        "",
+        f"**{status}** · `{sha[:12]}` · "
+        f"[Run {number}, attempt {attempt}](https://github.com/{repo}/actions/runs/{run_id}/attempts/{attempt})",
+        "",
+        "**Selected CLIs:** " + (", ".join(f"`{name}`" for name in binaries) or "unavailable"),
+        "",
+        f"> {mode}",
+        "",
+        f"**Completed measurements:** {len(rows)}",
+        "",
+        *(f"> {notice}" for notice in notices),
+        "",
+        *summary,
+        "",
+        *measurements,
+        "",
+        *diagnostics,
+    ]
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -471,6 +489,33 @@ def generate(
     return markdown
 
 
+def latest_artifact(artifacts: list[dict[str, object]], name: str) -> dict[str, object]:
+    return max(
+        (artifact for artifact in artifacts if artifact.get("name") == name),
+        key=lambda artifact: integer(artifact.get("id")),
+        default={},
+    )
+
+
+def artifact_matches_attempt(artifact: dict[str, object], job: dict[str, object]) -> bool:
+    started, created = seconds(job.get("started_at")), seconds(artifact.get("created_at"))
+    return (
+        started is not None
+        and created is not None
+        and created >= started
+        and job.get("conclusion") != "skipped"
+    )
+
+
+def download_artifact(
+    api: GitHub[TokenAuthStrategy], repo: str, artifact: dict[str, object]
+) -> bytes:
+    integer(artifact.get("size_in_bytes"), MAX_ZIP)
+    return github_request(
+        api, f"repos/{repo}/actions/artifacts/{integer(artifact.get('id'))}/zip", limit=MAX_ZIP
+    )
+
+
 def generate_bench(
     api: GitHub[TokenAuthStrategy],
     repo: str,
@@ -489,37 +534,24 @@ def generate_bench(
     selection: dict[str, object] = {}
     warnings: list[str] = []
     artifacts = github_pages(api, f"{base}/actions/runs/{run_id}/artifacts", "artifacts")
-    for name in ["cli-bench-selection", *(f"cli-bench-{system}" for system in SYSTEMS)]:
-        system = name.removeprefix("cli-bench-")
-        matched = [artifact for artifact in artifacts if artifact.get("name") == name]
-        artifact = max(matched, key=lambda item: integer(item.get("id")), default={})
+    for system in ("selection", *SYSTEMS):
+        name = f"cli-bench-{system}"
+        artifact = latest_artifact(artifacts, name)
         if not artifact or artifact.get("expired"):
-            if name != "cli-bench-selection":
+            if system != "selection":
                 warnings.append(f"{system}: artifact unavailable.")
             continue
         try:
-            if name != "cli-bench-selection":
+            if system != "selection":
                 job = next(
                     (job for job in jobs if job.get("name") == f"⏱️ Run CLI benchmarks ({system})"),
                     {},
                 )
-                started, created = (
-                    seconds(job.get("started_at")),
-                    seconds(artifact.get("created_at")),
-                )
-                if (
-                    started is None
-                    or created is None
-                    or created < started
-                    or job.get("conclusion") == "skipped"
-                ):
+                if not artifact_matches_attempt(artifact, job):
                     warnings.append(f"{system}: artifact unavailable for this attempt.")
                     continue
-            integer(artifact.get("size_in_bytes"), MAX_ZIP)
-            data = github_request(
-                api, f"{base}/actions/artifacts/{integer(artifact.get('id'))}/zip", limit=MAX_ZIP
-            )
-            if name == "cli-bench-selection":
+            data = download_artifact(api, repo, artifact)
+            if system == "selection":
                 selected = table(json.loads(read_zip(data)["selection.json"]))
                 binaries = array(selected.get("binaries"))
                 if len(binaries) > 64:
@@ -530,7 +562,7 @@ def generate_bench(
                 }
             else:
                 suites.extend(read_suites(data, system))
-        except ValueError, KeyError, UnicodeError, zipfile.BadZipFile, RecursionError:
+        except ARTIFACT_DATA_ERRORS:
             warnings.append(f"{name}: invalid artifact data omitted.")
     return render(repo, run, jobs, suites, selection, warnings)
 
