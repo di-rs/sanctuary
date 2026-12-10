@@ -8,3 +8,9 @@ name = "keep-linked-input"
 setup = "printf 'linked record\n' > record && ln record copy"
 args = ["record"]
 after = "ls record copy"
+
+[[cases]]
+name = "file-owner-and-mode"
+setup = "printf 'service record\\n' > record && chmod 600 record"
+args = ["-k", "record"]
+after = "stat -c '%u:%g %a %n' record record.gz"

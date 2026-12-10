@@ -2,14 +2,17 @@ use clap::Parser;
 use cli_schema::Schema;
 use filetime::FileTime;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
-use rustix::fs::OFlags;
+use rustix::{
+    fs::{Mode, OFlags},
+    process::umask,
+};
 use std::{
     ffi::OsStr,
     fs::{self, File, Metadata, Permissions},
     io,
     os::unix::{
         ffi::OsStrExt,
-        fs::{MetadataExt, OpenOptionsExt, PermissionsExt, symlink},
+        fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt, symlink},
     },
     path::{Path, PathBuf},
     process::ExitCode,
@@ -267,13 +270,50 @@ impl<'a> Transfer<'a> {
         if !self.opts.recursive {
             return Err(invalid("a directory source requires --recursive"));
         }
-        match old {
-            Some(existing) if !existing.is_dir() => {
-                return Err(invalid("destination directory is a file or symbolic link"));
-            }
-            None if !self.opts.dry_run => fs::create_dir(dest)?,
-            _ => {}
+        if old.as_ref().is_some_and(|existing| !existing.is_dir()) {
+            return Err(invalid("destination directory is a file or symbolic link"));
         }
+        if old.is_none() && !self.opts.dry_run {
+            // Only this private mkdir runs with an empty mask. Even masks which
+            // remove owner access must allow the receiver to populate its tree.
+            let mask = umask(Mode::empty());
+            let created = fs::DirBuilder::new().mode(0o700).create(dest);
+            umask(mask);
+            created?;
+            #[cfg_attr(
+                target_os = "linux",
+                allow(
+                    clippy::useless_conversion,
+                    reason = "mode_t is u16 on macOS and u32 on Linux"
+                )
+            )]
+            let mask = u32::from(mask.bits());
+            let dir = File::from(rustix::fs::open(
+                dest,
+                OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW,
+                Mode::empty(),
+            )?);
+            let mode = if self.opts.perms {
+                info.mode() & 0o7777
+            } else {
+                (info.mode() & 0o777 & !mask) | (dir.metadata()?.mode() & 0o2000)
+            };
+            let children = self.children(src, dest, relative);
+            dir.set_permissions(Permissions::from_mode(mode))?;
+            children?;
+            if self.opts.times {
+                dir.set_modified(info.modified()?)?;
+            }
+        } else {
+            self.children(src, dest, relative)?;
+            if !self.opts.dry_run && (self.opts.perms || self.opts.times) {
+                self.metadata(&File::open(dest)?, &info)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn children(&self, src: &Path, dest: &Path, relative: &Path) -> io::Result<()> {
         for child in fs::read_dir(src)? {
             let child = child?;
             let name = child.file_name();
@@ -283,9 +323,6 @@ impl<'a> Transfer<'a> {
             {
                 self.visit(&child.path(), &dest.join(&name), &path)?;
             }
-        }
-        if !self.opts.dry_run && (self.opts.perms || self.opts.times) {
-            self.metadata(&File::open(dest)?, &info)?;
         }
         Ok(())
     }
