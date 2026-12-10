@@ -830,6 +830,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]
@@ -874,7 +875,9 @@ dependencies = [
 name = "cli-file-replace"
 version = "0.1.0"
 dependencies = [
+ "rustix",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]
@@ -955,6 +958,8 @@ name = "cli-regex"
 version = "0.1.0"
 dependencies = [
  "regex",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]
@@ -2200,6 +2205,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "flate2",
+ "xattr",
 ]
 
 [[package]]
@@ -4325,7 +4331,6 @@ dependencies = [
  "cli-testing",
  "regex",
  "regex-automata",
- "regex-syntax",
  "tempfile",
  "xattr",
 ]
@@ -6381,6 +6386,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -6570,6 +6576,7 @@ dependencies = [
  "cli-compression",
  "cli-schema",
  "cli-testing",
+ "xattr",
  "zstd-safe",
 ]
 

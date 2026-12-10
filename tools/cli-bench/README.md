@@ -91,6 +91,7 @@ args = ["-n", "1000", "input.txt"]
 | `args` | Required argument array for the candidate |
 | `reference` | Optional case-specific executable or platform table |
 | `reference_args` | Alternate argument array for a reference |
+| `append_fixture_pid` | Set to `true` to append the PID of one idle Python child to this case’s arguments for every executable. Defaults to `false`. |
 | `stdin` | Input file relative to the temporary working directory; absolute paths and `..` are rejected |
 | `stdout_prefix_bytes` | For an unbounded producer, read this many bytes with `/usr/bin/head -c` and require the producer to terminate with SIGPIPE |
 | `prepare` | Shell command before each preflight command and each timed run |
@@ -114,6 +115,8 @@ from a regular file, so they do not measure a producer feeding a pipe.
 The runner inherits the environment, sets `LC_ALL=C` and `TZ=UTC`, and disables
 Sanctuary logging with `SANCTUARY_LOG_LEVEL=off` and `SANCTUARY_LOG_STDERR=off`.
 Suite `env` values override these defaults.
+
+For process-inspection workloads, `append_fixture_pid` gives preflight, warmups and timed invocations the same live process. The runner starts the child once for the selected cases and reaps it when the run finishes.
 
 ## Results and failures
 

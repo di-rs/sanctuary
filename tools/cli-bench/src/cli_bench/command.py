@@ -13,6 +13,8 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, NotRequired, TypedDict, cast
@@ -116,6 +118,32 @@ def execute(
     if check and returncode:
         raise subprocess.CalledProcessError(returncode, command)
     return returncode
+
+
+@contextmanager
+def fixture_process(cases: list[Case]) -> Iterator[int | None]:
+    if not any(case.get("append_fixture_pid", False) for case in cases):
+        yield None
+        return
+    with subprocess.Popen(
+        [sys.executable, "-I", "-S", "-c", "import sys; sys.stdin.buffer.read(1)"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    ) as child:
+        try:
+            yield child.pid
+            require(child.poll() is None, "benchmark fixture process exited during the run")
+        finally:
+            if child.stdin is not None:
+                child.stdin.close()
+            try:
+                child.wait(timeout=1)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
 
 
 def version(path: str, timeout: float) -> str | None:
@@ -344,7 +372,10 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         env = (
             os.environ | metadata["env"] | {"CLI_BENCH_SUITE_DIR": str(args.suite.resolve().parent)}
         )
-        with tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name:
+        with (
+            tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name,
+            fixture_process(cases) as fixture_pid,
+        ):
             temporary = Path(temporary_name).resolve()
             work, staging, captures = [
                 temporary / name for name in ("work", "reports", "preflight")
@@ -372,6 +403,9 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
                     )
                     commands.insert(0, [baseline, *reference_args])
+                if fixture_pid is not None and case.get("append_fixture_pid", False):
+                    for command in commands:
+                        command.append(str(fixture_pid))
                 prefix = case.get("stdout_prefix_bytes")
                 probes = commands
                 if prefix is not None:

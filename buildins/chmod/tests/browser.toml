@@ -9,3 +9,9 @@ name = "repeated-directory"
 setup = "mkdir tree && chmod 0757 tree"
 args = ["-R", "u=g,g=o", "tree", "tree"]
 after = "stat -c %a tree"
+
+[[cases]]
+name = "recursive-directory-modes"
+setup = "mkdir -p tree/nested && touch tree/nested/record outside && chmod 600 outside && ln -s ../../outside tree/nested/link && ln -s tree operand"
+args = ["-R", "u=rwX,g=rX,o=", "operand"]
+after = "stat -c '%a %n' tree tree/nested tree/nested/record outside"

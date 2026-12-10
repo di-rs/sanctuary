@@ -92,7 +92,9 @@ fn run(options: &Options) -> io::Result<()> {
     }
     let seek = offset(options.seek, options.output_block)?;
     if seek > 0 {
-        output.seek(SeekFrom::Start(seek))?;
+        let distance = i64::try_from(seek)
+            .map_err(|_| io::Error::other("output offset exceeds file limits"))?;
+        output.seek(SeekFrom::Current(distance))?;
     }
     if target.is_file() && options.output.is_some() && !options.conversion.keep {
         output.set_len(seek)?;

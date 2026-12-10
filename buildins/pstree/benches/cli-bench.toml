@@ -3,5 +3,6 @@ platforms = ["linux"]
 reference = "/usr/bin/pstree"
 
 [[cases]]
-name = "kernel-threads"
-args = ["-A", "2"]
+name = "live-process"
+args = ["-A"]
+append_fixture_pid = true
