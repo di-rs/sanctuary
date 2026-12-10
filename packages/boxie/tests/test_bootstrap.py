@@ -124,5 +124,5 @@ def test_namespace_bootstrap_rejects_wrong_namespace_state_or_retention(
     from boxie.bootstrap.temporal import ensure_namespace
 
     peer = NamespacePeer(missing=missing, **mismatch)
-    with pytest.raises(ValueError, match="registered.*seven-day"):
+    with pytest.raises(ValueError, match=r"registered.*seven-day"):
         asyncio.run(ensure_namespace(peer))
