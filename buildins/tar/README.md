@@ -17,6 +17,6 @@ The archive contains `status.txt`. List it with `tar -tzf bundle.tar.gz` or extr
 
 Select one mode with `-c`, `-t`, or `-x`. Set the archive path with `-f` or use `-` for stdout during creation and stdin during reading. Creation recursively includes regular files and directories in name order. Member operands on a list or extract command select the named files and their descendants. `-C` sets the source or extraction directory.
 
-Extraction creates new files and directories under the selected directory. It rejects existing output files, symbolic links, hard links, special files, and absolute or parent-relative member names. File modes retain ordinary permission bits. After extracting children, directory entries receive their archived ordinary permissions. For a non-root caller, the process umask filters those directory permissions. Ownership and extended attributes are omitted. If a later member fails, earlier completed files remain in the extraction directory.
+Extraction creates new files and directories under the selected directory. It rejects existing output files, symbolic links, hard links, special files, and absolute or parent-relative member names. Regular files and directories receive their archived ordinary permissions. For non-root callers, the process umask filters both. Directory permissions take effect after their children have been extracted. Ownership and extended attributes are omitted. If a later member fails, earlier completed files remain in the extraction directory.
 
 [Command index](../../README.md)

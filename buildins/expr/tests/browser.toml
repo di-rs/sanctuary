@@ -1,3 +1,7 @@
 [[cases]]
 name = "calculate-blocks"
 args = ["(", "1025", "+", "511", ")", "/", "512"]
+
+[[cases]]
+name = "longest-prefix"
+args = ["match", "foobar", '\(foo\|foobar\)']
