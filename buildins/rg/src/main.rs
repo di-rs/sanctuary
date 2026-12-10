@@ -83,6 +83,28 @@ fn stream_stdin() -> bool {
         })
 }
 
+fn read_text_line(input: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<bool> {
+    loop {
+        let chunk = input.fill_buf()?;
+        if chunk.is_empty() {
+            return Ok(!line.is_empty());
+        }
+        let end = chunk.iter().position(|byte| matches!(byte, 0 | b'\n'));
+        if let Some(end) = end {
+            let (text, rest) = chunk.split_at(end);
+            if rest.first() == Some(&0) {
+                return Ok(false);
+            }
+            line.extend_from_slice(text);
+            input.consume(end.saturating_add(1));
+            return Ok(true);
+        }
+        let consumed = chunk.len();
+        line.extend_from_slice(chunk);
+        input.consume(consumed);
+    }
+}
+
 fn search(
     input: &mut impl BufRead,
     path: &Path,
@@ -91,18 +113,12 @@ fn search(
     prefix: bool,
     out: &mut impl Write,
 ) -> io::Result<bool> {
-    if input.fill_buf()?.contains(&0) {
-        return Ok(false);
-    }
     let mut bytes = Vec::new();
     let mut number = 0_usize;
     let mut count = 0_usize;
-    while input.read_until(b'\n', &mut bytes)? != 0 {
+    while read_text_line(input, &mut bytes)? {
         number = number.saturating_add(1);
-        let line = bytes.strip_suffix(b"\n").unwrap_or(&bytes);
-        if line.contains(&0) {
-            break;
-        }
+        let line = &bytes;
         if patterns.is_match(line) != args.invert_match {
             count = count.saturating_add(1);
             if args.quiet {

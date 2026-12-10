@@ -24,3 +24,26 @@ fn file_discovery_and_ignore_rules(cx: &TestContext) -> Result<(), Box<dyn std::
         .stderr("");
     Ok(())
 }
+
+#[cli_test]
+fn keeps_lines_before_the_binary_boundary_for_files_and_pipes(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let data = b"match\nbinary\0match\nmatch\n";
+    fs::write(dir.path().join("input"), data)?;
+    dir.cmd()
+        .args(["match", "input"])
+        .assert()
+        .code(0)
+        .stdout("match\n")
+        .stderr("");
+    dir.cmd()
+        .args(["match", "-"])
+        .write_stdin(data.as_slice())
+        .assert()
+        .code(0)
+        .stdout("match\n")
+        .stderr("");
+    Ok(())
+}
