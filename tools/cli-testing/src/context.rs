@@ -233,6 +233,13 @@ impl Context {
             stdout = StreamExpectation::Exact(adapt.expected_stdout.apply(&stdout.exact()?));
         }
         let mut command = test.std_command();
+        let workspace = suite.case_directory(case)?.map(|directory| {
+            command.current_dir(directory.path());
+            Workspace {
+                directory,
+                context: test.clone(),
+            }
+        });
         command.args(&case.args).envs(&suite.env).envs(&case.env);
         let input = PreparedInput::load(suite, case.stdin.as_ref())?;
         let schema_logs = if case.name == "schema_export"
@@ -266,7 +273,7 @@ impl Context {
                 .or_else(|| case.origin.reason.clone()),
             output: None,
             attempted: false,
-            workspace: None,
+            workspace,
             schema_logs,
             schema_binary: suite.binary.clone(),
         })
