@@ -62,21 +62,30 @@ fn basic(pattern: &str) -> io::Result<Regex> {
     let mut converted = String::new();
     let mut chars = pattern.chars();
     let mut bracket = false;
+    let mut branch_start = true;
     while let Some(c) = chars.next() {
         if c == '\\' {
             let escaped = chars
                 .next()
                 .ok_or_else(|| io::Error::other("incomplete regex escape"))?;
+            branch_start = !bracket && matches!(escaped, '(' | '|');
             if (!bracket && "+?{}()|".contains(escaped)) || matches!(escaped, '/' | '%') {
                 converted.push(escaped);
             } else {
                 converted.extend(['\\', escaped]);
             }
         } else {
-            if !bracket && "+?{}()|".contains(c) {
+            let rest = chars.as_str();
+            let branch_end = rest.is_empty() || rest.starts_with(r"\)") || rest.starts_with(r"\|");
+            if !bracket
+                && ("+?{}()|".contains(c)
+                    || (c == '^' && !branch_start)
+                    || (c == '$' && !branch_end))
+            {
                 converted.push('\\');
             }
             converted.push(c);
+            branch_start = false;
             if c == '[' {
                 bracket = true;
             }
