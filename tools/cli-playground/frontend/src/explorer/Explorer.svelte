@@ -72,7 +72,7 @@
       : "Suggestions cover a single command. Keep using the terminal for pipes, redirects and shell expressions."}</p>
   {:else if context.kind === "clis"}
     <p class="mb-4">Choose a CLI or start typing.</p>
-    <div class="grid gap-2" role="group" aria-label="CLIs">
+    <fieldset class="grid gap-2" aria-label="CLIs">
       {#each context.choices as choice}
         <ChoiceButton
           label={choice.label}
@@ -83,7 +83,7 @@
           onclick={() => replaceLine(choice.value)}
         />
       {/each}
-    </div>
+    </fieldset>
   {:else}
     <CommandReference {context} {editable} {replaceLine} draft={draft.text} />
   {/if}
