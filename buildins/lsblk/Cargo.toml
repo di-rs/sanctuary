@@ -10,6 +10,7 @@ clap.workspace = true
 cli-sysfs = { path = "../../utils/cli-sysfs" }
 serde_json.workspace = true
 cli-schema.workspace = true
+cli-mounts = { version = "0.1.0", path = "../../utils/cli-mounts" }
 
 [dev-dependencies]
 cli-testing.workspace = true

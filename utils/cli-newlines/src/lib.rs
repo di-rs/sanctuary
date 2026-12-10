@@ -1,7 +1,6 @@
 use clap::{Args, ValueEnum};
 use nix::unistd::{Gid, Uid, fchown};
 use std::{
-    borrow::Cow,
     fs::{self, FileTimes, Metadata, Permissions},
     io::{self, Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
@@ -72,53 +71,56 @@ pub struct Options {
     files: Vec<PathBuf>,
 }
 
-fn decode(input: &[u8]) -> io::Result<(bool, Cow<'_, [u8]>)> {
-    let (bytes, little) = if let Some(bytes) = input.strip_prefix(b"\xff\xfe") {
-        (bytes, true)
-    } else if let Some(bytes) = input.strip_prefix(b"\xfe\xff") {
-        (bytes, false)
-    } else if let Some(bytes) = input.strip_prefix(BOM) {
-        return Ok((true, Cow::Borrowed(bytes)));
-    } else {
-        return Ok((false, Cow::Borrowed(input)));
-    };
-    if !bytes.len().is_multiple_of(2) {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "incomplete UTF-16 code unit",
-        ));
-    }
-    let units = bytes.as_chunks::<2>().0.iter().map(|pair| {
-        if little {
-            u16::from_le_bytes(*pair)
-        } else {
-            u16::from_be_bytes(*pair)
-        }
-    });
-    let decoded: String = char::decode_utf16(units)
-        .collect::<Result<_, _>>()
-        .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-    Ok((true, Cow::Owned(decoded.into_bytes())))
+/// The decoder may stop between the two bytes of a unit or between surrogates.
+#[derive(Default)]
+struct Utf16 {
+    little: bool,
+    byte: Option<u8>,
+    high: Option<u16>,
 }
 
-fn convert(direction: Direction, options: &Options, input: &[u8]) -> io::Result<(Vec<u8>, bool)> {
-    let (had_bom, decoded) = decode(input)?;
-    let bad = if options.force {
-        None
-    } else {
-        decoded
-            .iter()
-            .position(|b| matches!(b, 0..=8 | 11 | 14..=31))
-    };
-    let mut bytes = bad.and_then(|n| decoded.get(..n)).unwrap_or(&decoded);
-    let mut out = Vec::with_capacity(bytes.len().saturating_add(bytes.len() / 8));
-    if options.add_bom
-        || (had_bom
-            && !options.remove_bom
-            && (options.keep_bom || direction == Direction::FromUnix))
-    {
-        out.extend_from_slice(BOM);
+impl Utf16 {
+    fn decode(&mut self, input: &[u8], output: &mut Vec<u8>) -> io::Result<()> {
+        for &byte in input {
+            let Some(first) = self.byte.take() else {
+                self.byte = Some(byte);
+                continue;
+            };
+            let unit = if self.little {
+                u16::from_le_bytes([first, byte])
+            } else {
+                u16::from_be_bytes([first, byte])
+            };
+            if self.high.is_none() && (0xd800..=0xdbff).contains(&unit) {
+                self.high = Some(unit);
+                continue;
+            }
+            for ch in char::decode_utf16(self.high.take().into_iter().chain([unit])) {
+                let ch = ch.map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+                output.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
+            }
+        }
+        Ok(())
     }
+
+    fn finish(&self) -> io::Result<()> {
+        if self.byte.is_some() || self.high.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "incomplete UTF-16 sequence",
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn convert_lines(
+    direction: Direction,
+    options: &Options,
+    mut bytes: &[u8],
+    end: bool,
+    out: &mut Vec<u8>,
+) -> usize {
     let target: &[u8] = match (direction, options.convmode) {
         (Direction::ToUnix, _) => b"\n",
         (Direction::FromUnix, Conversion::Ascii) => b"\r\n",
@@ -127,6 +129,9 @@ fn convert(direction: Direction, options: &Options, input: &[u8]) -> io::Result<
     while let Some(index) = memchr::memchr2(b'\r', b'\n', bytes) {
         let (text, line) = bytes.split_at(index);
         out.extend_from_slice(text);
+        if !end && (line == b"\r" || (direction == Direction::FromUnix && line == b"\r\r")) {
+            return line.len();
+        }
         if direction == Direction::FromUnix
             && let Some(rest) = line.strip_prefix(b"\r\r\n")
         {
@@ -157,7 +162,80 @@ fn convert(direction: Direction, options: &Options, input: &[u8]) -> io::Result<
         bytes = rest;
     }
     out.extend_from_slice(bytes);
-    Ok((out, bad.is_some()))
+    0
+}
+
+fn convert(
+    direction: Direction,
+    options: &Options,
+    mut input: impl Read,
+    mut output: impl Write,
+) -> io::Result<bool> {
+    let mut prefix = Vec::new();
+    input.by_ref().take(1).read_to_end(&mut prefix)?;
+    let needed = match prefix.first() {
+        Some(0xef) => 2,
+        Some(0xff | 0xfe) => 1,
+        _ => 0,
+    };
+    input.by_ref().take(needed).read_to_end(&mut prefix)?;
+    let mut utf16 = match prefix.as_slice() {
+        b"\xff\xfe" => Some(Utf16 {
+            little: true,
+            ..Utf16::default()
+        }),
+        b"\xfe\xff" => Some(Utf16::default()),
+        _ => None,
+    };
+    let had_bom = utf16.is_some() || prefix == BOM;
+    if had_bom {
+        prefix.clear();
+    }
+    if options.add_bom
+        || (had_bom
+            && !options.remove_bom
+            && (options.keep_bom || direction == Direction::FromUnix))
+    {
+        output.write_all(BOM)?;
+    }
+    let mut input = prefix.as_slice().chain(input);
+    let mut block = [0; 8192];
+    let mut decoded = Vec::new();
+    let mut converted = Vec::new();
+    loop {
+        let n = match input.read(&mut block) {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            result => result?,
+        };
+        let (data, _) = block.split_at(n);
+        if let Some(decoder) = &mut utf16 {
+            decoder.decode(data, &mut decoded)?;
+            if n == 0 {
+                decoder.finish()?;
+            }
+        } else {
+            decoded.extend_from_slice(data);
+        }
+        let binary = if options.force {
+            None
+        } else {
+            decoded
+                .iter()
+                .position(|b| matches!(b, 0..=8 | 11 | 14..=31))
+        };
+        if let Some(index) = binary {
+            decoded.truncate(index);
+        }
+        let bad = binary.is_some();
+        let remaining = convert_lines(direction, options, &decoded, n == 0 || bad, &mut converted);
+        output.write_all(&converted)?;
+        output.flush()?;
+        if n == 0 || bad {
+            return Ok(bad);
+        }
+        converted.clear();
+        decoded.drain(..decoded.len().saturating_sub(remaining));
+    }
 }
 
 fn publish(
@@ -220,7 +298,7 @@ fn file(
         Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
         _ => {}
     }
-    let mut opened = fs::OpenOptions::new()
+    let opened = fs::OpenOptions::new()
         .read(true)
         .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK)
         .open(src)?;
@@ -231,9 +309,8 @@ fn file(
             "input changed during conversion",
         ));
     }
-    let mut input = Vec::new();
-    opened.read_to_end(&mut input)?;
-    let (data, binary) = convert(direction, options, &input)?;
+    let mut data = Vec::new();
+    let binary = convert(direction, options, opened, &mut data)?;
     if binary {
         warning("binary data");
         return Ok(());
@@ -261,10 +338,7 @@ impl Direction {
 
 fn execute(direction: Direction, options: &Options) -> io::Result<ExitCode> {
     if options.files.is_empty() {
-        let mut input = Vec::new();
-        io::stdin().lock().read_to_end(&mut input)?;
-        let (data, binary) = convert(direction, options, &input)?;
-        io::stdout().lock().write_all(&data)?;
+        let binary = convert(direction, options, io::stdin().lock(), io::stdout().lock())?;
         if binary && !options.quiet {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,

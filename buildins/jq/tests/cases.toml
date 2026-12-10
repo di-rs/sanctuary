@@ -44,3 +44,23 @@ args=["-r","--arg","target","alpha",".rows[] | select(.name == $target) | .name"
 [[cases]]
 name="typed-binding"
 args=["-nc","--argjson","number","1.0","1 == $number"]
+
+[[cases]]
+name = "first-string-binding"
+args = ["-n", "--arg", "x", "str", "--argjson", "x", "1", "$x"]
+expect = { stdout = "\"str\"\n" }
+
+[[cases]]
+name = "first-json-binding"
+args = ["-n", "--argjson", "x", "1", "--arg", "x", "str", "$x"]
+expect = { stdout = "1\n" }
+
+[[cases]]
+name = "equal-generator-order"
+args = ["-n", "(0,1) == (0,0)"]
+expect = { stdout = "true\nfalse\ntrue\nfalse\n" }
+
+[[cases]]
+name = "not-equal-generator-order"
+args = ["-n", "(0,1) != (0,0)"]
+expect = { stdout = "false\ntrue\nfalse\ntrue\n" }

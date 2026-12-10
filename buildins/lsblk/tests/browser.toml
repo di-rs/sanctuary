@@ -2,3 +2,8 @@
 name = "snapshot"
 args = ["--sysroot", "snapshot", "-b", "-r", "-n", "-o", "NAME,SIZE,TYPE"]
 setup = "mkdir -p snapshot/sys/block/disk0 && printf '8:0\\n' > snapshot/sys/block/disk0/dev && printf '2048\\n' > snapshot/sys/block/disk0/size"
+
+[[cases]]
+name = "mounted-paths"
+setup = "mkdir -p snapshot/sys/block/disk0 snapshot/proc/self && printf '8:0\\n' > snapshot/sys/block/disk0/dev && printf '2048\\n' > snapshot/sys/block/disk0/size && printf '%s\\n' '1 0 8:0 / /team\\040data rw - ext4 /dev/disk0 rw' > snapshot/proc/self/mountinfo"
+args = ["--sysroot", "snapshot", "-J", "-o", "NAME,MOUNTPOINT,MOUNTPOINTS"]
