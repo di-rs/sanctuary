@@ -38,7 +38,7 @@ their own dependency subsets. The offline build used the published RustCrypto
 0.11.0 tag sources for the MD5 and SHA-1 crates.
 [Resolved crate versions](measurements/2026-12-09-dependency-versions.csv)
 
-############### Workload timings
+### Workload timings
 
 | Command | Workload | Reference | Sanctuary (ms) | Reference (ms) | Ratio |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -94,7 +94,7 @@ their own dependency subsets. The offline build used the published RustCrypto
 
 The Sanctuary median was lower in 17 of 43 paired measurements. The table includes 6 candidate-only measurements. The `tail last-lines-stdin` workload uses a regular file redirected to stdin. Sanctuary reads that descriptor as a stream. A pipe needs a separate workload.
 
-############### Executable sizes
+### Executable sizes
 
 These are on-disk executable bytes. Apple ships universal system binaries containing several architectures. The arm64e column reports one slice from `lipo -detailed_info`. Sanctuary and the GNU reference binaries each contain a single arm64 slice. Shared libraries and sandbox images are outside these byte counts. A dash means that implementation was outside the measured comparisons.
 

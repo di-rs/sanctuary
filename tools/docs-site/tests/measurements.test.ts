@@ -5,6 +5,9 @@ import { GET, getStaticPaths } from "../src/pages/measurements/[file].csv.ts"
 
 test("the measurement report serves every CSV with the original bytes", async () => {
   const html = renderPage("docs/cli-measurements.md")
+  for (const section of ["workload-timings", "executable-sizes"]) {
+    assert.ok(html.includes(`<h3 id="${section}">`), section)
+  }
   const links = [...html.matchAll(/href="(\/measurements\/[^"]+\.csv)" download=""/gu)].map((match) => match[1])
   const paths = getStaticPaths()
   assert.ok(paths.length > 0)
