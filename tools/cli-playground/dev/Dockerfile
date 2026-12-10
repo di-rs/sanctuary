@@ -16,6 +16,13 @@ RUN --mount=type=bind,target=/src \
     fi; \
     cargo -Z unstable-options build --locked --bins "$@" --artifact-dir /out
 
+# The Bookworm sd predates the catalog's streaming and across modes.
+FROM rust-base AS sd-reference
+RUN cargo install --locked --git https://github.com/chmln/sd \
+    --rev 44febdf86343c653255ae4f20f5e1882dad6be17 --root /upstream sd-cli
+COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
+RUN sh /tmp/verify-sd.sh /upstream/bin/sd
+
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 ARG TARGETARCH
@@ -25,9 +32,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         file findutils gettext-base grep gzip hostname jq \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
         parallel patch patchelf pciutils pkg-config plocate procps \
-        psmisc pv python3 ripgrep rsync sd sed \
+        psmisc pv python3 ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
     useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
