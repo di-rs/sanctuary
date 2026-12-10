@@ -7,7 +7,7 @@ Print the account name of the effective user.
 <!-- cli-example -->
 
 ```sh
-cargo run -q -p whoami --
+cargo run -q --bin whoami --
 ```
 
 The account name associated with the process's effective UID appears on one line.

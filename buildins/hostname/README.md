@@ -7,7 +7,7 @@ Print the running system's host name.
 <!-- cli-example -->
 
 ```sh
-cargo run -q -p hostname -- -s
+cargo run -q --bin hostname -- -s
 ```
 
 The first component of the configured hostname appears on one line.

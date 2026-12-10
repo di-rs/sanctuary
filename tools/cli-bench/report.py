@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 # Keep direct script invocation usable from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from github_transport import (  # noqa: E402
+from github_transport import (
     array,
     github_client,
     github_json,
@@ -173,7 +173,7 @@ def read_suites(data: bytes, system: str) -> list[Suite]:
 def seconds(value: object) -> float | None:
     if not isinstance(value, str):
         return None
-    return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    return datetime.fromisoformat(value).timestamp()
 
 
 def duration(item: dict[str, object]) -> float:
