@@ -1,5 +1,10 @@
 use cli_testing::TestContext;
-use std::{fs, io, path::Path, process::Command};
+use std::{
+    fs, io,
+    os::unix::fs::{MetadataExt, PermissionsExt, chown},
+    path::Path,
+    process::Command,
+};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -66,6 +71,13 @@ pub fn files(cx: &TestContext, suffix: &str, keep_default: bool, upstream: &[u8]
     verify(&encoded, b"existing")?;
     verify(&input, b"new contents")?;
     fs::remove_file(&encoded)?;
+    if let Err(error) = chown(&input, Some(12345), Some(12346))
+        && error.kind() != io::ErrorKind::PermissionDenied
+    {
+        return Err(error.into());
+    }
+    fs::set_permissions(&input, fs::Permissions::from_mode(0o600))?;
+    let original = fs::metadata(&input)?;
     cx.cmd().arg(&input).assert().success().stderr("");
     if input.exists() != keep_default {
         return Err("incorrect input retention after successful compression".into());
@@ -81,6 +93,22 @@ pub fn files(cx: &TestContext, suffix: &str, keep_default: bool, upstream: &[u8]
         .stdout("")
         .stderr("");
     verify(&input, b"new contents")?;
+    for path in [&encoded, &input] {
+        let metadata = fs::metadata(path)?;
+        if (
+            metadata.uid(),
+            metadata.gid(),
+            metadata.mode(),
+            metadata.modified()?,
+        ) != (
+            original.uid(),
+            original.gid(),
+            original.mode(),
+            original.modified()?,
+        ) {
+            return Err(format!("file conversion changed metadata for {}", path.display()).into());
+        }
+    }
     let shortened = upstream.split_last().ok_or("reference fixture is empty")?.1;
     fs::write(&encoded, shortened)?;
     cx.cmd()
