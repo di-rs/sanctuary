@@ -61,7 +61,7 @@ def test_python_test_never_runs_rust_checks(workspace: Path) -> None:
     for hook in ("cargo-fmt", "cargo-clippy", "cargo-nexttest", "cli-check"):
         assert plan(workspace, hook, "apps/api/tests/test_app.py") == []
     assert plan(workspace, "python-tests", "apps/api/tests/deleted.py") == [
-        ["uv", "run", "pytest", "apps/api/tests"]
+        ["uv", "run", "--locked", "pytest", "apps/api/tests"]
     ]
 
 
@@ -71,6 +71,7 @@ def test_rust_source_includes_consumers_but_fixture_only_checks_owner(workspace:
             "cargo",
             "nextest",
             "run",
+            "--locked",
             "-p",
             "one",
             "-p",
@@ -104,10 +105,10 @@ def test_qualifies_workspace_package_with_external_namesake(workspace: Path, sou
 
 def test_python_source_checks_consumers_without_unrelated_package(workspace: Path) -> None:
     assert plan(workspace, "python-tests", "apps/api/src/api.py") == [
-        ["uv", "run", "pytest", "apps/api/tests", "apps/client/tests"]
+        ["uv", "run", "--locked", "pytest", "apps/api/tests", "apps/client/tests"]
     ]
     assert plan(workspace, "mypy", "apps/api/tests/test_app.py") == [
-        ["uv", "run", "mypy", "apps/api"]
+        ["uv", "run", "--locked", "mypy", "apps/api"]
     ]
 
 
@@ -121,10 +122,10 @@ def test_nested_package_shares_check_scope_and_keeps_import_path(workspace: Path
         )
     write(workspace, "apps/api/extension/src/extension.py", "")
     assert plan(workspace, "python-tests", "apps/api/extension/src/extension.py") == [
-        ["uv", "run", "pytest", "apps/api/tests", "apps/client/tests"]
+        ["uv", "run", "--locked", "pytest", "apps/api/tests", "apps/client/tests"]
     ]
     assert plan(workspace, "mypy", "apps/other/src/other.py") == [
-        ["uv", "run", "mypy", "apps/api", "apps/client", "apps/other"]
+        ["uv", "run", "--locked", "mypy", "apps/api", "apps/client", "apps/other"]
     ]
     search = mypy_environment(workspace)["MYPYPATH"].split(os.pathsep)
     assert str(workspace / "apps/api/extension/src") in search
@@ -139,7 +140,7 @@ def test_shared_configs_select_only_their_language(workspace: Path) -> None:
         "apps/client/tests",
         "apps/other/tests",
     ]
-    assert plan(workspace, "cli-check", "README.md") == [["uv", "run", "cli-check"]]
+    assert plan(workspace, "cli-check", "README.md") == [["uv", "run", "--locked", "cli-check"]]
     assert plan(workspace, "cargo-fmt", "crates/one/src/lib.rs") == [
         ["cargo", "fmt", "-p", "one", "--", "--check"]
     ]
@@ -147,7 +148,7 @@ def test_shared_configs_select_only_their_language(workspace: Path) -> None:
 
 def test_real_repository_reset_test_is_isolated() -> None:
     path = "infra/tests/test_reset.py"
-    assert plan(ROOT, "python-tests", path) == [["uv", "run", "pytest", "infra/tests"]]
+    assert plan(ROOT, "python-tests", path) == [["uv", "run", "--locked", "pytest", "infra/tests"]]
     assert plan(ROOT, "cargo-nexttest", path) == []
     assert plan(ROOT, "cargo-clippy", path) == []
 
@@ -163,7 +164,7 @@ def test_real_repository_reset_test_is_isolated() -> None:
 )
 def test_checker_changes_select_structural_checks_only(workspace: Path, path: str) -> None:
     assert plan(workspace, "cli-check", path) == [
-        ["uv", "run", "cli-check", "-p", "one", "-p", "shared", "-p", "two"]
+        ["uv", "run", "--locked", "cli-check", "-p", "one", "-p", "shared", "-p", "two"]
     ]
     for hook in ("cargo-fmt", "cargo-clippy", "cargo-nexttest"):
         assert plan(workspace, hook, path) == []
@@ -193,10 +194,10 @@ def test_no_tests_directory_does_not_fall_back_to_bare_pytest(workspace: Path) -
 def test_shared_github_transport_selects_both_publisher_packages() -> None:
     path = "tools/github_transport.py"
     assert plan(ROOT, "mypy", path) == [
-        ["uv", "run", "mypy", "tools/cli-bench", "tools/cli-playground"]
+        ["uv", "run", "--locked", "mypy", "tools/cli-bench", "tools/cli-playground"]
     ]
     assert plan(ROOT, "python-tests", path) == [
-        ["uv", "run", "pytest", "tools/cli-bench/tests", "tools/cli-playground/tests"]
+        ["uv", "run", "--locked", "pytest", "tools/cli-bench/tests", "tools/cli-playground/tests"]
     ]
 
 
@@ -230,7 +231,13 @@ def test_runner_preserves_failure_and_no_selection_runs_nothing(workspace: Path)
         text=True,
     )
     assert result.returncode == 7, result.stderr
-    assert json.loads((workspace / "called.json").read_text())[2:4] == ["-p", "one"]
+    assert json.loads((workspace / "called.json").read_text())[:5] == [
+        "nextest",
+        "run",
+        "--locked",
+        "-p",
+        "one",
+    ]
     (workspace / "called.json").unlink()
     result = subprocess.run(
         [sys.executable, "-m", "cli_check.hooks", "cargo-nexttest", "apps/api/tests/test_app.py"],
@@ -266,7 +273,7 @@ def test_mypy_resolves_workspace_dependencies_without_adding_them_as_targets(
     )
     assert result.returncode == 0, result.stderr
     captured = json.loads((workspace / "mypy.json").read_text())
-    assert captured["args"] == ["run", "mypy", "apps/client"]
+    assert captured["args"] == ["run", "--locked", "mypy", "apps/client"]
     assert str(workspace / "apps/api/src") in captured["paths"]
     assert str(workspace / "apps/api/tests") in captured["paths"]
 
