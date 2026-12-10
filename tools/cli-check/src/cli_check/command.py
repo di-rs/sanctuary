@@ -12,7 +12,7 @@ from cli_check.checks import benches, docs, layout, tests
 from cli_check.diagnostics import Diagnostic
 from cli_check.output import ArgumentParser, emit, failure
 from cli_check.recordings import changed_clis, check_pr_recordings
-from cli_check.workspace import discover, find_root, select_cli
+from cli_check.workspace import cargo_selectors, discover, find_root, select_cli
 
 CHECKS = {
     "layout": layout.check,
@@ -59,7 +59,7 @@ def arguments() -> argparse.Namespace:
     return args
 
 
-def native_checks(root: Path, name: str, *, json_output: bool) -> None:
+def native_checks(root: Path, name: str, selector: str, *, json_output: bool) -> None:
     for command in (
         ["cargo", "fmt", "-p", name, "--", "--check"],
         [
@@ -67,7 +67,7 @@ def native_checks(root: Path, name: str, *, json_output: bool) -> None:
             "clippy",
             "--locked",
             "-p",
-            name,
+            selector,
             "--all-targets",
             "--all-features",
             "--",
@@ -76,7 +76,17 @@ def native_checks(root: Path, name: str, *, json_output: bool) -> None:
             "-F",
             "unsafe_code",
         ],
-        ["cargo", "nextest", "run", "--locked", "-p", name, "--all-features", "--profile", "ci"],
+        [
+            "cargo",
+            "nextest",
+            "run",
+            "--locked",
+            "-p",
+            selector,
+            "--all-features",
+            "--profile",
+            "ci",
+        ],
     ):
         print(f"+ {shlex.join(command)}", file=sys.stderr, flush=True)
         subprocess.run(command, cwd=root, check=True, stdout=sys.stderr if json_output else None)
@@ -132,7 +142,9 @@ def main() -> int:
                 errors.extend(docs.component_docs(root, packages))
         errors.sort()
         if verifying and not errors:
-            native_checks(root, args.cli, json_output=args.json)
+            native_checks(
+                root, args.cli, cargo_selectors(root, packages)[args.cli], json_output=args.json
+            )
     except KeyboardInterrupt:
         return 130
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:

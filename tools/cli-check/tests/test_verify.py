@@ -19,7 +19,7 @@ def test_format_failure_stops_verification(tmp_path: Path, monkeypatch: pytest.M
 
     monkeypatch.setattr(subprocess, "run", run)
     with pytest.raises(subprocess.CalledProcessError):
-        native_checks(tmp_path, "echo", json_output=False)
+        native_checks(tmp_path, "echo", "echo", json_output=False)
     assert calls == [["cargo", "fmt", "-p", "echo", "--", "--check"]]
 
 

@@ -75,6 +75,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
 | [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
+| [hostname](buildins/hostname/README.md) | Print the running system's host name. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
@@ -107,6 +108,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
+| [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 
 <!-- END generated CLI index -->

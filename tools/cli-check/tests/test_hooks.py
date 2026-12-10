@@ -87,6 +87,22 @@ def test_rust_source_includes_consumers_but_fixture_only_checks_owner(workspace:
     assert "--workspace" not in command
 
 
+@pytest.mark.parametrize(
+    "source", ["", 'source = "registry+https://github.com/rust-lang/crates.io-index"']
+)
+def test_qualifies_workspace_package_with_external_namesake(workspace: Path, source: str) -> None:
+    with (workspace / "Cargo.lock").open("a") as lock:
+        lock.write(f'[[package]]\nname = "one"\nversion = "0.2.0"\n{source}\n')
+    path = "crates/one/tests/data"
+    qualified = f"path+{(workspace / 'crates/one').as_uri()}#one"
+    for hook in ("cargo-clippy", "cargo-nexttest"):
+        command = plan(workspace, hook, path)[0]
+        assert command[command.index("-p") + 1] == qualified
+    for hook in ("cli-check", "cargo-fmt"):
+        command = plan(workspace, hook, path)[0]
+        assert command[command.index("-p") + 1] == "one"
+
+
 def test_python_source_checks_consumers_without_unrelated_package(workspace: Path) -> None:
     assert plan(workspace, "python-tests", "apps/api/src/api.py") == [
         ["uv", "run", "--locked", "pytest", "apps/api/tests", "apps/client/tests"]
@@ -269,3 +285,29 @@ def test_ruff_scopes_source_and_configuration(workspace: Path, hook: str) -> Non
     assert plan(workspace, hook, source, "apps/api/ruff.toml")[0][-2:] == ["--", "apps/api"]
     assert plan(workspace, hook, source, "prek.toml")[0][-2:] == ["--", "."]
     assert plan(workspace, hook, "apps/api/deleted.py") == []
+
+
+def test_cargo_resolves_workspace_package_with_path_namesake(tmp_path: Path) -> None:
+    from cli_check.workspace import cargo_selectors, discover
+
+    root = tmp_path / "workspace"
+    write(root, "Cargo.toml", '[workspace]\nmembers = ["member"]\nresolver = "2"\n')
+    write(
+        root,
+        "member/Cargo.toml",
+        '[package]\nname = "one"\nversion = "0.1.0"\nedition = "2021"\n'
+        '[dependencies]\nexternal = { package = "one", path = "../../external" }\n',
+    )
+    write(root, "member/src/main.rs", "fn main() {}\n")
+    write(tmp_path, "external/Cargo.toml", '[package]\nname = "one"\nversion = "0.2.0"\n')
+    write(tmp_path, "external/src/lib.rs", "")
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=root, check=True)
+    selector = cargo_selectors(root, discover(root))["one"]
+    actual = subprocess.run(
+        ["cargo", "pkgid", "--offline", "--locked", "-p", selector],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert actual.stdout.strip() == f"path+{(root / 'member').as_uri()}#one@0.1.0"

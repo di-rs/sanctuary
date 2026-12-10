@@ -10,11 +10,11 @@ ENV CARGO_TARGET_DIR=/build
 RUN --mount=type=bind,target=/src \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build \
-    set -ef; set -- --workspace; \
+    set -ef; set -- --workspace --bins; \
     if [ -n "$CLI_PACKAGES" ]; then \
-      set --; for name in $CLI_PACKAGES; do set -- "$@" --package "$name"; done; \
+      set --; for name in $CLI_PACKAGES; do set -- "$@" --bin "$name"; done; \
     fi; \
-    cargo -Z unstable-options build --locked --bins "$@" --artifact-dir /out
+    cargo -Z unstable-options build --locked "$@" --artifact-dir /out
 
 # The Bookworm sd predates the catalog's streaming and across modes.
 FROM rust-base AS sd-reference

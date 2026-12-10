@@ -8,7 +8,16 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from cli_check.affected import lock_closures, production_change
-from cli_check.workspace import discover, find_root, load_toml, strings, table, tables
+from cli_check.workspace import (
+    Package,
+    cargo_selectors,
+    discover,
+    find_root,
+    load_toml,
+    strings,
+    table,
+    tables,
+)
 
 RUST_CONFIG = {
     "Cargo.toml",
@@ -38,11 +47,11 @@ def consumers(changed: set[str], dependencies: dict[str, set[str]]) -> set[str]:
     return selected
 
 
-def rust_packages(root: Path, paths: list[str], *, dependents: bool) -> list[str]:
-    packages = discover(root)
+def rust_packages(root: Path, paths: list[str], *, dependents: bool) -> list[Package]:
+    packages = sorted(discover(root), key=lambda package: package.name)
     directories = {p.directory.relative_to(root).as_posix(): p.name for p in packages}
     if RUST_CONFIG.intersection(paths):
-        return sorted(directories.values())
+        return packages
     selected = {
         directories[directory]
         for path in paths
@@ -60,7 +69,7 @@ def rust_packages(root: Path, paths: list[str], *, dependents: bool) -> list[str
                 raise ValueError(f"Package missing from Cargo.lock: {name}")
             if any(not source and dep in changed for dep, _, source in closures[name]):
                 selected.add(name)
-    return sorted(selected)
+    return [package for package in packages if package.name in selected]
 
 
 def python_workspace(root: Path) -> tuple[list[str], list[dict[str, object]]]:
@@ -161,9 +170,12 @@ def commands(root: Path, hook: str, paths: list[str]) -> list[list[str]]:
             for path in paths
         ):
             paths = [*paths, "Cargo.toml"]
-        names = rust_packages(root, paths, dependents=hook in {"cargo-clippy", "cargo-nexttest"})
-        if not names:
+        packages = rust_packages(root, paths, dependents=hook in {"cargo-clippy", "cargo-nexttest"})
+        if not packages:
             return []
+        names = [package.name for package in packages]
+        if hook in {"cargo-clippy", "cargo-nexttest"}:
+            names = list(cargo_selectors(root, packages).values())
         args = [arg for name in names for arg in ("-p", name)]
         if hook == "cargo-fmt":
             return [["cargo", "fmt", *args, "--", "--check"]]
