@@ -49,3 +49,24 @@ fn section_filter_can_match_only_one_file(cx: &TestContext) -> Result<()> {
         .stderr("");
     Ok(())
 }
+
+#[cli_test]
+fn section_warnings_follow_the_combined_selection(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    dir.copy_input("sample.elf", "a.o")?;
+    dir.cmd()
+        .args(["-s", "-j", "missing", "-j", ".data", "a.o"])
+        .assert()
+        .code(0)
+        .stdout(include_str!("expected/data.out").replace("tests/inputs/sample.elf", "a.o"))
+        .stderr("");
+    let warning = "objdump: warning: section 'missing' mentioned in a -j/--section option, but not found in any input file\n";
+    for mode in ["-f", "-s"] {
+        dir.cmd()
+            .args([mode, "-j", "missing", "-j", "missing", "a.o"])
+            .assert()
+            .code(0)
+            .stderr(warning);
+    }
+    Ok(())
+}
