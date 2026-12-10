@@ -1,0 +1,46 @@
+schema = 1
+binary = "tput"
+checks = ["help", "schema"]
+reference = "ncurses"
+env = { TERMINFO = "tests/inputs/terminfo", TERM = "sanctest" }
+
+[references.ncurses]
+program = "/usr/bin/tput"
+platform = "linux"
+
+[[cases]]
+name = "numeric"
+args = ["-T", "sanctest", "colors"]
+
+[[cases]]
+name = "boolean"
+args = ["-T", "sanctest", "am"]
+
+[[cases]]
+name = "absent_number"
+args = ["-T", "sanctest", "pairs"]
+
+[[cases]]
+name = "unavailable"
+args = ["-T", "sanctest", "u9"]
+expect = { exit = 1 }
+
+[[cases]]
+name = "cursor"
+args = ["-T", "sanctest", "cup", "3", "5"]
+
+[[cases]]
+name = "set_color"
+args = ["-T", "sanctest", "setaf", "2"]
+
+[[cases]]
+name = "plain_string"
+args = ["-T", "sanctest", "cup"]
+
+[[cases]]
+name = "dimensions"
+args = ["-T", "sanctest", "lines"]
+
+[[cases]]
+name = "description"
+args = ["-T", "sanctest", "longname"]

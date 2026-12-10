@@ -1,0 +1,6 @@
+binary = "tput"
+reference = "tput"
+
+[[cases]]
+name = "cursor-position"
+args = ["-T", "xterm", "cup", "12", "24"]

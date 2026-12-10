@@ -1,0 +1,7 @@
+binary = "clear"
+reference = "clear"
+env = { TERM = "vt100" }
+
+[[cases]]
+name = "vt100-screen"
+args = []

@@ -67,6 +67,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [chmod](buildins/chmod/README.md) | Change Unix permission bits on files and directories. |
 | [chown](buildins/chown/README.md) | Change the owner and group of files and directory trees. |
 | [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
+| [clear](buildins/clear/README.md) | Clear the terminal screen and optionally its scrollback. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
 | [column](buildins/column/README.md) | Align text into a table or a column-first list. |
@@ -172,6 +173,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
 | [timeout](buildins/timeout/README.md) | Run a command with a deadline and optional kill grace period. |
 | [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
+| [tput](buildins/tput/README.md) | Query terminal capabilities and expand control sequences. |
 | [tr](buildins/tr/README.md) | Translate, delete, or squeeze bytes in a stream. |
 | [tree](buildins/tree/README.md) | Display a sorted directory tree with depth limits and filename filters. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
