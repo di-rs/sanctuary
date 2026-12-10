@@ -722,6 +722,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-env-output"
+version = "0.1.0"
+dependencies = [
+ "unicode-general-category",
+]
+
+[[package]]
 name = "cli-input"
 version = "0.1.0"
 
@@ -1324,6 +1331,7 @@ name = "env"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-env-output",
  "cli-schema",
  "cli-testing",
 ]
@@ -1909,6 +1917,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "iconv-native"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0a5c7a5ccf18d718cdfe00d989b9205c2fc34b90613cdb63db99e863c276a7b"
+dependencies = [
+ "cfg-if",
+ "vcpkg",
+ "web-sys",
+ "widestring",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "icu_collections"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2361,6 +2382,15 @@ dependencies = [
  "predicates",
  "rustix",
  "tempfile",
+]
+
+[[package]]
+name = "locale"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fdbe492a9c0238da900a1165c42fc5067161ce292678a6fe80921f30fe307fd"
+dependencies = [
+ "libc",
 ]
 
 [[package]]
@@ -3076,6 +3106,7 @@ name = "printenv"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-env-output",
  "cli-schema",
  "cli-testing",
 ]
@@ -3087,6 +3118,8 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+ "iconv-native",
+ "locale",
 ]
 
 [[package]]
@@ -4566,6 +4599,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
 
 [[package]]
+name = "unicode-general-category"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f"
+
+[[package]]
 name = "unicode-ident"
 version = "1.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4751,6 +4790,12 @@ dependencies = [
  "sval_ref",
  "sval_serde",
 ]
+
+[[package]]
+name = "vcpkg"
+version = "0.2.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
 
 [[package]]
 name = "version_check"
@@ -4951,6 +4996,12 @@ dependencies = [
  "wasite",
  "web-sys",
 ]
+
+[[package]]
+name = "widestring"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
 name = "wild"

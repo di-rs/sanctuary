@@ -102,7 +102,7 @@ impl Line {
             self.column = if byte == 8 {
                 self.column.saturating_sub(1)
             } else {
-                self.column.saturating_add(1)
+                self.column.saturating_add(usize::from(byte != 0))
             };
             self.previous_blank = false;
         }
