@@ -47,6 +47,8 @@ RUN --mount=type=bind,target=/src \
     echo "Verifying $TARGETPLATFORM" && \
     cargo build --locked --workspace --all-features --bins && \
     cargo test --locked --workspace --all-features && \
+    /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
+    python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug
 
