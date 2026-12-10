@@ -1,20 +1,16 @@
 use std::{
     fs::File,
-    io::{BufReader, BufWriter, Seek, Write},
+    io::{self, BufReader, BufWriter, Write},
     path::Path,
 };
 
 mod cli;
-use crate::cli::{Cli, CliError};
-use tail::{get_total_lines, print_bytes, print_lines, print_stream_bytes, print_stream_lines};
+use crate::cli::Cli;
+use tail::{print_bytes, print_file_lines, print_stream_bytes, print_stream_lines};
 
 fn main() -> std::process::ExitCode {
     cli_log::run("tail", |cli| match run(&cli) {
         Ok(failed) => i32::from(failed),
-        Err(CliError::FileOpen(_, e)) => {
-            cli_log::diagnostic!("{e}");
-            exitcode::CONFIG
-        }
         Err(e) => {
             cli_log::diagnostic!("Error: {e}");
             exitcode::DATAERR
@@ -22,70 +18,52 @@ fn main() -> std::process::ExitCode {
     })
 }
 
-fn run(cli: &Cli) -> Result<bool, CliError> {
-    let mut failed = false;
-    let mut writer = get_writer();
-    let num_files = cli.files.len();
-    let stdin = std::io::stdin();
-    let mut stdin = stdin.lock();
+fn open_input(path: &Path) -> io::Result<(File, u64)> {
+    let file = if path == Path::new("-") {
+        #[cfg(unix)]
+        let descriptor = std::os::fd::AsFd::as_fd(&io::stdin()).try_clone_to_owned()?;
+        #[cfg(windows)]
+        let descriptor =
+            std::os::windows::io::AsHandle::as_handle(&io::stdin()).try_clone_to_owned()?;
+        File::from(descriptor)
+    } else {
+        File::open(path)?
+    };
+    let metadata = file.metadata()?;
+    if metadata.is_dir() {
+        return Err(io::ErrorKind::IsADirectory.into());
+    }
+    let length = if metadata.is_file() {
+        metadata.len()
+    } else {
+        0
+    };
+    Ok((file, length))
+}
 
-    for (file_num, filename) in cli.files.iter().enumerate() {
-        if filename == Path::new("-") {
-            if !cli.quiet && num_files > 1 {
-                let delim = if file_num > 0 { "\n" } else { "" };
-                writeln!(writer, "{delim}==> - <==")?;
-            }
-            if let Some(num_bytes) = cli.bytes {
-                print_stream_bytes(&mut stdin, &mut writer, num_bytes)?;
-            } else {
-                print_stream_lines(&mut stdin, &mut writer, cli.lines)?;
-            }
-            continue;
-        }
-        let prepared = (|| -> Result<(File, u64), CliError> {
-            let mut file = get_file_reader(filename)?;
-            let total = if cli.bytes.is_some() {
-                let metadata = file.metadata()?;
-                if metadata.is_dir() {
-                    return Err(std::io::Error::from(std::io::ErrorKind::IsADirectory).into());
-                }
-                metadata.len()
-            } else {
-                let lines = get_total_lines(&mut file)?;
-                file.rewind()?;
-                lines
-            };
-            Ok((file, total))
-        })();
-        let (file, total) = match prepared {
+fn run(cli: &Cli) -> io::Result<bool> {
+    let mut failed = false;
+    let mut writer = BufWriter::new(io::stdout().lock());
+    for (index, path) in cli.files.iter().enumerate() {
+        let (file, length) = match open_input(path) {
             Ok(input) => input,
             Err(error) => {
                 failed = true;
-                cli_log::diagnostic!("{}: {error}", filename.display());
+                cli_log::diagnostic!("{}: {error}", path.display());
                 continue;
             }
         };
-        if !cli.quiet && num_files > 1 {
-            let filename = filename.display();
-            let delim = if file_num > 0 { "\n" } else { "" };
-            writeln!(writer, "{delim}==> {filename} <==")?;
+        if !cli.quiet && cli.files.len() > 1 {
+            let separator = if index > 0 { "\n" } else { "" };
+            writeln!(writer, "{separator}==> {} <==", path.display())?;
         }
-        if let Some(num_bytes) = cli.bytes {
-            print_bytes(file, &mut writer, num_bytes, total)?;
-        } else {
-            print_lines(BufReader::new(file), &mut writer, cli.lines, total)?;
+        match (cli.bytes, length) {
+            (Some(count), 0) => print_stream_bytes(BufReader::new(file), &mut writer, count)?,
+            (None, 0) => print_stream_lines(BufReader::new(file), &mut writer, cli.lines)?,
+            (Some(count), end) => print_bytes(file, &mut writer, count, end)?,
+            (None, end) => print_file_lines(file, &mut writer, cli.lines, end)?,
         }
     }
     writer.flush()?;
     Ok(failed)
-}
-
-fn get_writer() -> impl Write {
-    let stdout = std::io::stdout();
-    BufWriter::new(stdout.lock())
-}
-
-fn get_file_reader(path: &Path) -> Result<File, CliError> {
-    let file = File::open(path).map_err(|e| CliError::FileOpen(path.to_owned(), e))?;
-    Ok(file)
 }
