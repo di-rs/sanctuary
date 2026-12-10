@@ -7,8 +7,7 @@ use object::{
 use std::{
     fs,
     io::{self, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt},
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::ExitCode,
 };
 
@@ -205,35 +204,7 @@ fn run(args: &Args) -> io::Result<()> {
         update.apply(&mut data)?;
     }
     let dest = args.output.as_deref().unwrap_or(&args.file);
-    let parent = dest
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
-    tmp.write_all(&data)?;
-    tmp.as_file().set_permissions(fs::Permissions::from_mode(
-        meta.permissions().mode() & 0o777,
-    ))?;
-    if dest == args.file {
-        let current = fs::symlink_metadata(&args.file)?;
-        if (
-            current.dev(),
-            current.ino(),
-            current.len(),
-            current.mtime(),
-            current.mtime_nsec(),
-        ) != (
-            meta.dev(),
-            meta.ino(),
-            meta.len(),
-            meta.mtime(),
-            meta.mtime_nsec(),
-        ) {
-            return Err(io::Error::other("input changed during modification"));
-        }
-    }
-    tmp.persist(dest)?;
-    Ok(())
+    cli_file_replace::replace(&args.file, dest, &meta, &data)
 }
 
 fn main() -> ExitCode {

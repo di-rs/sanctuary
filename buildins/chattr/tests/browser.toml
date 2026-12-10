@@ -2,4 +2,4 @@
 name = "file-metadata"
 setup = "touch sample"
 args = ["+d", "sample"]
-after = "lsattr sample"
+after = "python3 -c 'import fcntl; flags = fcntl.ioctl(open(\"sample\"), 0x80086601, bytes(8)); print(\"nodump:\", bool(flags[0] & 64))'"

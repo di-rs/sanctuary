@@ -1,5 +1,6 @@
 """Parse benchmark suites consistently without executing their commands."""
 
+import os
 import re
 import sys
 import tomllib
@@ -12,6 +13,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 class Case(TypedDict):
     name: str
     args: list[str]
+    reference: NotRequired[str | None]
     reference_args: NotRequired[list[str]]
     stdin: NotRequired[str]
     stdout_prefix_bytes: NotRequired[int]
@@ -50,6 +52,25 @@ def fields(table: object, allowed: set[str], location: str) -> dict[str, object]
     return table
 
 
+def resolve_reference(value: object) -> str | None:
+    """Resolve the host reference, preserving explicit platform choices."""
+    if isinstance(value, dict):
+        platforms = fields(value, {"darwin", "linux"}, "reference platform")
+        require(
+            platforms and all(string(path) and path for path in platforms.values()),
+            "platform references must be nonempty executable paths or names",
+        )
+        return cast(str | None, platforms.get(sys.platform))
+    if not string(value) or not value:
+        raise ValueError("reference must be a nonempty executable path or name")
+    for directory in os.environ.get("BENCHMARK_REFERENCE_DIRS", "").split(os.pathsep):
+        if directory:
+            candidate = Path(directory) / Path(value).name
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return str(candidate)
+    return value
+
+
 def load_suite(path: Path) -> Suite:
     with path.open("rb") as source:
         suite: dict[str, object] = tomllib.load(source)
@@ -57,22 +78,11 @@ def load_suite(path: Path) -> Suite:
     binary = suite.get("binary")
     require(string(binary) and NAME.fullmatch(binary), "binary must be a plain executable name")
     if "reference" in suite:
-        reference = suite["reference"]
-        if isinstance(reference, dict):
-            platforms = fields(reference, {"darwin", "linux"}, "reference platform")
-            require(
-                platforms and all(string(value) and value for value in platforms.values()),
-                "platform references must be nonempty executable paths or names",
-            )
-            if sys.platform in platforms:
-                suite["reference"] = platforms[sys.platform]
-            else:
-                del suite["reference"]
+        reference = resolve_reference(suite["reference"])
+        if reference is None:
+            del suite["reference"]
         else:
-            require(
-                string(reference) and reference,
-                "reference must be a nonempty executable path or name",
-            )
+            suite["reference"] = reference
     recipes = suite.get("generate", [])
     require(
         isinstance(recipes, list) and all(argv(recipe) and recipe for recipe in recipes),
@@ -96,6 +106,7 @@ def load_suite(path: Path) -> Suite:
             {
                 "name",
                 "args",
+                "reference",
                 "reference_args",
                 "stdin",
                 "stdout_prefix_bytes",
@@ -114,6 +125,8 @@ def load_suite(path: Path) -> Suite:
         require(name.casefold() not in names, f"duplicate case name: {name}")
         names.add(name.casefold())
         require(argv(case.get("args")), f"{name}: args must be an array of strings")
+        if "reference" in case:
+            case["reference"] = resolve_reference(case["reference"])
         if "reference_args" in case:
             require(
                 argv(case["reference_args"]), f"{name}: reference_args must be an array of strings"

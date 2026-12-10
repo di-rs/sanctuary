@@ -205,17 +205,32 @@ pub struct Adaptation {
 #[serde(rename_all = "kebab-case")]
 pub enum Transform {
     Utf8Lossy,
+    StripSpaceBeforeFinalNewline,
 }
 
 impl Transform {
     pub(crate) fn apply(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Self::Utf8Lossy => String::from_utf8_lossy(bytes).into_owned().into_bytes(),
+            Self::StripSpaceBeforeFinalNewline => {
+                let Some(prefix) = bytes.strip_suffix(b" \n") else {
+                    return bytes.to_vec();
+                };
+                let mut result = prefix.to_vec();
+                result.push(b'\n');
+                result
+            }
         }
     }
 }
 
 impl Suite {
+    /// Number of generated help and schema checks in this resolved catalog.
+    #[must_use]
+    pub fn metadata_check_count(&self) -> usize {
+        self.checks.iter().map(|check| check.cases().len()).sum()
+    }
+
     /// Load and validate a catalog, including its fixture references.
     ///
     /// # Errors
@@ -253,7 +268,13 @@ impl Suite {
             .map_err(|error| Error::caused_by("cannot create isolated case directory", error))?;
         let tests = directory.path().join("tests");
         let mut pending = case.inputs.clone();
+        let mut copied = BTreeSet::new();
+        #[cfg(unix)]
+        let mut links = BTreeMap::new();
         while let Some(relative) = pending.pop() {
+            if !copied.insert(relative.clone()) {
+                continue;
+            }
             let source = self.fixture_path(&relative)?;
             let target = tests.join(&relative);
             let metadata = fs::metadata(&source)?;
@@ -265,6 +286,18 @@ impl Suite {
             } else if metadata.is_file() {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
+                }
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    if metadata.nlink() > 1 {
+                        let id = (metadata.dev(), metadata.ino());
+                        if let Some(first) = links.get(&id) {
+                            fs::hard_link(first, &target)?;
+                            continue;
+                        }
+                        links.insert(id, target.clone());
+                    }
                 }
                 fs::copy(source, target)?;
             } else {

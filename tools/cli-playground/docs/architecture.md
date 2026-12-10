@@ -52,6 +52,15 @@ while the same xterm instance stays mounted. Reconnecting resumes that session.
 Resetting or switching builds disposes the old terminal, reads fresh metadata,
 and opens a workspace for the current runnable revision.
 
+The command builder uses the Svelte implementation of the AI Elements suggestion
+pattern. Its Tailwind buttons insert command and flag suggestions into the editable
+shell line. A code block renders the selected command's usage from the same
+catalog. Both components live in the frontend so the playground can share
+focus styles and respect its existing session state.
+[Suggestion pattern](https://shadcn-svelte.com/docs/ai-elements/suggestion) ·
+[Component source](https://github.com/huntabyte/shadcn-svelte/tree/7da90a37d6d55912dac175b6eac988e6830f0136/docs/src/lib/registry/ui) ·
+[License](../frontend/public/shadcn-svelte.LICENSE.txt)
+
 The explorer renders metadata as text. Insertion shell-quotes individual command
 and flag tokens, rejects terminal control characters, and passes the text through
 the terminal's existing paste path. It never sends Enter or operand placeholders.
