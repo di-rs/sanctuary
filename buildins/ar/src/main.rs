@@ -7,7 +7,7 @@ use std::{
     ffi::OsStr,
     fs::{self, File},
     io::{self, BufWriter, Read, Write},
-    os::unix::fs::MetadataExt,
+    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -191,6 +191,9 @@ fn update(args: &Args, operation: u8) -> io::Result<()> {
             .set_permissions(fs::metadata(&args.archive)?.permissions())?;
         temp.persist(&args.archive)?;
     } else {
+        let mode = 0o666 & !cli_mode::process_mask();
+        temp.as_file()
+            .set_permissions(fs::Permissions::from_mode(mode))?;
         temp.persist_noclobber(&args.archive)?;
         if !args.operation.contains('c') {
             eprintln!("ar: creating {}", args.archive.display());
