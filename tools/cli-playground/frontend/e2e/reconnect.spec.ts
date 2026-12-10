@@ -27,6 +27,12 @@ async function state(
 ): Promise<{ environment: string; sandboxes: Sandbox[] }> {
   return (await request.get("/__test__/state")).json();
 }
+async function sandboxById(request: APIRequestContext, id: string): Promise<Sandbox> {
+  const box = (await state(request)).sandboxes.find((entry) => entry.id === id);
+  if (!box) throw new Error(`Missing test sandbox ${id}`);
+  return box;
+}
+
 async function open(page: Page, request: APIRequestContext) {
   await page.addInitScript(() => {
     const trace = {
@@ -66,7 +72,7 @@ async function open(page: Page, request: APIRequestContext) {
           }
         });
       }
-      send(value: string | Blob | BufferSource) {
+      override send(value: string | Blob | BufferSource) {
         if (typeof value === "string") {
           const frame = JSON.parse(value);
           if (frame.type === "auth") trace.credential = frame.credential;
@@ -85,10 +91,16 @@ async function open(page: Page, request: APIRequestContext) {
 }
 async function currentSandbox(page: Page, request: APIRequestContext) {
   const sessionId = await page.evaluate(() => {
-    const socket = (window as unknown as { terminalTrace: Trace }).terminalTrace.sockets.at(-1)!;
-    return new URL(socket.url).searchParams.get("session_id")!;
+    const socket = (window as unknown as { terminalTrace: Trace }).terminalTrace.sockets.at(-1);
+    if (!socket) throw new Error("No connected socket");
+    return new URL(socket.url).searchParams.get("session_id");
   });
-  return (await state(request)).sandboxes.find((s) => s.page_session_ids.includes(sessionId))!;
+  if (!sessionId) throw new Error("Socket has no session ID");
+  const box = (await state(request)).sandboxes.find((entry) =>
+    entry.page_session_ids.includes(sessionId),
+  );
+  if (!box) throw new Error(`No sandbox owns session ${sessionId}`);
+  return box;
 }
 async function output(request: APIRequestContext, id: string, chunks: Buffer[]) {
   // Keep base64 plus JSON below the application's 16 KiB request-body limit.
@@ -108,7 +120,7 @@ async function inputs(page: Page) {
 }
 async function disconnect(page: Page) {
   await page.evaluate(() =>
-    (window as unknown as { terminalTrace: Trace }).terminalTrace.sockets.at(-1)!.close(),
+    (window as unknown as { terminalTrace: Trace }).terminalTrace.sockets.at(-1)?.close(),
   );
   await expect(page.locator("#connection-status")).toHaveText("Disconnected");
 }
@@ -162,23 +174,22 @@ test("viewport input waits for the current resize acknowledgement instead of old
     await page.clock.runFor(100);
     await expect.poll(() => !!held).toBe(true);
     await expect(page.locator("#connection-status")).toHaveText("Synchronizing");
-    held!.wrong();
+    if (!held) throw new Error("No held resize frame");
+    held.wrong();
     await page.clock.runFor(100);
     await expect(page.locator("#connection-status")).toHaveText("Synchronizing");
     expect(finished).toBe(false);
     await page.locator(".xterm-helper-textarea").pressSequentially("discarded");
     expect((await inputs(page)).map((i) => i.data).join("")).toBe("");
     hold = false;
-    held!.release();
+    held.release();
     await page.clock.resume();
     await resized;
     await page.locator(".xterm-helper-textarea").pressSequentially("after-resize");
     await expect
       .poll(async () =>
         Buffer.concat(
-          (await state(request)).sandboxes
-            .find((s) => s.id === first.id)!
-            .writes.map((x) => Buffer.from(x, "base64")),
+          (await sandboxById(request, first.id)).writes.map((x) => Buffer.from(x, "base64")),
         ).toString(),
       )
       .toBe("after-resize");
@@ -205,20 +216,20 @@ test("real product/API/supervisor reconnect preserves one PTY and Unicode screen
   const unicode = Buffer.from("\r\nunique-漢🙂-marker\r\n");
   await output(request, first.id, [unicode.subarray(0, 11), unicode.subarray(11)]);
   await expect(screen).toContainText("unique-漢🙂-marker");
-  const old = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
+  const old = await sandboxById(request, first.id);
   await disconnect(page);
   await page.setViewportSize({ width: 1100, height: 750 });
   await page.locator(".xterm-helper-textarea").focus();
   await page.keyboard.type("discarded");
   expect((await inputs(page)).map((i) => i.data).join("")).toBe("one");
-  expect((await state(request)).sandboxes.find((s) => s.id === first.id)!.sizes).toEqual(old.sizes);
+  expect((await sandboxById(request, first.id)).sizes).toEqual(old.sizes);
   await page.evaluate(
     () => ((window as unknown as { terminalTrace: Trace }).terminalTrace.dropAck = false),
   );
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
   await expect(page.locator("#connection-status")).toHaveText("Connected");
-  expect((await screen.innerText()).split("unique-漢🙂-marker")).toHaveLength(2);
-  const current = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
+  expect((await screen.textContent())?.split("unique-漢🙂-marker")).toHaveLength(2);
+  const current = await sandboxById(request, first.id);
   expect(current.epoch).toBe(first.epoch + 1);
   expect(current.writes).toEqual(old.writes);
   await page.locator(".xterm-helper-textarea").focus();
@@ -226,9 +237,7 @@ test("real product/API/supervisor reconnect preserves one PTY and Unicode screen
   await expect
     .poll(async () =>
       Buffer.concat(
-        (await state(request)).sandboxes
-          .find((s) => s.id === first.id)!
-          .writes.map((x) => Buffer.from(x, "base64")),
+        (await sandboxById(request, first.id)).writes.map((x) => Buffer.from(x, "base64")),
       ).toString(),
     )
     .toBe("onetwo");
@@ -264,7 +273,7 @@ test("shipped xterm marks keyboard, clipboard, example and asynchronous composit
         .join(""),
     )
     .toContain("paste");
-  const before = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
+  const before = await sandboxById(request, first.id);
   await disconnect(page);
   await output(request, first.id, [Buffer.from("\x1b[6n")]);
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
@@ -272,9 +281,7 @@ test("shipped xterm marks keyboard, clipboard, example and asynchronous composit
   await expect
     .poll(async () => (await inputs(page)).filter((i) => i.source === "terminal").length)
     .toBe(1);
-  expect((await state(request)).sandboxes.find((s) => s.id === first.id)!.last_input_at).toBe(
-    before.last_input_at,
-  );
+  expect((await sandboxById(request, first.id)).last_input_at).toBe(before.last_input_at);
   await textarea.focus();
   await textarea.evaluate((node) => {
     const area = node as HTMLTextAreaElement;
@@ -314,7 +321,8 @@ test("real browser stops a missing heartbeat path after thirty seconds", async (
   await open(page, request);
   await page.evaluate(() => {
     const trace = (window as unknown as { terminalTrace: Trace }).terminalTrace;
-    const socket = trace.sockets.at(-1)!;
+    const socket = trace.sockets.at(-1);
+    if (!socket) throw new Error("No connected socket");
     const send = socket.send.bind(socket);
     socket.send = (value) => {
       if (typeof value === "string" && JSON.parse(value).type === "heartbeat") return;
@@ -371,8 +379,9 @@ test("lost resize acknowledgement replays later output at the retained PTY geome
   );
   await page.setViewportSize({ width: 480, height: 700 });
   await expect(page.locator("#connection-status")).toHaveText("Disconnected");
-  const resized = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
-  const columns = resized.sizes.at(-1)![0];
+  const resized = await sandboxById(request, first.id);
+  const columns = resized.sizes.at(-1)?.[0];
+  if (columns === undefined) throw new Error("No acknowledged terminal size");
   await output(request, first.id, [Buffer.from("\x1b[1;1H\x1b[999C\x1b[6n")]);
   await page.evaluate(
     () => ((window as unknown as { terminalTrace: Trace }).terminalTrace.dropResize = false),
@@ -400,7 +409,7 @@ test("duplicate frames and pending xterm writes survive transport loss without d
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   const screen = page.locator(".xterm-accessibility-tree");
   await expect(screen).toContainText("pending-once-漢🙂");
-  expect((await screen.innerText()).split("pending-once-漢🙂")).toHaveLength(2);
+  expect((await screen.textContent())?.split("pending-once-漢🙂")).toHaveLength(2);
   expect(
     await page.evaluate(
       () => (window as unknown as { terminalTrace: Trace }).terminalTrace.cursors,
@@ -413,9 +422,7 @@ test("duplicate frames and pending xterm writes survive transport loss without d
   await page.locator(".xterm-helper-textarea").focus();
   await page.keyboard.type("live");
   await expect(screen).toContainText("live");
-  expect((await state(request)).sandboxes.find((s) => s.id === first.id)!.epoch).toBe(
-    first.epoch + 1,
-  );
+  expect((await sandboxById(request, first.id)).epoch).toBe(first.epoch + 1);
 });
 
 test("a viewport above the row limit settles at 300 rows and accepts input", async ({
@@ -424,13 +431,13 @@ test("a viewport above the row limit settles at 300 rows and accepts input", asy
 }) => {
   await page.setViewportSize({ width: 1200, height: 10000 });
   const first = await open(page, request);
-  const before = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
-  expect(before.sizes.at(-1)![1]).toBe(300);
+  const before = await sandboxById(request, first.id);
+  expect(before.sizes.at(-1)?.[1]).toBe(300);
   await page.locator(".xterm-helper-textarea").focus();
   await page.keyboard.type("bounded geometry usable");
   await expect(page.locator(".xterm-accessibility-tree")).toContainText("bounded geometry usable");
   await expect(page.locator("#connection-status")).toHaveText("Connected");
-  const after = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
+  const after = await sandboxById(request, first.id);
   expect(after.sizes.length).toBeLessThanOrEqual(before.sizes.length + 1);
 });
 
@@ -457,7 +464,7 @@ test("a delayed obsolete browser attach cannot displace the reconnected terminal
   await expect(page.locator("#connection-status")).toHaveText("Disconnected");
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
   await expect(page.locator("#connection-status")).toHaveText("Connected");
-  const healthy = (await state(request)).sandboxes.find((s) => s.id === first.id)!;
+  const healthy = await sandboxById(request, first.id);
   await page.evaluate(async () => {
     const trace = (window as unknown as { terminalTrace: Trace }).terminalTrace;
     const old = trace.sockets[1];
@@ -470,7 +477,5 @@ test("a delayed obsolete browser attach cannot displace the reconnected terminal
   await page.keyboard.type("successor remains usable");
   await expect(page.locator(".xterm-accessibility-tree")).toContainText("successor remains usable");
   await expect(page.locator("#connection-status")).toHaveText("Connected");
-  expect((await state(request)).sandboxes.find((s) => s.id === first.id)!.epoch).toBe(
-    healthy.epoch,
-  );
+  expect((await sandboxById(request, first.id)).epoch).toBe(healthy.epoch);
 });
