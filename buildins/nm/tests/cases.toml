@@ -10,6 +10,7 @@ version_args = ["--version"]
 
 [fixtures]
 object = "sample.elf"
+common = "common.elf"
 
 [[cases]]
 name = "external-names"
@@ -25,3 +26,8 @@ expect = { stdout = "external\n" }
 name = "defined"
 args = ["--defined-only", "-j", { fixture = "object" }]
 expect = { stdout = "compute\nhidden\npublished\n" }
+
+[[cases]]
+name = "common-symbol-size"
+args = [{ fixture = "common" }]
+expect = { stdout = "0000000000000044 C my_common\n" }

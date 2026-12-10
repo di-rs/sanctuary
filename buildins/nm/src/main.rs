@@ -118,7 +118,11 @@ fn collect<'data, S: ObjectSymbol<'data>>(
             continue;
         }
         let kind = classify(file, &sym)?;
-        let value = (!sym.is_undefined()).then_some(sym.address());
+        let value = match sym.section() {
+            SymbolSection::Common => Some(sym.size()),
+            SymbolSection::Undefined => None,
+            _ => Some(sym.address()),
+        };
         values.push(Symbol { name, value, kind });
     }
     if !args.no_sort {
