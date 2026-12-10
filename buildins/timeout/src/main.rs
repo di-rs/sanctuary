@@ -77,8 +77,21 @@ fn duration(text: &str) -> Result<Duration, String> {
                 .map(|number| (number, *multiplier))
         })
         .unwrap_or((text, 1.0));
-    Duration::try_from_secs_f64(number.parse::<f64>().map_err(|e| e.to_string())? * factor)
-        .map_err(|e| e.to_string())
+    let seconds = number.parse::<f64>().map_err(|e| e.to_string())? * factor;
+    let interval = Duration::try_from_secs_f64(seconds).map_err(|e| e.to_string())?;
+    if interval.is_zero()
+        && number
+            .split(['e', 'E'])
+            .next()
+            .is_some_and(|mantissa| mantissa.bytes().any(|byte| matches!(byte, b'1'..=b'9')))
+    {
+        if seconds.is_sign_negative() {
+            return Err("duration must be non-negative".into());
+        }
+        // Also preserve positive decimal inputs that underflowed during float parsing.
+        return Ok(Duration::from_nanos(1));
+    }
+    Ok(interval)
 }
 
 fn deadline(limit: Duration) -> io::Result<Option<Instant>> {

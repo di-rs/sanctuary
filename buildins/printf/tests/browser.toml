@@ -21,3 +21,9 @@ args = ['\%s:%s\n', "first", "second"]
 name = "unicode-operands-and-escapes"
 setup = "enable -n printf; export LC_ALL=C.UTF-8"
 args = ['%d %x\n%b', "'é", '"😀', 'invalid: \u12']
+
+[[cases]]
+name = "hyphen-format-and-locale-escapes"
+setup = "enable -n printf; export LC_ALL=C"
+args = ['-%s: \u00e9 %b\n', 'C', '\U0001f600']
+after = '''LC_ALL=C.UTF-8 printf '-%s: \u00e9 %b\n' UTF-8 '\U0001f600''''

@@ -80,6 +80,10 @@ For shared changes, test affected consumers as well. Run
 `cargo test --locked -p PACKAGE --all-features --doc` for a library target.
 For a case catalog, run `sdev test --suite
 buildins/cat/tests/cases.toml validate` with the owning catalog path.
+The Linux verifier builds GNU coreutils 9.12 on Debian Bookworm. Use that release
+for GNU coreutils behavior and diagnostics. Other reference programs use the
+provider declared by their package catalog.
+
 Automatic reference comparison additionally requires the declared reference
 platform and executable.
 
