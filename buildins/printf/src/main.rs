@@ -90,7 +90,7 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
     Ok(false)
 }
 
-fn integer(value: &[u8]) -> io::Result<(bool, u64)> {
+fn integer(value: &[u8], signed: bool, status: &mut ExitCode) -> io::Result<(bool, u64)> {
     if let Some(tail) = value
         .strip_prefix(b"'")
         .or_else(|| value.strip_prefix(b"\""))
@@ -112,10 +112,20 @@ fn integer(value: &[u8]) -> io::Result<(bool, u64)> {
             || (unsigned, if unsigned.starts_with('0') { 8 } else { 10 }),
             |hex| (hex, 16),
         );
-    Ok((
-        negative,
-        u64::from_str_radix(digits, radix).map_err(io::Error::other)?,
-    ))
+    let limit = if negative {
+        i64::MIN.unsigned_abs()
+    } else {
+        i64::MAX.unsigned_abs()
+    };
+    let magnitude = match u64::from_str_radix(digits, radix) {
+        Ok(number) if !signed || number <= limit => return Ok((negative, number)),
+        Ok(_) => limit,
+        Err(error) if signed && *error.kind() == std::num::IntErrorKind::PosOverflow => limit,
+        Err(error) => return Err(io::Error::other(error)),
+    };
+    eprintln!("printf: '{text}': numerical result out of range");
+    *status = ExitCode::FAILURE;
+    Ok((negative, magnitude))
 }
 
 fn pad(out: &mut impl Write, byte: u8, mut count: usize) -> io::Result<()> {
@@ -215,7 +225,13 @@ impl Spec {
         Ok(())
     }
 
-    fn emit(&self, kind: u8, data: &[u8], out: &mut impl Write) -> io::Result<bool> {
+    fn emit(
+        &self,
+        kind: u8,
+        data: &[u8],
+        out: &mut impl Write,
+        status: &mut ExitCode,
+    ) -> io::Result<bool> {
         match kind {
             b's' | b'c' | b'b' => {
                 let mut buffer = Vec::new();
@@ -245,8 +261,8 @@ impl Spec {
                 Ok(cancel)
             }
             b'd' | b'i' | b'u' | b'o' | b'x' | b'X' => {
-                let (negative, magnitude) = integer(data)?;
                 let signed = matches!(kind, b'd' | b'i');
+                let (negative, magnitude) = integer(data, signed, status)?;
                 let value = if negative && !signed {
                     magnitude.wrapping_neg()
                 } else {
@@ -280,7 +296,8 @@ impl Spec {
     }
 }
 
-fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
+fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
+    let mut status = ExitCode::SUCCESS;
     let mut values = args.values.iter().peekable();
     loop {
         let mut used = false;
@@ -292,7 +309,7 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
             let stop = escaped(literal, false, &mut bytes)?;
             out.write_all(&bytes)?;
             if stop {
-                return Ok(());
+                return Ok(status);
             }
             let Some(tail) = rest.strip_prefix(b"%") else {
                 break;
@@ -304,14 +321,14 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
             }
             let (spec, directive, remaining) = Spec::parse(tail)?;
             let value = values.next().map_or(&[][..], |s| s.as_encoded_bytes());
-            if spec.emit(directive, value, out)? {
-                return Ok(());
+            if spec.emit(directive, value, out, &mut status)? {
+                return Ok(status);
             }
             used = true;
             text = remaining;
         }
         if !used || values.peek().is_none() {
-            return Ok(());
+            return Ok(status);
         }
     }
 }
@@ -319,8 +336,8 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let mut out = io::BufWriter::new(io::stdout().lock());
-        format(&Args::parse(), &mut out)?;
+        let status = format(&Args::parse(), &mut out)?;
         out.flush()?;
-        Ok(ExitCode::SUCCESS)
+        Ok(status)
     })
 }
