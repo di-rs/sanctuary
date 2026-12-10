@@ -1,15 +1,17 @@
 use clap::Parser;
 use cli_schema::Schema;
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::{self, Write},
     process::ExitCode,
+    sync::LazyLock,
 };
 
 #[derive(Parser, Schema)]
 #[command(version, about)]
 struct Args {
     #[arg(
+        allow_hyphen_values = true,
         value_name = "FORMAT",
         help = "Output format with directives and backslash escapes"
     )]
@@ -21,6 +23,102 @@ struct Args {
         help = "Values consumed by the format, repeated as needed"
     )]
     values: Vec<OsString>,
+}
+
+fn locale_codeset() -> String {
+    let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|value| !value.is_empty());
+    let name = locale.as_deref().unwrap_or("C");
+    if matches!(name, "C" | "POSIX") {
+        return "ASCII".into();
+    }
+    // musl uses UTF-8 for all named locales other than C and POSIX.
+    if cfg!(target_env = "musl")
+        || name.eq_ignore_ascii_case("C.UTF-8")
+        || name.eq_ignore_ascii_case("C.UTF8")
+    {
+        return "UTF-8".into();
+    }
+    installed_codeset(name).unwrap_or_else(|| "ASCII".into())
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let locale = locale::SystemLocaleFactory::new(name).ok()?;
+    Some(
+        locale
+            .langinfo(locale::linux::langinfo::CODESET)
+            .into_owned(),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn installed_codeset(name: &str) -> Option<String> {
+    // Darwin locale aliases point to the character table for the actual codeset.
+    let entry = std::path::Path::new(name);
+    if entry.file_name()? != name {
+        return None;
+    }
+    let table = std::path::Path::new("/usr/share/locale")
+        .join(entry)
+        .join("LC_CTYPE")
+        .canonicalize()
+        .ok()?;
+    let owner = table.parent()?.file_name()?.to_str()?;
+    Some(
+        owner
+            .split_once('.')
+            .map_or(owner, |(_, encoding)| encoding)
+            .to_owned(),
+    )
+}
+
+#[cfg(not(any(target_os = "macos", all(target_os = "linux", target_env = "gnu"))))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let base = name.split('@').next()?;
+    base.split_once('.')
+        .map(|(_, encoding)| encoding.to_owned())
+}
+
+static CODESET: LazyLock<String> = LazyLock::new(locale_codeset);
+
+fn write_unicode(out: &mut Vec<u8>, number: u32, escape: u8) -> io::Result<()> {
+    let Some(ch) = char::from_u32(number) else {
+        if number > u32::from(char::MAX) {
+            return write!(out, "\\U{number:08X}");
+        }
+        let name = match escape {
+            b'u' => format!("\\u{number:04x}"),
+            _ => format!("\\U{number:08x}"),
+        };
+        return Err(io::Error::other(format!(
+            "invalid universal character name {name}"
+        )));
+    };
+    let mut buffer = [0; 4];
+    let utf8: &str = ch.encode_utf8(&mut buffer);
+    if ch.is_ascii()
+        || CODESET.eq_ignore_ascii_case("UTF-8")
+        || CODESET.eq_ignore_ascii_case("UTF8")
+    {
+        out.extend_from_slice(utf8.as_bytes());
+        return Ok(());
+    }
+    #[cfg(not(target_env = "musl"))]
+    if let Ok(encoded) = iconv_native::convert(utf8.as_bytes(), "UTF-8", &CODESET)
+        && !matches!(encoded.as_slice(), b"?" | b"*")
+    {
+        out.extend_from_slice(&encoded);
+        return Ok(());
+    }
+    if u16::try_from(number).is_ok() {
+        write!(out, "\\u{number:04X}")?;
+    } else {
+        write!(out, "\\U{number:08X}")?;
+    }
+    Ok(())
 }
 
 fn escaped<'a>(
@@ -87,9 +185,7 @@ fn escaped<'a>(
                     return Err(io::Error::other("missing hexadecimal number in escape"));
                 }
                 if matches!(value, b'u' | b'U') {
-                    let ch = char::from_u32(number)
-                        .ok_or_else(|| io::Error::other("invalid Unicode scalar"))?;
-                    out.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
+                    write_unicode(out, number, value)?;
                     continue;
                 }
                 number.to_le_bytes().first().copied().unwrap_or_default()
@@ -102,21 +198,11 @@ fn escaped<'a>(
 
 fn quoted_character(data: &[u8]) -> Option<(u32, &[u8])> {
     let (&first, rest) = data.split_first()?;
-    if !first.is_ascii() {
-        let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
-            .into_iter()
-            .filter_map(|name| std::env::var(name).ok())
-            .find(|value| !value.is_empty());
-        let encoding = locale.as_deref().and_then(|value| {
-            let name = value.split('@').next()?;
-            Some(name.split_once('.')?.1)
-        });
-        if encoding
-            .is_some_and(|s| s.eq_ignore_ascii_case("UTF-8") || s.eq_ignore_ascii_case("UTF8"))
-            && let Some(ch) = data.utf8_chunks().next()?.valid().chars().next()
-        {
-            return Some((u32::from(ch), data.split_at(ch.len_utf8()).1));
-        }
+    if !first.is_ascii()
+        && (CODESET.eq_ignore_ascii_case("UTF-8") || CODESET.eq_ignore_ascii_case("UTF8"))
+        && let Some(ch) = data.utf8_chunks().next()?.valid().chars().next()
+    {
+        return Some((u32::from(ch), data.split_at(ch.len_utf8()).1));
     }
     Some((u32::from(first), rest))
 }
@@ -391,10 +477,25 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
     }
 }
 
+fn parse_args() -> Args {
+    let mut argv = std::env::args_os();
+    let program = argv.next();
+    let mut operands = argv.collect::<Vec<_>>();
+    let sole_option = matches!(operands.as_slice(), [value] if matches!(value.to_str(), Some("-h" | "--help" | "-V" | "--version")));
+    if !sole_option
+        && operands
+            .first()
+            .is_some_and(|value| value != OsStr::new("--"))
+    {
+        operands.insert(0, "--".into());
+    }
+    Args::parse_from(program.into_iter().chain(operands))
+}
+
 fn main() -> ExitCode {
     Args::run(|| {
         let mut out = io::BufWriter::new(io::stdout().lock());
-        let status = format(&Args::parse(), &mut out);
+        let status = format(&parse_args(), &mut out);
         out.flush().and(status).unwrap_or_else(|error| {
             eprintln!("printf: {error}");
             ExitCode::FAILURE

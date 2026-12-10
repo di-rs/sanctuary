@@ -47,3 +47,57 @@ stdin = { mode = "pipe", text = "one\ntwo\n" }
 name = "inverted"
 args = ["-n", "2,3!p"]
 stdin = { mode = "pipe", text = "a\nb\nc\nd\n" }
+
+[[cases]]
+name = "collating-members"
+args = ["-n", "s/^[[=a=][.b.]]$/match/p"]
+stdin = { mode = "pipe", text = "other\na\nb\nc\n" }
+expect = { stdout = "match\nmatch\n" }
+
+[[cases]]
+name = "escaped-ampersand-delimiter"
+args = ["s&a&\\&&"]
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "&\n" }
+
+[[cases]]
+name = "ampersand-literal-and-capture"
+args = ["s&\\(a\\)&\\&\\1\\&&g"]
+stdin = { mode = "pipe", text = "a-a\n" }
+expect = { stdout = "&a&-&a&\n" }
+
+[[cases]]
+name = "ampersand-escaped-backslash"
+args = ["s&a&\\\\\\&&"]
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "\\&\n" }
+
+[[cases]]
+name = "literal-and-entire-match"
+args = ["s/a/\\&-&/g"]
+stdin = { mode = "pipe", text = "a-a\n" }
+expect = { stdout = "&-a-&-a\n" }
+
+[[cases]]
+name = "escaped-delimiter-in-bracket"
+args = ["s&[\\&]&x&g"]
+stdin = { mode = "pipe", text = "\\&\n" }
+expect = { stdout = "xx\n" }
+
+[[cases]]
+name = "delimiter-after-posix-class"
+args = ["s&[[:alpha:]&]&Y&g"]
+stdin = { mode = "pipe", text = "a&1\n" }
+expect = { stdout = "YY1\n" }
+
+[[cases]]
+name = "delimiter-after-leading-bracket"
+args = ["s&[]&]&Y&g"]
+stdin = { mode = "pipe", text = "]&a\n" }
+expect = { stdout = "YYa\n" }
+
+[[cases]]
+name = "delimiter-in-negated-bracket"
+args = ["s&[^]&]&Y&g"]
+stdin = { mode = "pipe", text = "]&a\n" }
+expect = { stdout = "]&Y\n" }

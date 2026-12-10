@@ -1,4 +1,5 @@
 use clap::Parser;
+use cli_env_output::EnvironmentListing;
 use cli_schema::Schema;
 use std::{
     env,
@@ -89,11 +90,9 @@ fn execute(args: Args) -> io::Result<ExitCode> {
         }));
     }
     let mut out = io::BufWriter::new(io::stdout().lock());
+    let listing = EnvironmentListing::from_environment(args.null);
     for (name, value) in variables {
-        out.write_all(name.as_bytes())?;
-        out.write_all(b"=")?;
-        out.write_all(value.as_bytes())?;
-        out.write_all(if args.null { b"\0" } else { b"\n" })?;
+        listing.write_record(&mut out, name.as_bytes(), value.as_bytes())?;
     }
     out.flush()?;
     Ok(ExitCode::SUCCESS)

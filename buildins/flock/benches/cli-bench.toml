@@ -1,5 +1,5 @@
 binary = "flock"
-reference = "flock"
+reference = { linux = "/usr/bin/flock" }
 
 [[cases]]
 name = "run-under-lock"

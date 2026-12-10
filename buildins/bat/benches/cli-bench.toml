@@ -1,5 +1,5 @@
 binary="bat"
-reference="bat"
+reference = { darwin = "bat", linux = "/usr/bin/batcat" }
 generate=[["text","--seed","42","--lines","100000","input.txt"]]
 
 [[cases]]
@@ -8,4 +8,4 @@ args=["input.txt"]
 
 [[cases]]
 name="numbered-range"
-args=["--paging=never","-n","-r","75000:75099","input.txt"]
+args=["--paging=never","--decorations=always","-n","-r","75000:75099","input.txt"]
