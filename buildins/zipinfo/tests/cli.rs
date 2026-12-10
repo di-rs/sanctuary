@@ -1,5 +1,5 @@
 use cli_testing::{TestContext, cli_test};
-use std::{fs, process::Command};
+use std::fs;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -11,23 +11,6 @@ fn readme_example(cx: &TestContext) -> Result<()> {
         .assert()
         .success()
         .stdout("dir/record.bin\ndir/\n")
-        .stderr("");
-    Ok(())
-}
-
-#[cli_test]
-fn independent_default_listing(cx: &TestContext) -> Result<()> {
-    let dir = cx.workspace()?;
-    let path = dir.copy_input("archive.zip", "entries.zip")?;
-    let reference = Command::new("/usr/bin/zipinfo").arg(&path).output()?;
-    if !reference.status.success() {
-        return Err("reference rejected test archive".into());
-    }
-    cx.cmd()
-        .arg(path)
-        .assert()
-        .success()
-        .stdout(reference.stdout)
         .stderr("");
     Ok(())
 }

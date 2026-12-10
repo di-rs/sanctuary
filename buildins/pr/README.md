@@ -18,7 +18,7 @@ With no operands, `pr` reads stdin. Each file starts a fresh page and line count
 | --- | --- |
 | `-l N`, `-w N` | Set page length and heading width. A page of ten lines or fewer omits headings. |
 | `-h TEXT`, `-D FORMAT` | Set the heading text and timestamp format. |
-| `-t`, `-T` | Omit headers and trailers. Uppercase `-T` also removes form feeds from the input. |
+| `-t`, `-T` | Omit headers and trailers. Uppercase `-T` removes input form feeds on pages longer than ten lines. Pages of ten lines or fewer retain them. |
 | `-f`, `-F` | End formatted pages with form feeds. |
 | `-n`, `-N N` | Number lines or choose the first line number. |
 | `-o N` | Indent output by N spaces. |

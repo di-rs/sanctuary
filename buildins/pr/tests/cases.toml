@@ -59,3 +59,9 @@ stdin = { mode = "pipe", text = "one\ntwo\n" }
 [[cases]]
 name = "empty"
 args = []
+
+[[cases]]
+name = "short-page-form-feed"
+args = ["-T", "-l", "4"]
+stdin = { mode = "pipe", text = "a\u000cb\n" }
+expect = { stdout = "a\n\u000cb\n" }

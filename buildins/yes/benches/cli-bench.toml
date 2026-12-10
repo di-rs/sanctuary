@@ -1,0 +1,7 @@
+binary = "yes"
+reference = "/usr/bin/yes"
+
+[[cases]]
+name = "64-mib-pipe"
+args = []
+stdout_prefix_bytes = 67108864
