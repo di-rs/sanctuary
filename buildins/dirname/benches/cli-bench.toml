@@ -1,0 +1,10 @@
+binary = "dirname"
+reference = "/usr/bin/dirname"
+
+[[cases]]
+name = "parent"
+args = ["work/src/services/engine/main.rs"]
+
+[[cases]]
+name = "multiple-parents"
+args = ["work/src/main.rs", "work/lib/nested.rs", "work/schema/types.rs", "work/tests/cli.rs"]

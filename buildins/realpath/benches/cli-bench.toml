@@ -1,0 +1,7 @@
+binary = "realpath"
+reference = "realpath"
+
+[[cases]]
+name = "resolve-directory-link"
+prepare = "mkdir -p work/tree && ln -sfn tree work/alias"
+args = ["work/alias"]

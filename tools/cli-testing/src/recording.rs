@@ -300,8 +300,7 @@ fn verify_identity(suite: &Suite, case: &Case, recorded: &RecordedCase) -> Resul
         .references
         .get(name)
         .ok_or_else(|| Error::new("unknown reference"))?;
-    let identity =
-        reference::identity(&reference.program.canonicalize()?, &reference.version_args)?;
+    let identity = reference::identity(&reference.program, &reference.version_args)?;
     let (args, env) = reference::invocation(suite, case, reference);
     if identity != recorded.identity || args != recorded.args.as_slice() || env != recorded.env {
         return Err(Error::new(format!(

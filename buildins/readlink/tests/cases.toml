@@ -1,0 +1,25 @@
+schema = 1
+binary = "readlink"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/readlink"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "missing_operand"
+args = []
+origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
+expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }
+
+[[cases]]
+name = "physical_root"
+args = ["-e", "/"]
+expect = { stdout = "/\n" }
+
+[[cases]]
+name = "nul_terminated_roots"
+args = ["-ez", "/", "/.."]
+expect = { stdout = "/\u0000/\u0000" }

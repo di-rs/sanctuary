@@ -1,0 +1,4 @@
+[[cases]]
+name = "locate-difference"
+args = ["before", "after"]
+setup = "printf 'first\nleft\n' > before && printf 'first\nright\n' > after"

@@ -7,6 +7,10 @@ reference = "echo"
 program = "/bin/echo"
 platform = "macos"
 
+[references.gnu_echo]
+program = "/usr/bin/echo"
+platform = "linux"
+
 [[cases]]
 name = "hello1"
 args = ["Hello there"]
@@ -34,3 +38,9 @@ name = "requires_operands"
 args = []
 origin = { manual = "Echo requires at least one text operand." }
 expect = { exit = 2, stdout = "", stderr_contains = "required arguments were not provided" }
+
+[[cases]]
+name = "gnu_no_trailing_newline"
+args = ["-n", "Linux", "byte check"]
+origin = { reference = "gnu_echo" }
+expect = { stdout = "Linux byte check" }

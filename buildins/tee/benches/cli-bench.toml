@@ -1,0 +1,9 @@
+binary = "tee"
+reference = "/usr/bin/tee"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "copy-to-two-files"
+args = ["first", "second"]
+stdin = "input.txt"
+check = "/usr/bin/cmp input.txt first && /usr/bin/cmp input.txt second"

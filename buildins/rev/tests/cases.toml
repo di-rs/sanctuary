@@ -1,0 +1,26 @@
+schema = 1
+binary = "rev"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/rev"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+left = "left"
+right = "right"
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "ascii"
+args = []
+stdin = { mode = "pipe", text = "abc\n\ndef\n" }
+
+[[cases]]
+name = "files"
+args = [{ fixture = "left" }, { fixture = "right" }]

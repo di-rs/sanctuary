@@ -1,0 +1,7 @@
+binary = "readlink"
+reference = "readlink"
+
+[[cases]]
+name = "read-stored-target"
+prepare = "ln -sfn target link"
+args = ["link"]

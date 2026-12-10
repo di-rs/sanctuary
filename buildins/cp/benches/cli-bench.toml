@@ -1,0 +1,8 @@
+binary = "cp"
+reference = "cp"
+
+[[cases]]
+name = "copy-one-mib"
+prepare = "dd if=/dev/zero of=source bs=1048576 count=1 2>/dev/null && rm -f copy"
+args = ["source", "copy"]
+check = "cmp source copy"

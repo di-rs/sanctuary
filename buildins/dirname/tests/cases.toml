@@ -1,0 +1,43 @@
+schema = 1
+binary = "dirname"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/dirname"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "nested_file"
+args = ["/work/src/main.rs"]
+
+[[cases]]
+name = "bare_and_empty"
+args = ["file", "", ".", ".."]
+
+[[cases]]
+name = "root"
+args = ["/", "//", "///", "/file", "///file//"]
+
+[[cases]]
+name = "slashes"
+args = ["a///b//c///", "a//b", "./../file"]
+
+[[cases]]
+name = "literal_components"
+args = ["a/b/..", "./.", "a\\b", "a b/c d"]
+
+[[cases]]
+name = "nul_delimited"
+args = ["--zero", "foo\nbar/x", "./src/."]
+
+[[cases]]
+name = "end_of_options"
+args = ["--", "--help"]
+
+[[cases]]
+name = "missing_operand"
+args = []
+origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
+expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }
