@@ -21,3 +21,16 @@ name = "literal-class-operators"
 args = ["-f", "part-", "-", "/^[a&&b]$/"]
 stdin = "intro\n&\nend\n"
 after = "cat part-01"
+
+[[cases]]
+name = "collating-section"
+args = ["-f", "part-", "-", "/^[[=a=][.b.]]$/"]
+stdin = "heading\nb\ntail\n"
+after = "cat part-01"
+
+[[cases]]
+name = "clean-failed-pieces"
+setup = "mkdir piece-01"
+args = ["-f", "piece-", "-", "2"]
+stdin = "first\nsecond\n"
+after = "test ! -e piece-00 && test -d piece-01 && echo 'New piece removed; existing directory preserved'"
