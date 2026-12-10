@@ -32,9 +32,8 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
         else f"pr-{number}.{os.environ['PREVIEW_ZONE']}"
     )
     container = f"{site.site}-{name}-web-1"
-    networks = json.loads(subprocess.check_output(["docker", "inspect", container]))[0][
-        "NetworkSettings"
-    ]["Networks"]
+    inspection = await asyncio.to_thread(subprocess.check_output, ["docker", "inspect", container])
+    networks = json.loads(inspection)[0]["NetworkSettings"]["Networks"]
     address = networks[site.site + "-web"]["IPAddress"]
     origin = "https://" + hostname
     page = identifier(number)

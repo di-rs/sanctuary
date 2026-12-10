@@ -65,8 +65,8 @@ def test_suite_doctor_reports_run_executables(bench: Bench) -> None:
     ]
     tools = {
         "hyperfine": str(bench.hyperfine),
-        "candidate": str(bench.candidate),
-        "biggie": str(bench.biggie),
+        "candidate": str(release / "fixture"),
+        "biggie": str(release / "biggie"),
         "comparison": str(bench.baseline),
     }
     doctor = subprocess.run(
