@@ -52,7 +52,9 @@ Use a platform table when the contract or executable differs between systems.
 For example, `reference = { linux = "/usr/bin/namei" }` compares with util-linux
 on Linux and measures only the candidate on macOS. Explicit `--reference` and
 `--baseline` still take precedence. The runner reports a missing executable
-when the suite declares a reference for the current host.
+when the suite declares a reference for the current host. A case can set its own
+`reference` to replace the suite default. If that case omits the current platform
+from its table, the runner measures just the candidate.
 
 ## Suite format
 
@@ -81,6 +83,7 @@ args = ["-n", "1000", "input.txt"]
 | --- | --- |
 | `name` | Required filename-safe identifier; unique ignoring case; `metadata` is reserved |
 | `args` | Required argument array for the candidate |
+| `reference` | Optional case-specific executable or platform table |
 | `reference_args` | Alternate argument array for a reference |
 | `stdin` | Input file relative to the temporary working directory; absolute paths and `..` are rejected |
 | `prepare` | Shell command before each preflight command and each timed run |

@@ -13,6 +13,7 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 class Case(TypedDict):
     name: str
     args: list[str]
+    reference: NotRequired[str | None]
     reference_args: NotRequired[list[str]]
     stdin: NotRequired[str]
     prepare: NotRequired[str]
@@ -101,7 +102,16 @@ def load_suite(path: Path) -> Suite:
     for raw_case in cast(list[object], cases):
         case = fields(
             raw_case,
-            {"name", "args", "reference_args", "stdin", "prepare", "check", "expected_exit"},
+            {
+                "name",
+                "args",
+                "reference",
+                "reference_args",
+                "stdin",
+                "prepare",
+                "check",
+                "expected_exit",
+            },
             "case",
         )
         name = case.get("name")
@@ -113,6 +123,8 @@ def load_suite(path: Path) -> Suite:
         require(name.casefold() not in names, f"duplicate case name: {name}")
         names.add(name.casefold())
         require(argv(case.get("args")), f"{name}: args must be an array of strings")
+        if "reference" in case:
+            case["reference"] = resolve_reference(case["reference"])
         if "reference_args" in case:
             require(
                 argv(case["reference_args"]), f"{name}: reference_args must be an array of strings"

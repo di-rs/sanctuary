@@ -28,6 +28,7 @@ class Metadata(TypedDict):
     started: str
     platform: str
     executables: dict[str, str | None]
+    case_references: NotRequired[dict[str, str]]
     hyperfine_version: str | None
     generate: list[list[str]]
     cases: list[str]
@@ -206,11 +207,19 @@ def workspace_root(args: Arguments) -> Path:
         return Path.cwd()
 
 
+def comparison_for_case(args: Arguments, suite: Suite, case: Case) -> str | None:
+    return args.baseline or args.reference or case.get("reference", suite.get("reference"))
+
+
 def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     root = workspace_root(args)
     candidate = executable(args.candidate or root / "target/release" / suite["binary"])
     other = args.baseline or args.reference or suite.get("reference")
-    baseline = executable(other) if other else None
+    comparisons = {
+        case["name"]: executable(reference)
+        for case in cases
+        if (reference := comparison_for_case(args, suite, case)) is not None
+    }
     biggie = (
         executable(args.biggie or root / "target/release/biggie") if suite.get("generate") else None
     )
@@ -224,7 +233,14 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         "platform": platform.platform(),
         "executables": {
             "candidate": candidate,
-            "baseline": baseline,
+            "baseline": next(
+                (
+                    comparisons[case["name"]]
+                    for case in cases
+                    if other and comparison_for_case(args, suite, case) == other
+                ),
+                None,
+            ),
             "biggie": biggie,
             "hyperfine": hyperfine,
         },
@@ -243,6 +259,9 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         }
         | suite.get("env", {}),
     }
+
+    if any("reference" in case for case in cases):
+        metadata["case_references"] = comparisons
 
     def save_metadata() -> None:
         (output / "metadata.json").write_text(
@@ -281,6 +300,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                     file=sys.stderr if args.json else sys.stdout,
                 )
                 commands = [[candidate, *case["args"]]]
+                baseline = comparisons.get(case["name"])
                 if baseline:
                     reference_args = (
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
@@ -357,9 +377,13 @@ def doctor(args: Arguments, suite: Suite | None) -> int:
         requested["candidate"] = args.candidate or root / "target/release" / suite["binary"]
         if suite.get("generate"):
             requested["biggie"] = args.biggie or root / "target/release/biggie"
-        other = args.baseline or args.reference or suite.get("reference")
-        if other:
-            requested["comparison"] = other
+        for case in suite["cases"]:
+            if args.cases and case["name"] not in args.cases:
+                continue
+            comparison = comparison_for_case(args, suite, case)
+            if comparison is not None and comparison not in requested.values():
+                key = "comparison" if "reference" not in case else f"comparison:{case['name']}"
+                requested[key] = comparison
     checks: list[dict[str, object]] = []
     for name, value in requested.items():
         try:
