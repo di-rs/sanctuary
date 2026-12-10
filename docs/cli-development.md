@@ -162,3 +162,5 @@ and current body.
 gh pr view PR_NUMBER --json body --jq .body > pr.md
 sdev check-pr --base origin/master --body-file pr.md
 ```
+
+[Release builds and size measurements](cli-release-builds.md)
