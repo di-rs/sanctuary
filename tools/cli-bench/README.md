@@ -272,4 +272,9 @@ On ARM64 Linux, the same 85 commands occupied 53,946,768 bytes for Sanctuary and
 4,720,339 and 793,956 bytes respectively (5.95×). The candidate used the
 workspace's `cli-dist` profile. The Debian binaries came from the unmodified
 Docker Desktop Linux factory image. Each identified itself as GNU coreutils.
+The build checkout used commit `67b5e8b6eba629c5e0a51452a3845b850434b712`.
+The published revision in the manifest has the identical source tree,
+`5b2b30274035971742429796f0f78376599ed079`. To verify it, run
+`git rev-parse 7d1641d4666ad7070644ec5f788a7919133b4db3^{tree}`.
+
 [Command names and exact sizes](../../docs/measurements/2026-12-10-linux-arm64-bundle.json)
