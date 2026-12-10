@@ -69,7 +69,10 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
                         "type": "input",
                         "epoch": epoch,
                         "source": "user",
-                        "data": "echor sanctuary'healthy'\n",
+                        "data": (
+                            "[[ $(command -v echo) == /opt/artifact/echo ]] "
+                            "&& echo sanctuary'healthy' || printf '%s%s\\n' sanctuary missing-echo\n"
+                        ),
                     }
                 )
             )
@@ -78,6 +81,8 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
                 frame = await socket.recv()
                 if isinstance(frame, bytes):
                     output.extend(frame[8:])
+                    if b"sanctuarymissing-echo" in output:
+                        raise AssertionError("the bundled echo did not resolve and run")
         stopped = await client.delete(
             path + "/" + binding["id"], headers={"Authorization": "Bearer " + binding["credential"]}
         )
