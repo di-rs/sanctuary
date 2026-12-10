@@ -1,3 +1,8 @@
 [[cases]]
 name = "fork-count"
 args = ["-f"]
+
+[[cases]]
+name = "multicore-event-rates"
+args = []
+setup = "mkdir -p proc && touch proc/meminfo proc/vmstat && echo '10.00 30.00' > proc/uptime && printf 'cpu  1000 0 0 3000 0 0 0 0 0 0\\nintr 1000\\nctxt 2000\\n' > proc/stat && export SANCTUARY_SYSROOT=$PWD"

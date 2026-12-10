@@ -16,4 +16,6 @@ The example prints `zulu alfa zulu` and `# users=3`. Use `-H` for a heading row 
 
 With no operand the command reads the host’s login database. A missing default file produces an empty session list. Supply a filename to inspect a native-endian Linux utmp or an Apple utmpx database. The reader skips shutdown, login-prompt and terminated-session records. The supported data source is the file database.
 
+For a database copied from a different ABI, pass `--format linux32` (384-byte records), `--format linux64` (400-byte records), or `--format darwin`. The override resolves files whose length fits both Linux layouts.
+
 [GNU who](https://www.gnu.org/software/coreutils/manual/html_node/who-invocation.html) · [Login record formats](../../utils/cli-utmp/README.md) · [All commands](../../README.md#commands)

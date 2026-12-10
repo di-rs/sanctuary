@@ -39,7 +39,7 @@ struct Namespace<'a> {
     kind: &'a str,
     id: u64,
     first: &'a cli_proc::Process,
-    uid: u32,
+    uid: Option<u32>,
     count: usize,
     includes_task: bool,
 }
@@ -52,15 +52,12 @@ fn collect<'a>(
     let mut found = BTreeMap::new();
     for proc in processes {
         let path = root.join("proc").join(proc.pid.to_string());
-        let uid = fs::read_to_string(path.join("status"))
-            .ok()
-            .and_then(|s| {
-                s.lines()
-                    .find_map(|line| line.strip_prefix("Uid:"))
-                    .and_then(|v| v.split_ascii_whitespace().next())
-                    .and_then(|s| s.parse().ok())
-            })
-            .unwrap_or_default();
+        let uid = fs::read_to_string(path.join("status")).ok().and_then(|s| {
+            s.lines()
+                .find_map(|line| line.strip_prefix("Uid:"))
+                .and_then(|v| v.split_ascii_whitespace().next())
+                .and_then(|s| s.parse().ok())
+        });
         for kind in TYPES {
             if !args.types.is_empty() && !args.types.iter().any(|s| s == kind) {
                 continue;
@@ -102,11 +99,11 @@ fn cell(column: &str, ns: &Namespace<'_>, users: &BTreeMap<u32, String>) -> Stri
         "NPROCS" => ns.count.to_string(),
         "PID" => proc.pid.to_string(),
         "PPID" => proc.parent.to_string(),
-        "UID" => ns.uid.to_string(),
-        "USER" => users
-            .get(&ns.uid)
-            .cloned()
-            .unwrap_or_else(|| ns.uid.to_string()),
+        "UID" => ns.uid.map_or_else(|| "-".into(), |id| id.to_string()),
+        "USER" => ns.uid.map_or_else(
+            || "-".into(),
+            |id| users.get(&id).cloned().unwrap_or_else(|| id.to_string()),
+        ),
         "PATH" => format!("/proc/{}/ns/{}", proc.pid, ns.kind),
         "COMMAND" => {
             if proc.arguments.is_empty() {

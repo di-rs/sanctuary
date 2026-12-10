@@ -1,4 +1,4 @@
-use clap::Parser;
+use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser};
 use cli_query::{Filter, Json, Render};
 use cli_schema::Schema;
 use std::{
@@ -123,23 +123,33 @@ impl<W: Write> Query<'_, W> {
         })
     }
 }
-fn bindings(args: &Args) -> Result<HashMap<String, Json>, String> {
-    let mut values = HashMap::new();
-    for [key, value] in args.arg.as_chunks::<2>().0 {
-        values.insert(key.to_owned(), Json::String(value.to_owned()));
+fn bindings(args: &Args, matches: &ArgMatches) -> Result<HashMap<String, Json>, String> {
+    let mut ordered = Vec::new();
+    for (name, arguments) in [("arg", &args.arg), ("argjson", &args.argjson)] {
+        if let Some(indices) = matches.indices_of(name) {
+            for (index, pair) in indices.step_by(2).zip(arguments.as_chunks::<2>().0) {
+                ordered.push((index, name, pair));
+            }
+        }
     }
-    for [key, value] in args.argjson.as_chunks::<2>().0 {
-        values.insert(
-            key.to_owned(),
-            serde_json::from_str(value).map_err(|e| e.to_string())?,
-        );
+    ordered.sort_unstable_by_key(|(index, _, _)| *index);
+    let mut values = HashMap::new();
+    for (_, name, [key, value]) in ordered {
+        if let std::collections::hash_map::Entry::Vacant(slot) = values.entry(key.to_owned()) {
+            slot.insert(if name == "arg" {
+                Json::String(value.to_owned())
+            } else {
+                serde_json::from_str(value).map_err(|e| e.to_string())?
+            });
+        }
     }
     Ok(values)
 }
 fn main() -> ExitCode {
     Args::run(|| {
-        let args = Args::parse();
-        let vars = match bindings(&args) {
+        let matches = Args::command().get_matches();
+        let args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+        let vars = match bindings(&args, &matches) {
             Ok(v) => v,
             Err(e) => {
                 eprintln!("jq: invalid argument: {e}");
