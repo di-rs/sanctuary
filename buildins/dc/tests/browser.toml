@@ -5,3 +5,7 @@ args=["-e","3k 1 8 / p"]
 [[cases]]
 name = "fractional-digits"
 args = ["-e", ".0012Zp"]
+
+[[cases]]
+name = "scaled-zero-digits"
+args = ["-e", "0.0000Zp .0012Zp .000500Zp"]

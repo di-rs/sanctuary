@@ -75,11 +75,7 @@ impl Number {
 
     #[must_use]
     pub fn digits(&self) -> u32 {
-        if self.units.is_zero() {
-            self.scale.max(1)
-        } else {
-            u32::try_from(self.units.abs().to_str_radix(10).len()).unwrap_or(u32::MAX)
-        }
+        u32::try_from(self.units.abs().to_str_radix(10).len()).unwrap_or(u32::MAX)
     }
 
     /// # Errors

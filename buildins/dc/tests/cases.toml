@@ -114,4 +114,9 @@ expect={stdout="3\n"}
 [[cases]]
 name="zero_digits"
 args=["-e","0.0000Zp"]
-expect={stdout="4\n"}
+expect={stdout="1\n"}
+
+[[cases]]
+name="coefficient_digits"
+args=["-e","0Zp 0.0000Zp .0012Zp .000500Zp"]
+expect={stdout="1\n1\n2\n3\n"}
