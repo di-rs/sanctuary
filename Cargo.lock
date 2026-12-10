@@ -3650,7 +3650,10 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "regex",
+ "regex-automata",
+ "regex-syntax",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]
