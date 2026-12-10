@@ -39,3 +39,16 @@ mkdir -p promotion/tests/expected && \
   chmod a-w promotion/tests/expected/second.out"""
 args = ["--suite", "promotion/tests/cases.toml", "apply", "promotion/capture"]
 after = "head -n 1 promotion/tests/expected/*.out"
+
+[[cases]]
+name = "reference-flag-spacing"
+setup = """\
+mkdir -p flags/tests && \
+  printf '[package]\\nname = "flags"\\n' > flags/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "flags"' 'reference = "printf"' \
+    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
+    '[[cases]]' 'name = "link-flags"' 'args = ["%s\\n", "-lm"]' \
+    'origin = { args = ["%s \\n", "-lm"], reason = "The older reference adds a space after the flag." }' \
+    'expect = { stdout = "-lm\\n" }' \
+    'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
+args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]

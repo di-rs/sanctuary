@@ -15,10 +15,9 @@ struct Args {
     #[arg(
         short = 'F',
         value_name = "SEPARATOR",
-        default_value = " ",
         help = "Set the input field separator"
     )]
-    separator: String,
+    separator: Option<String>,
     #[arg(short='v',value_name="NAME=VALUE",help="Set FS or OFS",action=clap::ArgAction::Append)]
     assignments: Vec<String>,
     #[arg(help = "Record selection and print actions")]
@@ -68,7 +67,7 @@ impl Split {
 
 fn run(args: Args) -> io::Result<()> {
     let rules = program::parse(&args.program)?;
-    let (mut input, mut output) = (args.separator, String::from(" "));
+    let (mut input, mut output) = (String::from(" "), String::from(" "));
     for item in args.assignments {
         match item.split_once('=') {
             Some(("FS", s)) => s.clone_into(&mut input),
@@ -76,7 +75,7 @@ fn run(args: Args) -> io::Result<()> {
             _ => return Err(io::Error::other("expected -v FS=value or -v OFS=value")),
         }
     }
-    let splitter = Split::new(&input)?;
+    let splitter = Split::new(args.separator.as_deref().unwrap_or(&input))?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     let mut line = String::new();
     let mut previous = String::new();
