@@ -125,8 +125,8 @@ jobs:
           if not packages:
               raise SystemExit("No CLI packages selected")
           subprocess.run([
-              "cargo", "build", "--release", "--bins",
-              *[argument for package in packages for argument in ("-p", package)],
+              "cargo", "build", "--release",
+              *[argument for package in packages for argument in ("--bin", package)],
           ], check=True)
           PY
       - name: ⏱️ Execute selected benchmark suites
