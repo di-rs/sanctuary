@@ -47,3 +47,9 @@ stdin = { mode = "pipe", text = "one\ntwo\n" }
 name = "inverted"
 args = ["-n", "2,3!p"]
 stdin = { mode = "pipe", text = "a\nb\nc\nd\n" }
+
+[[cases]]
+name = "collating-members"
+args = ["-n", "s/^[[=a=][.b.]]$/match/p"]
+stdin = { mode = "pipe", text = "other\na\nb\nc\n" }
+expect = { stdout = "match\nmatch\n" }
