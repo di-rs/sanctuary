@@ -65,7 +65,7 @@ fn mark_merges(source: &str) -> (String, String) {
             if value == "<<"
                 && tag.as_ref().map_or_else(
                     || style.is_plain(),
-                    |t| t.handle() == "tag:yaml.org,2002:" && t.suffix() == "merge",
+                    |t| t.suffix_in_namespace("tag:yaml.org,2002:").as_deref() == Some("merge"),
                 )
                 && let Some(range) = span.byte_range()
             {

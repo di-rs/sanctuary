@@ -100,3 +100,15 @@ name = "merge_tag"
 args = ["-c", ".r"]
 stdin = { mode = "pipe", text = "d: &d {x: 1}\nr: {!!merge \"<<\": *d}\n" }
 expect = { stdout = "{\"x\":1}\n" }
+
+[[cases]]
+name = "verbatim_merge_tag"
+args = ["-c", ".r"]
+stdin = { mode = "pipe", text = "d: &d {x: 1}\nr: {!<tag:yaml.org,2002:merge> \"<<\": *d}\n" }
+expect = { stdout = "{\"x\":1}\n" }
+
+[[cases]]
+name = "directive_merge_tag"
+args = ["-c", ".r"]
+stdin = { mode = "pipe", text = "%TAG !m! tag:yaml.org,2002:me\n---\nd: &d {x: 1}\nr: {!m!rge \"<<\": *d}\n" }
+expect = { stdout = "{\"x\":1}\n" }
