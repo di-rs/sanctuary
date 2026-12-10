@@ -20,7 +20,7 @@ FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
+        binutils bsdextrautils bzip2 coreutils cpio dc debianutils diffutils \
         dos2unix fd-find file findutils gettext-base grep gzip \
         hostname jq moreutils patch pkg-config procps psmisc \
         python3 ripgrep sed tar tree unzip util-linux \
