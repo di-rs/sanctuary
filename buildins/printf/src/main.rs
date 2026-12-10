@@ -55,7 +55,7 @@ fn escaped<'a>(
             b'"' => b'"',
             b'c' => return Ok((true, bytes)),
             _ => {
-                let (base, limit, mut number, mut any) = match value {
+                let (base, limit, mut number, optional_digits) = match value {
                     b'0' if argument => (8, 3, 0, true),
                     b'0'..=b'7' if !argument => (8, 2, u32::from(value.saturating_sub(b'0')), true),
                     b'x' => (16, 2, 0, false),
@@ -66,6 +66,7 @@ fn escaped<'a>(
                         continue;
                     }
                 };
+                let start = bytes.len();
                 for _ in 0..limit {
                     let Some((&digit, rest)) = bytes.split_first() else {
                         break;
@@ -77,11 +78,13 @@ fn escaped<'a>(
                         .checked_mul(base)
                         .and_then(|n| n.checked_add(part))
                         .ok_or_else(|| io::Error::other("escape overflow"))?;
-                    any = true;
                     bytes = rest;
                 }
-                if !any {
-                    return Err(io::Error::other("escape requires digits"));
+                let count = start.saturating_sub(bytes.len());
+                if (!optional_digits && count == 0)
+                    || (matches!(value, b'u' | b'U') && count != limit)
+                {
+                    return Err(io::Error::other("missing hexadecimal number in escape"));
                 }
                 if matches!(value, b'u' | b'U') {
                     let ch = char::from_u32(number)
@@ -97,12 +100,43 @@ fn escaped<'a>(
     Ok((false, bytes))
 }
 
+fn quoted_character(data: &[u8]) -> Option<(u32, &[u8])> {
+    let (&first, rest) = data.split_first()?;
+    if !first.is_ascii() {
+        let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
+            .into_iter()
+            .filter_map(|name| std::env::var(name).ok())
+            .find(|value| !value.is_empty());
+        let encoding = locale.as_deref().and_then(|value| {
+            let name = value.split('@').next()?;
+            Some(name.split_once('.')?.1)
+        });
+        if encoding
+            .is_some_and(|s| s.eq_ignore_ascii_case("UTF-8") || s.eq_ignore_ascii_case("UTF8"))
+            && let Some(ch) = data.utf8_chunks().next()?.valid().chars().next()
+        {
+            return Some((u32::from(ch), data.split_at(ch.len_utf8()).1));
+        }
+    }
+    Some((u32::from(first), rest))
+}
+
 fn integer(value: &[u8], signed: bool, status: &mut ExitCode) -> (bool, u64) {
     if let Some(tail) = value
         .strip_prefix(b"'")
         .or_else(|| value.strip_prefix(b"\""))
+        && let Some((ch, rest)) = quoted_character(tail)
     {
-        return (false, u64::from(tail.first().copied().unwrap_or(0)));
+        if !rest.is_empty() && std::env::var_os("POSIXLY_CORRECT").is_none() {
+            let mut err = io::stderr().lock();
+            let _ = err.write_all(b"printf: warning: ");
+            let _ = err.write_all(rest);
+            let _ = writeln!(
+                err,
+                ": character(s) following character constant have been ignored"
+            );
+        }
+        return (false, u64::from(ch));
     }
     if value.is_empty() {
         return (false, 0);
@@ -253,7 +287,14 @@ impl Spec {
         match kind {
             b's' | b'c' | b'b' => {
                 let mut buffer = Vec::new();
-                let cancel = kind == b'b' && escaped(data, true, &mut buffer)?.0;
+                let cancel = kind == b'b'
+                    && match escaped(data, true, &mut buffer) {
+                        Ok((stop, _)) => stop,
+                        Err(error) => {
+                            out.write_all(&buffer)?;
+                            return Err(error);
+                        }
+                    };
                 let body = if kind == b'b' {
                     buffer.as_slice()
                 } else {
@@ -322,8 +363,9 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
         let mut text = args.format.as_encoded_bytes();
         while !text.is_empty() {
             let mut bytes = Vec::new();
-            let (stop, rest) = escaped(text, false, &mut bytes)?;
+            let parsed = escaped(text, false, &mut bytes);
             out.write_all(&bytes)?;
+            let (stop, rest) = parsed?;
             if stop {
                 return Ok(status);
             }
@@ -349,11 +391,13 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
     }
 }
 
-fn main() -> io::Result<ExitCode> {
+fn main() -> ExitCode {
     Args::run(|| {
         let mut out = io::BufWriter::new(io::stdout().lock());
-        let status = format(&Args::parse(), &mut out)?;
-        out.flush()?;
-        Ok(status)
+        let status = format(&Args::parse(), &mut out);
+        out.flush().and(status).unwrap_or_else(|error| {
+            eprintln!("printf: {error}");
+            ExitCode::FAILURE
+        })
     })
 }
