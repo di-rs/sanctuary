@@ -21,59 +21,66 @@ pub fn get_lines(
     insensitive: bool,
     reporter: &impl Reporter,
 ) -> std::io::Result<()> {
-    let reader1 = get_lines_reader(reader1, insensitive);
-    let reader2 = get_lines_reader(reader2, insensitive);
-
-    traverse_lines(reader1, reader2, reporter)
-}
-
-fn get_lines_reader(
-    reader: impl BufRead,
-    insensitive: bool,
-) -> impl Iterator<Item = std::io::Result<String>> {
-    reader.lines().map(move |line| {
-        line.map(|line| {
-            if insensitive {
-                line.to_lowercase()
-            } else {
-                line
-            }
-        })
+    compare(reader1, reader2, insensitive, |column| {
+        reporter.report(column)
     })
 }
 
-fn traverse_lines<R1, R2>(
-    mut reader1: R1,
-    mut reader2: R2,
-    reporter: &impl Reporter,
-) -> std::io::Result<()>
-where
-    R1: Iterator<Item = std::io::Result<String>>,
-    R2: Iterator<Item = std::io::Result<String>>,
-{
-    let mut line1 = reader1.next().transpose()?;
-    let mut line2 = reader2.next().transpose()?;
-
+/// Visit the selected column for each line from two sorted streams.
+///
+/// # Errors
+/// Returns decoding, input, or visitor output errors.
+pub fn compare(
+    mut left: impl BufRead,
+    mut right: impl BufRead,
+    insensitive: bool,
+    mut visit: impl FnMut(Column<'_>) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    let (mut a, mut b) = (String::new(), String::new());
+    let mut has_left = next_line(&mut left, &mut a, insensitive)?;
+    let mut has_right = next_line(&mut right, &mut b, insensitive)?;
     loop {
-        let column = match (line1.as_deref(), line2.as_deref()) {
-            (Some(left), Some(right)) => match left.cmp(right) {
-                Ordering::Less => Column::Col1(left),
-                Ordering::Greater => Column::Col2(right),
-                Ordering::Equal => Column::Col3(left),
-            },
-            (Some(left), None) => Column::Col1(left),
-            (None, Some(right)) => Column::Col2(right),
-            (None, None) => return Ok(()),
+        let order = match (has_left, has_right) {
+            (true, true) => a.cmp(&b),
+            (true, false) => Ordering::Less,
+            (false, true) => Ordering::Greater,
+            (false, false) => return Ok(()),
         };
-        reporter.report(column)?;
-
-        let advance_left = !matches!(column, Column::Col2(_));
-        let advance_right = !matches!(column, Column::Col1(_));
-        if advance_left {
-            line1 = reader1.next().transpose()?;
+        visit(match order {
+            Ordering::Less => Column::Col1(&a),
+            Ordering::Greater => Column::Col2(&b),
+            Ordering::Equal => Column::Col3(&a),
+        })?;
+        if !order.is_gt() {
+            has_left = next_line(&mut left, &mut a, insensitive)?;
         }
-        if advance_right {
-            line2 = reader2.next().transpose()?;
+        if !order.is_lt() {
+            has_right = next_line(&mut right, &mut b, insensitive)?;
         }
     }
+}
+
+fn next_line(
+    input: &mut impl BufRead,
+    line: &mut String,
+    insensitive: bool,
+) -> std::io::Result<bool> {
+    line.clear();
+    if input.read_line(line)? == 0 {
+        return Ok(false);
+    }
+    if line.ends_with('\n') {
+        line.pop();
+        if line.ends_with('\r') {
+            line.pop();
+        }
+    }
+    if insensitive {
+        if line.is_ascii() {
+            line.make_ascii_lowercase();
+        } else {
+            *line = line.to_lowercase();
+        }
+    }
+    Ok(true)
 }

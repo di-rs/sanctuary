@@ -1,8 +1,11 @@
 use clap::{ArgAction, Parser};
-use std::path::PathBuf;
+use std::{
+    io::{self, Write},
+    path::PathBuf,
+};
 use thiserror::Error;
 
-use comm::{Column, Reporter};
+use comm::Column;
 
 #[allow(
     clippy::struct_excessive_bools,
@@ -60,18 +63,18 @@ pub enum CliError {
     IO(#[from] std::io::Error),
 }
 
-impl Reporter for Cli {
-    fn report(&self, col: Column) -> std::io::Result<()> {
-        use std::io::Write;
-
+impl Cli {
+    pub fn report(&self, col: Column, out: &mut impl Write) -> io::Result<()> {
         let (value, preceding) = match col {
             Column::Col1(value) if self.show_col1 => (value, [false, false]),
             Column::Col2(value) if self.show_col2 => (value, [self.show_col1, false]),
             Column::Col3(value) if self.show_col3 => (value, [self.show_col1, self.show_col2]),
             _ => return Ok(()),
         };
-        let separators = preceding.into_iter().filter(|&visible| visible).count();
-        let prefix = self.delimiter.repeat(separators);
-        writeln!(std::io::stdout().lock(), "{prefix}{value}")
+        for _ in preceding.into_iter().filter(|visible| *visible) {
+            out.write_all(self.delimiter.as_bytes())?;
+        }
+        out.write_all(value.as_bytes())?;
+        out.write_all(b"\n")
     }
 }
