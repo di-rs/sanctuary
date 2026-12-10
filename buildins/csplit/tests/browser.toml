@@ -9,3 +9,15 @@ name = "literal-section-marker"
 args = ["-f", "part-", "-", "/a^b/"]
 stdin = "header\na^b\ntail\n"
 after = "cat part-01"
+
+[[cases]]
+name = "literal-leading-star"
+args = ["-f", "part-", "-", "/^*abc/"]
+stdin = "header\n*abc\ntail\n"
+after = "cat part-01"
+
+[[cases]]
+name = "literal-class-operators"
+args = ["-f", "part-", "-", "/^[a&&b]$/"]
+stdin = "intro\n&\nend\n"
+after = "cat part-01"
