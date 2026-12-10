@@ -181,6 +181,41 @@ expect = { stdout = "" }
 
 #[test]
 #[cfg(unix)]
+fn required_host_comparison_rejects_an_empty_selection() -> TestResult {
+    let dir = reference_package(b"")?;
+    let path = dir.path().join("tests/cases.toml");
+    let host = format!("platform = \"{}\"", std::env::consts::OS);
+    fs::write(
+        &path,
+        fs::read_to_string(&path)?.replace(&host, "platform = \"another-os\""),
+    )?;
+    let result = fixture_command(&dir)
+        .args([
+            "--json",
+            "compare",
+            "--host-references",
+            "--require-match",
+            "--candidate",
+            "/bin/cat",
+        ])
+        .assert()
+        .code(1);
+    let response: serde_json::Value = serde_json::from_slice(&result.get_output().stdout)?;
+    assert_eq!(
+        response
+            .pointer("/error/code")
+            .and_then(serde_json::Value::as_str),
+        Some("no_host_references")
+    );
+    assert_eq!(
+        response.pointer("/data/selection"),
+        Some(&serde_json::json!({"selected":0,"matched":0,"skipped":2}))
+    );
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
 fn inspection_and_comparison_expose_ownership_and_reference_differences() -> TestResult {
     let dir = reference_package(b"\xff\0\r\nlast")?;
     fixture_command(&dir)
