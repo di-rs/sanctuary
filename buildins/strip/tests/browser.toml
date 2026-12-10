@@ -2,3 +2,9 @@
 name = "strip-debug"
 args = ["--strip-debug", "-o", "release.o", "debug.elf"]
 after = "wc -c debug.elf release.o"
+
+[[cases]]
+name = "preserve-access-acl"
+setup = "cp debug.elf protected.o && python3 -c \"import os; acl=bytes.fromhex('0200000001000600ffffffff02000400feff000004000000ffffffff10000400ffffffff20000000ffffffff'); os.setxattr('protected.o', 'system.posix_acl_access', acl); open('saved-acl', 'wb').write(acl)\""
+args = ["--strip-debug", "protected.o"]
+after = "python3 -c \"import os; assert os.getxattr('protected.o', 'system.posix_acl_access') == open('saved-acl', 'rb').read(); print('Access ACL preserved')\" && stat -c '%a %n' protected.o"

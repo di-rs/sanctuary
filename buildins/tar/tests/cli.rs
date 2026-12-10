@@ -203,3 +203,54 @@ fn restores_mode_after_children_and_late_directory_headers(cx: &TestContext) -> 
     }
     Ok(())
 }
+
+#[cli_test]
+fn extracts_regular_files_with_the_callers_umask(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = cx.workspace()?;
+    let source = dir.path().join("source");
+    let dest = dir.path().join("dest");
+    fs::create_dir(&source)?;
+    fs::create_dir(&dest)?;
+    for (name, mode) in [("report", 0o666), ("script", 0o755)] {
+        let file = source.join(name);
+        fs::write(&file, b"record")?;
+        fs::set_permissions(file, fs::Permissions::from_mode(mode))?;
+    }
+    let archive = dir.path().join("modes.tar");
+    if !Command::new("/usr/bin/tar")
+        .current_dir(source)
+        .arg("-cf")
+        .arg(&archive)
+        .args(["report", "script"])
+        .status()?
+        .success()
+    {
+        return Err("could not create the reference tar file".into());
+    }
+    let candidate = cx.std_command();
+    let status = Command::new("/bin/sh")
+        .current_dir(&dest)
+        .args(["-c", "umask 077; exec \"$@\"", "sh"])
+        .arg(candidate.get_program())
+        .arg("-xf")
+        .arg(archive)
+        .status()?;
+    if !status.success() {
+        return Err("could not extract regular files".into());
+    }
+    let mask = if uzers::get_effective_uid() == 0 {
+        0
+    } else {
+        0o077
+    };
+    for (name, mode) in [("report", 0o666), ("script", 0o755)] {
+        let file = dest.join(name);
+        if fs::metadata(&file)?.permissions().mode() & 0o777 != mode & !mask
+            || fs::read(file)? != b"record"
+        {
+            return Err(format!("wrong extracted mode or contents for {name}").into());
+        }
+    }
+    Ok(())
+}

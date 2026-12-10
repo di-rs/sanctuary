@@ -14,6 +14,9 @@ flate2 = "1.1"
 [dev-dependencies]
 cli-testing.workspace = true
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+xattr = "1.7"
+
 [lints]
 workspace = true
 
