@@ -159,14 +159,16 @@ jobs:
                   subprocess.run(["brew", "install", "--skip-link", formula], check=True)
               if not os.access(directory / binary, os.X_OK):
                   raise SystemExit(f"Homebrew {formula} did not provide {directory / binary}")
-              if str(directory) not in directories:
-                  if formula == "binutils":
+              if formula == "binutils":
                   # Only expose GNU size; other suites select their own binutils or LLVM tools.
                   aliases = Path(os.environ["RUNNER_TEMP"]) / "sanctuary-size-reference"
                   aliases.mkdir(exist_ok=True)
-                  (aliases / binary).symlink_to(directory / binary)
+                  alias = aliases / binary
+                  if not alias.is_symlink():
+                      alias.symlink_to(directory / binary)
                   directory = aliases
-              directories.append(str(directory))
+              if str(directory) not in directories:
+                  directories.append(str(directory))
           with open(os.environ["GITHUB_ENV"], "a") as env:
               if "ranlib" in packages:
                   llvm = Path(subprocess.check_output(["brew", "--prefix", "llvm"], text=True).strip())
