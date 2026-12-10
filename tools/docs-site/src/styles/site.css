@@ -1,0 +1,66 @@
+@import "@fontsource-variable/inter";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter Variable", Inter, Arial, sans-serif;
+  --color-paper: #f5f3ed;
+  --color-ink: #1b2824;
+  --color-green: #245c45;
+}
+
+:root { color-scheme: light; }
+body { margin: 0; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+.frame { max-width: 76rem; margin-inline: auto; padding-inline: clamp(1.25rem, 5vw, 4rem); }
+a { text-underline-offset: .22em; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 3px solid #a34a24; outline-offset: 4px; }
+.skip { position: absolute; transform: translateY(-150%); }
+.skip:focus { transform: none; background: white; z-index: 1; padding: 1rem; }
+.masthead { padding-block: 1.25rem; border-bottom: 1px solid #aeb8ac; }
+.wordmark { font-size: 1.4rem; font-weight: 720; letter-spacing: -.055em; }
+.wordmark span { font-size: 1.6rem; color: var(--color-green); }
+nav, footer, .breadcrumbs, .source { font-size: .88rem; }
+nav [aria-current] { text-decoration: underline; }
+.hero { padding-block: clamp(3rem, 9vw, 8rem); }
+h1, h2 { font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif; font-weight: 500; line-height: 1.04; letter-spacing: -.045em; }
+h1 { font-size: clamp(3rem, 7vw, 6rem); }
+.hero h1 { font-size: clamp(4rem, 8vw, 7.2rem); }
+h1 em { color: var(--color-green); }
+h2 { font-size: clamp(1.9rem, 4vw, 3.2rem); }
+.lead { font-size: clamp(1.08rem, 2vw, 1.25rem); max-width: 58ch; line-height: 1.65; margin-top: 1.4rem; }
+.primary { display: inline-flex; gap: 1rem; align-items: center; padding: .8rem 1.1rem; background: var(--color-green); color: white; border-radius: .2rem; }
+.text-link, .source { text-decoration: underline; }
+.specimen { min-width: 0; border: 1px solid #788876; background: #e6eadf; box-shadow: .45rem .45rem 0 #c9d1c1; }
+.code-block { border-radius: .15rem; background: #172a24; color: #f0f3e7; }
+.code-block [data-slot="code-block-header"] { padding: .65rem 1rem; color: #d3ddce; border-bottom: 1px solid #43594c; font-size: .8rem; }
+.code-block button { cursor: pointer; border: 1px solid #748777; padding: .2rem .55rem; border-radius: .2rem; }
+.code-block pre { margin: 0; padding: 1.25rem 1rem; overflow-x: auto; font-size: .95rem; line-height: 1.6; }
+.output, figcaption { padding: 1rem; }
+.output span, figcaption { font-size: .82rem; }
+.output pre { margin-top: .55rem; }
+figcaption { padding-top: 0; color: #344c3a; text-decoration: underline; }
+.overview { padding: 2rem 0 3rem; border-top: 1px solid #aeb8ac; }
+.overview-grid { margin-top: 2rem; }
+.overview h3 { font-weight: 650; font-size: 1.1rem; }
+.overview p, .directory span { line-height: 1.65; color: #425047; margin-top: .5rem; }
+footer.frame { margin-top: 4rem; padding-block: 1.5rem; border-top: 1px solid #aeb8ac; }
+.breadcrumbs { padding-block: 2.2rem; color: #475b50; }
+.breadcrumbs a, .prose a { color: #24543b; text-decoration: underline; }
+.page-head { padding-block: 3.5rem 2rem; }
+.directory { margin-top: 1rem; border-top: 1px solid #aeb8ac; column-gap: 3rem; }
+.directory li { border-bottom: 1px solid #aeb8ac; }
+.directory a { padding-block: 1rem; display: block; }
+.directory strong { display: block; font-family: monospace; font-size: 1.2rem; }
+.directory span { display: block; }
+.prose { max-width: 52rem; overflow-wrap: break-word; line-height: 1.7; }
+.prose > h1 { margin: .15rem 0 1.25rem; }
+.prose > h2, .prose > h3 { margin: 2.4rem 0 .75rem; }
+.prose > p, .prose > ul, .prose > ol, .prose > div, .prose > pre { margin: .9rem 0; }
+.prose ul, .prose ol { margin-inline-start: 1.5rem; list-style: revert; }
+.prose li { margin-block: .4rem; }
+.prose pre { white-space: pre; overflow-x: auto; }
+.prose > pre { padding: 1rem; background: #e4e6dc; }
+.prose :not(pre) > code { font-size: .92em; padding: .08rem .22rem; background: #e4e6dc; }
+.prose table { display: block; overflow-x: auto; border-collapse: collapse; margin-block: 1rem; }
+.prose th, .prose td { text-align: start; padding: .5rem .85rem .5rem 0; border-bottom: 1px solid #bdc5b8; }
+.source { display: inline-block; margin-top: 1.25rem; }
