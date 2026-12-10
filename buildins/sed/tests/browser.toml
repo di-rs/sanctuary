@@ -34,3 +34,8 @@ name = "in-place-access-acl"
 setup = "printf 'old\\n' > notes && python3 -c \"import base64, os; os.setxattr('notes', 'system.posix_acl_access', base64.b64decode('AgAAAAEABgD/////AgAGADswAAAEAAAA/////xAABAD/////IAAAAP////8='))\""
 args = ["--in-place=.bak", "s/old/new/", "notes"]
 after = "python3 -c \"import os; acl = 'system.posix_acl_access'; print('File ACL matches backup:', os.getxattr('notes', acl) == os.getxattr('notes.bak', acl))\" && cat notes notes.bak"
+
+[[cases]]
+name = "multiline-pattern-space"
+args = ["-E", 's/start/a\nb/;s/[a&&b]/x/g;s/x.x/ready/']
+stdin = "start\n"

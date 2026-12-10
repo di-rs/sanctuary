@@ -161,3 +161,39 @@ name = "restore_terminated_hold_on_final_record"
 args = ["1h;$g;$p"]
 stdin = { mode = "pipe", text = "first\npartial" }
 expect = { stdout = "first\nfirst\nfirst\n" }
+
+[[cases]]
+name = "basic-pattern-space-dot"
+args = ["s/a/a\\nb/;s/./X/g"]
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "XXX\n" }
+
+[[cases]]
+name = "extended-pattern-space-dot"
+args = ["-E", "s/a/a\\nb/;s/.|a.b/[&]/Ig"]
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "[a\nb]\n" }
+
+[[cases]]
+name = "address-pattern-space-dot"
+args = ["-n", "s/a/a\\nb/;/^a.b$/p"]
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "a\nb\n" }
+
+[[cases]]
+name = "extended-literal-ampersands"
+args = ["-E", "s/[a&&b]/_/g"]
+stdin = { mode = "pipe", text = "ab&z\n" }
+expect = { stdout = "___z\n" }
+
+[[cases]]
+name = "extended-address-brackets"
+args = ["-En", "/^[[.a.][=b=]~]$/p"]
+stdin = { mode = "pipe", text = "a\nb\n~\nother\n" }
+expect = { stdout = "a\nb\n~\n" }
+
+[[cases]]
+name = "extended-escaped-byte-class"
+args = ["-E", "s/[\\t\\x41&]/Y/g"]
+stdin = { mode = "pipe", text = "A\t&x\n" }
+expect = { stdout = "YYYx\n" }
