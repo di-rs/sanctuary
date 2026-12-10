@@ -84,6 +84,9 @@ pub enum Action {
         /// Compare the automatic cases whose independent reference declares this operating system.
         #[arg(long, conflicts_with = "case")]
         host_references: bool,
+        /// Fail verification when no automatic reference case is selected on this host.
+        #[arg(long, requires = "host_references")]
+        require_match: bool,
     },
     /// Stage raw independent reference outputs and provenance for review.
     Record {
@@ -202,7 +205,16 @@ fn execute_catalog(suite: &Suite, action: &Action) -> Result<Report> {
             candidate,
             case,
             host_references,
-        } => return compare(suite, candidate, case.as_deref(), *host_references),
+            require_match,
+        } => {
+            return compare(
+                suite,
+                candidate,
+                case.as_deref(),
+                *host_references,
+                *require_match,
+            );
+        }
         Action::Record { output } => {
             let count = recording::record(suite, output)?;
             let directory = output.canonicalize()?;
@@ -272,6 +284,7 @@ fn compare(
     candidate: &Path,
     name: Option<&str>,
     host_references: bool,
+    require_match: bool,
 ) -> Result<Report> {
     let candidate = candidate
         .canonicalize()
@@ -305,6 +318,8 @@ fn compare(
             std::env::consts::OS
         );
     }
+    let selected = cases.len();
+    let mut matched = 0_usize;
     let mut failed = false;
     for case in cases {
         let (status, message) = if case.execution == Execution::Rust {
@@ -315,6 +330,7 @@ fn compare(
         } else {
             match reference::compare(suite, case, &candidate) {
                 Ok(()) if case.origin.reference.is_some() => {
+                    matched = matched.saturating_add(1);
                     ("matched", "reference and candidate agree".to_owned())
                 }
                 Ok(()) => (
@@ -331,10 +347,17 @@ fn compare(
         let _ = writeln!(text, "{}: {message}", case.name);
     }
     let mut report = Report::new(
-        json!({"suite": suite.path(), "candidate": candidate, "cases": results}),
+        json!({"suite": suite.path(), "candidate": candidate, "cases": results,
+               "selection": {"selected": selected, "matched": matched,
+                             "skipped": suite.cases.len().saturating_sub(selected)}}),
         text,
     );
-    if failed {
+    if require_match && selected == 0 {
+        report.fail(
+            "no_host_references",
+            "no automatic reference cases for this operating system",
+        );
+    } else if failed {
         report.fail(
             "comparison_failed",
             "one or more cases failed; rerun without --json for diagnostics",
