@@ -169,6 +169,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "arrayvec"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2104,6 +2110,16 @@ dependencies = [
  "bitflags 2.13.1",
  "ignore",
  "walkdir",
+]
+
+[[package]]
+name = "granit-parser"
+version = "3.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5881e6505660c4aed7f51996c1de13aa09c1e9a61a09ab30132ed870bb26368"
+dependencies = [
+ "arraydeque",
+ "smallvec",
 ]
 
 [[package]]
@@ -6263,6 +6279,7 @@ dependencies = [
  "cli-query",
  "cli-schema",
  "cli-testing",
+ "granit-parser",
  "serde",
  "serde_json",
  "serde_yaml_ng",

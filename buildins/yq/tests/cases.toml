@@ -76,3 +76,27 @@ name="merge_precedence"
 args=["-c", ".r"]
 stdin = { mode = "pipe", text = "a: &a {p: x, q: a}\nb: &b {p: y, z: b}\nr: {<<: [*a, *b], q: explicit}\n" }
 expect = { stdout = "{\"p\":\"x\",\"z\":\"b\",\"q\":\"explicit\"}\n" }
+
+[[cases]]
+name = "quoted_merge_key"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = '"<<": 12' }
+expect = { stdout = "{\"<<\":12}\n" }
+
+[[cases]]
+name = "literal_and_merge"
+args = ["-c", ".r"]
+stdin = { mode = "pipe", text = "defaults: &d {x: 1}\nr: {<<: *d, \"<<\": 3, marker: __sanctuary_yaml_merge_0}\n" }
+expect = { stdout = "{\"x\":1,\"<<\":3,\"marker\":\"__sanctuary_yaml_merge_0\"}\n" }
+
+[[cases]]
+name = "string_tag"
+args = ["-c", ".r"]
+stdin = { mode = "pipe", text = "r: {!!str <<: 2}\n" }
+expect = { stdout = "{\"<<\":2}\n" }
+
+[[cases]]
+name = "merge_tag"
+args = ["-c", ".r"]
+stdin = { mode = "pipe", text = "d: &d {x: 1}\nr: {!!merge \"<<\": *d}\n" }
+expect = { stdout = "{\"x\":1}\n" }

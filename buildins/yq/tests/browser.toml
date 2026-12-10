@@ -2,3 +2,8 @@
 name="enabled-jobs"
 args=["-r",".jobs[] | select(.enabled == true) | .name"]
 stdin="jobs: [{name: build, enabled: true}, {name: test, enabled: false}]"
+
+[[cases]]
+name = "literal-merge-key"
+args = ["-c", "."]
+stdin = "\"<<\": 12\n"
