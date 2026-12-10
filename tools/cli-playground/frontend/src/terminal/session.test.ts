@@ -18,7 +18,7 @@ class TestTerminal implements TerminalPort {
     }
   }
   drain() {
-    while (this.callbacks.length) this.callbacks.shift()!();
+    while (this.callbacks.length) this.callbacks.shift()?.();
   }
   paste(data: string) {
     this.input?.({ data, source: "user" });
@@ -80,7 +80,7 @@ function setup() {
         terminal.input = listener;
         return {
           dispose: () => {
-            terminal.input = undefined;
+            delete terminal.input;
           },
         };
       },
@@ -112,7 +112,11 @@ function setup() {
     },
     onState: (state) => states.push(state),
   });
-  const socket = () => sockets.at(-1)!;
+  const socket = () => {
+    const current = sockets.at(-1);
+    if (!current) throw new Error("Expected an open test socket");
+    return current;
+  };
   async function start() {
     session.startFresh();
     await Promise.resolve();
