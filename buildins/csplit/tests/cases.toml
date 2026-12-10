@@ -38,3 +38,39 @@ stdin = { mode = "pipe", text = "a\n" }
 name = "elide"
 args = ["-z", "-", "1"]
 stdin = { mode = "pipe", text = "a\n" }
+
+[[cases]]
+name = "literal-interior-caret"
+args = ["-", "/a^b/"]
+stdin = { mode = "pipe", text = "header\na^b\ntail\n" }
+expect = { stdout = "7\n9\n" }
+
+[[cases]]
+name = "literal-interior-dollar"
+args = ["-", "/a$b/"]
+stdin = { mode = "pipe", text = "header\na$b\ntail\n" }
+expect = { stdout = "7\n9\n" }
+
+[[cases]]
+name = "anchored-group-branches"
+args = ["-", "/\\(^ab\\|cd$\\)/"]
+stdin = { mode = "pipe", text = "none\nxab\ncdx\nycd\n" }
+expect = { stdout = "13\n4\n" }
+
+[[cases]]
+name = "group-literal-caret"
+args = ["-", "/\\(a\\)^b/"]
+stdin = { mode = "pipe", text = "head\nab\na^b\n" }
+expect = { stdout = "8\n4\n" }
+
+[[cases]]
+name = "alternation-start-anchor"
+args = ["-", "/unused\\|^ab/"]
+stdin = { mode = "pipe", text = "head\nxab\nab\n" }
+expect = { stdout = "9\n3\n" }
+
+[[cases]]
+name = "adjacent-anchors"
+args = ["-", "/^^a$$/"]
+stdin = { mode = "pipe", text = "head\na\n^a$\n" }
+expect = { stdout = "7\n4\n" }
