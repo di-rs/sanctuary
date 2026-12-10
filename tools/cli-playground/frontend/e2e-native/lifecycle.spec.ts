@@ -33,8 +33,9 @@ test("native shell and same-page reconnect preserve the admitted session", async
     await page.goto(`/p/${environment.id}`);
     await expect(page.locator("#connection-status")).toHaveText("Connected", { timeout: 45_000 });
     const before = await page.evaluate(
-      () => (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets[0]!.url,
+      () => (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets[0]?.url,
     );
+    if (!before) throw new Error("No initial session socket");
     const sessionId = new URL(before).searchParams.get("session_id");
     expect(sessionId).toBeTruthy();
     await page
@@ -42,7 +43,7 @@ test("native shell and same-page reconnect preserve the admitted session", async
       .pressSequentially("echor 'native-'\"browser-ok\"\n");
     await expect(page.locator(".xterm-rows")).toContainText("native-browser-ok");
     await page.evaluate(() =>
-      (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets.at(-1)!.close(),
+      (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets.at(-1)?.close(),
     );
     await expect(page.locator("#connection-status")).toHaveText("Disconnected");
     await page.getByRole("button", { name: "Reconnect", exact: true }).click();
@@ -55,8 +56,9 @@ test("native shell and same-page reconnect preserve the admitted session", async
       .toBeGreaterThan(1);
     await expect(page.locator("#connection-status")).toHaveText("Connected");
     const after = await page.evaluate(
-      () => (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets.at(-1)!.url,
+      () => (window as unknown as { nativeSockets: WebSocket[] }).nativeSockets.at(-1)?.url,
     );
+    if (!after) throw new Error("No reconnected session socket");
     expect(new URL(after).searchParams.get("session_id")).toBe(sessionId);
     await resizeTerminalViewport(page, { width: 900, height: 700 });
     await page.locator(".xterm-helper-textarea").pressSequentially("echor 'after-'\"reconnect\"\n");
