@@ -127,6 +127,7 @@ jobs:
               "dos2unix": ("dos2unix", "dos2unix"),
               "envsubst": ("gettext", "envsubst"),
               "fd": ("fd", "fd"),
+              "getopt": ("gnu-getopt", "getopt"),
               "objcopy": ("llvm", "llvm-objcopy"),
               "objdump": ("llvm", "llvm-objdump"),
               "patchelf": ("patchelf", "patchelf"),
@@ -134,6 +135,7 @@ jobs:
               "ranlib": ("llvm", "llvm-ranlib"),
               "readelf": ("llvm", "llvm-readelf"),
               "rg": ("ripgrep", "rg"),
+              "size": ("binutils", "gsize"),
               "sponge": ("moreutils", "sponge"),
               "strip": ("llvm", "llvm-strip"),
               "tree": ("tree", "tree"),
@@ -153,7 +155,13 @@ jobs:
               if not os.access(directory / binary, os.X_OK):
                   raise SystemExit(f"Homebrew {formula} did not provide {directory / binary}")
               if str(directory) not in directories:
-                  directories.append(str(directory))
+                  if formula == "binutils":
+                  # Only expose GNU size; other suites select their own binutils or LLVM tools.
+                  aliases = Path(os.environ["RUNNER_TEMP"]) / "sanctuary-size-reference"
+                  aliases.mkdir(exist_ok=True)
+                  (aliases / binary).symlink_to(directory / binary)
+                  directory = aliases
+              directories.append(str(directory))
           with open(os.environ["GITHUB_ENV"], "a") as env:
               if "ranlib" in packages:
                   llvm = Path(subprocess.check_output(["brew", "--prefix", "llvm"], text=True).strip())
