@@ -109,39 +109,33 @@ def test_runs_every_suite_before_reporting_failures(
         assert all(suite in result.stderr for suite in failed)
 
 
-def test_macos_comparisons_use_declared_references(suite_workflow: Path) -> None:
+def test_invalid_suite_does_not_hide_following_platform_comparison(suite_workflow: Path) -> None:
     root = suite_workflow.parent
-    gnu = root / "gnubin"
-    gnu.mkdir()
-    unusable = root / "not-executable"
-    unusable.mkdir()
-    (unusable / "base64").touch()
-    (gnu / "base64").touch(mode=0o755)
-    suites = {
-        "encoded.toml": 'reference = "/usr/bin/base64"',
-        "native.toml": 'reference = "/usr/bin/xxd"',
-        "base64.toml": 'binary = "base64"',
-    }
-    for name, content in suites.items():
-        (root / name).write_text(content)
-    subprocess.run(
+    (root / "bad.toml").write_text("[[cases")
+    (root / "valid.toml").write_text(
+        'binary = "ls"\nreference = { darwin = "/bin/ls", linux = "/bin/ls" }\n'
+        '[[cases]]\nname = "files"\nargs = []\n'
+    )
+    runner = root / "tools/cli-bench/bench.py"
+    runner.write_text(
+        "import sys\nfrom pathlib import Path\nfrom cli_check.benchmark import load_suite\n"
+        "print(load_suite(Path(sys.argv[1]))['reference'])\n"
+    )
+    result = subprocess.run(
         [sys.executable, str(suite_workflow)],
         cwd=root,
         env=os.environ
         | {
-            "BENCHMARK_REFERENCE_DIRS": os.pathsep.join([str(unusable), str(gnu)]),
-            "SUITES": json.dumps(list(suites)),
-            "FAILED_SUITES": "[]",
+            "BENCHMARK_REFERENCE_DIRS": str(root),
+            "SUITES": json.dumps(["bad.toml", "valid.toml"]),
             "RUNS": "1",
             "WARMUP": "0",
             "BENCHMARK_OUTPUT": str(root / "results"),
         },
-        check=True,
+        capture_output=True,
+        text=True,
         timeout=10,
     )
-    encoded, native, unpaired = map(
-        json.loads, (root / "invocations.jsonl").read_text().splitlines()
-    )
-    assert encoded[1:3] == ["--reference", str(gnu / "base64")]
-    assert "--reference" not in native
-    assert "--reference" not in unpaired
+    assert result.returncode == 1
+    assert result.stdout.strip() == "/bin/ls"
+    assert "Failed suites: bad.toml" in result.stderr

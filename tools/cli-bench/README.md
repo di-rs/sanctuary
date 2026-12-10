@@ -48,6 +48,12 @@ the suite's cases without running the benchmark.
 suite's reference and uses `args`; a reference uses `reference_args` when supplied.
 Without either a reference or baseline, only the candidate is measured.
 
+Use a platform table when the contract or executable differs between systems.
+For example, `reference = { linux = "/usr/bin/namei" }` compares with util-linux
+on Linux and measures only the candidate on macOS. Explicit `--reference` and
+`--baseline` still take precedence. The runner reports a missing executable
+when the suite declares a reference for the current host.
+
 ## Suite format
 
 Keep suites in the CLI's `benches/` directory, with `binary` matching its package
@@ -66,7 +72,7 @@ args = ["-n", "1000", "input.txt"]
 | Suite field | Meaning |
 | --- | --- |
 | `binary` | Required executable name, without a directory path |
-| `reference` | Optional comparison executable name or path |
+| `reference` | Optional executable name or path, or a table of native `darwin` and `linux` references |
 | `generate` | Biggie argument arrays, run once before the cases |
 | `env` | Environment variable names and string values |
 | `cases` | Required, nonempty list of cases |
@@ -133,7 +139,8 @@ do not select benchmark suites.
 
 For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
 it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
-and Zstandard for `zstd` round-trip checks.
+ripgrep for `rg`, and the XZ and Zstandard decoders for compression checks.
+A platform-qualified reference uses its declared executable.
 Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
 GNU reference locally on macOS, pass its path explicitly, for example
 `--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report
