@@ -1,1 +1,1 @@
-sanctest|Sanctuary fixture terminal, am, cols#80, lines#24, colors#8, clear=\E[H\E[2J, E3=\E[3J, cup=\E[%i%p1%d;%p2%dH, setaf=\E[3%p1%dm,
+sanctest|Sanctuary fixture terminal, am, cols#80, lines#24, colors#8, clear=\E[H\E[2J, E3=\E[3J, cup=\E[%i%p1%d;%p2%dH, setaf=\E[3%p1%dm, pfx=%p1%d:%p2%s,
