@@ -47,14 +47,10 @@ class CompletionBarrier:
             self.peer = peer
             message = json.loads(data)
             is_final = (
-                message["type"] == "ack"
-                and message["sequence"] == 2
-                or message["type"] == "heartbeat"
-                and message["nonce"] == 42
-                or message["type"] == "input"
-                and message["data"] == "late"
-                or message["type"] == "resize"
-                and message["cols"] == 101
+                (message["type"] == "ack" and message["sequence"] == 2)
+                or (message["type"] == "heartbeat" and message["nonce"] == 42)
+                or (message["type"] == "input" and message["data"] == "late")
+                or (message["type"] == "resize" and message["cols"] == 101)
             )
             if not is_final:
                 await send_control(peer, data)

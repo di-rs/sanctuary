@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from local_dev.stack import DevError, Stack, project_name, repository
+from local_dev.stack import DevError, Stack, docker_ready, project_name, repository
 
 
 def test_worktree_identity(tmp_path: Path) -> None:
@@ -82,3 +82,19 @@ def test_start_failure_preserves_services_and_prints_diagnostics(
         ("ps", "--all"),
         ("logs", "--tail", "100"),
     ]
+
+
+def test_docker_permission_error_reaches_operator(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+) -> None:
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/sh\n"
+        'if [ "$1" = compose ]; then exit 0; fi\n'
+        'echo "permission denied opening the test socket" >&2\nexit 1\n'
+    )
+    docker.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(DevError):
+        docker_ready(daemon=True)
+    assert "permission denied opening the test socket" in capfd.readouterr().err

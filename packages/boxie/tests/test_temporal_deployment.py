@@ -83,12 +83,12 @@ def test_production_mtls_workflow_ui_and_database_isolation(temporal_stack: Any)
                 == "persisted:roundtrip"
             )
         async with httpx.AsyncClient() as http:
-            for _ in range(60):
-                response = await http.get(stack.ui_address + "/api/v1/namespaces")
-                if response.status_code == 200:
-                    break
-                await asyncio.sleep(0.5)
-            assert response.status_code == 200, response.text
+            async with asyncio.timeout(30):
+                while True:
+                    response = await http.get(stack.ui_address + "/api/v1/namespaces")
+                    if response.status_code == 200:
+                        break
+                    await asyncio.sleep(0.5)
             assert "boxie" in response.text
         # Role separation is enforced by PostgreSQL CONNECT privileges, not naming.
         for user, password_key, allowed in (
@@ -97,14 +97,14 @@ def test_production_mtls_workflow_ui_and_database_isolation(temporal_stack: Any)
             ("visibility", "VISIBILITY_DB_PASSWORD", "temporal_visibility"),
         ):
             for database in ("boxie", "temporal", "temporal_visibility"):
-                parameters = dict(
-                    host="127.0.0.1",
-                    port=stack.pg_port,
-                    dbname=database,
-                    user=user,
-                    password=stack.env[password_key],
-                    connect_timeout=2,
-                )
+                parameters = {
+                    "host": "127.0.0.1",
+                    "port": stack.pg_port,
+                    "dbname": database,
+                    "user": user,
+                    "password": stack.env[password_key],
+                    "connect_timeout": 2,
+                }
                 if database == allowed:
                     with psycopg.connect(**parameters) as conn:
                         assert conn.execute("SELECT 1").fetchone() == (1,)
