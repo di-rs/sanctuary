@@ -11,6 +11,13 @@ use std::{
 #[command(version, about)]
 struct Args {
     #[arg(
+        long,
+        requires = "file",
+        value_name = "LAYOUT",
+        help = "Interpret FILE as linux32 (384 bytes), linux64 (400 bytes), or darwin"
+    )]
+    format: Option<cli_utmp::Format>,
+    #[arg(
         short = 'q',
         long = "count",
         help = "Print login names and the number of sessions"
@@ -52,7 +59,7 @@ fn main() -> io::Result<ExitCode> {
             writeln!(out, "COMMENT")?;
         }
         let mut count = 0u64;
-        cli_utmp::visit(args.file.as_deref(), |session| {
+        cli_utmp::visit_with_format(args.file.as_deref(), args.format, |session| {
             if args.count {
                 if count != 0 {
                     out.write_all(b" ")?;
