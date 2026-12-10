@@ -1,0 +1,4 @@
+[[cases]]
+name="short-digest"
+args=["-l","128"]
+stdin="abc"

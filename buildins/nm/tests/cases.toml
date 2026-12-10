@@ -1,0 +1,27 @@
+schema = 1
+binary = "nm"
+checks = ["help","schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/nm"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+
+[[cases]]
+name = "external-names"
+args = ["-gj", { fixture = "object" }]
+expect = { stdout = "compute\nexternal\npublished\n" }
+
+[[cases]]
+name = "undefined"
+args = ["-uj", { fixture = "object" }]
+expect = { stdout = "external\n" }
+
+[[cases]]
+name = "defined"
+args = ["--defined-only", "-j", { fixture = "object" }]
+expect = { stdout = "compute\nhidden\npublished\n" }

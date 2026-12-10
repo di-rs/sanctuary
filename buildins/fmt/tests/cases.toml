@@ -8,6 +8,11 @@ program = "/usr/bin/fmt"
 platform = "linux"
 version_args = ["--version"]
 
+[references.gnu_modern]
+program = "/opt/homebrew/opt/coreutils/libexec/gnubin/fmt"
+platform = "macos"
+version_args = ["--version"]
+
 [[cases]]
 name = "join"
 args = ["-w32"]
@@ -15,6 +20,7 @@ stdin = { mode = "pipe", text = "read the\nnext line\n" }
 
 [[cases]]
 name = "hard_limit"
+origin = { reference = "gnu_modern" }
 args = ["-w5"]
 stdin = { mode = "pipe", text = "aa bb cc dd ee\n" }
 
@@ -42,3 +48,8 @@ stdin = { mode = "pipe", text = "one\n\n\ntwo" }
 name = "overlong"
 args = ["-w4"]
 stdin = { mode = "pipe", text = "longword\n" }
+
+[[cases]]
+name = "wrap_width"
+args = ["-w6"]
+stdin = { mode = "pipe", text = "aaa bbb ccc ddd\n" }

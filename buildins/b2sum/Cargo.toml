@@ -1,0 +1,23 @@
+[package]
+name = "b2sum"
+description = "Compute and verify variable-length BLAKE2b checksums."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+hex = "0.4"
+cli-digest = { path = "../../utils/cli-digest" }
+clap.workspace = true
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

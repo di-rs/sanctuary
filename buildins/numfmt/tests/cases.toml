@@ -8,6 +8,11 @@ program = "/usr/bin/numfmt"
 platform = "linux"
 version_args = ["--version"]
 
+[references.gnu_modern]
+program = "/opt/homebrew/opt/coreutils/libexec/gnubin/numfmt"
+platform = "macos"
+version_args = ["--version"]
+
 [[cases]]
 name = "iec"
 args = ["--to=iec-i"]
@@ -15,6 +20,7 @@ stdin = { mode = "pipe", text = "1024\n1536\n1048575\n" }
 
 [[cases]]
 name = "si"
+origin = { reference = "gnu_modern" }
 args = ["--to=si", "--", "1001", "-1100", "1000000"]
 
 [[cases]]
@@ -29,15 +35,18 @@ stdin = { mode = "pipe", text = "1048576B\n12000B\n" }
 
 [[cases]]
 name = "round"
+origin = { reference = "gnu_modern" }
 args = ["--to=si", "--round=down", "--", "1001", "-1001"]
 
 [[cases]]
 name = "zero"
+origin = { reference = "gnu_modern" }
 args = ["-z", "--from=si"]
 stdin = { mode = "pipe", text = "32k\u00002M\u0000" }
 
 [[cases]]
 name = "field"
+origin = { reference = "gnu_modern" }
 args = ["--to=si"]
 stdin = { mode = "pipe", text = "    1024 size\n9000 bytes" }
 
@@ -45,3 +54,21 @@ stdin = { mode = "pipe", text = "    1024 size\n9000 bytes" }
 name = "rounded_zero"
 args = ["--to=si", "--round=nearest"]
 stdin = { mode = "pipe", text = "-0.04\n-0.10\n-0.51\n" }
+
+[[cases]]
+name = "si_millions"
+args = ["--to=si", "--", "1000001", "-1100000", "1000000000"]
+
+[[cases]]
+name = "round_millions"
+args = ["--to=si", "--round=down", "--", "1000001", "-1001000"]
+
+[[cases]]
+name = "nul_records"
+args = ["-z", "--from=si"]
+stdin = { mode = "pipe", text = "32M\u00002G\u0000" }
+
+[[cases]]
+name = "field_millions"
+args = ["--to=si"]
+stdin = { mode = "pipe", text = "    1024000 size\n9000000 bytes" }

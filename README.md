@@ -55,6 +55,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | --- | --- |
 | [ar](buildins/ar/README.md) | Create, update, inspect, and extract Unix data archives. |
 | [arch](buildins/arch/README.md) | Print the machine hardware name. |
+| [b2sum](buildins/b2sum/README.md) | Compute and verify variable-length BLAKE2b checksums. |
 | [base32](buildins/base32/README.md) | Encode or decode Base32 data. |
 | [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
@@ -118,6 +119,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [namei](buildins/namei/README.md) | Trace a pathname through directories and symbolic links. |
 | [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
 | [nl](buildins/nl/README.md) | Number lines within logical pages. |
+| [nm](buildins/nm/README.md) | List and filter the symbols in ELF object files. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
 | [numfmt](buildins/numfmt/README.md) | Format numeric input with decimal or binary unit suffixes. |
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
@@ -141,6 +143,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [sha512sum](buildins/sha512sum/README.md) | Compute and verify SHA-512 checksums. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
 | [shuf](buildins/shuf/README.md) | Shuffle records or sample an integer range. |
+| [size](buildins/size/README.md) | Report text, data, and BSS sizes for ELF object files. |
 | [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |
 | [sort](buildins/sort/README.md) | Sort records by byte value. |
 | [split](buildins/split/README.md) | Divide a file into numbered or alphabetic pieces. |

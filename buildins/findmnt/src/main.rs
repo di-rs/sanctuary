@@ -129,7 +129,13 @@ fn rows(args: &Args) -> io::Result<Vec<Mount>> {
     mounts.retain(|m| {
         args.mountpoint.as_ref().is_none_or(|p| p == &m.target)
             && args.source.as_ref().is_none_or(|s| s == &m.source)
-            && (args.types.is_empty() || args.types.contains(&m.kind))
+            && match args.types.split_first() {
+                None => true,
+                Some((first, rest)) => first.strip_prefix("no").map_or_else(
+                    || args.types.contains(&m.kind),
+                    |excluded| excluded != m.kind && !rest.contains(&m.kind),
+                ),
+            }
     });
     if args.first_only {
         mounts.truncate(1);
@@ -216,10 +222,23 @@ fn main() -> io::Result<ExitCode> {
                 return Ok(ExitCode::FAILURE);
             }
         };
-        if mounts.is_empty() {
-            return Ok(ExitCode::FAILURE);
-        }
         let mut out = io::BufWriter::new(io::stdout().lock());
+        if mounts.is_empty() {
+            let lookup = args.target.is_some()
+                || args.mountpoint.is_some()
+                || args.source.is_some()
+                || args.list
+                || args.first_only
+                || args.raw;
+            if lookup {
+                return Ok(ExitCode::FAILURE);
+            }
+            if args.json {
+                out.write_all(b"{\n   \"filesystems\": [\n\n   ]\n}\n")?;
+                out.flush()?;
+            }
+            return Ok(ExitCode::SUCCESS);
+        }
         output(&args, &mounts, &mut out)?;
         out.flush()?;
         Ok(ExitCode::SUCCESS)
