@@ -34,5 +34,6 @@ jobs:
         with:
           package_json_file: tools/docs-site/package.json
       - run: pnpm install --frozen-lockfile
+      - run: python3 tests/test_timing_summary.py
       - run: pnpm check
       - run: pnpm build
