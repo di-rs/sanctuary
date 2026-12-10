@@ -3,6 +3,7 @@ use cli_schema::Schema;
 use nix::{
     errno::Errno,
     sys::signal::{SigSet, SigmaskHow, Signal, kill, killpg},
+    sys::wait::{WaitPidFlag, WaitStatus, waitpid},
     unistd::{Pid, tcgetpgrp, tcsetpgrp},
 };
 use signal_hook::{
@@ -13,8 +14,8 @@ use std::{
     ffi::OsString,
     fs::File,
     io,
-    os::unix::process::{CommandExt, ExitStatusExt},
-    process::{Child, Command, ExitCode},
+    os::unix::process::CommandExt,
+    process::{Command, ExitCode},
     str::FromStr,
     sync::mpsc,
     thread,
@@ -100,19 +101,33 @@ impl ForegroundTerminal {
             Err(Errno::ESRCH | Errno::EPERM) => return Ok(None),
             Err(error) => return Err(error.into()),
         }
-        let guard = Self {
+        Ok(Some(Self {
             terminal,
             child_group,
-        };
-        match killpg(child_group, Signal::SIGCONT) {
-            Ok(()) | Err(Errno::ESRCH) => Ok(Some(guard)),
-            Err(error) => Err(error.into()),
-        }
+        }))
     }
-}
 
-impl Drop for ForegroundTerminal {
-    fn drop(&mut self) {
+    fn handle_stop(&self, signal: Signal) -> io::Result<()> {
+        if signal == Signal::SIGSTOP {
+            // A stopped command still has a deadline. Only relay terminal job-control stops.
+            return Ok(());
+        }
+        // A read may stop the child before hand_over gives it the terminal.
+        if matches!(signal, Signal::SIGTTIN | Signal::SIGTTOU)
+            && tcgetpgrp(&self.terminal) == Ok(self.child_group)
+        {
+            return ignore_missing(killpg(self.child_group, Signal::SIGCONT));
+        }
+        self.restore();
+        kill(Pid::this(), Signal::SIGSTOP)?;
+        // The shell gives our group ownership on fg and retains ownership on bg.
+        if tcgetpgrp(&self.terminal) == Ok(Pid::this()) {
+            tcsetpgrp(&self.terminal, self.child_group)?;
+        }
+        ignore_missing(killpg(self.child_group, Signal::SIGCONT))
+    }
+
+    fn restore(&self) {
         if tcgetpgrp(&self.terminal) == Ok(self.child_group) {
             let mut blocked = SigSet::empty();
             blocked.add(Signal::SIGTTOU);
@@ -122,6 +137,24 @@ impl Drop for ForegroundTerminal {
             }
         }
     }
+}
+
+impl Drop for ForegroundTerminal {
+    fn drop(&mut self) {
+        self.restore();
+    }
+}
+
+fn ignore_missing(result: nix::Result<()>) -> io::Result<()> {
+    match result {
+        Ok(()) | Err(Errno::ESRCH) => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn signal_process_and_group(pid: Pid, signal: Signal) -> io::Result<()> {
+    ignore_missing(kill(pid, signal))?;
+    ignore_missing(killpg(pid, signal))
 }
 
 impl Args {
@@ -134,25 +167,23 @@ impl Args {
                     .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
             );
         }
-        let result = if self.foreground {
-            kill(pid, signal)
-        } else {
-            killpg(pid, signal)
-        };
-        match result {
-            Ok(()) | Err(Errno::ESRCH) => Ok(()),
-            Err(error) => Err(io::Error::from(error)),
+        if self.foreground {
+            return ignore_missing(kill(pid, signal));
         }
+        signal_process_and_group(pid, signal)?;
+        if !matches!(signal, Signal::SIGKILL | Signal::SIGCONT) {
+            signal_process_and_group(pid, Signal::SIGCONT)?;
+        }
+        Ok(())
     }
 
     fn monitor(
         &self,
-        child: &mut Child,
         pid: Pid,
         signals: &mpsc::Receiver<i32>,
         mut until: Option<Instant>,
     ) -> io::Result<u8> {
-        let _terminal = if self.foreground {
+        let terminal = if self.foreground {
             None
         } else {
             ForegroundTerminal::hand_over(pid)?
@@ -161,13 +192,31 @@ impl Args {
         let mut killed = false;
         let mut awaiting_kill = false;
         loop {
-            if let Some(status) = child.try_wait()? {
-                let natural = status
-                    .code()
-                    .or_else(|| status.signal().map(|n| n.saturating_add(128)))
-                    .and_then(|code| u8::try_from(code).ok())
-                    .unwrap_or(125);
-                return Ok(if killed || status.signal() == Some(nix::libc::SIGKILL) {
+            let state = match waitpid(pid, Some(WaitPidFlag::WNOHANG | WaitPidFlag::WUNTRACED)) {
+                Err(Errno::EINTR) => continue,
+                other => other?,
+            };
+            let natural = match state {
+                WaitStatus::Exited(_, code) => Some(u8::try_from(code).unwrap_or(125)),
+                WaitStatus::Signaled(_, signal, _) => {
+                    killed |= signal == Signal::SIGKILL;
+                    #[expect(
+                        clippy::as_conversions,
+                        reason = "nix Signal is a repr(i32) enum with libc signal discriminants"
+                    )]
+                    let number = signal as i32;
+                    Some(u8::try_from(number).unwrap_or(0).saturating_add(128))
+                }
+                WaitStatus::Stopped(_, signal) => {
+                    if let Some(terminal) = &terminal {
+                        terminal.handle_stop(signal)?;
+                    }
+                    None
+                }
+                _ => None,
+            };
+            if let Some(natural) = natural {
+                return Ok(if killed {
                     137
                 } else if expired && !self.preserve_status {
                     124
@@ -204,9 +253,6 @@ impl Args {
                         self.signal
                     };
                     self.send(pid, sig)?;
-                    if !self.foreground && !matches!(sig, Signal::SIGKILL | Signal::SIGCONT) {
-                        self.send(pid, Signal::SIGCONT)?;
-                    }
                     killed = sig == Signal::SIGKILL;
                     until = if awaiting_kill {
                         None
@@ -247,7 +293,7 @@ impl Args {
         let result = match command.spawn() {
             Ok(mut child) => {
                 let pid = Pid::from_raw(i32::try_from(child.id()).map_err(io::Error::other)?);
-                let status = self.monitor(&mut child, pid, &receiver, until);
+                let status = self.monitor(pid, &receiver, until);
                 if status.is_err() {
                     let _ = self.send(pid, Signal::SIGKILL);
                     let _ = child.wait();

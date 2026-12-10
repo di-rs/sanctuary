@@ -2003,6 +2003,7 @@ dependencies = [
  "cli-testing",
  "nix 0.31.3",
  "rustix",
+ "uucore",
  "uzers",
 ]
 
@@ -4665,6 +4666,7 @@ dependencies = [
  "fluent-syntax",
  "icu_locale",
  "itertools 0.14.0",
+ "libc",
  "nix 0.31.3",
  "num-traits",
  "os_display",
