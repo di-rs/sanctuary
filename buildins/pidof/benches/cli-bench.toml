@@ -1,6 +1,8 @@
 binary = "pidof"
 reference = "/usr/bin/pidof"
 
+# A missing executable exercises the full scan without depending on the name of PID 1.
 [[cases]]
-name = "init-pid"
-args = ["-s", "init"]
+name = "search-absent-process"
+args = ["-s", "sanctuary-no-such-process"]
+expected_exit = 1
