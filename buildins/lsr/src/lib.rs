@@ -7,8 +7,6 @@ use std::{
 };
 use tabular::{Row, Table};
 
-mod owner;
-use owner::Owner;
 use uzers::{get_group_by_gid, get_user_by_uid};
 
 /// # Errors
@@ -112,22 +110,21 @@ fn format_file_type(file_type: fs::FileType) -> &'static str {
 }
 
 fn format_mode(mode: u32) -> String {
-    format!(
-        "{}{}{}",
-        permission_triple(mode, Owner::User),
-        permission_triple(mode, Owner::Group),
-        permission_triple(mode, Owner::Other),
-    )
-}
-
-fn permission_triple(mode: u32, owner: Owner) -> String {
-    let [read, write, execute] = owner.masks();
-    format!(
-        "{}{}{}",
-        if mode & read == 0 { "-" } else { "r" },
-        if mode & write == 0 { "-" } else { "w" },
-        if mode & execute == 0 { "-" } else { "x" },
-    )
+    const PERMISSIONS: [(u32, char); 9] = [
+        (0o400, 'r'),
+        (0o200, 'w'),
+        (0o100, 'x'),
+        (0o040, 'r'),
+        (0o020, 'w'),
+        (0o010, 'x'),
+        (0o004, 'r'),
+        (0o002, 'w'),
+        (0o001, 'x'),
+    ];
+    PERMISSIONS
+        .into_iter()
+        .map(|(mask, letter)| if mode & mask == 0 { '-' } else { letter })
+        .collect()
 }
 
 fn format_full_path(path: &Path, is_symlink: bool) -> String {

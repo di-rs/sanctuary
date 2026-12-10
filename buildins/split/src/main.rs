@@ -2,11 +2,11 @@ use clap::Parser;
 use cli_schema::Schema;
 use std::{
     ffi::OsString,
-    fs::{self, File, OpenOptions},
+    fs::{File, Metadata, OpenOptions},
     io::{self, BufRead, Read, Write},
     num::{NonZeroU64, NonZeroUsize},
     os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::ExitCode,
 };
 
@@ -128,13 +128,7 @@ impl Names<'_> {
 }
 
 impl Args {
-    fn split(&self, input: &mut dyn BufRead) -> io::Result<()> {
-        let source = if self.file == Path::new("-") {
-            Path::new("/dev/stdin")
-        } else {
-            self.file.as_path()
-        };
-        let original = fs::metadata(source)?;
+    fn split(&self, input: &mut dyn BufRead, original: &Metadata) -> io::Result<()> {
         let width = self.suffix_length.map_or(2, NonZeroUsize::get);
         if width > 255 || self.additional_suffix.as_encoded_bytes().contains(&b'/') {
             return Err(io::Error::other("invalid output suffix"));
@@ -191,7 +185,8 @@ impl Args {
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
-        cli_input::for_each(std::slice::from_ref(&args.file), |input| args.split(input))?;
+        let (original, mut input) = cli_input::open_with_metadata(&args.file)?;
+        args.split(&mut input, &original)?;
         Ok(ExitCode::SUCCESS)
     })
 }
