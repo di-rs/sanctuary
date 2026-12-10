@@ -810,6 +810,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-utmp"
+version = "0.1.0"
+
+[[package]]
 name = "cmp"
 version = "0.1.0"
 dependencies = [
@@ -4571,6 +4575,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "users"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
+]
+
+[[package]]
 name = "utf8-chars"
 version = "3.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4864,6 +4878,17 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "rustix",
+]
+
+[[package]]
+name = "who"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
 ]
 
 [[package]]

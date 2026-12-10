@@ -150,8 +150,10 @@ service API. The [command index](#commands) includes the Rust applications.
 | [unexpand](buildins/unexpand/README.md) | Compress blank runs into tabs at configurable tab stops. |
 | [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
+| [users](buildins/users/README.md) | List active login names in sorted order. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
+| [who](buildins/who/README.md) | List active terminal sessions from a login database. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
 | [xargs](buildins/xargs/README.md) | Build bounded command argument lists from an input stream. |
 | [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |

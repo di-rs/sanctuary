@@ -1,0 +1,24 @@
+binary = "users"
+reference = "users"
+
+[[cases]]
+name = "list-active-logins"
+args = ["sessions.utmpx"]
+prepare = """
+python3 - <<'PYTHON'
+import platform, struct, sys
+from pathlib import Path
+apple = sys.platform == 'darwin'
+size = 628 if apple else 400 if platform.machine() in ('aarch64', 's390x', 'loongarch64') else 384
+def record(kind, user):
+    data = bytearray(size)
+    struct.pack_into('=h', data, 296 if apple else 0, kind)
+    struct.pack_into('=i', data, 292 if apple else 4, 1)
+    start = 0 if apple else 44
+    data[start:start+len(user)] = user
+    return data
+signature = record(10, b'utmpx-1.00') if apple else b''
+entries = b''.join(record(7, f'user{i:03d}'.encode()) for i in range(256))
+Path('sessions.utmpx').write_bytes(signature + entries * 16)
+PYTHON
+"""
