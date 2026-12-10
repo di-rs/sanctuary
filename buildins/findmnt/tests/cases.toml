@@ -24,4 +24,5 @@ expect={stdout="/mnt/data tmpfs\n"}
 [[cases]]
 name="stored-missing"
 args=["-n","-F",{fixture="table"},"-t","btrfs"]
+origin={reference="util-linux",args=["-ln","-F",{fixture="table"},"-t","btrfs"],reason="Sanctuary defaults to flat listing. util-linux selects that mode with -l."}
 expect={exit=1,stdout=""}
