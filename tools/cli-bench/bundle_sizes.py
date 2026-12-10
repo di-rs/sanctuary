@@ -1,14 +1,29 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import tarfile
 import tempfile
 from compression import zstd
 from pathlib import Path
+from typing import TypedDict
 
 
-def measure(directory: Path, names: list[str]) -> dict[str, int]:
+class Executable(TypedDict):
+    bytes: int
+    sha256: str
+
+
+class Measurement(TypedDict):
+    executable_bytes: int
+    tar_zstd_bytes: int
+    executables: dict[str, Executable]
+
+
+def measure(directory: Path, names: list[str]) -> Measurement:
+    executables: dict[str, Executable] = {}
     total = 0
     options: dict[int, int] = {
         zstd.CompressionParameter.compression_level: 19,
@@ -23,12 +38,21 @@ def measure(directory: Path, names: list[str]) -> dict[str, int]:
             for name in names:
                 path = directory / name
                 entry = tarfile.TarInfo(name)
-                entry.size = path.stat().st_size
+                # Hash and archive the same bytes, even if a build replaces the input.
+                content = path.read_bytes()
+                entry.size = len(content)
+                executables[name] = {
+                    "bytes": entry.size,
+                    "sha256": hashlib.sha256(content).hexdigest(),
+                }
                 entry.mode = 0o755
-                with path.open("rb") as binary:
-                    archive.addfile(entry, binary)
+                archive.addfile(entry, io.BytesIO(content))
                 total += entry.size
-        return {"executable_bytes": total, "tar_zstd_bytes": packed.tell()}
+        return {
+            "executable_bytes": total,
+            "tar_zstd_bytes": packed.tell(),
+            "executables": executables,
+        }
 
 
 def main() -> None:
@@ -36,6 +60,11 @@ def main() -> None:
     parser.add_argument("candidate", type=Path)
     parser.add_argument("reference", type=Path)
     parser.add_argument("commands", nargs="+")
+    parser.add_argument("--candidate-revision", required=True)
+    parser.add_argument("--candidate-profile", required=True)
+    parser.add_argument(
+        "--reference-identity", required=True, help="Reference package version or image digest"
+    )
     args = parser.parse_args()
     names = sorted(args.commands)
     if any(n in {"", ".", ".."} or Path(n).name != n for n in names) or len(names) != len(
@@ -47,8 +76,15 @@ def main() -> None:
             {
                 "zstd": zstd.zstd_version,
                 "commands": names,
-                "candidate": measure(args.candidate, names),
-                "reference": measure(args.reference, names),
+                "candidate": {
+                    "revision": args.candidate_revision,
+                    "profile": args.candidate_profile,
+                    **measure(args.candidate, names),
+                },
+                "reference": {
+                    "identity": args.reference_identity,
+                    **measure(args.reference, names),
+                },
             },
             indent=2,
         )

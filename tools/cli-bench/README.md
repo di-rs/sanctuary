@@ -255,13 +255,15 @@ For commands available in both directories, pass the same explicit names and the
 release build directory. Python 3.15 supplies the Zstandard compressor.
 
 ```sh
-python3.15 tools/cli-bench/bundle_sizes.py target/cli-dist /usr/bin cat head tail
+python3.15 tools/cli-bench/bundle_sizes.py target/cli-dist /usr/bin cat head tail \
+  --candidate-revision "$(git rev-parse HEAD)" --candidate-profile cli-dist \
+  --reference-identity "$(dpkg-query -W coreutils)"
 ```
 
 The tool packs every selected executable in sorted order, using identical tar
 headers and Zstandard level 19 with a 128 MiB window and long-distance matching.
 It reports the sum of the executable bytes as well as the compressed archive
-size. Both measurements omit shared libraries, locales, manual pages and the
+size, with a byte count and SHA-256 digest for every archived executable. Both measurements omit shared libraries, locales, manual pages and the
 underlying Linux image. Choose independent regular executables for the reference
 set to avoid mistaking a multicall executable for separate utilities.
 
