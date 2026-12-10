@@ -107,3 +107,35 @@ def test_runs_every_suite_before_reporting_failures(
     if failed:
         assert "Failed suites:" in result.stderr
         assert all(suite in result.stderr for suite in failed)
+
+
+def test_invalid_suite_does_not_hide_following_platform_comparison(suite_workflow: Path) -> None:
+    root = suite_workflow.parent
+    (root / "bad.toml").write_text("[[cases")
+    (root / "valid.toml").write_text(
+        'binary = "ls"\nreference = { darwin = "/bin/ls", linux = "/bin/ls" }\n'
+        '[[cases]]\nname = "files"\nargs = []\n'
+    )
+    runner = root / "tools/cli-bench/bench.py"
+    runner.write_text(
+        "import sys\nfrom pathlib import Path\nfrom cli_check.benchmark import load_suite\n"
+        "print(load_suite(Path(sys.argv[1]))['reference'])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, str(suite_workflow)],
+        cwd=root,
+        env=os.environ
+        | {
+            "BENCHMARK_REFERENCE_DIRS": str(root),
+            "SUITES": json.dumps(["bad.toml", "valid.toml"]),
+            "RUNS": "1",
+            "WARMUP": "0",
+            "BENCHMARK_OUTPUT": str(root / "results"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 1
+    assert result.stdout.strip() == "/bin/ls"
+    assert "Failed suites: bad.toml" in result.stderr
