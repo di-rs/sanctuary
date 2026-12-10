@@ -14,7 +14,6 @@ esac
 build=${CARGO_TARGET_DIR:-$repo/target}
 mkdir -p "$build"
 build=$(cd "$build" && pwd -P)
-timeout=$(command -v gtimeout || command -v timeout)
 test -r "$kernel" && test -r "$image" || { echo 'A readable ARM64 kernel and EROFS root image are required.' >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -42,12 +41,4 @@ for crate in "$repo"/buildins/*; do
 done
 bsdtar --format=iso9660 -cf "$work/suites.iso" -C "$stage" .
 cp -c "$image" "$work/root.erofs" 2>/dev/null || cp "$image" "$work/root.erofs"
-boot='console=ttyAMA0 root=/dev/vda ro rootfstype=erofs panic=-1 quiet init=/bin/sh -- -c "mount -t iso9660 -o ro /dev/vdb /mnt && exec /bin/sh /mnt/guest.sh"'
-"$timeout" "${LINUX_VM_TIMEOUT:-300}" qemu-system-aarch64 \
-    -machine virt,accel=tcg -cpu max -smp 2 -m 768 -nodefaults -nic none \
-    -display none -monitor none -serial stdio -no-reboot \
-    -drive "if=none,id=suites,format=raw,readonly=on,file=$work/suites.iso" -device virtio-blk-device,drive=suites \
-    -drive "if=none,id=rootfs,format=raw,readonly=on,file=$work/root.erofs" -device virtio-blk-device,drive=rootfs \
-    -kernel "$kernel" -append "$boot" </dev/null | tee "$work/console.log"
-if grep -q 'Kernel panic' "$work/console.log"; then exit 1; fi
-tr -d '\r' < "$work/console.log" | grep -Fx SANCTUARY_VM_PASS
+tools/cli-check/linux-vm/boot.sh "$work/suites.iso" "$work/root.erofs" "$kernel" "$work/console.log"
