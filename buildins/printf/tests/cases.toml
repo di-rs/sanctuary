@@ -58,3 +58,51 @@ name = "signed-overflow-beyond-u64"
 args = ["%d", "999999999999999999999"]
 origin = { manual = "GNU prints the saturated boundary and diagnoses the operand; the diagnostic prefix depends on its invocation path." }
 expect = { exit = 1, stdout = "9223372036854775807", stderr_contains = "999999999999999999999" }
+
+[[cases]]
+name = "trailing-decimal"
+args = ["%d:%s", "12x", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "12:after", stderr_contains = "12x" }
+
+[[cases]]
+name = "trailing-hex"
+args = ["%x:%s", "0xffz", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "ff:after", stderr_contains = "0xffz" }
+
+[[cases]]
+name = "trailing-octal"
+args = ["%i:%s", "019", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "1:after", stderr_contains = "019" }
+
+[[cases]]
+name = "invalid-number"
+args = ["%d:%s", "xyz", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "0:after", stderr_contains = "xyz" }
+
+[[cases]]
+name = "unsigned-overflow"
+args = ["%u:%s", "18446744073709551616", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "18446744073709551615:after", stderr_contains = "18446744073709551616" }
+
+[[cases]]
+name = "negative-unsigned-overflow"
+args = ["%u:%s", "-18446744073709551616", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "18446744073709551615:after", stderr_contains = "-18446744073709551616" }
+
+[[cases]]
+name = "incomplete-hex-prefix"
+args = ["%d:%s", "0x", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "0:after", stderr_contains = "0x" }
+
+[[cases]]
+name = "overflow-with-trailing-junk"
+args = ["%d:%s", "9223372036854775808x", "after"]
+origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
+expect = { exit = 1, stdout = "9223372036854775807:after", stderr_contains = "9223372036854775808x" }

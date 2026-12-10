@@ -125,6 +125,11 @@ terminal transport test harness. It is for trusted local code and disposable dat
 not untrusted PR execution: sessions share a container and its private development
 network, and have no gVisor or Temporal isolation. Publish only its loopback UI
 port; never mount host directories, production credentials, or the Docker socket.
+Local Linux command verification runs trusted checkout code as an unprivileged
+BuildKit user. Native Boxie verification uses a disposable Linux amd64 Docker
+engine with runsc. On macOS, the selected Lima guest receives tracked files and
+non-ignored untracked files from the checkout.
+
 The optional ARM64 CLI verification VM boots a trusted local kernel and read-only
 factory image. Its second read-only disk contains only the built commands and
 package fixtures. The guest has no network interface or host directory mount.
