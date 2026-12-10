@@ -34,7 +34,7 @@ services:
     image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     environment:
       POSTGRES_PASSWORD: local-development
-    tmpfs: ["/var/lib/postgresql/data"]
+    tmpfs: ["/var/lib/postgresql"]
     healthcheck:
       test: [CMD-SHELL, "pg_isready -U postgres"]
       interval: 2s
