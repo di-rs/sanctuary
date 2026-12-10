@@ -277,3 +277,33 @@ argument errors use `arguments`, interruption uses `interrupted`. Existing exit
 codes are preserved. Help/version remain text. In JSON mode, runner progress and
 inherited generator/hook/hyperfine stdout go to stderr so stdout contains one JSON
 object. A failed run can leave its documented partial report directory.
+
+### Compare an installable bundle
+
+For commands available in both directories, pass the same explicit names and the
+release build directory. Python 3.15 supplies the Zstandard compressor.
+
+```sh
+python3.15 tools/cli-bench/bundle_sizes.py target/cli-dist /usr/bin cat head tail \
+  --candidate-revision "$(git rev-parse HEAD)" --candidate-profile cli-dist \
+  --reference-identity "$(dpkg-query -W coreutils)"
+```
+
+The tool packs every selected executable in sorted order, using identical tar
+headers and Zstandard level 19 with a 128 MiB window and long-distance matching.
+It reports the sum of the executable bytes as well as the compressed archive
+size, with a byte count and SHA-256 digest for every archived executable. Both measurements omit shared libraries, locales, manual pages and the
+underlying Linux image. Choose independent regular executables for the reference
+set to avoid mistaking a multicall executable for separate utilities.
+
+On ARM64 Linux, the same 85 commands occupied 53,946,768 bytes for Sanctuary and
+7,469,240 bytes for Debian GNU coreutils 9.1. The compressed archives measured
+4,720,339 and 793,956 bytes respectively (5.95×). The candidate used the
+workspace's `cli-dist` profile. The Debian binaries came from the unmodified
+Docker Desktop Linux factory image. Each identified itself as GNU coreutils.
+The build checkout used commit `67b5e8b6eba629c5e0a51452a3845b850434b712`.
+The published revision in the manifest has the identical source tree,
+`5b2b30274035971742429796f0f78376599ed079`. To verify it, run
+`git rev-parse 7d1641d4666ad7070644ec5f788a7919133b4db3^{tree}`.
+
+[Command names and exact sizes](../../docs/measurements/2026-12-10-linux-arm64-bundle.json)

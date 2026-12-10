@@ -1,0 +1,19 @@
+[[cases]]
+name="decimal-rate"
+args=["-q"]
+stdin="scale=3; total=17; total/8\n"
+
+[[cases]]
+name = "quit-before-invalid-input"
+args = ["-q"]
+stdin = "12\nquit\n@\n"
+
+[[cases]]
+name = "decimal-radices"
+args = ["-q"]
+stdin = "ibase; obase; ibase=10; obase=ibase; ibase + obase\n"
+
+[[cases]]
+name = "gnu-length-and-quit"
+args = ["-q"]
+stdin = "length(.0004010); length(.0000)\n12\n99; quit; 100\n"
