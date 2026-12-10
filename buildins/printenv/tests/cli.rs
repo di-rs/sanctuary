@@ -33,3 +33,21 @@ fn lists_the_complete_synthetic_environment(cx: &TestContext) {
         .stdout(b"data\xfe\nline\n".to_vec())
         .stderr("");
 }
+
+#[cli_test]
+fn quotes_complete_records(cx: &TestContext) {
+    let output = cx
+        .cmd()
+        .env_clear()
+        .env("MODE", "a=b")
+        .assert()
+        .success()
+        .stderr("");
+    let rows: Vec<_> = output
+        .get_output()
+        .stdout
+        .split_inclusive(|&byte| byte == b'\n')
+        .filter(|&row| row != b"__LLVM_PROFILE_RT_INIT_ONCE=__LLVM_PROFILE_RT_INIT_ONCE\n")
+        .collect();
+    assert_eq!(rows, [b"MODE='a=b'\n".as_slice()]);
+}
