@@ -160,3 +160,43 @@ fn directory_excludes_leave_files_with_the_same_name(cx: &TestContext) -> Result
     }
     Ok(())
 }
+
+#[cli_test]
+fn new_directories_inherit_source_access_after_the_receiver_umask(cx: &TestContext) -> Result {
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/private/readonly"))?;
+    fs::write(root.join("src/private/readonly/data"), b"copied")?;
+    fs::set_permissions(root.join("src"), fs::Permissions::from_mode(0o777))?;
+    fs::set_permissions(root.join("src/private"), fs::Permissions::from_mode(0o700))?;
+    fs::set_permissions(
+        root.join("src/private/readonly"),
+        fs::Permissions::from_mode(0o555),
+    )?;
+    fs::create_dir(root.join("dst"))?;
+    fs::set_permissions(root.join("dst"), fs::Permissions::from_mode(0o701))?;
+    let result = std::process::Command::new("sh")
+        .current_dir(root)
+        .args(["-c", r#"umask 027; exec "$1" -r src/ dst"#, "sh"])
+        .arg(cx.std_command().get_program())
+        .output()?;
+    let readonly = root.join("dst/private/readonly");
+    let modes = ["dst", "dst/private", "dst/private/readonly"]
+        .map(|name| fs::metadata(root.join(name)).map(|m| m.mode() & 0o777));
+    // Make the test directories removable by an unprivileged test runner.
+    fs::set_permissions(
+        root.join("src/private/readonly"),
+        fs::Permissions::from_mode(0o700),
+    )?;
+    if readonly.exists() {
+        fs::set_permissions(&readonly, fs::Permissions::from_mode(0o700))?;
+    }
+    let [existing, private, masked] = modes;
+    if !result.status.success()
+        || (existing?, private?, masked?) != (0o701, 0o700, 0o550)
+        || fs::read(readonly.join("data"))? != b"copied"
+    {
+        return Err("recursive transfer lost receiver or source directory permissions".into());
+    }
+    Ok(())
+}

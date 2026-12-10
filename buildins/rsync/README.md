@@ -18,7 +18,7 @@ The `snapshot` file now contains `ready`.
 Use `-rltp src/ dest/` to transfer directory contents, symbolic links, file
 times and permission bits. Omitting the source's trailing slash puts the source
 directory itself inside an existing receiver directory. `-n` checks the
-operation without writing. `-u` leaves newer destination files in place,
+operation without writing. New directories take the source access bits filtered by the receiver's umask. Existing directories keep their permissions unless you use `-p`. `-u` leaves newer destination files in place,
 `--ignore-existing` keeps any existing file, and `-I` disables quick checks.
 
 `--exclude PATTERN` accepts glob patterns for names and relative paths. Remote
