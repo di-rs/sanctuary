@@ -141,3 +141,22 @@ fn distinguishes_anchored_and_basename_excludes(cx: &TestContext) -> Result {
     }
     Ok(())
 }
+
+#[cli_test]
+fn directory_excludes_leave_files_with_the_same_name(cx: &TestContext) -> Result {
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/nested/cache"))?;
+    fs::write(root.join("src/nested/cache/data"), "excluded")?;
+    fs::write(root.join("src/cache"), "keep")?;
+    dir.cmd()
+        .args(["-r", "--exclude", "cache/", "src/", "out"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    if fs::read(root.join("out/cache"))? != b"keep" || root.join("out/nested/cache").exists() {
+        return Err("directory-only exclusion copied the wrong tree".into());
+    }
+    Ok(())
+}
