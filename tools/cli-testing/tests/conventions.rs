@@ -95,14 +95,19 @@ fn aliases_defaults_and_rename_preserve_execution_and_recording() -> Result {
 #[test]
 fn reference_receives_its_invoked_name() -> Result {
     let root = TempDir::new()?;
-    let recipe = RECIPE
-        .replace("/bin/cat", "/bin/sh")
-        .replace("args = []", r#"args = ["-c", 'printf %s "$0"']"#);
-    setup(&root, &recipe, "inputs", "expected")?;
-    let suite = Suite::load(root.path().join("tests/cases.toml"))?;
-    let captured = cli_testing::reference::run(&suite, suite.case("pipe")?)?;
-    assert_eq!(captured.output.stdout, b"sh");
-    assert_eq!(captured.identity.program, fs::canonicalize("/bin/sh")?);
+    for alias in ["first-shell", "second-shell"] {
+        let path = root.path().join(alias);
+        std::os::unix::fs::symlink("/bin/sh", &path)?;
+        let recipe = RECIPE
+            .replace("/bin/cat", path.to_str().ok_or("non-UTF8 test path")?)
+            .replace("args = []", r#"args = ["-c", 'printf %s "$0"']"#);
+        setup(&root, &recipe, "inputs", "expected")?;
+        let suite = Suite::load(root.path().join("tests/cases.toml"))?;
+        let captured = cli_testing::reference::run(&suite, suite.case("pipe")?)?;
+        assert_eq!(captured.output.stdout, alias.as_bytes());
+        assert_eq!(captured.identity.program, fs::canonicalize("/bin/sh")?);
+        assert_eq!(serde_json::to_value(captured.identity)?["argv0"], alias);
+    }
     Ok(())
 }
 
