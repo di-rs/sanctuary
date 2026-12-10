@@ -89,6 +89,19 @@ fn forwards_the_configured_external_signal(cx: &TestContext) {
 }
 
 #[cli_test]
+fn external_alarm_triggers_the_configured_deadline(cx: &TestContext) {
+    for (flags, code) in [(Vec::new(), 124), (vec!["--preserve-status"], 37)] {
+        cx.cmd()
+            .args(flags)
+            .args(["-s", "USR1", "0", "python3", "-c", "import os, signal, sys, time; signal.signal(signal.SIGUSR1, lambda *_: sys.exit(37)); os.kill(os.getppid(), signal.SIGALRM); time.sleep(0.5); sys.exit(42)"])
+            .assert()
+            .code(code)
+            .stdout("")
+            .stderr("");
+    }
+}
+
+#[cli_test]
 fn external_termination_reaches_a_stopped_command(cx: &TestContext) -> std::io::Result<()> {
     let status = std::process::Command::new("python3")
         .args([

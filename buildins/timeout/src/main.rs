@@ -7,7 +7,7 @@ use nix::{
     unistd::{Pid, tcgetpgrp, tcsetpgrp},
 };
 use signal_hook::{
-    consts::signal::{SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM},
+    consts::signal::{SIGALRM, SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM},
     iterator::Signals,
 };
 use std::{
@@ -247,18 +247,7 @@ impl Args {
             };
             match event {
                 Some(SIGCHLD) => {}
-                Some(code) => {
-                    let signal = Signal::try_from(code).map_err(io::Error::other)?;
-                    self.send(pid, signal)?;
-                    if !awaiting_kill
-                        && let Some(grace) = self.kill_after
-                        && !grace.is_zero()
-                    {
-                        until = deadline(grace)?;
-                        awaiting_kill = true;
-                    }
-                }
-                None => {
+                None | Some(SIGALRM) => {
                     let sig = if awaiting_kill {
                         Signal::SIGKILL
                     } else {
@@ -274,6 +263,17 @@ impl Args {
                     awaiting_kill = true;
                     expired = true;
                 }
+                Some(code) => {
+                    let signal = Signal::try_from(code).map_err(io::Error::other)?;
+                    self.send(pid, signal)?;
+                    if !awaiting_kill
+                        && let Some(grace) = self.kill_after
+                        && !grace.is_zero()
+                    {
+                        until = deadline(grace)?;
+                        awaiting_kill = true;
+                    }
+                }
             }
         }
     }
@@ -287,7 +287,7 @@ impl Args {
             .command
             .split_first()
             .ok_or_else(|| io::Error::other("missing command"))?;
-        let mut signals = Signals::new([SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM])?;
+        let mut signals = Signals::new([SIGALRM, SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM])?;
         let selected = signal_number(self.signal);
         if !signal_hook::consts::FORBIDDEN.contains(&selected) {
             signals.add_signal(selected)?;
