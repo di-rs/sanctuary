@@ -119,15 +119,16 @@ def github_api(endpoint: str, *args: str) -> bytes:
 
 
 def drift(expected: MergePolicy, live: MergePolicy, settings: RepositorySettings) -> list[str]:
-    differences = []
-    for check in sorted(
-        item.describe() for item in expected.required_checks - live.required_checks
-    ):
-        differences.append(f"Missing required check {check}")
-    for check in sorted(
-        item.describe() for item in live.required_checks - expected.required_checks
-    ):
-        differences.append(f"Unexpected required check {check}")
+    differences = sorted(
+        f"Missing required check {item.describe()}"
+        for item in expected.required_checks - live.required_checks
+    )
+    differences.extend(
+        sorted(
+            f"Unexpected required check {item.describe()}"
+            for item in live.required_checks - expected.required_checks
+        )
+    )
 
     expected_methods = ", ".join(sorted(expected.ruleset_methods or ()))
     if live.ruleset_methods is None:
