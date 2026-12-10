@@ -1,5 +1,5 @@
 binary="last"
-reference="last"
+reference = { linux = "/usr/bin/last" }
 [[cases]]
 name="empty-history"
 args=["-f","history","--time-format","notime"]

@@ -1,5 +1,5 @@
 binary = "addr2line"
-reference = "/usr/bin/addr2line"
+reference = { linux = "/usr/bin/addr2line" }
 
 [[cases]]
 name = "map-source-lines"

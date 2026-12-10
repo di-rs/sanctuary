@@ -56,6 +56,11 @@ when the suite declares a reference for the current host. A case can set its own
 `reference` to replace the suite default. If that case omits the current platform
 from its table, the runner measures just the candidate.
 
+Use `platforms = ["linux"]` for a workload that reads live Linux process, device or
+filesystem state. A portable workload that reads a captured snapshot can still
+run on macOS with a Linux-only reference. CI builds only the binaries its
+selected suites require on each runner.
+
 ## Suite format
 
 Keep suites in the CLI's `benches/` directory, with `binary` matching its package
@@ -74,7 +79,8 @@ args = ["-n", "1000", "input.txt"]
 | Suite field | Meaning |
 | --- | --- |
 | `binary` | Required executable name, without a directory path |
-| `reference` | Optional comparison executable name or path |
+| `platforms` | Optional execution systems, `linux` or `darwin`. Defaults to both. |
+| `reference` | Optional executable name or path, or a table of native `darwin` and `linux` references |
 | `generate` | Biggie argument arrays, run once before the cases |
 | `env` | Environment variable names and string values |
 | `cases` | Required, nonempty list of cases |
@@ -95,6 +101,10 @@ args = ["-n", "1000", "input.txt"]
 
 Unknown fields are rejected. Generation and cases share a temporary working
 directory, so a case that modifies inputs should restore them in `prepare`.
+Hooks can locate package-owned fixtures relative to `$CLI_BENCH_SUITE_DIR`.
+During `check`, `$CLI_BENCH_STDOUT` names the current preflight program's captured
+output. A candidate-only workload can compare it against a recorded fixture
+before timing. Only a declared executable comparison produces a baseline timing.
 
 A bounded-output workload includes the startup of Bash, the producer and the reader. The runner verifies the byte count and both process statuses, then compares the captured bytes. During timing, the reader discards the prefix into the null device. The producer still writes through the pipe.
 
@@ -146,7 +156,8 @@ do not select benchmark suites.
 
 For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
 it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
-and Zstandard for `zstd` round-trip checks.
+ripgrep for `rg`, and the XZ and Zstandard decoders for compression checks.
+A platform-qualified reference uses its declared executable.
 Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
 GNU reference locally on macOS, pass its path explicitly, for example
 `--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report

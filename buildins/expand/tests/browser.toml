@@ -2,3 +2,9 @@
 name = "tabular-output"
 args = ["-t", "4"]
 stdin = "ID\tNAME\n1\tAda\n"
+
+[[cases]]
+name = "nul-column"
+args = ["-t", "4"]
+stdin = "A\tB\n"
+after = '''printf 'A\000\tB\n' | expand -t 4 | od -An -tx1'''

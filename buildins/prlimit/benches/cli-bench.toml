@@ -1,4 +1,5 @@
 binary = "prlimit"
+platforms = ["linux"]
 reference = "prlimit"
 
 [[cases]]

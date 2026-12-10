@@ -205,6 +205,47 @@ def test_selection_with_excessive_identifiers_is_rejected(github: FakeGitHub) ->
     assert "cli-bench-selection: invalid artifact data omitted" in result
 
 
+@pytest.mark.parametrize("with_macos", [False, True])
+def test_report_uses_the_suites_selected_on_each_runner(
+    github: FakeGitHub, with_macos: bool
+) -> None:
+    runners = [{"os": "ubuntu-24.04", "binaries": ["tail", "free"]}]
+    if with_macos:
+        runners.append({"os": "macos-15", "binaries": ["tail"]})
+    else:
+        github.jobs.pop()
+    github.responses[f"{BASE}/actions/artifacts/2/zip"] = archive(
+        {"selection.json": {"binaries": ["tail", "free"], "runs": 1, "runners": runners}}
+    )
+    result = report.generate(github, REPO, 500)
+    assert result is not None
+    assert "| `tail` | Linux | 1/1 | Complete" in result
+    assert "| `free` | Linux | 0/0 | Unavailable" in result
+    assert "| `free` | macOS |" not in result
+    assert ("| `tail` | macOS | 0/0 | Unavailable" in result) is with_macos
+    assert ("macos-15: artifact unavailable" in result) is with_macos
+
+
+def test_report_accepts_large_selections_with_a_bounded_summary(github: FakeGitHub) -> None:
+    binaries = ["tail", *[f"tool-{i:03d}" for i in range(70)]]
+    github.responses[f"{BASE}/actions/artifacts/2/zip"] = archive(
+        {"selection.json": {"binaries": binaries, "runs": 1}}
+    )
+    result = report.generate(github, REPO, 500)
+    assert result is not None and "Showing the first 64 of 71 selected CLIs" in result
+    assert "invalid artifact" not in result
+    assert "| `tool-069`" not in result
+
+
+def test_invalid_runner_selection_keeps_missing_artifacts_visible(github: FakeGitHub) -> None:
+    github.responses[f"{BASE}/actions/artifacts/2/zip"] = archive(
+        {"selection.json": {"binaries": ["tail"], "runs": 1, "runners": []}}
+    )
+    result = report.generate(github, REPO, 500)
+    assert result is not None and "invalid artifact data omitted" in result
+    assert "macos-15: artifact unavailable" in result
+
+
 @pytest.mark.parametrize(
     ("offset", "value"), [(8, 1), (10, 99)], ids=["encrypted", "unknown-compression"]
 )
