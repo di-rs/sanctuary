@@ -67,6 +67,41 @@ fn external_termination_starts_the_kill_grace_period(cx: &TestContext) {
 }
 
 #[cli_test]
+fn forwards_the_configured_external_signal(cx: &TestContext) {
+    for signal in [
+        String::from("USR1"),
+        signal_hook::consts::signal::SIGUSR1.to_string(),
+    ] {
+        cx.cmd()
+            .args([
+                "-s",
+                &signal,
+                "0",
+                "python3",
+                "-c",
+                "import os, signal, sys, time; signal.signal(signal.SIGUSR1, lambda *_: sys.exit(37)); os.kill(os.getppid(), signal.SIGUSR1); time.sleep(0.5); sys.exit(42)",
+            ])
+            .assert()
+            .code(37)
+            .stdout("")
+            .stderr("");
+    }
+}
+
+#[cli_test]
+fn external_alarm_triggers_the_configured_deadline(cx: &TestContext) {
+    for (flags, code) in [(Vec::new(), 124), (vec!["--preserve-status"], 37)] {
+        cx.cmd()
+            .args(flags)
+            .args(["-s", "USR1", "0", "python3", "-c", "import os, signal, sys, time; signal.signal(signal.SIGUSR1, lambda *_: sys.exit(37)); os.kill(os.getppid(), signal.SIGALRM); time.sleep(0.5); sys.exit(42)"])
+            .assert()
+            .code(code)
+            .stdout("")
+            .stderr("");
+    }
+}
+
+#[cli_test]
 fn external_termination_reaches_a_stopped_command(cx: &TestContext) -> std::io::Result<()> {
     let status = std::process::Command::new("python3")
         .args([
@@ -175,10 +210,11 @@ print("got:" + input(), flush=True)
         raise RuntimeError(f"resumed foreground read failed: {output!r}")
 
     command = shlex.join([sys.argv[1], "0.4", "/bin/sh", "-c", "kill -STOP $$; exit 42"])
-    os.write(terminal, command.encode() + b"; echo exit=$?\n")
-    output = read_until(b"timeout-test> ")
-    if b"exit=124" not in output:
-        raise RuntimeError(f"stopped child survived its deadline: {output!r}")
+    for _ in range(4):
+        os.write(terminal, command.encode() + b"; echo exit=$?\n")
+        output = read_until(b"timeout-test> ")
+        if b"exit=124" not in output:
+            raise RuntimeError(f"stopped child survived its deadline: {output!r}")
 finally:
     os.kill(pid, signal.SIGKILL)
     os.close(terminal)
