@@ -39,3 +39,23 @@ fn invalid_patterns_preserve_existing_output(
     }
     Ok(())
 }
+
+#[cli_test]
+fn successive_regexes_advance_past_the_adjusted_boundary(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    dir.cmd()
+        .args(["-", "/a/+1", "/b/"])
+        .write_stdin("a\nb\na\nb\n")
+        .assert()
+        .success()
+        .stdout("2\n4\n2\n");
+    if fs::read(dir.path().join("xx00"))? != b"a\n"
+        || fs::read(dir.path().join("xx01"))? != b"b\na\n"
+        || fs::read(dir.path().join("xx02"))? != b"b\n"
+    {
+        return Err("incorrect sections after positive offset".into());
+    }
+    Ok(())
+}

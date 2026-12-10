@@ -7,7 +7,6 @@ import json
 import math
 import os
 import platform
-import re
 import shlex
 import shutil
 import signal
@@ -28,6 +27,7 @@ class Metadata(TypedDict):
     started: str
     platform: str
     executables: dict[str, str | None]
+    binary_bytes: dict[str, int]
     hyperfine_version: str | None
     generate: list[list[str]]
     cases: list[str]
@@ -57,14 +57,27 @@ class Arguments(argparse.Namespace):
     list: bool
 
 
-def executable(value: str | Path) -> str:
+def executable(
+    value: str | Path, *, distinct_from: str | None = None, independent: bool = False
+) -> str:
     path = Path(value).expanduser()
-    found = str(path.resolve()) if "/" in str(value) else shutil.which(str(value))
+    found = str(path.absolute()) if "/" in str(value) else shutil.which(str(value))
     require(
         found and Path(found).is_file() and os.access(found, os.X_OK),
         f"executable not found: {value}",
     )
-    return str(Path(cast(str, found)).resolve())
+    invocation = Path(cast(str, found)).absolute()
+    if distinct_from is not None:
+        require(
+            not invocation.samefile(distinct_from),
+            f"candidate and comparison resolve to the same file: {invocation}",
+        )
+        if independent:
+            require(
+                not filecmp.cmp(invocation, distinct_from, shallow=False),
+                f"candidate and independent reference have identical contents: {invocation}",
+            )
+    return str(invocation)
 
 
 def execute(
@@ -116,6 +129,10 @@ def version(path: str, timeout: float) -> str | None:
         )
         output.seek(0)
         return output.read(4096).decode("utf-8", "replace").strip() if returncode == 0 else None
+
+
+def require_hyperfine_2(installed: str | None) -> None:
+    require(installed and installed.startswith("hyperfine 2."), "hyperfine 2.x is required")
 
 
 def preflight(
@@ -206,15 +223,32 @@ def workspace_root(args: Arguments) -> Path:
         return Path.cwd()
 
 
+def requested_executables(
+    args: Arguments, root: Path, suite: Suite | None
+) -> dict[str, str | Path]:
+    requested: dict[str, str | Path] = {"hyperfine": args.hyperfine}
+    if suite is None:
+        return requested
+    release = root / "target/release"
+    requested["candidate"] = args.candidate or release / suite["binary"]
+    if suite.get("generate"):
+        requested["biggie"] = args.biggie or release / "biggie"
+    if comparison := args.baseline or args.reference or suite.get("reference"):
+        requested["comparison"] = comparison
+    return requested
+
+
 def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     root = workspace_root(args)
-    candidate = executable(args.candidate or root / "target/release" / suite["binary"])
-    other = args.baseline or args.reference or suite.get("reference")
-    baseline = executable(other) if other else None
-    biggie = (
-        executable(args.biggie or root / "target/release/biggie") if suite.get("generate") else None
+    requested = requested_executables(args, root, suite)
+    candidate = executable(requested["candidate"])
+    baseline = (
+        executable(requested["comparison"], distinct_from=candidate, independent=not args.baseline)
+        if "comparison" in requested
+        else None
     )
-    hyperfine = executable(args.hyperfine)
+    biggie = executable(requested["biggie"]) if "biggie" in requested else None
+    hyperfine = executable(requested["hyperfine"])
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     output = (args.output or root / "target/benchmarks" / f"{suite['binary']}-{stamp}").resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -228,6 +262,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
             "biggie": biggie,
             "hyperfine": hyperfine,
         },
+        "binary_bytes": {"candidate": Path(candidate).stat().st_size},
         "hyperfine_version": None,
         "generate": suite.get("generate", []),
         "cases": [case["name"] for case in cases],
@@ -244,6 +279,11 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         | suite.get("env", {}),
     }
 
+    if baseline:
+        metadata["binary_bytes"]["baseline" if args.baseline else "reference"] = (
+            Path(baseline).stat().st_size
+        )
+
     def save_metadata() -> None:
         (output / "metadata.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
@@ -254,10 +294,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         shutil.copyfile(args.suite, output / "suite.toml")
         hyperfine_version = version(hyperfine, args.timeout)
         metadata["hyperfine_version"] = hyperfine_version
-        require(
-            hyperfine_version and re.match(r"hyperfine 2\.", hyperfine_version),
-            "hyperfine 2.x is required",
-        )
+        require_hyperfine_2(hyperfine_version)
         env = os.environ | metadata["env"]
         with tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name:
             temporary = Path(temporary_name).resolve()
@@ -352,23 +389,19 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
 
 def doctor(args: Arguments, suite: Suite | None) -> int:
     root = workspace_root(args)
-    requested: dict[str, str | Path] = {"hyperfine": args.hyperfine}
-    if suite:
-        requested["candidate"] = args.candidate or root / "target/release" / suite["binary"]
-        if suite.get("generate"):
-            requested["biggie"] = args.biggie or root / "target/release/biggie"
-        other = args.baseline or args.reference or suite.get("reference")
-        if other:
-            requested["comparison"] = other
     checks: list[dict[str, object]] = []
-    for name, value in requested.items():
+    candidate = None
+    for name, value in requested_executables(args, root, suite).items():
         try:
-            path = executable(value)
+            path = executable(
+                value,
+                distinct_from=candidate if name == "comparison" else None,
+                independent=not args.baseline,
+            )
+            if name == "candidate":
+                candidate = path
             if name == "hyperfine":
-                installed = version(path, args.timeout)
-                require(
-                    installed and re.match(r"hyperfine 2\.", installed), "hyperfine 2.x is required"
-                )
+                require_hyperfine_2(version(path, args.timeout))
             checks.append({"name": name, "ok": True, "path": path})
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             checks.append({"name": name, "ok": False, "message": str(error)})

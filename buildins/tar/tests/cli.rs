@@ -144,3 +144,27 @@ fn directory_archives_exchange_with_native_tar(cx: &TestContext) -> Result<()> {
     }
     Ok(())
 }
+
+#[cli_test]
+fn redirected_archive_is_excluded_from_directory(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::create_dir(dir.path().join("tree"))?;
+    fs::write(dir.path().join("tree/note"), "hello")?;
+    let archive = dir.path().join("tree/output.tar");
+    let result = dir
+        .std_command()
+        .args(["-cf", "-", "tree"])
+        .stdout(fs::File::create(&archive)?)
+        .output()?;
+    if result.status.code() != Some(0) || !result.stderr.is_empty() {
+        return Err("could not write redirected archive".into());
+    }
+    dir.cmd()
+        .arg("-tf")
+        .arg(archive)
+        .assert()
+        .code(0)
+        .stdout("tree\ntree/note\n")
+        .stderr("");
+    Ok(())
+}
