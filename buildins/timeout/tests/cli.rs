@@ -104,8 +104,10 @@ def read_until(marker):
 
 try:
     read_until(b"timeout-test> ")
-    command = shlex.quote(sys.argv[1]) + """ 2 /bin/sh -c 'read line && printf "%s:%s\\n" got "$line"'; echo exit=$?"""
-    os.write(terminal, command.encode() + b"\nready\n")
+    command = shlex.quote(sys.argv[1]) + """ 2 /bin/sh -c 'printf "%s%s\\n" input -ready; read line && printf "%s:%s\\n" got "$line"'; echo exit=$?"""
+    os.write(terminal, command.encode() + b"\n")
+    read_until(b"input-ready")
+    os.write(terminal, b"ready\n")
     output = read_until(b"timeout-test> ")
     if b"got:ready" not in output or b"exit=0" not in output:
         raise RuntimeError(f"foreground read failed: {output!r}")

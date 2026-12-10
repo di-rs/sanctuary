@@ -2,3 +2,8 @@
 name = "prefix"
 args = ["ap", "words"]
 setup = "printf 'apple\\napricot\\nbanana\\n' > words"
+
+[[cases]]
+name = "unterminated-record"
+args = ["z", "words"]
+setup = "printf 'apple\\nzebra' > words"
