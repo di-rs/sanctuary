@@ -11,6 +11,8 @@ check() {
     printf '%b' "$expected" > "$tmp/expected"
     cmp "$tmp/expected" "$tmp/out"
 }
+# Fixed-string mode preserves capture syntax and backslashes literally.
+# shellcheck disable=SC2016
 check '[x] xx [x]\n' '$1\\n xx $1\\n\n' -F '[x]' '$1\n'
 check 'aaa\naaa\n' 'zaa\nzaa\n' -n 1 a z
 check 'a\nb\na\nb\n' 'ok\nok\n' -A 'a\nb' ok
