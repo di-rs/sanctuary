@@ -1009,7 +1009,7 @@ dependencies = [
  "parking_lot",
  "rustix",
  "serde",
- "signal-hook",
+ "signal-hook 0.3.18",
  "signal-hook-mio",
  "winapi",
 ]
@@ -1995,6 +1995,7 @@ dependencies = [
  "cli-testing",
  "nix 0.31.3",
  "rustix",
+ "uucore",
  "uzers",
 ]
 
@@ -2412,9 +2413,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "minimal-lexical"
@@ -3655,6 +3656,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "signal-hook"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49f7447afd772ca79ad17ae0a3972a6b0df0cb4b80990fd82707593e9e012a74"
+dependencies = [
+ "libc",
+ "signal-hook-registry",
+]
+
+[[package]]
 name = "signal-hook-mio"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3662,7 +3673,7 @@ checksum = "b75a19a7a740b25bc7944bdee6172368f988763b744e3d4dfe753f6b4ece40cc"
 dependencies = [
  "libc",
  "mio",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
@@ -4071,7 +4082,8 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.4.6",
+ "wait-timeout",
 ]
 
 [[package]]
@@ -4217,7 +4229,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
@@ -4609,6 +4621,7 @@ dependencies = [
  "fluent-syntax",
  "icu_locale",
  "itertools 0.14.0",
+ "libc",
  "nix 0.31.3",
  "num-traits",
  "os_display",
@@ -5261,7 +5274,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.3.18",
  "wait-timeout",
 ]
 

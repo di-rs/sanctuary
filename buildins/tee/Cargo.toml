@@ -6,11 +6,12 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-signal-hook = "0.3.18"
+signal-hook = "0.4.6"
 clap.workspace = true
 cli-schema.workspace = true
 
 [dev-dependencies]
+wait-timeout = "0.2.1"
 cli-testing.workspace = true
 
 [lints]
