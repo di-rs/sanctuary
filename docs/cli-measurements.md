@@ -16,6 +16,32 @@ The driver rotated executable order, discarded three warmups per program, and re
 
 The static Rust executable was 1,217,504 bytes, compared with 1,219,816 bytes for its parent and 134,216 bytes for the distro executable. The CSV records the SHA-256 digests for all three executables and both input files. The macOS series below uses Hyperfine and a separate capture method.
 
+## Text filters, terminal and session commands
+
+Each macOS ARM64 comparison used a release binary, three warmups and 20 timed observations per executable for each workload, or 25 for `zipinfo` and `lz4`. The table gives median wall time, including process startup. Size counts the executable or script on disk. For `ts`, the reference size covers the Perl script alone. For `clear` and `tput`, both tools use separately installed terminal data. [Download all 800 timings, byte sizes and executable hashes](measurements/2026-12-10-text-and-system-workloads.csv)
+
+| Command | Workload | Reference | Sanctuary (ms) | Reference (ms) | Ratio | Sanctuary bytes | Reference bytes |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `awk` | select-first-field | macOS awk | 23.636 | 121.813 | 0.19× | 2,238,992 | 465,408 |
+| `clear` | vt100-screen | ncurses | 1.467 | 1.381 | 1.06× | 895,104 | 51,440 |
+| `diffstat` | summarize-patch | macOS diffstat | 2.984 | 3.584 | 0.83× | 860,736 | 267,392 |
+| `flock` | run-under-lock | util-linux | 2.392 | 2.979 | 0.80× | 1,174,144 | 52,296 |
+| `lz4` | compress-records | LZ4 | 6.501 | 5.647 | 1.15× | 879,824 | 285,824 |
+| `lz4` | decode-records | LZ4 | 5.481 | 6.387 | 0.86× | 879,824 | 285,824 |
+| `lzip` | compress-records | lzip 1.22 | 48.093 | 38.813 | 1.24× | 1,313,984 | 133,912 |
+| `lzip` | decode-records | lzip 1.22 | 15.709 | 15.777 | 1.00× | 1,313,984 | 133,912 |
+| `mlr` | count-events | Miller v5.10.2 | 11.682 | 12.501 | 0.93× | 911,712 | 911,728 |
+| `patch` | apply-middle-hunk | macOS patch | 2.749 | 17.881 | 0.15× | 1,139,504 | 351,072 |
+| `pr` | paginate-report | GNU coreutils | 12.930 | 35.600 | 0.36× | 946,192 | 133,312 |
+| `rsync` | local-transfer | macOS rsync | 5.893 | 32.607 | 0.18× | 1,845,776 | 1,342,352 |
+| `sd` | replace-words | upstream sd v1.1.0 | 19.769 | 68.341 | 0.29× | 2,222,432 | 1,942,880 |
+| `setsid` | start-session | util-linux | 2.254 | 1.977 | 1.14× | 1,096,000 | 34,984 |
+| `tput` | cursor-position | ncurses | 1.478 | 1.662 | 0.89× | 928,704 | 53,344 |
+| `ts` | timestamp-events | moreutils (Perl) | 30.256 | 5348.733 | 0.01× | 912,304 | 4,679 |
+| `users` | list-active-logins | GNU coreutils | 2.210 | 318.640 | 0.01× | 811,088 | 93,576 |
+| `who` | list-active-logins | GNU coreutils | 2.814 | 351.181 | 0.01× | 895,648 | 112,528 |
+| `zipinfo` | list-members | Info-ZIP | 1.778 | 3.490 | 0.51× | 844,896 | 682,928 |
+
 ## Source revisions
 
 The measured binaries came from development checkouts based on `9129ca6a`, including command renames and implementations in progress. Each sample file identifies the actual executables by SHA-256. The documentation and implementation PRs can be reviewed independently. The measured command names reflect the development builds.
