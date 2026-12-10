@@ -8,6 +8,8 @@ test("the measurement report serves every CSV with the original bytes", async ()
   for (const section of ["workload-timings", "executable-sizes"]) {
     assert.ok(html.includes(`<h3 id="${section}">`), section)
   }
+  assert.ok(html.includes('href="/measurements/linux-tail/"'))
+  assert.ok(renderPage("docs/linux-tail-method.md").includes('href="/measurements/#linux-arm64-tail-measurements"'))
   const links = [...html.matchAll(/href="(\/measurements\/[^"]+\.csv)" download=""/gu)].map((match) => match[1])
   const paths = getStaticPaths()
   assert.ok(paths.length > 0)

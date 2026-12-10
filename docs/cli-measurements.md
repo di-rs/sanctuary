@@ -1,6 +1,20 @@
-# Builtin measurements on macOS
+# CLI measurements on macOS and Linux
 
-On December 9, 2026 (UTC), an Apple M5 Max ran 116 Sanctuary commands. Across 135 paired measurements, Sanctuary had a lower median time in 75. The paired size comparisons show a smaller Sanctuary executable for `jq`, `rg`. These results cover the specific macOS workloads below. Linux and the December dependency set still need separate measurements.
+On December 9–10, 2026 (UTC), an Apple M5 Max ran 126 Sanctuary commands. Across 144 paired measurements, Sanctuary had a lower median time in 83. The paired size comparisons show a smaller Sanctuary executable for `jq`, `rg`, `size`. These results cover the specific macOS workloads below. The Linux results below cover three tail workloads. The December dependency set still needs a full benchmark sweep.
+
+## Linux ARM64 tail measurements
+
+An ARM64 Linux 7.0.14-linuxkit guest ran the new `tail` at `f8923cba`, its parent `344b6809`, and Debian GNU coreutils 9.1. The Mac hosted QEMU 11.1.4 with TCG, two virtual CPUs and 768 MiB of RAM. Both Rust releases used the same Cargo profile, static musl target and locally available Rust 1.101 nightly (`db8f076d2`). Absolute timings reflect this emulated guest.
+
+The driver rotated executable order, discarded three warmups per program, and recorded 20 runs per executable per workload. It timed spawning the process and capturing its output with a monotonic clock. Every measured invocation had to exit successfully and match GNU’s bytes. Both tools also produced the same final line with no filename and a regular file redirected to stdin. [Download the 180 Linux samples](measurements/2026-12-10-linux-arm64-tail.csv) · [Fixture and timing method](linux-tail-method.md)
+
+| Workload | Previous Sanctuary (ms) | New Sanctuary (ms) | GNU (ms) | New/previous | New/GNU |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| file-lines | 73.828 | 11.903 | 13.047 | 0.16× | 0.91× |
+| last-lines-stdin | 99.155 | 13.434 | 12.882 | 0.14× | 1.04× |
+| last-bytes-file | 12.228 | 9.672 | 11.459 | 0.79× | 0.84× |
+
+The static Rust executable was 1,217,504 bytes, compared with 1,219,816 bytes for its parent and 134,216 bytes for the distro executable. The CSV records the SHA-256 digests for all three executables and both input files. The macOS series below uses Hyperfine and a separate capture method.
 
 ## Source revisions
 
@@ -50,6 +64,43 @@ Commit `3d31faeb` added two archive writers. The package suites checked that the
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | `cpio` | create-archive | 4.456 | 14.811 | 0.30× | 913,408 | 314,608 |
 | `tar` | create-archive | 3.352 | 3.845 | 0.87× | 1,080,880 | 421,904 |
+
+## Inspection and formatting on the compact release
+
+Commit `ed067d14` supplied six additional compact binaries with host references. Their package suites used ten timed runs after three warmups per executable. They used Apple system tools for `column`, `file` and `jq`, GNU coreutils for `fmt` and `expr`, and upstream Tree 2.2.1. The host had no matching `findmnt` reference. [Download the inspection and formatting workloads](measurements/2026-12-10-inspection-workloads.csv)
+
+| Command | Workload | Sanctuary (ms) | Reference (ms) | Ratio | Sanctuary bytes | Reference bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `column` | align-table | 7.511 | 16.213 | 0.46× | 861,376 | 216,896 |
+| `expr` | calculate-block-count | 1.595 | 2.143 | 0.74× | 2,255,728 | 168,528 |
+| `file` | json-content | 1.311 | 1.012 | 1.29× | 877,792 | 713,808 |
+| `fmt` | normalize-paragraphs | 12.285 | 7.746 | 1.59× | 827,888 | 111,136 |
+| `jq` | filter-records | 1.292 | 1.570 | 0.82× | 1,028,672 | 2,225,280 |
+| `tree` | small-checkout | 3.800 | 3.306 | 1.15× | 2,306,848 | 111,544 |
+
+## Ownership, archive members and option parsing
+
+Four compact binaries at commit `9dc2f354` ran against GNU coreutils 9.12, Apple ar and enhanced getopt 1.1.6. Each comparison used three warmups and ten timed runs per executable. [Download the ownership, archive and option workloads](measurements/2026-12-10-owner-and-archive-workloads.csv)
+
+| Command | Workload | Sanctuary (ms) | Reference (ms) | Ratio | Sanctuary bytes | Reference bytes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `ar` | print-member | 4.711 | 11.587 | 0.41× | 879,696 | 200,560 |
+| `chgrp` | set-tree-ownership | 7.157 | 8.700 | 0.82× | 846,816 | 131,704 |
+| `chown` | set-tree-ownership | 8.165 | 8.452 | 0.97× | 846,816 | 131,704 |
+| `getopt` | normalize-options | 2.962 | 3.229 | 0.92× | 844,352 | 52,120 |
+
+## Further compact release builds
+
+The following workloads used locked offline builds, three warmups and ten timed samples per executable. Each row identifies the source revision. The CSV includes the lockfile, suite, generator and binary hashes alongside independently measured file sizes and raw timings. [Download the 120 samples](measurements/2026-12-10-locked-additions.csv)
+
+| Revision | Command | Workload | Reference | Sanctuary (ms) | Reference (ms) | Ratio |
+| --- | --- | --- | --- | ---: | ---: | ---: |
+| `33cc1f40` | `b2sum` | digest-file | GNU coreutils | 8.060 | 7.383 | 1.09× |
+| `33cc1f40` | `nm` | inspect-object | macOS | 1.690 | 6.573 | 0.26× |
+| `33cc1f40` | `size` | inspect-object | LLVM | 1.409 | 1.331 | 1.06× |
+| `6c16a8a7` | `dos2unix` | convert-line-endings | dos2unix 7.4.2 | 3.881 | 53.073 | 0.07× |
+| `6c16a8a7` | `iconv` | utf8-to-ascii | macOS | 4.021 | 102.307 | 0.04× |
+| `6c16a8a7` | `unix2dos` | convert-line-endings | dos2unix 7.4.2 | 4.105 | 50.067 | 0.08× |
 
 ## Locked workspace repeat
 
@@ -164,12 +215,13 @@ These are on-disk executable bytes. Apple ships universal system binaries contai
 
 The second series used the same host, Hyperfine version and November Rust nightly. The release executables came from local builds with cached dependencies. The package suites used three or five warmups and 20, 30 or 35 measured runs per executable. The CSV records the exact count, executable hash, suite hash and input generator hash where applicable. [Download the additional samples](measurements/2026-12-09-macos-arm64-additional.csv)
 
-GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtime 1.0 `envsubst` reference. Zstandard refers to Homebrew zstd 1.6.0. Other independent references include XZ Utils 5.8.5, ripgrep 16.0.0, fd 10.5.2 and Tree 2.2.1. The enhanced getopt 1.1.6 reference used the upstream source with its bundled GNU option parser. The bzip2 and xz builds used published dependency source tags from a local cache. The ZIP commands used the source of rawzip 0.5.3 verified against its upstream release. The `sponge` reference was a local build of moreutils. `mktemp` creates a random filename and its suite checks the resulting file. The Linux-only `namei` and `mountpoint` suites timed only the candidate on this Mac. The size columns count whole executable files, including all slices in macOS system binaries. Each timing includes process startup.
+GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtime 1.0 `envsubst` reference. Zstandard refers to Homebrew zstd 1.6.0. Other independent references include XZ Utils 5.8.5, ripgrep 16.0.0, fd 10.5.2 and Tree 2.2.1. The enhanced getopt 1.1.6 reference used the upstream source with its bundled GNU option parser. The dos2unix 7.4.2 project supplied independently compiled references for both line-ending conversions. The bzip2 and xz builds used published dependency source tags from a local cache. The ZIP commands used the source of rawzip 0.5.3 verified against its upstream release. The `sponge` reference was a local build of moreutils. `mktemp` creates a random filename and its suite checks the resulting file. The Linux-only `namei` and `mountpoint` suites timed only the candidate on this Mac. The size columns count whole executable files, including all slices in macOS system binaries. Each timing includes process startup.
 
 | Command | Workload | Reference | Runs | Sanctuary (ms) | Reference (ms) | Ratio | Sanctuary bytes | Reference bytes |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | `ar` | print-member | macOS | 20 | 2.636 | 4.802 | 0.55× | 1,157,792 | 200,560 |
 | `arch` | machine | macOS | 20 | 1.369 | 0.777 | 1.76× | 1,011,312 | 166,800 |
+| `b2sum` | digest-file | GNU | 20 | 11.912 | 13.385 | 0.89× | 1,201,792 | 112,216 |
 | `base32` | encode-file | GNU | 35 | 6.145 | 11.149 | 0.55× | 1,232,688 | 110,552 |
 | `base64` | encode-file | GNU | 35 | 5.667 | 9.151 | 0.62× | 1,232,688 | 110,488 |
 | `basenc` | encode-file | GNU | 35 | 5.699 | 12.194 | 0.47× | 1,268,688 | 115,360 |
@@ -182,8 +234,9 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `cpio` | create-archive | macOS | 20 | 3.438 | 13.710 | 0.25× | 1,202,880 | 314,608 |
 | `csplit` | split-sections | GNU | 20 | 3.090 | 8.414 | 0.37× | 2,840,928 | 170,456 |
 | `date` | format-utc | GNU | 20 | 2.357 | 2.149 | 1.10× | 1,215,936 | 148,264 |
-| `df` | root-mount | GNU | 20 | 2.122 | 1.757 | 1.21× | 1,142,672 | 134,224 |
+| `df` | root-mount | GNU | 20 | 4.496 | 2.573 | 1.75× | 1,143,312 | 134,224 |
 | `diff` | review-large-file | macOS | 20 | 4.430 | 6.338 | 0.70× | 1,214,832 | 367,936 |
+| `dos2unix` | convert-line-endings | dos2unix 7.4.2 | 20 | 3.664 | 51.009 | 0.07× | 1,147,680 | 87,656 |
 | `du` | summary | GNU | 20 | 1.555 | 1.528 | 1.02× | 1,096,400 | 228,896 |
 | `env` | isolated-environment | GNU | 20 | 1.382 | 1.803 | 0.77× | 1,113,664 | 132,560 |
 | `envsubst` | expand-variable | GNU gettext | 20 | 1.256 | 2.269 | 0.55× | 1,056,688 | 96,304 |
@@ -194,6 +247,7 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `factor` | small-composite | GNU | 20 | 1.330 | 1.913 | 0.70× | 1,075,504 | 129,456 |
 | `fd` | filtered-tree | fd | 20 | 7.185 | 10.130 | 0.71× | 3,345,152 | 3,020,288 |
 | `file` | json-content | macOS | 20 | 1.454 | 0.951 | 1.53× | 1,134,304 | 713,808 |
+| `findmnt` | root-target | None | 20 | 10.107 | — | — | 1,210,416 | — |
 | `fmt` | normalize-paragraphs | GNU | 20 | 13.045 | 8.850 | 1.47× | 1,080,480 | 111,136 |
 | `fold` | fold-records | GNU | 20 | 10.012 | 40.723 | 0.25× | 1,078,528 | 111,320 |
 | `getconf` | character-bits | macOS | 20 | 1.267 | 0.846 | 1.50× | 1,053,648 | 183,632 |
@@ -202,6 +256,7 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `gzip` | compress-file | macOS | 20 | 74.385 | 89.888 | 0.83× | 1,263,936 | 269,600 |
 | `hexdump` | canonical | macOS | 20 | 6.107 | 44.082 | 0.14× | 1,105,136 | 217,776 |
 | `hostname` | short-name | macOS | 20 | 1.462 | 1.196 | 1.22× | 1,034,480 | 166,528 |
+| `iconv` | utf8-to-ascii | macOS | 20 | 4.237 | 103.791 | 0.04× | 1,103,504 | 134,832 |
 | `id` | effective-uid | GNU | 20 | 1.376 | 1.717 | 0.80× | 1,075,296 | 111,264 |
 | `join` | join-keys | GNU | 20 | 11.776 | 11.302 | 1.04× | 1,116,624 | 113,112 |
 | `jq` | filter-records | macOS | 20 | 1.453 | 1.468 | 0.99× | 1,325,568 | 2,225,280 |
@@ -209,17 +264,21 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `look` | sorted-prefix | macOS | 20 | 1.367 | 0.776 | 1.76× | 1,076,192 | 199,872 |
 | `mkfifo` | create-fifos | GNU | 20 | 1.460 | 1.307 | 1.12× | 1,076,672 | 93,256 |
 | `mktemp` | create-private-file | None | 20 | 1.401 | — | — | 1,098,416 | — |
-| `mountpoint` | root | None | 20 | 2.169 | — | — | 1,055,712 | — |
+| `mountpoint` | root | None | 20 | 3.967 | — | — | 1,055,952 | — |
 | `mv` | rename-regular-file | GNU | 20 | 1.655 | 1.474 | 1.12× | 1,075,632 | 178,576 |
 | `namei` | root | None | 20 | 1.603 | — | — | 1,092,896 | — |
 | `nice` | current-priority | GNU | 20 | 1.374 | 1.710 | 0.80× | 1,099,088 | 93,176 |
 | `nl` | nl-records | GNU | 20 | 7.218 | 19.127 | 0.38× | 1,124,816 | 169,040 |
+| `nm` | inspect-object | macOS | 20 | 3.887 | 11.761 | 0.33× | 1,094,032 | 200,560 |
 | `nproc` | thread-budget | GNU | 30 | 1.227 | 1.389 | 0.88× | 1,057,600 | 93,208 |
 | `numfmt` | format-sizes | GNU | 20 | 14.694 | 23.837 | 0.62× | 1,107,024 | 130,632 |
+| `objcopy` | extract-section | LLVM | 20 | 4.201 | 14.213 | 0.30× | 1,126,256 | 244,992 |
 | `od` | hexadecimal-bytes | GNU | 20 | 1.890 | 18.509 | 0.10× | 1,166,912 | 114,000 |
 | `od` | integer-words | GNU | 20 | 3.205 | 6.206 | 0.52× | 1,166,912 | 114,000 |
 | `paste` | pair-files | macOS | 35 | 8.469 | 389.664 | 0.02× | 1,076,944 | 199,744 |
+| `patch` | apply-middle-hunk | macOS | 20 | 2.749 | 17.881 | 0.15× | 1,139,504 | 351,072 |
 | `pathchk` | portable-names | GNU | 20 | 1.431 | 1.369 | 1.05× | 1,054,160 | 93,240 |
+| `pkg-config` | expand-package-flags | pkgconf-lite | 20 | 1.301 | 1.378 | 0.94× | 1,136,752 | 120,784 |
 | `printenv` | named-variable | GNU | 30 | 1.232 | 1.444 | 0.85× | 1,052,848 | 93,304 |
 | `printf` | format-repeated-rows | GNU | 20 | 1.350 | 1.309 | 1.03× | 1,055,712 | 110,664 |
 | `readlink` | read-stored-target | GNU | 20 | 1.317 | 1.206 | 1.09× | 1,074,224 | 112,232 |
@@ -232,11 +291,12 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `seq` | fractional-sequence | GNU | 20 | 1.517 | 1.954 | 0.78× | 1,072,528 | 110,848 |
 | `seq` | integer-sequence | GNU | 20 | 2.095 | 2.011 | 1.04× | 1,072,528 | 110,848 |
 | `shuf` | sample-records | GNU | 20 | 5.280 | 5.660 | 0.93× | 1,124,352 | 114,024 |
+| `size` | inspect-object | LLVM | 20 | 3.565 | 3.405 | 1.05× | 1,075,520 | 4,221,296 |
 | `sleep` | zero-duration | GNU | 30 | 1.238 | 1.410 | 0.88× | 1,052,048 | 93,528 |
 | `sort` | sort-records | GNU | 20 | 11.591 | 20.008 | 0.58× | 1,116,480 | 175,056 |
 | `split` | split-lines | GNU | 20 | 6.830 | 4.062 | 1.68× | 1,102,800 | 134,088 |
 | `sponge` | buffer-before-write | moreutils | 35 | 8.849 | 2.816 | 3.14× | 1,083,680 | 36,136 |
-| `stat` | size-and-mode | GNU | 20 | 2.286 | 1.338 | 1.71× | 1,193,024 | 151,048 |
+| `stat` | size-and-mode | GNU | 20 | 4.148 | 2.764 | 1.50× | 1,193,024 | 151,048 |
 | `strings` | full-file | macOS | 20 | 13.917 | 20.610 | 0.68× | 1,127,808 | 200,560 |
 | `sum` | bsd-file | GNU | 20 | 8.202 | 9.381 | 0.87× | 1,099,200 | 111,120 |
 | `sum` | sysv-file | GNU | 20 | 2.346 | 2.578 | 0.91× | 1,099,200 | 111,120 |
@@ -253,6 +313,7 @@ GNU refers to Homebrew coreutils 9.12. GNU gettext identifies the gettext-runtim
 | `tty` | terminal | macOS | 20 | 1.451 | 0.816 | 1.78× | 1,052,592 | 166,528 |
 | `uname` | kernel-name | GNU | 20 | 1.338 | 1.710 | 0.78× | 1,050,640 | 93,048 |
 | `unexpand` | compress-blank-runs | GNU | 20 | 4.725 | 12.540 | 0.38× | 1,105,344 | 112,488 |
+| `unix2dos` | convert-line-endings | dos2unix 7.4.2 | 20 | 3.522 | 54.123 | 0.07× | 1,147,680 | 87,656 |
 | `unzip` | decode-member | macOS | 20 | 11.838 | 22.168 | 0.53× | 1,248,720 | 682,928 |
 | `which` | explicit-path | macOS | 30 | 1.343 | 0.761 | 1.77× | 1,054,912 | 166,800 |
 | `whoami` | effective-user | GNU | 20 | 1.766 | 2.343 | 0.75× | 1,012,080 | 93,064 |
@@ -288,6 +349,18 @@ A later build of `comm` buffers output. The same two suites verified output agai
 | shared-only | 29.121 | 10.803 | 5.293 | 11.681 | 0.45× |
 
 A separate checkout at commit `7b149fb3` repeated these workloads with its own pinned November 20 nightly and locked dependencies. On `all-columns`, Sanctuary took 6.025 ms against 16.078 ms. On `shared-only`, it took 5.663 ms against 11.448 ms. Each number is a median of 20 new samples after three warmups. [Download the locked-build samples](measurements/2026-12-09-comm-locked.csv)
+
+## Seeking file suffixes in tail
+
+Commit `f8923cba` reads a regular file backward in blocks to find the last requested lines. A redirected file uses the same path, including its current offset. A real pipe still uses a bounded stream buffer. The executable accepts stdin when no file operand is supplied. The two independent comparisons used the prior compact executable (`c70107a0`) and GNU coreutils 9.12, including byte-for-byte preflight and 20 samples per executable after three warmups. [Download all 240 tail samples](measurements/2026-12-10-tail-suffix.csv)
+
+| Workload | Previous (ms) | New (ms) | New/previous | GNU (ms) | New (ms) | New/GNU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| file-lines | 11.249 | 4.859 | 0.43× | 3.492 | 5.118 | 1.47× |
+| last-lines-stdin | 10.804 | 5.221 | 0.48× | 3.390 | 5.198 | 1.53× |
+| last-bytes-file | 5.002 | 4.437 | 0.89× | 3.090 | 4.338 | 1.40× |
+
+The new executable was 1,372,192 bytes. The previous build was 1,388,880 bytes and GNU tail was 131,800 bytes. In separate compatibility checks, all 432 comparisons against GNU coreutils matched for named files, piped input, redirected input and a file descriptor positioned in the middle of its input.
 
 ## Bounded output in the package harness
 

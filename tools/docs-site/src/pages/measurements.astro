@@ -2,7 +2,7 @@
 import Layout from "../components/Layout.astro"
 import { renderPage } from "../lib/repository"
 ---
-<Layout title="CLI measurements" description="Workload timings, executable sizes, and raw macOS samples for Sanctuary commands and their references.">
+<Layout title="CLI measurements" description="Workload timings, executable sizes, and raw macOS and Linux samples for Sanctuary commands and their references.">
   <div class="breadcrumbs"><a href="/harness/">CLI harness</a> / Measurements</div>
   <article class="prose" set:html={renderPage("docs/cli-measurements.md")} />
 </Layout>

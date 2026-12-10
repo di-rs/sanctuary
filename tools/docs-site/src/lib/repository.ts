@@ -41,6 +41,7 @@ export const commands = commandIndex()
 const routes = new Map(commands.map(({ file, name }) => [file, `/commands/${name}/`]))
 routes.set("docs/cli-roadmap.md", "/roadmap/")
 routes.set("docs/cli-measurements.md", "/measurements/")
+routes.set("docs/linux-tail-method.md", "/measurements/linux-tail/")
 export const measurementFiles = readdirSync(resolve(root, "docs/measurements")).filter((name) => name.endsWith(".csv")).sort()
 for (const name of measurementFiles) routes.set(`docs/measurements/${name}`, `/measurements/${name}`)
 
