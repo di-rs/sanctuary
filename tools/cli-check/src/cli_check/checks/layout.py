@@ -72,13 +72,13 @@ def check(root: Path, packages: list[Package]) -> list[Diagnostic]:
                         "binary must use an existing src/main.rs",
                     )
                 )
-        for source in sorted((package.directory / "src/bin").rglob("*.rs")):
-            errors.append(
-                Diagnostic(
-                    source.relative_to(root).as_posix(),
-                    "layout",
-                    "bin-directory",
-                    "use src/main.rs instead of src/bin/ for CLI sources",
-                )
+        errors.extend(
+            Diagnostic(
+                source.relative_to(root).as_posix(),
+                "layout",
+                "bin-directory",
+                "use src/main.rs instead of src/bin/ for CLI sources",
             )
+            for source in sorted((package.directory / "src/bin").rglob("*.rs"))
+        )
     return errors
