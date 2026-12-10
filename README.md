@@ -84,6 +84,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [date](buildins/date/README.md) | Format the current time, a Unix timestamp, or a file modification time. |
+| [dc](buildins/dc/README.md) | Evaluate decimal stack programs with registers and exact arithmetic. |
 | [dd](buildins/dd/README.md) | Copy byte blocks with configurable sizes, offsets and record counts. |
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
@@ -233,6 +234,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [who](buildins/who/README.md) | List active terminal sessions from a login database. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
 | [xargs](buildins/xargs/README.md) | Build bounded command argument lists from an input stream. |
+| [xmllint](buildins/xmllint/README.md) | Check local XML documents and evaluate scalar XPath queries. |
 | [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 | [zipinfo](buildins/zipinfo/README.md) | Inspect ZIP central-directory names, permissions, compression and sizes. |
