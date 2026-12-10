@@ -55,7 +55,7 @@ impl Identity {
                 .collect()
         };
         let mut groups = Vec::new();
-        for group in [self.egid, self.gid].into_iter().chain(supplementary) {
+        for group in [self.gid, self.egid].into_iter().chain(supplementary) {
             if !groups.contains(&group) {
                 groups.push(group);
             }

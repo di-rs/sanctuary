@@ -205,7 +205,7 @@ def test_disconnect_completion_is_cancelled_once(
         await send({"type": "http.response.start", "status": 200})
         assert (await receive())["type"] == "http.disconnect"
         if cancel:
-            raise asyncio.CancelledError()
+            raise asyncio.CancelledError
         # Return without completing a response body after the observed disconnect.
 
     async def exercise() -> None:
