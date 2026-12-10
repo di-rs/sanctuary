@@ -20,11 +20,13 @@ expect = { stdout = "1.12.3\n" }
 name = "public-flags"
 args = ["--cflags","--libs", { fixture = "leaf" }]
 expect = { stdout = "-I/opt/leaf/include -DSHARED -L/opt/leaf/lib -lleaf\n" }
+adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
 
 [[cases]]
 name = "static-flags"
 args = ["--libs","--static", { fixture = "leaf" }]
 expect = { stdout = "-L/opt/leaf/lib -lleaf -lm\n" }
+adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
 
 [[cases]]
 name = "expanded-variable"

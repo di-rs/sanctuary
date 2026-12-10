@@ -100,3 +100,58 @@ fn keeps_repeated_switches_with_separate_operands(cx: &TestContext) -> Result<()
         .stderr("");
     Ok(())
 }
+
+#[cli_test]
+fn renders_both_requested_groups_even_if_one_is_empty(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    for (fields, expected) in [
+        ("", " \n"),
+        ("Cflags: -Ic\n", "-Ic \n"),
+        ("Libs: -ll\n", " -ll\n"),
+        ("Cflags: -Ic\nLibs: -ll\n", "-Ic -ll\n"),
+    ] {
+        fs::write(
+            dir.path().join("groups.pc"),
+            format!("Name: groups\nDescription: flags\nVersion: 1\n{fields}"),
+        )?;
+        dir.cmd()
+            .args(["--cflags", "--libs", "./groups.pc"])
+            .assert()
+            .success()
+            .stdout(expected)
+            .stderr("");
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn deduplicates_complete_switches_and_preserves_grouped_operands(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::write(
+        dir.path().join("switches.pc"),
+        "Name: switches\nDescription: flags\nVersion: 1\nCflags: -include one.h -pthread -include two.h -pthread\nLibs: -pthread -lz -pthread\n",
+    )?;
+    dir.cmd()
+        .args(["--cflags", "--libs", "./switches.pc"])
+        .assert()
+        .success()
+        .stdout("-include one.h -pthread -include two.h -pthread -lz -pthread\n")
+        .stderr("");
+    Ok(())
+}
+
+#[cli_test]
+fn malformed_linker_flags_leave_combined_stdout_empty(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::write(
+        dir.path().join("broken.pc"),
+        "Name: broken\nDescription: flags\nVersion: 1\nCflags: -Ic\nLibs: -l'unterminated\n",
+    )?;
+    dir.cmd()
+        .args(["--cflags", "--libs", "./broken.pc"])
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr("pkg-config: malformed quoted flags\n");
+    Ok(())
+}

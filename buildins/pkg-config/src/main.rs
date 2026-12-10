@@ -103,6 +103,47 @@ fn order(
     Ok(result)
 }
 
+fn is_grouped_flag(word: &str) -> bool {
+    !word.starts_with('-')
+        || [
+            "-framework",
+            "-isystem",
+            "-idirafter",
+            "-pthread",
+            "-Wa,",
+            "-Wl,",
+            "-Wp,",
+            "-trigraphs",
+            "-pedantic",
+            "-ansi",
+            "-std=",
+            "-stdlib=",
+            "-include",
+            "-nostdinc",
+            "-nostdlibinc",
+            "-nobuiltininc",
+        ]
+        .iter()
+        .any(|prefix| word.starts_with(prefix))
+}
+
+fn flag_fragments(value: &str) -> io::Result<Vec<Vec<String>>> {
+    let words = shlex::split(value).ok_or_else(|| io::Error::other("malformed quoted flags"))?;
+    let mut words = words.into_iter().peekable();
+    let mut fragments = Vec::new();
+    while let Some(word) = words.next() {
+        let grouped = is_grouped_flag(&word);
+        let mut fragment = vec![word];
+        if grouped {
+            while let Some(operand) = words.next_if(|next| is_grouped_flag(next)) {
+                fragment.push(operand);
+            }
+        }
+        fragments.push(fragment);
+    }
+    Ok(fragments)
+}
+
 fn flags(
     order: &[String],
     nodes: &HashMap<String, Package>,
@@ -123,27 +164,51 @@ fn flags(
             .ok_or_else(|| io::Error::other("missing package"))?;
         for field in &fields {
             if let Some(value) = node.fields.get(*field) {
+                let private = *field == "Libs.private";
                 all.extend(
-                    shlex::split(value)
-                        .ok_or_else(|| io::Error::other("malformed quoted flags"))?,
+                    flag_fragments(value)?
+                        .into_iter()
+                        .map(|fragment| (fragment, private)),
                 );
             }
         }
     }
     let mut seen = HashSet::new();
     all.reverse();
-    all.retain(|f| {
-        if matches!(f.as_str(), "-I/usr/include" | "-L/usr/lib") {
+    all.retain(|(fragment, private)| {
+        let Some(first) = fragment.first() else {
+            return false;
+        };
+        if matches!(first.as_str(), "-I/usr/include" | "-L/usr/lib") {
             return false;
         }
         let attached = ["-D", "-I", "-L", "-l"].iter().any(|prefix| {
-            f.strip_prefix(prefix)
+            first
+                .strip_prefix(prefix)
                 .is_some_and(|operand| !operand.is_empty())
         });
-        !attached || seen.insert(f.clone())
+        let grouped = !private && first.starts_with('-') && is_grouped_flag(first);
+        !(attached || grouped) || seen.insert(fragment.clone())
     });
     all.reverse();
-    Ok(all)
+    Ok(all.into_iter().flat_map(|(fragment, _)| fragment).collect())
+}
+
+fn write_flags(out: &mut impl Write, flags: &[String]) -> io::Result<()> {
+    for (i, token) in flags.iter().enumerate() {
+        if i > 0 {
+            out.write_all(b" ")?;
+        }
+        for c in token.chars() {
+            if !(c.is_alphanumeric()
+                || matches!(c, '_' | '-' | '.' | '/' | ':' | '+' | ',' | '=' | '@' | '%'))
+            {
+                out.write_all(b"\\")?;
+            }
+            write!(out, "{c}")?;
+        }
+    }
+    Ok(())
 }
 
 fn run(args: &Args) -> io::Result<()> {
@@ -196,8 +261,7 @@ fn run(args: &Args) -> io::Result<()> {
         }
     }
     if args.cflags || args.libs {
-        let mut result = Vec::new();
-        if args.cflags {
+        let compiler = if args.cflags {
             let private;
             let sequence = if with_private {
                 &public
@@ -205,24 +269,20 @@ fn run(args: &Args) -> io::Result<()> {
                 private = order(&requirements, true, &mut nodes)?;
                 &private
             };
-            result.extend(flags(sequence, &nodes, true, args)?);
+            flags(sequence, &nodes, true, args)?
+        } else {
+            Vec::new()
+        };
+        let linker = if args.libs {
+            flags(&public, &nodes, false, args)?
+        } else {
+            Vec::new()
+        };
+        write_flags(&mut out, &compiler)?;
+        if args.cflags && args.libs {
+            out.write_all(b" ")?;
         }
-        if args.libs {
-            result.extend(flags(&public, &nodes, false, args)?);
-        }
-        for (i, token) in result.iter().enumerate() {
-            if i > 0 {
-                out.write_all(b" ")?;
-            }
-            for c in token.chars() {
-                if !(c.is_alphanumeric()
-                    || matches!(c, '_' | '-' | '.' | '/' | ':' | '+' | ',' | '=' | '@' | '%'))
-                {
-                    out.write_all(b"\\")?;
-                }
-                write!(out, "{c}")?;
-            }
-        }
+        write_flags(&mut out, &linker)?;
         writeln!(out)?;
     }
     out.flush()

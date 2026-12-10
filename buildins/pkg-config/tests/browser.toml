@@ -7,3 +7,8 @@ args = ["--modversion","./garden.pc"]
 name = "forced-includes"
 setup = "printf 'Name: garden\\nDescription: build headers\\nVersion: 1\\nCflags: -include one.h -include two.h\\n' > garden.pc"
 args = ["--cflags", "./garden.pc"]
+
+[[cases]]
+name = "compiler-and-linker-fragments"
+setup = "printf 'Name: garden\\nDescription: build flags\\nVersion: 1\\nCflags: -include one.h -pthread -include two.h -pthread\\nLibs: -pthread -lz -pthread\\n' > garden.pc"
+args = ["--cflags", "--libs", "./garden.pc"]
