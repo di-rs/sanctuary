@@ -250,9 +250,9 @@ impl Filter {
             Node::Equal(l, r, equal) => {
                 let left = l.apply(input.clone())?;
                 let right = r.apply(input)?;
-                Ok(left
+                Ok(right
                     .iter()
-                    .flat_map(|a| right.iter().map(move |b| Json::Bool((a == b) == *equal)))
+                    .flat_map(|b| left.iter().map(move |a| Json::Bool((a == b) == *equal)))
                     .collect())
             }
             Node::Array(f) => Ok(vec![Json::Array(f.apply(input)?)]),

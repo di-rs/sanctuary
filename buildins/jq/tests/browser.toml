@@ -2,3 +2,7 @@
 name="ready-records"
 args=["-r",".rows[] | select(.ready == true) | .name"]
 stdin='{"rows":[{"name":"alpha","ready":true},{"name":"beta","ready":false}]}'
+
+[[cases]]
+name = "comparison-order"
+args = ["-n", "(0,1) == (0,0)"]
