@@ -1,16 +1,22 @@
 """Render size measurements as data, using the shared trusted publication boundary."""
 
 import sys
-import zipfile
 from pathlib import Path
 
 from githubkit import GitHub, TokenAuthStrategy
 
 # The standalone collector imports this module when writing its job summary.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from github_transport import github_pages, github_request  # noqa: E402
-from report import MAX_ZIP, integer, read_zip, seconds  # noqa: E402
-from size_data import BinarySize, SizeReport  # noqa: E402
+from github_transport import github_pages  # noqa: E402
+from report import (  # noqa: E402
+    ARTIFACT_DATA_ERRORS,
+    artifact_matches_attempt,
+    download_artifact,
+    integer,
+    latest_artifact,
+    read_zip,
+)
+from size_data import BinarySize, BinarySizeStatus, SizeReport  # noqa: E402
 
 JOB = "📦 Measure Linux binary sizes"
 
@@ -21,24 +27,16 @@ def delta(before: int, after: int) -> str:
     return f"{difference:+,} B | {percent}"
 
 
-def row_text(row: BinarySize) -> str:
+def row_text(row: BinarySize, status: BinarySizeStatus) -> str:
     before, after = row.base.bytes, row.head.bytes
-    state = (
-        "Unavailable"
-        if "failed" in (row.base.status, row.head.status)
-        else "Added"
-        if row.base.status == "absent"
-        else "Removed"
-        if row.head.status == "absent"
-        else "Unchanged"
-        if before == after
-        else "Changed"
-    )
-    change = "— | —" if state == "Unavailable" else delta(before or 0, after or 0)
+    if status == "failed":
+        change, label = "— | —", "Unavailable"
+    else:
+        change, label = delta(before or 0, after or 0), status.capitalize()
     return (
         f"| `{row.package}` | `{row.binary}` | "
         f"{f'{before:,} B' if before is not None else '—'} | "
-        f"{f'{after:,} B' if after is not None else '—'} | {change} | {state} |"
+        f"{f'{after:,} B' if after is not None else '—'} | {change} | {label} |"
     )
 
 
@@ -63,9 +61,14 @@ def render_size(repo: str, run: dict[str, object], report: SizeReport | None) ->
         f"[PR `{report.head_sha[:12]}`](https://github.com/{repo}/commit/{report.head_sha})",
         "",
     ]
-    complete = all(
-        build.status != "failed" for row in report.rows for build in (row.base, row.head)
-    )
+    changed: list[tuple[BinarySize, BinarySizeStatus]] = []
+    unchanged: list[tuple[BinarySize, BinarySizeStatus]] = []
+    complete = True
+    for row in sorted(report.rows, key=lambda row: (row.package, row.binary)):
+        status = row.status
+        group = unchanged if status == "unchanged" else changed
+        group.append((row, status))
+        complete = complete and status != "failed"
     if not complete or run["conclusion"] != "success":
         lines += [
             "> **Incomplete:** some builds or workflow steps failed. Missing sizes are not zero; "
@@ -82,20 +85,12 @@ def render_size(repo: str, run: dict[str, object], report: SizeReport | None) ->
             f"**Size change:** {delta(before, after).replace(' | ', ' · ')}.",
             "",
         ]
-    changed = [
-        row
-        for row in report.rows
-        if row.base.status != "complete"
-        or row.head.status != "complete"
-        or row.base.bytes != row.head.bytes
-    ]
-    unchanged = [row for row in report.rows if row not in changed]
     remaining = 120
     for title, rows, opened in (
         ("Changed binaries", changed, " open"),
         ("Unchanged binaries", unchanged, ""),
     ):
-        visible = sorted(rows, key=lambda row: (row.package, row.binary))[:remaining]
+        visible = rows[:remaining]
         remaining -= len(visible)
         lines += [
             f"<details{opened}>",
@@ -103,7 +98,7 @@ def render_size(repo: str, run: dict[str, object], report: SizeReport | None) ->
             "",
             "| Package | Binary | Base size | PR size | Change | Change % | Status |",
             "| --- | --- | ---: | ---: | ---: | ---: | --- |",
-            *(row_text(row) for row in visible),
+            *(row_text(row, status) for row, status in visible),
             "",
             "</details>",
             "",
@@ -138,31 +133,16 @@ def generate_size(
         return None
     run_id = integer(run["id"])
     artifacts = github_pages(api, f"repos/{repo}/actions/runs/{run_id}/artifacts", "artifacts")
-    artifact = max(
-        (item for item in artifacts if item.get("name") == "cli-size-linux"),
-        key=lambda item: integer(item.get("id")),
-        default={},
-    )
-    report = None
+    artifact = latest_artifact(artifacts, "cli-size-linux")
     try:
-        start, created = seconds(job.get("started_at")), seconds(artifact.get("created_at"))
-        if (
-            not artifact
-            or artifact.get("expired")
-            or start is None
-            or created is None
-            or created < start
-        ):
+        if not artifact_matches_attempt(artifact, job) or artifact.get("expired"):
             raise ValueError("artifact unavailable for this attempt")
-        integer(artifact.get("size_in_bytes"), MAX_ZIP)
-        data = github_request(
-            api, f"repos/{repo}/actions/artifacts/{integer(artifact.get('id'))}/zip", limit=MAX_ZIP
-        )
+        data = download_artifact(api, repo, artifact)
         report = SizeReport.model_validate_json(read_zip(data)["sizes.json"])
         if report.head_sha != run["head_sha"] or report.run_attempt != run["run_attempt"]:
             raise ValueError("artifact revision mismatch")
         if report.target != "x86_64-unknown-linux-gnu":
             raise ValueError("unexpected build target")
-    except ValueError, KeyError, UnicodeError, zipfile.BadZipFile, RecursionError:
+    except ARTIFACT_DATA_ERRORS:
         report = None
     return render_size(repo, run, report)

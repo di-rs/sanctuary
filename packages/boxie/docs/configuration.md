@@ -147,8 +147,8 @@ with an actual-byte ceiling of 512 MiB and a configured total request deadline.
 Boxie owns one Ubuntu 24.04 Linux x86_64 environment with Bash, standard utilities
 and built-in file fixtures. Uploaded files are mounted read-only at `/opt/artifact`, which is on PATH; built-in fixtures seed the
 writable `/workspace`. Uploaded files never replace shell startup configuration.
-The shell disables Bash's `true` and `false` builtins when uploaded executables
-use those names. Workspace files remain non-executable.
+Uploaded `echo`, `false`, `printf`, `pwd`, `test`, and `true` executables take
+precedence over their Bash builtins. Workspace files remain non-executable.
 
 ### Choose the sandbox image
 
