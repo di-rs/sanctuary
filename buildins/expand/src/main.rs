@@ -50,7 +50,7 @@ fn main() -> ExitCode {
                         column = if byte == 8 {
                             column.saturating_sub(1)
                         } else {
-                            column.saturating_add(1)
+                            column.saturating_add(usize::from(byte != 0))
                         };
                         initial &= byte == b' ';
                     }

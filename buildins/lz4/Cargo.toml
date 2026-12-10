@@ -1,0 +1,23 @@
+[package]
+name = "lz4"
+version = "0.1.0"
+description = "Compress and decompress streaming LZ4 frames."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+tempfile = "3"
+twox-hash = { version = "2.1", default-features = false, features = ["xxhash32"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

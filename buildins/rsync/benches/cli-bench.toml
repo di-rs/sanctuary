@@ -1,0 +1,8 @@
+binary = "rsync"
+reference = "/usr/bin/rsync"
+generate = [["text", "--seed", "42", "--lines", "100000", "source"]]
+
+[[cases]]
+name = "local-transfer"
+args = ["-I", "source", "snapshot"]
+check = "cmp source snapshot"

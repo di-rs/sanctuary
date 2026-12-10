@@ -1,0 +1,4 @@
+[[cases]]
+name = "count-records"
+args = ["-nlb"]
+stdin = "one\ntwo\nthree\n"

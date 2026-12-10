@@ -1,0 +1,5 @@
+[[cases]]
+name = "change-group"
+setup = "touch sample && chmod 600 sample"
+args = ["-m", "g::r--", "sample"]
+after = "ls -l sample"

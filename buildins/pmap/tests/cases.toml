@@ -1,0 +1,51 @@
+schema = 1
+binary = "pmap"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "maps"
+args = ["105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "quiet"
+args = ["-q", "105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "path"
+args = ["-p", "105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "extended"
+args = ["-x", "105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "region"
+args = ["-A", "1,1000", "105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "missing"
+args = ["4000000"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 42 }

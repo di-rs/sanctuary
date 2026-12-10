@@ -1,0 +1,67 @@
+schema = 1
+binary = "pv"
+checks = ["help", "schema"]
+reference = "pipe_viewer"
+
+[references.pipe_viewer]
+program = "/usr/bin/pv"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+first = "first.txt"
+second = "second.txt"
+
+[[cases]]
+name = "quiet"
+args = ["-q"]
+stdin = { mode = "pipe", text = "archive\u0000data\n" }
+
+[[cases]]
+name = "concatenate"
+args = ["-q", { fixture = "first" }, "-", { fixture = "second" }]
+stdin = { mode = "pipe", text = "middle\n" }
+
+[[cases]]
+name = "numeric_percent"
+args = ["-ns", "8"]
+stdin = { mode = "pipe", text = "abcd" }
+expect = { stderr_file = "numeric_percent.err" }
+
+[[cases]]
+name = "bytes"
+args = ["-nb"]
+stdin = { mode = "pipe", text = "abcdef" }
+expect = { stderr_file = "bytes.err" }
+
+[[cases]]
+name = "lines"
+args = ["-nlb"]
+stdin = { mode = "pipe", text = "one\ntwo\ntail" }
+expect = { stderr_file = "lines.err" }
+
+[[cases]]
+name = "nul_records"
+args = ["-n0b"]
+stdin = { mode = "pipe", text = "a\u0000bb\u0000tail" }
+expect = { stderr_file = "nul_records.err" }
+
+[[cases]]
+name = "stop_bytes"
+args = ["-qSs", "3"]
+stdin = { mode = "pipe", text = "longer data" }
+
+[[cases]]
+name = "stop_records"
+args = ["-qlSs", "2"]
+stdin = { mode = "pipe", text = "a\nbb\ntail" }
+
+[[cases]]
+name = "size_from_files"
+args = ["-n", { fixture = "first" }, { fixture = "second" }]
+expect = { stderr_file = "size_from_files.err" }
+
+[[cases]]
+name = "quiet_overrides_numeric"
+args = ["-qn", "-s", "2"]
+stdin = { mode = "pipe", text = "abcde" }

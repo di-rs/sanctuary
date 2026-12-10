@@ -1,0 +1,64 @@
+schema=1
+binary="locate"
+checks=["help","schema"]
+reference="bsd"
+[fixtures]
+bsd="bsd.db"
+gnu="gnu.db"
+mlocate="mlocate.db"
+invalid="invalid.db"
+[references.bsd]
+program="/usr/bin/locate"
+platform="macos"
+version_args=["-h"]
+
+[[cases]]
+name="substring"
+args=["-d",{fixture="bsd"},"alpha"]
+
+[[cases]]
+name="wildcard"
+args=["-d",{fixture="bsd"},"*.rs"]
+
+[[cases]]
+name="case-fold"
+args=["-d",{fixture="bsd"},"-i", "readme"]
+
+[[cases]]
+name="count"
+args=["-d",{fixture="bsd"},"-c", "txt"]
+
+[[cases]]
+name="zero"
+args=["-d",{fixture="bsd"},"-0", "txt"]
+
+[[cases]]
+name="whole"
+args=["-d",{fixture="bsd"},"*"]
+
+[[cases]]
+name="gnu-prefix"
+args=["-d",{fixture="gnu"},"*.rs"]
+origin={manual="GNU Findutils LOCATE02 front-coded database format. The same paths are independently decoded and matched by BSD locate."}
+
+[[cases]]
+name="mlocate-entries"
+args=["-d",{fixture="mlocate"},"*"]
+origin={manual="mlocate.db(5) stores the root and child entries. The fixture records /opt with two subdirectories and one nested file."}
+
+[[cases]]
+name="all-basename"
+args=["-d",{fixture="gnu"},"-A", "-b", "*.rs", "lib"]
+origin={manual="mlocate(1) -A requires all supplied patterns and -b tests only the final component."}
+
+[[cases]]
+name="no-match"
+args=["-d",{fixture="bsd"},"unlisted"]
+origin={manual="GNU findutils locate(1) exits 1 on no match. BSD locate exits 0."}
+expect={stdout="",exit=1}
+
+[[cases]]
+name="invalid-prefix"
+args=["-d",{fixture="invalid"},"*"]
+origin={manual="LOCATE02 front compression cannot borrow more bytes than the preceding path contains."}
+expect={exit=1,stdout="",stderr="locate: invalid locate database\n"}

@@ -1,0 +1,50 @@
+schema = 1
+binary = "parallel"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/parallel"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "ordered"
+args = ["-kj2", "echo", ":::", "alpha", "two words", "omega"]
+
+[[cases]]
+name = "quoted_values"
+args = ["-k", "echo", "{}", ":::", "'quoted'", "$HOME", "a;b", "a|b", "one two"]
+
+[[cases]]
+name = "path_replacements"
+args = [
+    "-k", "echo", "{#}:{//}:{/}:{.}:{/.}", ":::", "docs/start.md", "readme",
+    ".hidden", "path/name.tar.gz", "ends.", "dir.dot/without-suffix", "dir/a..",
+    "dir/.hidden.", "dir/.", "dir/..", "./nested/ends.", "///",
+]
+
+[[cases]]
+name = "stdin_records"
+args = ["-k", "echo", "item:{}"]
+stdin = { mode = "pipe", text = "a b\n\nlast" }
+
+[[cases]]
+name = "nul"
+args = ["-0k", "echo", "item:{}"]
+stdin = { mode = "pipe", text = "one\ntwo\u0000next\u0000" }
+
+[[cases]]
+name = "command_stream"
+args = ["-k"]
+stdin = { mode = "pipe", text = "printf first\nprintf second\n" }
+
+[[cases]]
+name = "failures"
+args = ["-j2", "exit", ":::", "0", "17", "1", "0"]
+expect = { exit = 2 }
+
+[[cases]]
+name = "grouped_stderr"
+args = ["-k", "echo {} >&2", ":::", "first", "second"]
+expect = { stderr_file = "grouped_stderr.err" }

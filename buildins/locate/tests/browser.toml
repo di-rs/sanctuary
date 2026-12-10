@@ -1,0 +1,4 @@
+[[cases]]
+name="indexed-source"
+args=["-d","paths.db","*.rs"]
+setup="printf '\\000LOCATE02\\000\\000/src/lib.rs\\000' > paths.db"

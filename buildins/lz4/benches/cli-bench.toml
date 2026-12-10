@@ -1,0 +1,14 @@
+binary = "lz4"
+reference = "/usr/bin/lz4"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "compress-records"
+args = ["-zqf", "data", "data.lz4"]
+check = "lz4 -dc data.lz4 | cmp - data"
+
+[[cases]]
+name = "decode-records"
+prepare = "lz4 -qf data source.lz4"
+args = ["-dqf", "source.lz4", "decoded"]
+check = "cmp data decoded"

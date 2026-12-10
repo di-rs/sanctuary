@@ -1,5 +1,5 @@
 binary = "setsid"
-reference = "setsid"
+reference = { linux = "/usr/bin/setsid" }
 
 [[cases]]
 name = "start-session"

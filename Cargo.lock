@@ -10,7 +10,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "gimli",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -264,7 +264,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "miniz_oxide 0.8.9",
- "object",
+ "object 0.37.3",
  "rustc-demangle",
  "windows-link",
 ]
@@ -304,6 +304,15 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-encoding",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "bat"
+version = "0.1.0"
+dependencies = [
+ "clap",
  "cli-schema",
  "cli-testing",
 ]
@@ -711,6 +720,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "chrt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "cksum"
 version = "0.1.0"
 dependencies = [
@@ -818,6 +837,13 @@ dependencies = [
  "clap",
  "data-encoding",
  "num-bigint",
+]
+
+[[package]]
+name = "cli-env-output"
+version = "0.1.0"
+dependencies = [
+ "unicode-general-category",
 ]
 
 [[package]]
@@ -1191,7 +1217,7 @@ dependencies = [
  "parking_lot",
  "rustix",
  "serde",
- "signal-hook",
+ "signal-hook 0.3.18",
  "signal-hook-mio",
  "winapi",
 ]
@@ -1529,6 +1555,7 @@ name = "env"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-env-output",
  "cli-schema",
  "cli-testing",
 ]
@@ -1871,12 +1898,6 @@ dependencies = [
 
 [[package]]
 name = "foldhash"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
-
-[[package]]
-name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
@@ -2004,6 +2025,7 @@ name = "getfacl"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-fileattrs",
  "cli-schema",
  "cli-testing",
  "uzers",
@@ -2128,22 +2150,13 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
-version = "0.15.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
-dependencies = [
- "foldhash 0.1.5",
-]
-
-[[package]]
-name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
 ]
 
 [[package]]
@@ -2154,7 +2167,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
 ]
 
 [[package]]
@@ -2275,6 +2288,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "iconv-native"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0a5c7a5ccf18d718cdfe00d989b9205c2fc34b90613cdb63db99e863c276a7b"
+dependencies = [
+ "cfg-if",
+ "vcpkg",
+ "web-sys",
+ "widestring",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "icu_collections"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2369,6 +2395,7 @@ dependencies = [
  "cli-testing",
  "nix 0.31.3",
  "rustix",
+ "uucore",
  "uzers",
 ]
 
@@ -2767,6 +2794,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "locale"
+version = "0.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fdbe492a9c0238da900a1165c42fc5067161ce292678a6fe80921f30fe307fd"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "locate"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "glob",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2874,7 +2921,6 @@ dependencies = [
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
- "serde_json",
 ]
 
 [[package]]
@@ -2909,10 +2955,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "lz4"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+ "twox-hash",
+]
+
+[[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "minimal-lexical"
@@ -3078,7 +3135,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3218,7 +3275,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
  "tempfile",
 ]
 
@@ -3229,7 +3286,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3238,8 +3295,17 @@ version = "0.37.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
 dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "object"
+version = "0.39.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+dependencies = [
  "crc32fast",
- "hashbrown 0.15.5",
+ "hashbrown 0.17.1",
  "indexmap",
  "memchr",
 ]
@@ -3314,6 +3380,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "dirname",
+ "tempfile",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3380,7 +3457,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3546,6 +3623,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "pmap"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3664,6 +3751,7 @@ name = "printenv"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-env-output",
  "cli-schema",
  "cli-testing",
 ]
@@ -3675,6 +3763,20 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+ "iconv-native",
+ "locale",
+]
+
+[[package]]
+name = "prlimit"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+ "rlimit",
 ]
 
 [[package]]
@@ -3741,6 +3843,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pv"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "memchr",
+]
+
+[[package]]
 name = "pwd"
 version = "0.1.0"
 dependencies = [
@@ -3751,6 +3863,16 @@ dependencies = [
  "cli-testing",
  "color-eyre",
  "predicates",
+]
+
+[[package]]
+name = "pwdx"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -3826,7 +3948,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
  "tempfile",
 ]
 
@@ -3904,7 +4026,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -4055,6 +4177,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rsync"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "filetime",
+ "globset",
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4114,6 +4249,16 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
 
 [[package]]
 name = "sed"
@@ -4220,6 +4365,18 @@ dependencies = [
  "cfg-if",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "setfacl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+ "xattr",
 ]
 
 [[package]]
@@ -4369,6 +4526,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "signal-hook"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49f7447afd772ca79ad17ae0a3972a6b0df0cb4b80990fd82707593e9e012a74"
+dependencies = [
+ "libc",
+ "signal-hook-registry",
+]
+
+[[package]]
 name = "signal-hook-mio"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4376,7 +4543,7 @@ checksum = "b75a19a7a740b25bc7944bdee6172368f988763b744e3d4dfe753f6b4ece40cc"
 dependencies = [
  "libc",
  "mio",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
@@ -4414,7 +4581,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -4541,7 +4708,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object",
+ "object 0.39.1",
 ]
 
 [[package]]
@@ -4824,13 +4991,23 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "876fef147edbcbddc8ac5cbbba92c7b86519e314e86638596c09673b2ed01e7f"
 
 [[package]]
+name = "taskset"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "tee"
 version = "0.1.0"
 dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.4.6",
  "wait-timeout",
 ]
 
@@ -4987,7 +5164,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
@@ -5238,6 +5415,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
+
+[[package]]
 name = "type-map"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5307,6 +5490,12 @@ name = "unicase"
 version = "2.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "357cc3acc6a036009fd6c973ed009037c732d60d0b4f6c673e9041497482a28f"
+
+[[package]]
+name = "unicode-general-category"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b993bddc193ae5bd0d623b49ec06ac3e9312875fdae725a975c51db1cc1677f"
 
 [[package]]
 name = "unicode-ident"
@@ -5452,6 +5641,7 @@ dependencies = [
  "fluent-syntax",
  "icu_locale",
  "itertools 0.14.0",
+ "libc",
  "nix 0.31.3",
  "num-traits",
  "os_display",
@@ -5538,10 +5728,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "vcpkg"
+version = "0.2.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "accd4ea62f7bb7a82fe23066fb0957d48ef677f6eeb8215f372f52e48bb32426"
+
+[[package]]
 name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vmstat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
 
 [[package]]
 name = "vt100"
@@ -5747,6 +5954,12 @@ dependencies = [
  "wasite",
  "web-sys",
 ]
+
+[[package]]
+name = "widestring"
+version = "1.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72069c3113ab32ab29e5584db3c6ec55d416895e60715417b5b883a357c3e471"
 
 [[package]]
 name = "wild"
@@ -6134,7 +6347,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.3.18",
  "wait-timeout",
 ]
 
@@ -6270,18 +6483,18 @@ dependencies = [
 
 [[package]]
 name = "zstd-safe"
-version = "7.2.4"
+version = "7.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8f49c4d5f0abb602a93fb8736af2a4f4dd9512e36f7f570d66e65ff867ed3b9d"
+checksum = "1c8ea04668f5de8d8d51051714ba560c9536519cadcdb8829bba4fe2ad159b03"
 dependencies = [
  "zstd-sys",
 ]
 
 [[package]]
 name = "zstd-sys"
-version = "2.1.0+zstd.1.5.7"
+version = "2.1.2+zstd.1.5.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0ef0a8027ec3ee71300ab3bcbcd0393f434aa72b91ca6d635a39941deae8eea0"
+checksum = "481ada9c543b2323cbb7bbdbb5249177fbf0188ed959ed2c15e4b22421c84ed3"
 dependencies = [
  "cc",
  "pkg-config 0.3.34",

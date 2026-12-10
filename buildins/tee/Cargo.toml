@@ -6,7 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
-signal-hook = "0.3.18"
+signal-hook = "0.4.6"
 clap.workspace = true
 cli-schema.workspace = true
 

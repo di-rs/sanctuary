@@ -1,0 +1,22 @@
+[package]
+name = "pwdx"
+version = "0.1.0"
+description = "Show the working directories of Linux processes."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-proc = { path = "../../utils/cli-proc" }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

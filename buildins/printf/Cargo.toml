@@ -9,6 +9,9 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 
+[target.'cfg(not(target_env = "musl"))'.dependencies]
+iconv-native = "0.2"
+
 [dev-dependencies]
 cli-testing.workspace = true
 
@@ -19,3 +22,6 @@ workspace = true
 name = "catalog"
 path = "tests/catalog.rs"
 harness = false
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+locale = "0.2.2"

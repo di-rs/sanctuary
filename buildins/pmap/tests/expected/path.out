@@ -1,0 +1,19 @@
+105:   /bin/sleep 80
+0000aaaab5a00000     32K r-x-- /usr/bin/sleep
+0000aaaab5a1f000      4K r---- /usr/bin/sleep
+0000aaaab5a20000      4K rw--- /usr/bin/sleep
+0000aaaad78a2000    132K rw---   [ anon ]
+0000ffff8f790000   1584K r-x-- /usr/lib/aarch64-linux-gnu/libc.so.6
+0000ffff8f91c000     64K ----- /usr/lib/aarch64-linux-gnu/libc.so.6
+0000ffff8f92c000     16K r---- /usr/lib/aarch64-linux-gnu/libc.so.6
+0000ffff8f930000      8K rw--- /usr/lib/aarch64-linux-gnu/libc.so.6
+0000ffff8f932000     52K rw---   [ anon ]
+0000ffff8f94e000    156K r-x-- /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+0000ffff8f97f000      8K rw---   [ anon ]
+0000ffff8f984000      8K rw---   [ anon ]
+0000ffff8f986000     16K r----   [ anon ]
+0000ffff8f98a000      8K r-x--   [ anon ]
+0000ffff8f98c000      8K r---- /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+0000ffff8f98e000      8K rw--- /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+0000ffffcb4bd000    132K rw---   [ stack ]
+ total             2240K

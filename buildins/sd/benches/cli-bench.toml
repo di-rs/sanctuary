@@ -1,0 +1,8 @@
+binary = "sd"
+reference = "sd"
+generate = [["text", "--seed", "42", "--lines", "100000", "records.txt"]]
+
+[[cases]]
+name = "replace-words"
+args = ["[a-z]{4}", "NAME"]
+stdin = "records.txt"

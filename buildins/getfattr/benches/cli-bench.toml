@@ -1,5 +1,5 @@
 binary = "getfattr"
-reference = "getfattr"
+reference = { linux = "/usr/bin/getfattr" }
 
 [[cases]]
 name = "file-metadata"

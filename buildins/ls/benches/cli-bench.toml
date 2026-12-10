@@ -14,5 +14,6 @@ prepare = 'if [ ! -d entries ]; then mkdir entries; while IFS= read -r name; do 
 
 [[cases]]
 name = "explicit-files"
+reference = { darwin = "/bin/ls" }
 args = ["selected/a", "selected/b", "selected/c", "selected/d", "selected/e", "selected/f", "selected/g", "selected/h"]
 prepare = "mkdir -p selected && touch selected/a selected/b selected/c selected/d selected/e selected/f selected/g selected/h"

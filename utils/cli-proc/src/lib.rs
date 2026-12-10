@@ -106,3 +106,21 @@ pub fn processes(root: &Path) -> io::Result<Vec<Process>> {
     table.sort_unstable_by_key(|p| p.pid);
     Ok(table)
 }
+
+/// Lists a process or all its thread identifiers in numeric order.
+///
+/// # Errors
+/// Returns an error if the task directory cannot be read.
+pub fn task_ids(root: &Path, pid: u32, all: bool) -> io::Result<Vec<u32>> {
+    if !all {
+        return Ok(vec![pid]);
+    }
+    let mut tids = Vec::new();
+    for entry in fs::read_dir(root.join("proc").join(pid.to_string()).join("task"))? {
+        if let Some(id) = entry?.file_name().to_str().and_then(|s| s.parse().ok()) {
+            tids.push(id);
+        }
+    }
+    tids.sort_unstable();
+    Ok(tids)
+}

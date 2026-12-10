@@ -1,0 +1,162 @@
+use cli_testing::{TestContext, cli_test};
+use std::{
+    fs,
+    os::unix::fs::{MetadataExt, PermissionsExt, symlink},
+    path::Path,
+    time::{Duration, UNIX_EPOCH},
+};
+
+type Result = std::result::Result<(), Box<dyn std::error::Error>>;
+
+fn stamp(path: &Path, seconds: u64) -> Result {
+    fs::File::open(path)?.set_modified(
+        UNIX_EPOCH
+            .checked_add(Duration::from_secs(seconds))
+            .ok_or("timestamp out of range")?,
+    )?;
+    Ok(())
+}
+
+#[cli_test]
+fn readme_example(cx: &TestContext) -> Result {
+    let dir = cx.workspace()?;
+    dir.readme_cmd()?.assert().success();
+    if fs::read(dir.path().join("snapshot"))? != b"ready\n" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn copies_contents_modes_timestamps_and_links(cx: &TestContext) -> Result {
+    let d = cx.workspace()?;
+    let p = d.path();
+    fs::create_dir_all(p.join("src/lib"))?;
+    fs::create_dir(p.join("dest"))?;
+    fs::write(p.join("src/lib/file"), b"static\0data")?;
+    fs::set_permissions(p.join("src/lib/file"), fs::Permissions::from_mode(0o641))?;
+    stamp(&p.join("src/lib/file"), 1_000_000)?;
+    symlink("lib/file", p.join("src/current"))?;
+    d.cmd().args(["-rltp", "src/", "dest"]).assert().success();
+    if fs::read(p.join("dest/lib/file"))? != b"static\0data" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    if fs::read_link(p.join("dest/current"))? != Path::new("lib/file") {
+        return Err("symbolic link changed".into());
+    }
+    let copied = fs::metadata(p.join("dest/lib/file"))?;
+    if copied.mode() & 0o777 != 0o641 {
+        return Err("unexpected copied data or metadata".into());
+    }
+    if copied.mtime() != 1_000_000 {
+        return Err("unexpected copied data or metadata".into());
+    }
+    d.cmd().args(["-rltp", "src", "dest"]).assert().success();
+    if !p.join("dest/src/lib/file").is_file() {
+        return Err("missing destination path".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn respects_quick_checks_and_newer_destinations(cx: &TestContext) -> Result {
+    let d = cx.workspace()?;
+    let src = d.path().join("src");
+    let dst = d.path().join("dst");
+    fs::write(&src, b"new")?;
+    fs::write(&dst, b"old")?;
+    stamp(&src, 1_000_000)?;
+    stamp(&dst, 1_000_000)?;
+    d.cmd().args(["src", "dst"]).assert().success();
+    if fs::read(&dst)? != b"old" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    stamp(&dst, 2_000_000)?;
+    for option in ["-u", "-n", "--ignore-existing", "--size-only"] {
+        d.cmd().args([option, "src", "dst"]).assert().success();
+        if fs::read(&dst)? != b"old" {
+            return Err("unexpected copied data or metadata".into());
+        }
+    }
+    d.cmd().args(["-I", "src", "dst"]).assert().success();
+    if fs::read(dst)? != b"new" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn protects_link_targets_and_rejects_overlapping_trees(cx: &TestContext) -> Result {
+    let d = cx.workspace()?;
+    let p = d.path();
+    fs::create_dir(p.join("tree"))?;
+    fs::write(p.join("tree/data"), b"copy")?;
+    fs::write(p.join("outside"), b"keep")?;
+    symlink("outside", p.join("dest"))?;
+    d.cmd().args(["tree/data", "dest"]).assert().success();
+    if fs::read(p.join("dest"))? != b"copy" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    if fs::read(p.join("outside"))? != b"keep" {
+        return Err("unexpected copied data or metadata".into());
+    }
+    d.cmd()
+        .args(["-r", "tree/", "tree/nested"])
+        .assert()
+        .code(23);
+    if p.join("tree/nested").exists() {
+        return Err("unexpected destination path".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn distinguishes_anchored_and_basename_excludes(cx: &TestContext) -> Result {
+    let d = cx.workspace()?;
+    let p = d.path();
+    fs::create_dir_all(p.join("src/sub"))?;
+    for name in ["top", "sub/top", "sub/cache.tmp"] {
+        fs::write(p.join("src").join(name), b"x")?;
+    }
+    d.cmd()
+        .args([
+            "-r",
+            "--exclude",
+            "/top",
+            "--exclude",
+            "*.tmp",
+            "src/",
+            "dst",
+        ])
+        .assert()
+        .success();
+    if !p.join("dst/sub/top").exists() {
+        return Err("missing destination path".into());
+    }
+    if p.join("dst/top").exists() {
+        return Err("unexpected destination path".into());
+    }
+    if p.join("dst/sub/cache.tmp").exists() {
+        return Err("unexpected destination path".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn directory_excludes_leave_files_with_the_same_name(cx: &TestContext) -> Result {
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    fs::create_dir_all(root.join("src/nested/cache"))?;
+    fs::write(root.join("src/nested/cache/data"), "excluded")?;
+    fs::write(root.join("src/cache"), "keep")?;
+    dir.cmd()
+        .args(["-r", "--exclude", "cache/", "src/", "out"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    if fs::read(root.join("out/cache"))? != b"keep" || root.join("out/nested/cache").exists() {
+        return Err("directory-only exclusion copied the wrong tree".into());
+    }
+    Ok(())
+}

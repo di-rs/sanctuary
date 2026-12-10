@@ -24,9 +24,18 @@ class Suite(BaseModel):
     package: str = Field(min_length=1)
     directory: str = Field(min_length=1)
     generate: bool
+    platforms: tuple[str, ...] = ("linux", "darwin")
+
+
+class Runner(TypedDict):
+    os: str
+    binaries: list[str]
+    suites: list[str]
+    packages: list[str]
 
 
 class Selection(TypedDict):
+    runners: list[Runner]
     suites: list[str]
     packages: list[str]
     binaries: list[str]
@@ -55,6 +64,7 @@ def discover_suites() -> list[Suite]:
                     package=package,
                     directory=directory.relative_to(ROOT).as_posix(),
                     generate=bool(suite.get("generate")),
+                    platforms=tuple(suite.get("platforms", ["linux", "darwin"])),
                 )
             )
     return sorted(suites, key=lambda suite: suite.path)
@@ -73,6 +83,13 @@ def affected_suites(suites: list[Suite], base: str, head: str) -> list[Suite]:
     ]
 
 
+def build_packages(suites: list[Suite]) -> list[str]:
+    packages = {suite.package for suite in suites}
+    if any(suite.generate for suite in suites):
+        packages.add("biggie")
+    return sorted(packages)
+
+
 def select(base: str, head: str, event: dict[str, object]) -> Selection:
     if event.get("action") == "edited":
         selected, reason = [], "PR edits do not trigger benchmarks"
@@ -80,12 +97,22 @@ def select(base: str, head: str, event: dict[str, object]) -> Selection:
         selected = affected_suites(discover_suites(), base, head)
         reason = "Changed CLI code smoke benchmarks" if selected else "No CLI code changes"
     binaries = sorted({suite.package for suite in selected})
-    packages = set(binaries)
-    if any(suite.generate for suite in selected):
-        packages.add("biggie")
+    runners: list[Runner] = []
+    for system, runner in (("linux", "ubuntu-24.04"), ("darwin", "macos-15")):
+        applicable = [suite for suite in selected if system in suite.platforms]
+        if applicable:
+            runners.append(
+                {
+                    "os": runner,
+                    "binaries": sorted({suite.package for suite in applicable}),
+                    "suites": [suite.path for suite in applicable],
+                    "packages": build_packages(applicable),
+                }
+            )
     return {
         "suites": [suite.path for suite in selected],
-        "packages": sorted(packages),
+        "packages": build_packages(selected),
+        "runners": runners,
         "binaries": binaries,
         "runs": 1,
         "warmup": 0,

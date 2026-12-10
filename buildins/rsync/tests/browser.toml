@@ -1,0 +1,11 @@
+[[cases]]
+name = "copy-file"
+setup = "printf 'ready\\n' > source"
+args = ["-t", "source", "snapshot"]
+after = "cat snapshot"
+
+[[cases]]
+name = "exclude-directories"
+args = ["-r", "--exclude", "cache/", "src/", "out"]
+setup = "mkdir -p src/nested/cache && touch src/cache src/nested/cache/ignored"
+after = "find out -type f | sort"

@@ -1,0 +1,7 @@
+binary = "prlimit"
+platforms = ["linux"]
+reference = "prlimit"
+
+[[cases]]
+name = "inspect-self"
+args = ["-p", "0", "--nofile", "--raw", "--noheadings", "-o", "RESOURCE,SOFT,HARD"]

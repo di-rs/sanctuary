@@ -1,0 +1,17 @@
+aaaab5a00000-aaaab5a08000 r-xp 00000000 fe:00 14339072                   /usr/bin/sleep
+aaaab5a1f000-aaaab5a20000 r--p 0000f000 fe:00 14339072                   /usr/bin/sleep
+aaaab5a20000-aaaab5a21000 rw-p 00010000 fe:00 14339072                   /usr/bin/sleep
+aaaad78a2000-aaaad78c3000 rw-p 00000000 00:00 0                          [heap]
+ffff8f790000-ffff8f91c000 r-xp 00000000 fe:00 14329063                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8f91c000-ffff8f92c000 ---p 0018c000 fe:00 14329063                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8f92c000-ffff8f930000 r--p 0018c000 fe:00 14329063                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8f930000-ffff8f932000 rw-p 00190000 fe:00 14329063                   /usr/lib/aarch64-linux-gnu/libc.so.6
+ffff8f932000-ffff8f93f000 rw-p 00000000 00:00 0 
+ffff8f94e000-ffff8f975000 r-xp 00000000 fe:00 15649280                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff8f97f000-ffff8f981000 rw-p 00000000 00:00 0 
+ffff8f984000-ffff8f986000 rw-p 00000000 00:00 0 
+ffff8f986000-ffff8f98a000 r--p 00000000 00:00 0                          [vvar]
+ffff8f98a000-ffff8f98c000 r-xp 00000000 00:00 0                          [vdso]
+ffff8f98c000-ffff8f98e000 r--p 0002e000 fe:00 15649280                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffff8f98e000-ffff8f990000 rw-p 00030000 fe:00 15649280                   /usr/lib/aarch64-linux-gnu/ld-linux-aarch64.so.1
+ffffcb4bd000-ffffcb4de000 rw-p 00000000 00:00 0                          [stack]

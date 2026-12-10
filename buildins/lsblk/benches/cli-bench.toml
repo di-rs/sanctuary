@@ -1,5 +1,5 @@
 binary = "lsblk"
-reference = "lsblk"
+reference = { linux = "/usr/bin/lsblk" }
 
 [[cases]]
 name = "snapshot"
