@@ -42,6 +42,6 @@ class SupervisorTerminal:
             async with asyncio.timeout(self._timeout):
                 await self._connection.send(data)
         except ConnectionClosedOK:
-            raise TerminalWriteClosed() from None
+            raise TerminalWriteClosed from None
         except ConnectionClosed, TimeoutError:
             raise dependency_error() from None

@@ -95,10 +95,11 @@ fn dump(args: &Args, output: &mut impl Write) -> io::Result<ExitCode> {
     let mut previous = Vec::with_capacity(16);
     let mut squeezed = false;
     let mut status = ExitCode::SUCCESS;
-    for (name, input) in cli_input::named_inputs(&args.files) {
-        if remaining == 0 {
+    let mut inputs = cli_input::named_inputs(&args.files);
+    while remaining > 0 {
+        let Some((name, input)) = inputs.next() else {
             break;
-        }
+        };
         let mut reader = match input {
             Ok(reader) => reader,
             Err(error) => {
