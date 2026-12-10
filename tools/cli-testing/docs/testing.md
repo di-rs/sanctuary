@@ -193,6 +193,8 @@ automatic execution. It does not undo an earlier explicit `run()`.
 | `map_expected_stdout`, `expect_stderr`, `expect_exit` | Customize the contract before running. Actual output stays unchanged. |
 | `run`, `check` | Capture once, or capture and assert the configured contract. |
 
+Set `isolated = true` at the top of a catalog when a command creates or modifies files. Each candidate and each reference invocation gets its own temporary working directory. Declared file and directory operands are copied to their original `tests/...` paths. On Unix, copied operands retain hard-link relationships to other declared inputs in the same case. Assertions and stdin continue to load their original fixtures. The working directory is removed after execution.
+
 Temporary resources created by `cx.workspace()` stay alive through execution and
 final checks, then are cleaned up. Copy needed operands into that workspace before
 running. A local temporary directory created only inside the customization body

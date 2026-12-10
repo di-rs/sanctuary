@@ -39,3 +39,15 @@ mkdir -p promotion/tests/expected && \
   chmod a-w promotion/tests/expected/second.out"""
 args = ["--suite", "promotion/tests/cases.toml", "apply", "promotion/capture"]
 after = "head -n 1 promotion/tests/expected/*.out"
+
+[[cases]]
+name = "isolated-output"
+setup = """
+mkdir -p example/tests/expected &&
+  printf '%s\\n' '[package]' 'name = "probe"' > example/Cargo.toml &&
+  printf '%s\\n' 'schema = 1' 'binary = "probe"' 'isolated = true' 'reference = "touch"' \
+    '[references.touch]' 'program = "/usr/bin/touch"' 'platform = "linux"' \
+    '[[cases]]' 'name = "create"' 'args = ["marker"]' 'expect = { exit = 0, stdout = "" }' \
+    > example/tests/cases.toml"""
+args = ["--suite", "example/tests/cases.toml", "record", "--output", "capture"]
+after = "test ! -e example/marker && echo 'Package directory is clean'"
