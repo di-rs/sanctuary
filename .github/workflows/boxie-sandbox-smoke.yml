@@ -10,6 +10,7 @@ on:
       - 'packages/boxie/sandbox/Dockerfile'
       - 'packages/boxie/sandbox/Dockerfile.dockerignore'
       - 'packages/boxie/sandbox/shell.sh'
+      - 'packages/boxie/sandbox/artifact-builtins.bash'
       - 'packages/boxie/sandbox/fixtures/**'
 
 permissions:
@@ -39,21 +40,21 @@ jobs:
       - name: 🏗️ Build the release Dockerfile and native CLI
         run: |
           docker build --platform linux/amd64 --file packages/boxie/sandbox/Dockerfile --tag boxie-sandbox:pr-smoke .
-          cargo build --locked --release --package echor
+          cargo build --locked --release --package echo
       - name: 🧪 Run the native CLI through the image startup shell
         timeout-minutes: 2
         run: |
           smoke_dir=$(mktemp -d "$RUNNER_TEMP/boxie-sandbox-smoke.XXXXXX")
           trap 'rm -rf -- "$smoke_dir"' EXIT
           install -d -m 0755 "$smoke_dir/artifact"
-          install -m 0555 target/release/echor "$smoke_dir/artifact/echor"
+          install -m 0555 target/release/echo "$smoke_dir/artifact/echo"
 
           docker run --rm --interactive --platform linux/amd64 --runtime=runsc \
             --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
             --tmpfs /workspace:rw,nosuid,nodev,noexec,size=16m,uid=65534,gid=65534,mode=700 \
             --mount "type=bind,src=$smoke_dir/artifact,dst=/opt/artifact,readonly" \
             boxie-sandbox:pr-smoke > "$smoke_dir/stdout" <<'BASH'
-          [[ -s welcome.txt ]] || exit 1
-          exec echor Boxie sandbox ready
+          [[ -s welcome.txt && $(type -t echo) == file && $(type -t pwd) == builtin && $(command -v echo) == /opt/artifact/echo ]] || exit 1
+          exec echo Boxie sandbox ready
           BASH
           diff -u <(printf 'Boxie sandbox ready\n') "$smoke_dir/stdout"

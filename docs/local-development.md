@@ -160,8 +160,8 @@ matching [package.json](../tools/cli-playground/frontend/package.json).
 Examples from the repository root:
 
 ```sh
-cargo run -p echor -- hello
-cargo test -p echor
+cargo run -p echo -- hello
+cargo test -p echo
 uv sync --all-packages
 pnpm --dir tools/cli-playground/frontend install --frozen-lockfile
 pnpm --dir tools/cli-playground/frontend check
