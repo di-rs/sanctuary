@@ -108,11 +108,8 @@ mod tests {
     fn distinguishes_mount_records_from_lookup_errors() -> io::Result<()> {
         // A bind mount may share its parent's device. Its exact target is the discriminator.
         let target = Path::new("/data/bind");
-        let entry = cli_mounts::Mount {
-            source: "/dev/root".into(),
-            kind: "ext4".into(),
-            target: target.into(),
-        };
+        let mut entry = cli_mounts::containing(Path::new("/"), &cli_mounts::list()?)?;
+        target.clone_into(&mut entry.target);
         let missing = io::ErrorKind::PermissionDenied;
         if !listed_mount(target, Ok(vec![entry.clone()]))?
             || listed_mount(Path::new("/data"), Ok(vec![entry]))?
