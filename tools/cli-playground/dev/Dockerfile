@@ -53,12 +53,12 @@ RUN --mount=type=bind,target=/src \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
     rm -rf "$CARGO_TARGET_DIR"
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.2.0 AS frontend
+FROM ghcr.io/voidzero-dev/vite-plus:1.10.0 AS frontend
 WORKDIR /frontend
 COPY --chown=vp:vp tools/cli-playground/frontend/ ./
 RUN vp install --frozen-lockfile && vp build --outDir /frontend/dist
 
-FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
 FROM python:3.15-slim AS python
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
