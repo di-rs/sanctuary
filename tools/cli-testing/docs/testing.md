@@ -323,7 +323,7 @@ to `expected/`; `[paths]` overrides these directories.
 | `stdin` | `mode = "pipe"` with either `text` (including empty) or nonempty `files`; or `mode = "file"` with `path`. |
 | `expect` | Optional inline object. `exit` in 0–255 defaults to `0`, including when `expect` is omitted; one of `stdout` / `stdout_file` / `stdout_contains`, and one of `stderr` / `stderr_file` / `stderr_contains`. Contains modes require nonempty text and a manual origin. Omitted stdout defaults to `<case-name>.out`; omitted stderr defaults to empty. |
 | `origin` | A known `reference` (inherited from the suite if omitted) or nonempty `manual` explanation. Reference recipes may override `args`, `exit`, `stderr` (inline text), and `env`. Overrides require `reason`, except an exit identical to the candidate's. |
-| `adapt` | Requires a reference origin and a nonempty `reason`. Set `expected_stdout` to `"utf8-lossy"` to replace invalid UTF-8, or `"strip-space-before-final-newline"` to remove one ASCII space immediately before the final LF from expected stdout. |
+| `adapt` | Requires a reference origin and a nonempty `reason`. Set `expected_stdout` to `"utf8-lossy"` to replace invalid UTF-8, `"strip-space-before-final-newline"` to remove one ASCII space immediately before the final LF, or `"ensure-leading-newline"` to prepend LF to nonempty reference output that begins with another byte. |
 
 Reference status and stderr default to the candidate's declared contract.
 For grep's no-match behavior, retain the default candidate exit `0`, declare
