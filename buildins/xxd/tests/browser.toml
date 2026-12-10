@@ -2,3 +2,9 @@
 name = "inspect-bytes"
 args = ["-g1"]
 stdin = "Sanctuary"
+
+[[cases]]
+name = "invalid-columns"
+setup = "printf saved > destination && printf input > source"
+args = ["-c257", "source", "destination"]
+after = "cat destination"

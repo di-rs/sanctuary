@@ -26,8 +26,20 @@ the persisted upload intent.
 Remote operations still need recovery. Playground persists an intent before
 uploading an artifact or requesting a sandbox, and retries with the same UUID.
 Unclaimed admissions are compensated by stopping their sandboxes. Stops and
-artifact retirements remain pending until Boxie confirms them. A database error
-is an unavailable response, never an empty state or permission to discard work.
+artifact retirements remain pending until Boxie confirms them. A pending stop
+can also settle when Boxie reports that the sandbox is absent. Playground
+requires a matching fingerprint of the Boxie origin, installation, authenticated
+consumer, and saved sandbox ID. It records `stop_absent` and preserves the original
+request ID and last Boxie status. Closed-preview cleanup skips that settled stop.
+
+Old bindings begin without a fingerprint. A successful stop response matching
+the saved sandbox can establish one. A rotated key or temporary drain key can
+reconcile a stop for the same consumer on the same installation. A change of
+consumer, installation, or origin leaves an absent stop pending. Older Boxie
+servers use the original credential as the binding. Credential rejections are
+logged separately from transient failures, and retries reuse the original
+request ID. A database error is an unavailable response and leaves work
+eligible for recovery.
 
 ## What stays on disk
 
@@ -57,11 +69,10 @@ The installed wheel includes Alembic scripts; the container includes `alembic.in
 and runs the standard `alembic upgrade head` command. Startup checks the schema version
 and fails if it is missing or incompatible. It does not create or upgrade tables.
 
-Catalog rollout requires the migration and compatible gateway before enabling
-the PR build variable; follow the [publication sequence](previews.md#enable-generated-command-catalogs).
-The startup schema check expects `0003_cli_catalog`. An older application may
-reject the newer schema on restart, so retain the compatible application when
-disabling catalog production.
+The gateway checks for `0005_stop_reconciliation` on startup. Its parent,
+`0004_production`, reserves environment zero for production. Downgrading to that
+parent requeues stops recorded as absent and preserves their original request
+IDs. Retire environment zero before downgrading further.
 
 ### Author a migration
 
@@ -91,44 +102,8 @@ from Boxie's control network; the proxy does not join it.
 
 ### Shared-host provisioning
 
-Shared-host setup generates a separate password and database URL under
-`/etc/sanctuary/cli-playground/`. Its `provision.sh` adds the database using the
-existing PostgreSQL administrator inside the database container. This works with
-already-initialized PostgreSQL volumes; it does not depend on first-boot scripts.
-The application receives only its own database URL, never the administrator password.
-
-`install.sh` reconciles the PostgreSQL Compose service to attach its internal
-`playground` network, which may restart PostgreSQL on an existing host. Schedule
-this first installation during the cutover window. It then provisions the database
-and runs Alembic before startup. `deploy.sh`
-runs the migration command from the new image before replacing the backend. A
-failed upgrade stops the deployment. Neither path enables multiple workers.
-For an existing host receiving this change, install the updated owner scripts and
-rendered settings before its first database-backed release.
-
-### Replace file-based metadata
-
-There is no importer for old metadata files. For the initial cutover:
-
-1. Pause preview publication and new browser sessions at the ingress.
-2. Let the old backend finish pending uploads and stops. Drain its sessions or
-   wait for their bounded sandbox lifetimes before stopping it.
-3. Keep the old data volume for rollback. Provision the new database, apply its
-   schema and select a fresh data volume for ZIP staging.
-4. Start the new backend, verify readiness, then re-enable traffic and rerun the
-   PR builds to republish previews. Old session bindings are not carried over.
+Sanctuary creates one PostgreSQL database and login for production and one per eligible PR. Each release runs the application's Alembic migration. Environment number zero identifies the production bundle, while positive numbers identify pull requests. Removing a preview drains its sessions and artifacts before dropping its database. [Release operations](../../../infra/docs/releases.md)
 
 ## Back up and restore
 
-Back up the database and staging volume together while the gateway is stopped.
-Restore both from the same backup before starting recovery. Boxie's artifact
-storage and database retain their separate backup requirements. Database backups
-alone cannot recover bytes for an upload Boxie has not acknowledged.
-
-## Roll back the initial cutover
-
-Rollback is a coordinated state restore, not an Alembic downgrade: drain any new
-sessions and pending operations, stop the new backend, then restore the prior
-application/configuration and its matching old data volume. Old metadata files
-cannot describe sessions or previews created after cutover. A schema downgrade
-on a disposable test database is only a migration check.
+The daily encrypted database backup includes gateway roles and databases. Restoring artifact references also requires the matching Boxie files. [Backups and recovery](../../../infra/docs/releases.md#backups-and-recovery)
