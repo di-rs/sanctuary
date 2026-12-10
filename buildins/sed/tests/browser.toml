@@ -12,3 +12,9 @@ stdin = "other\na\nb\nc\n"
 name = "escaped-ampersand-delimiter"
 args = ["s&\\(a\\)&\\&\\1\\&&g"]
 stdin = "a-a\n"
+
+[[cases]]
+name = "in-place-backup-metadata"
+setup = "printf 'status=old\\n' > state && chmod 640 state"
+args = ["--in-place=.bak", "s/old/new/", "state"]
+after = "stat -c '%u:%g %a %n' state state.bak && cat state state.bak"
