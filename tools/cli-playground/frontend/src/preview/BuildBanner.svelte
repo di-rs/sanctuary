@@ -35,7 +35,7 @@
     Your terminal remains on <code>{active.sha.slice(0, 7)}</code>.
     {#snippet action()}
       {#if updated}
-        <Button variant="banner" onclick={restart}
+        <Button variant="outline" size="sm" onclick={restart}
           title="Discard this workspace and start a new terminal with the latest runnable build">Switch to latest build</Button>
       {/if}
     {/snippet}
