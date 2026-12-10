@@ -158,6 +158,7 @@ fn flags(
         vec!["Libs"]
     };
     let mut all = Vec::new();
+    let mut search_paths = HashSet::new();
     for name in order.iter().rev() {
         let node = nodes
             .get(name)
@@ -165,11 +166,17 @@ fn flags(
         for field in &fields {
             if let Some(value) = node.fields.get(*field) {
                 let private = *field == "Libs.private";
-                all.extend(
-                    flag_fragments(value)?
-                        .into_iter()
-                        .map(|fragment| (fragment, private)),
-                );
+                for fragment in flag_fragments(value)? {
+                    if let [flag] = fragment.as_slice()
+                        && flag.len() > 2
+                        && (flag.starts_with("-I") || flag.starts_with("-L"))
+                        && !search_paths.insert(flag.clone())
+                        && !private
+                    {
+                        continue;
+                    }
+                    all.push((fragment, private));
+                }
             }
         }
     }
@@ -182,7 +189,7 @@ fn flags(
         if matches!(first.as_str(), "-I/usr/include" | "-L/usr/lib") {
             return false;
         }
-        let attached = ["-D", "-I", "-L", "-l"].iter().any(|prefix| {
+        let attached = ["-D", "-l"].iter().any(|prefix| {
             first
                 .strip_prefix(prefix)
                 .is_some_and(|operand| !operand.is_empty())

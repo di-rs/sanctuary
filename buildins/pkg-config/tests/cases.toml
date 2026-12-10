@@ -10,6 +10,7 @@ version_args = ["--version"]
 
 [fixtures]
 leaf = "leaf.pc"
+search_order = "search-order.pc"
 
 [[cases]]
 name = "modversion"
@@ -37,3 +38,15 @@ expect = { stdout = "/opt/leaf/include\n" }
 name = "minimum-version-failure"
 args = ["--atleast-version=1.13", { fixture = "leaf" }]
 expect = { exit = 1, stdout = "", stderr = "" }
+
+[[cases]]
+name = "repeated-public-search-paths"
+args = ["--cflags", "--libs", { fixture = "search_order" }]
+expect = { stdout = "-I/first -I/second -L/first -L/second -lbeta -lalpha\n" }
+adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
+
+[[cases]]
+name = "explicit-private-search-paths"
+args = ["--static", "--libs", { fixture = "search_order" }]
+expect = { stdout = "-L/first -L/second -lbeta -lalpha -L/private -L/first -L/private\n" }
+adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }

@@ -12,3 +12,8 @@ args = ["--cflags", "./garden.pc"]
 name = "compiler-and-linker-fragments"
 setup = "printf 'Name: garden\\nDescription: build flags\\nVersion: 1\\nCflags: -include one.h -pthread -include two.h -pthread\\nLibs: -pthread -lz -pthread\\n' > garden.pc"
 args = ["--cflags", "--libs", "./garden.pc"]
+
+[[cases]]
+name = "ordered-search-paths"
+setup = "printf 'Name: garden\\nDescription: build paths\\nVersion: 1\\nCflags: -I/first -I/second -I/first\\nLibs: -L/first -L/second -L/first\\n' > garden.pc"
+args = ["--cflags", "--libs", "./garden.pc"]
