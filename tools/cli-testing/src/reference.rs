@@ -61,14 +61,24 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
             error,
         )
     })?;
-    if program.file_name().and_then(|name| name.to_str()) == Some(suite.binary.as_str()) {
+    let workspace_build = suite.package_dir().ancestors().any(|directory| {
+        directory.join("Cargo.toml").is_file()
+            && directory
+                .join("target")
+                .canonicalize()
+                .is_ok_and(|target| program.starts_with(target))
+    });
+    let custom_build = std::env::var_os("CARGO_TARGET_DIR")
+        .and_then(|path| fs::canonicalize(path).ok())
+        .is_some_and(|target| program.starts_with(target));
+    if workspace_build || custom_build {
         return Err(Error::new(
-            "reference executable must not be the candidate binary",
+            "reference program is inside the Cargo build directory",
         ));
     }
-    let identity = identity(&program, &reference.version_args)?;
+    let identity = identity(&reference.program, &reference.version_args)?;
     let (args, env) = invocation(suite, case, reference);
-    let mut command = crate::std_command(&program, suite.package_dir());
+    let mut command = crate::std_command(&reference.program, suite.package_dir());
     command.args(args).envs(&env);
     let output = PreparedInput::load(suite, case.stdin.as_ref())?.capture(command)?;
     check_status(
@@ -177,7 +187,7 @@ pub(crate) fn identity(program: &std::path::Path, version_args: &[String]) -> Re
         )
     };
     Ok(Identity {
-        program: program.to_path_buf(),
+        program: program.canonicalize()?,
         sha256: hash(&fs::read(program)?),
         platform: std::env::consts::OS.to_owned(),
         os_release: String::from_utf8(release.stdout)
