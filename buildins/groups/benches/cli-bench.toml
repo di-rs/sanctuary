@@ -1,5 +1,5 @@
 binary = "groups"
-reference = "/usr/bin/groups"
+reference = { darwin = "/usr/bin/groups", linux = "/usr/bin/groups" }
 
 [[cases]]
 name = "current-groups"
