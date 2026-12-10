@@ -24,13 +24,6 @@ RUN cargo install --locked --git https://github.com/chmln/sd \
 COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
 RUN sh /tmp/verify-sd.sh /upstream/bin/sd
 
-# The Bookworm sd predates the catalog's streaming and across modes.
-FROM rust-base AS sd-reference
-RUN cargo install --locked --git https://github.com/chmln/sd \
-    --rev 44febdf86343c653255ae4f20f5e1882dad6be17 --root /upstream sd-cli
-COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
-RUN sh /tmp/verify-sd.sh /upstream/bin/sd
-
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
