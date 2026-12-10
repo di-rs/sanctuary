@@ -54,3 +54,14 @@ fn unknown_user_and_conflicting_modes_fail(cx: &TestContext) {
         .stdout("");
     cx.cmd().args(["-u", "-g"]).assert().code(2).stdout("");
 }
+
+#[test]
+fn real_primary_group_precedes_effective_group() {
+    let mut identity = id::Identity::resolve(None).expect("current identity");
+    identity.gid = 1;
+    identity.egid = 2;
+    let groups = identity.group_ids().expect("group membership");
+    assert!(groups.starts_with(&[1, 2]), "{groups:?}");
+    assert_eq!(groups.iter().filter(|&&gid| gid == 1).count(), 1);
+    assert_eq!(groups.iter().filter(|&&gid| gid == 2).count(), 1);
+}

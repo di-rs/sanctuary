@@ -236,7 +236,7 @@ def bench(tmp_path: Path) -> Bench:
         trace=trace,
         env=os.environ | {"TRACE": str(trace)},
         candidate=fixture_executable(root, "candidate 'quoted'", "print('same')"),
-        baseline=fixture_executable(root, "baseline", "print('same')"),
+        baseline=fixture_executable(root, "baseline", "sys.stdout.write('same\\n')"),
         biggie=fixture_executable(
             root,
             "biggie",

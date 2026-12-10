@@ -1,9 +1,12 @@
-FROM rust:slim-bookworm AS clis
+FROM rust:bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS rust-base
 WORKDIR /src
 COPY rust-toolchain.toml ./
 RUN rustup show
+ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=symbols
+
+FROM rust-base AS clis
 ARG CLI_PACKAGES
-ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=symbols CARGO_TARGET_DIR=/build
+ENV CARGO_TARGET_DIR=/build
 RUN --mount=type=bind,target=/src \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build \
@@ -12,6 +15,31 @@ RUN --mount=type=bind,target=/src \
       set --; for name in $CLI_PACKAGES; do set -- "$@" --bin "$name"; done; \
     fi; \
     cargo -Z unstable-options build --locked --workspace "$@" --artifact-dir /out
+
+FROM rust-base AS verify-linux
+ARG TARGETPLATFORM
+ARG TARGETARCH
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
+        dos2unix fd-find file findutils gettext-base grep gzip \
+        hostname jq moreutils patch pkg-config procps psmisc \
+        python3 ripgrep sed tar tree unzip util-linux \
+        xxd xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
+RUN groupadd --gid 65532 verifier && \
+    useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
+    install -d -o verifier -g verifier /verify/cargo
+USER 65532:65532
+RUN --mount=type=bind,target=/src \
+    --mount=type=cache,id=sanctuary-verify-linux-registry,target=/verify/cargo/registry,uid=65532,gid=65532,sharing=locked \
+    --mount=type=cache,id=sanctuary-verify-linux-${TARGETARCH},target=/verify/target,uid=65532,gid=65532,sharing=locked \
+    echo "Verifying $TARGETPLATFORM" && \
+    cargo build --locked --workspace --all-features --bins && \
+    cargo test --locked --workspace --all-features && \
+    /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
+    python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
+    /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
+    bash tools/cli-check/verify-gnu.sh /verify/target/debug
 
 FROM ghcr.io/voidzero-dev/vite-plus:1.2.0 AS frontend
 WORKDIR /frontend
