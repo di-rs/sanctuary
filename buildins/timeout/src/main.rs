@@ -7,7 +7,7 @@ use nix::{
     unistd::{Pid, tcgetpgrp, tcsetpgrp},
 };
 use signal_hook::{
-    consts::signal::{SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM},
+    consts::signal::{SIGALRM, SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM},
     iterator::Signals,
 };
 use std::{
@@ -59,6 +59,14 @@ fn signal(text: &str) -> Result<Signal, String> {
         upper.strip_prefix("SIG").unwrap_or(&upper)
     ))
     .map_err(|e| e.to_string())
+}
+
+#[expect(
+    clippy::as_conversions,
+    reason = "nix Signal is a repr(i32) enum with libc signal discriminants"
+)]
+const fn signal_number(signal: Signal) -> i32 {
+    signal as i32
 }
 
 fn duration(text: &str) -> Result<Duration, String> {
@@ -154,7 +162,12 @@ fn ignore_missing(result: nix::Result<()>) -> io::Result<()> {
 
 fn signal_process_and_group(pid: Pid, signal: Signal) -> io::Result<()> {
     ignore_missing(kill(pid, signal))?;
-    ignore_missing(killpg(pid, signal))
+    match killpg(pid, signal) {
+        #[cfg(target_os = "macos")]
+        // Darwin can return EPERM for an exiting leader before waitpid can reap it.
+        Err(Errno::EPERM) if nix::unistd::getpgid(Some(pid)) == Err(Errno::ESRCH) => Ok(()),
+        result => ignore_missing(result),
+    }
 }
 
 impl Args {
@@ -200,12 +213,11 @@ impl Args {
                 WaitStatus::Exited(_, code) => Some(u8::try_from(code).unwrap_or(125)),
                 WaitStatus::Signaled(_, signal, _) => {
                     killed |= signal == Signal::SIGKILL;
-                    #[expect(
-                        clippy::as_conversions,
-                        reason = "nix Signal is a repr(i32) enum with libc signal discriminants"
-                    )]
-                    let number = signal as i32;
-                    Some(u8::try_from(number).unwrap_or(0).saturating_add(128))
+                    Some(
+                        u8::try_from(signal_number(signal))
+                            .unwrap_or(0)
+                            .saturating_add(128),
+                    )
                 }
                 WaitStatus::Stopped(_, signal) => {
                     if let Some(terminal) = &terminal {
@@ -235,18 +247,7 @@ impl Args {
             };
             match event {
                 Some(SIGCHLD) => {}
-                Some(code) => {
-                    let signal = Signal::try_from(code).map_err(io::Error::other)?;
-                    self.send(pid, signal)?;
-                    if !awaiting_kill
-                        && let Some(grace) = self.kill_after
-                        && !grace.is_zero()
-                    {
-                        until = deadline(grace)?;
-                        awaiting_kill = true;
-                    }
-                }
-                None => {
+                None | Some(SIGALRM) => {
                     let sig = if awaiting_kill {
                         Signal::SIGKILL
                     } else {
@@ -262,6 +263,17 @@ impl Args {
                     awaiting_kill = true;
                     expired = true;
                 }
+                Some(code) => {
+                    let signal = Signal::try_from(code).map_err(io::Error::other)?;
+                    self.send(pid, signal)?;
+                    if !awaiting_kill
+                        && let Some(grace) = self.kill_after
+                        && !grace.is_zero()
+                    {
+                        until = deadline(grace)?;
+                        awaiting_kill = true;
+                    }
+                }
             }
         }
     }
@@ -275,7 +287,11 @@ impl Args {
             .command
             .split_first()
             .ok_or_else(|| io::Error::other("missing command"))?;
-        let mut signals = Signals::new([SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM])?;
+        let mut signals = Signals::new([SIGALRM, SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM])?;
+        let selected = signal_number(self.signal);
+        if !signal_hook::consts::FORBIDDEN.contains(&selected) {
+            signals.add_signal(selected)?;
+        }
         let handle = signals.handle();
         let (sender, receiver) = mpsc::channel();
         let listener = thread::Builder::new().spawn(move || {
