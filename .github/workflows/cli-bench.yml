@@ -127,6 +127,14 @@ jobs:
         run: |
           test -x "$(brew --prefix zstd)/bin/zstd" || brew install --skip-link zstd
           echo "$(brew --prefix zstd)/bin" >> "$GITHUB_PATH"
+      - name: Install line-ending conversion references on macOS
+        if: runner.os == 'macOS' && (contains(fromJSON(needs.select.outputs.packages), 'dos2unix') || contains(fromJSON(needs.select.outputs.packages), 'unix2dos'))
+        run: |
+          prefix=$(brew --prefix dos2unix)
+          if [[ ! -x "$prefix/bin/dos2unix" || ! -x "$prefix/bin/unix2dos" ]]; then
+            brew install --skip-link dos2unix
+          fi
+          echo "$prefix/bin" >> "$GITHUB_PATH"
       - name: Install Linux benchmark references
         if: runner.os == 'Linux'
         env:
@@ -139,8 +147,8 @@ jobs:
           import subprocess
 
           providers = {
-              "envsubst": "gettext-base", "hexdump": "bsdextrautils",
-              "look": "bsdextrautils", "sponge": "moreutils", "xxd": "xxd", "zstd": "zstd",
+              "dos2unix": "dos2unix", "envsubst": "gettext-base", "hexdump": "bsdextrautils",
+              "look": "bsdextrautils", "sponge": "moreutils", "unix2dos": "dos2unix", "xxd": "xxd", "zstd": "zstd",
           }
           selected = json.loads(os.environ["PACKAGES"])
           missing = sorted({providers[name] for name in selected if name in providers and not shutil.which(name)})
