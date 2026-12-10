@@ -34,7 +34,9 @@ COPY --from=clis /out/ /opt/artifact/
 COPY --from=frontend /frontend/dist/ /app/tools/cli-playground/src/cli_playground/static/
 COPY packages/boxie/sandbox/fixtures/ /opt/fixtures/
 COPY buildins/addr2line/tests/inputs/sample.elf /opt/fixtures/sample.elf
+COPY buildins/nm/tests/inputs/common.elf /opt/fixtures/common.elf
 COPY buildins/ranlib/tests/inputs/library.a /opt/fixtures/library.a
+COPY buildins/strip/tests/inputs/debug.elf /opt/fixtures/debug.elf
 ENV PATH="/app/.venv/bin:/usr/local/bin:/usr/bin:/bin" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN install -d -o 1000 -g 1000 -m 0700 /var/lib/playground-sessions
 USER 1000:1000
