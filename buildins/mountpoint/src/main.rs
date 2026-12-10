@@ -35,18 +35,21 @@ struct Args {
     path: PathBuf,
 }
 
-fn mounted(path: &Path, meta: &fs::Metadata) -> io::Result<bool> {
+#[cfg(any(target_os = "linux", test))]
+fn listed_mount(target: &Path, table: io::Result<Vec<cli_mounts::Mount>>) -> io::Result<bool> {
+    Ok(table?.iter().any(|entry| entry.target == target))
+}
+
+fn mounted(path: &Path) -> io::Result<bool> {
     let target = fs::canonicalize(path)?;
     #[cfg(target_os = "linux")]
-    if let Ok(mounts) = cli_mounts::list() {
-        return Ok(mounts.iter().any(|mount| mount.target == target));
+    {
+        listed_mount(&target, cli_mounts::list())
     }
     #[cfg(target_os = "macos")]
-    if let Ok(mount) = cli_mounts::containing(&target, &[]) {
-        return Ok(mount.target == target);
+    {
+        Ok(cli_mounts::containing(&target, &[])?.target == target)
     }
-    let parent = fs::metadata(target.parent().unwrap_or(&target))?;
-    Ok(meta.dev() != parent.dev() || meta.ino() == parent.ino())
 }
 
 fn run(args: &Args, output: &mut impl Write) -> io::Result<ExitCode> {
@@ -64,7 +67,7 @@ fn run(args: &Args, output: &mut impl Write) -> io::Result<ExitCode> {
         writeln!(output, "{major}:{minor}")?;
         return Ok(ExitCode::SUCCESS);
     }
-    let matched = !meta.is_symlink() && mounted(&args.path, &meta)?;
+    let matched = !meta.is_symlink() && mounted(&args.path)?;
     if matched && args.fs_devno {
         let (major, minor) = cli_mounts::device_numbers(meta.dev());
         writeln!(output, "{major}:{minor}")?;
@@ -96,4 +99,32 @@ fn main() -> ExitCode {
             }
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn distinguishes_mount_records_from_lookup_errors() -> io::Result<()> {
+        // A bind mount may share its parent's device. Its exact target is the discriminator.
+        let target = Path::new("/data/bind");
+        let entry = cli_mounts::Mount {
+            source: "/dev/root".into(),
+            kind: "ext4".into(),
+            target: target.into(),
+        };
+        let missing = io::ErrorKind::PermissionDenied;
+        if !listed_mount(target, Ok(vec![entry.clone()]))?
+            || listed_mount(Path::new("/data"), Ok(vec![entry]))?
+            || listed_mount(target, Err(missing.into()))
+                .err()
+                .map(|error| error.kind())
+                != Some(missing)
+        {
+            return Err(io::Error::other(
+                "expected an exact bind target and the original table error",
+            ));
+        }
+        Ok(())
+    }
 }
