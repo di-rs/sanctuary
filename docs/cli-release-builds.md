@@ -62,4 +62,6 @@ also available for that workload. macOS executable sizes measure the individual
 files on disk. They exclude operating-system libraries and are not Linux image
 layer sizes.
 
+For a repeat measurement, alternate which profile runs first in each pair of batches. Record the execution order alongside each sample. In this run the first seven distribution-profile samples for `xargs` had a median of 12.10 ms and the last thirteen had a median of 17.46 ms.
+
 [Raw timing samples, executable sizes and SHA-256 digests](measurements/2026-12-10-cli-distribution-profile.csv)
