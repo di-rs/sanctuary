@@ -79,6 +79,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [dd](buildins/dd/README.md) | Copy byte blocks with configurable sizes, offsets and record counts. |
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
+| [diff3](buildins/diff3/README.md) | Compare or merge three versions of a text file. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
 | [dos2unix](buildins/dos2unix/README.md) | Convert text to Unix line endings. |
 | [du](buildins/du/README.md) | Summarize allocated disk space and apparent file sizes. |
@@ -128,6 +129,8 @@ service API. The [command index](#commands) includes the Rust applications.
 | [nm](buildins/nm/README.md) | List and filter the symbols in ELF object files. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
 | [numfmt](buildins/numfmt/README.md) | Format numeric input with decimal or binary unit suffixes. |
+| [objcopy](buildins/objcopy/README.md) | Copy ELF files and extract section contents as raw binary files. |
+| [objdump](buildins/objdump/README.md) | Display ELF file metadata, section headers, and raw section contents. |
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
@@ -138,6 +141,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
+| [readelf](buildins/readelf/README.md) | Inspect ELF file headers, section bytes, and string tables. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |

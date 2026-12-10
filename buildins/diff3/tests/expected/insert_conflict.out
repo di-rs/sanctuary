@@ -1,0 +1,8 @@
+begin
+<<<<<<< local
+local
+||||||| ancestor
+=======
+remote
+>>>>>>> remote
+end

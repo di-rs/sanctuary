@@ -1,0 +1,9 @@
+a
+<<<<<<< local
+mine
+||||||| ancestor
+base
+=======
+yours
+>>>>>>> remote
+z

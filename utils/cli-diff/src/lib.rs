@@ -96,6 +96,7 @@ fn middle(left: &[&[u8]], right: &[&[u8]], equal: &impl Fn(&[u8], &[u8]) -> bool
         .collect()
 }
 
+#[must_use]
 pub fn compare<'a>(
     left: &[&'a [u8]],
     right: &[&'a [u8]],

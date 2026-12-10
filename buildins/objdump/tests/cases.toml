@@ -1,0 +1,44 @@
+schema = 1
+binary = "objdump"
+checks = ["help","schema"]
+reference = "llvm"
+
+[references.llvm]
+program = "/usr/bin/llvm-objdump"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+small = "x86.elf"
+big = "big.elf"
+
+[[cases]]
+name = "file"
+args = ["-f", { fixture = "object" }]
+expect = { stdout_file = "file.out" }
+
+[[cases]]
+name = "sections"
+args = ["-h", { fixture = "object" }]
+expect = { stdout_file = "sections.out" }
+
+[[cases]]
+name = "selected"
+args = ["-h", "-j", ".data", { fixture = "small" }]
+expect = { stdout_file = "selected.out" }
+
+[[cases]]
+name = "endian"
+args = ["-f", { fixture = "big" }]
+expect = { stdout_file = "endian.out" }
+
+[[cases]]
+name = "data"
+args = ["-s", "-j", ".data", { fixture = "object" }]
+expect = { stdout_file = "data.out" }
+
+[[cases]]
+name = "bss"
+args = ["-s", "-j", ".bss", { fixture = "object" }]
+expect = { stdout_file = "bss.out" }

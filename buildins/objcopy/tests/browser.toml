@@ -1,0 +1,4 @@
+[[cases]]
+name = "extract-section"
+setup = "printf 'int count = 17;\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -c sample.c -o sample.o; else cc -c sample.c -o sample.o; fi"
+args = ["--dump-section",".data=bytes.bin","sample.o"]

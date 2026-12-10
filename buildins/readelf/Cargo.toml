@@ -1,0 +1,22 @@
+[package]
+name = "readelf"
+version = "0.1.0"
+description = "Inspect ELF file headers, section bytes, and string tables."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

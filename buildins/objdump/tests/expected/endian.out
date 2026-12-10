@@ -1,0 +1,4 @@
+
+tests/inputs/big.elf:	file format elf64-bigaarch64
+architecture: aarch64_be
+start address: 0x0000000000000000

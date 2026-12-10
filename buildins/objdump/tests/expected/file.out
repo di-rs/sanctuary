@@ -1,0 +1,4 @@
+
+tests/inputs/sample.elf:	file format elf64-x86-64
+architecture: x86_64
+start address: 0x0000000000000000

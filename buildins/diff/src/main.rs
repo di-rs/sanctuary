@@ -1,8 +1,6 @@
-mod edits;
-
 use clap::Parser;
+use cli_diff::{Change, Line};
 use cli_schema::Schema;
-use edits::{Change, Line};
 use std::{
     ffi::OsString,
     fs,
@@ -239,7 +237,7 @@ impl Args {
                 self.header(&self.right, 1, &mut out)?;
             }
             display(
-                &edits::compare(&a, &b, equal),
+                &cli_diff::compare(&a, &b, equal),
                 unified,
                 if unified {
                     self.context.unwrap_or(3)
