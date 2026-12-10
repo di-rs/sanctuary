@@ -92,7 +92,7 @@ export function createSession({ terminal, input, geometry, prepare, onState }: S
     });
   }
   function send(message: object) {
-    if (!socket || socket.readyState !== 1 || disposed || suspended) return false;
+    if (socket?.readyState !== 1 || disposed || suspended) return false;
     const wire = JSON.stringify(message);
     if (socket.bufferedAmount + new TextEncoder().encode(wire).length > 65536) {
       disconnected("Connection is too slow. Reconnect to continue.");
