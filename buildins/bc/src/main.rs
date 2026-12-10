@@ -92,14 +92,11 @@ impl Environment {
         &mut self,
         text: &str,
         out: &mut impl Write,
-    ) -> Result<bool, Box<dyn std::error::Error>> {
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let tokens = lex(text)?;
         let statement = tokens.as_slice();
         if statement.is_empty() {
-            return Ok(true);
-        }
-        if statement == [Token::Name("quit")] {
-            return Ok(false);
+            return Ok(());
         }
         let (store, part) = match statement {
             [Token::Name(n), Token::Op('='), rest @ ..] => (Some(*n), rest),
@@ -119,7 +116,7 @@ impl Environment {
             writeln!(out, "{result}")?;
             self.last = result;
         }
-        Ok(true)
+        Ok(())
     }
     fn run(
         &mut self,
@@ -137,6 +134,9 @@ impl Environment {
             if line.ends_with("\\\n") {
                 line.truncate(line.len().saturating_sub(2));
                 continue;
+            }
+            if !line.ends_with('\n') {
+                line.push('\n');
             }
             let mut rest = line.as_str();
             while !rest.is_empty() {
@@ -160,14 +160,25 @@ impl Environment {
                     } else if tail.is_empty() {
                         break;
                     } else {
-                        if !self.statement(&pending, out)? {
+                        // GNU bc compiles a logical line before executing its statements.
+                        // A standalone quit ends compilation immediately, even after a semicolon.
+                        if pending
+                            .rsplit(';')
+                            .next()
+                            .is_some_and(|s| s.trim() == "quit")
+                        {
                             return Ok(false);
                         }
-                        pending.clear();
-                        if tail.starts_with('#') {
+                        if let Some(tail) = tail.strip_prefix(';') {
+                            pending.push(';');
+                            rest = tail;
+                        } else {
+                            for statement in pending.split(';') {
+                                self.statement(statement, out)?;
+                            }
+                            pending.clear();
                             break;
                         }
-                        rest = tail.strip_prefix([';', '\n']).unwrap_or_default();
                     }
                 }
             }
@@ -177,7 +188,7 @@ impl Environment {
         if comment {
             return Err("unterminated comment".into());
         }
-        self.statement(&pending, out)
+        Ok(true)
     }
 }
 struct Expression<'a, 'b> {
@@ -211,7 +222,7 @@ impl Expression<'_, '_> {
                 self.close()?;
                 match *name {
                     "scale" => n.scale().into(),
-                    "length" => n.digits().into(),
+                    "length" => n.digits().max(n.scale()).into(),
                     _ => return Err("unsupported function"),
                 }
             }

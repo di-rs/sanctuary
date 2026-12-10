@@ -45,8 +45,8 @@ expect={stdout="14\n"}
 [[cases]]
 name="length"
 args=["-q"]
-stdin = { mode = "pipe", text = "length(.0004010);length(.0000)\n" }
-expect={stdout="4\n4\n"}
+stdin = { mode = "pipe", text = "length(.0004010);length(.0000);length(-.02);length(12.030)\n" }
+expect={stdout="7\n4\n2\n5\n"}
 
 [[cases]]
 name="precision"
@@ -100,7 +100,7 @@ expect={stdout="144\n"}
 name="quit"
 args=["-q"]
 stdin = { mode = "pipe", text = "12; quit; 99\n" }
-expect={stdout="12\n"}
+expect={stdout=""}
 
 [[cases]]
 name="quit_ignores_later_invalid_input"
@@ -118,10 +118,16 @@ expect = { stdout = "5\n42\n" }
 name = "quit_on_same_line"
 args = ["-q"]
 stdin = { mode = "pipe", text = "12;quit;@\n" }
-expect = { stdout = "12\n" }
+expect = { stdout = "" }
 
 [[cases]]
 name = "decimal_radices"
 args = ["-q"]
 stdin = { mode = "pipe", text = "ibase; obase; ibase=10; obase=ibase; ibase + obase\n" }
 expect = { stdout = "10\n10\n20\n" }
+
+[[cases]]
+name = "quit_after_multiline_comment"
+args = ["-q"]
+stdin = { mode = "pipe", text = "3\n2; /* across\nlines */ 1/0; quit; @\n" }
+expect = { stdout = "3\n" }
