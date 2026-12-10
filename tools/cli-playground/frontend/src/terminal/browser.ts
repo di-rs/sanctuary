@@ -9,7 +9,7 @@ import { createInputIntent } from "./input-intent";
 export type BrowserTerminal = ReturnType<typeof createBrowserTerminal>;
 
 export function createBrowserTerminal(
-  host: HTMLDivElement,
+  host: HTMLElement,
   environmentId: string,
   revision: string,
   onState: (state: SessionState) => void,

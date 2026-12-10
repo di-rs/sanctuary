@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import GithubSlugger from "github-slugger"
 import MarkdownIt from "markdown-it"
+import { parse } from "smol-toml"
 
 const root = resolve(process.cwd(), "../..")
 const markdown = new MarkdownIt()
@@ -12,6 +13,30 @@ const rawSource = new URL(`https://raw.githubusercontent.com/di-rs/sanctuary/${r
 
 export const repositoryFile = (file: string) => new URL(file, source).href
 export const read = (file: string) => readFileSync(resolve(root, file), "utf8")
+
+export function homeExample() {
+  const file = "buildins/echor/tests/cases.toml"
+  const suite = parse(read(file))
+  const cases = suite["cases"]
+  const row = Array.isArray(cases) && cases.find((entry) => typeof entry === "object" && entry !== null && "name" in entry && entry["name"] === "hello1")
+  if (!row || typeof row !== "object" || !("args" in row)) throw new Error(`Missing hello1 in ${file}`)
+  const args = row["args"]
+  if (!Array.isArray(args) || !args.every((value) => typeof value === "string")) throw new Error(`Expected literal arguments for hello1 in ${file}`)
+  const expected = "expect" in row ? row["expect"] : undefined
+  const exact = expected && typeof expected === "object" && "stdout" in expected ? expected.stdout : undefined
+  const filename = expected && typeof expected === "object" && "stdout_file" in expected ? expected.stdout_file : "hello1.out"
+  if (typeof filename !== "string" || (exact !== undefined && typeof exact !== "string")) {
+    throw new Error(`Invalid stdout expectation for hello1 in ${file}`)
+  }
+  const binary = suite["binary"]
+  if (typeof binary !== "string") throw new Error(`Missing binary in ${file}`)
+  const quote = (arg: string) => `'${arg.replaceAll("'", "'\"'\"'")}'`
+  return {
+    command: ["cargo run -q -p", quote(binary), "--", ...args.map(quote)].join(" "),
+    stdout: exact ?? read(`buildins/echor/tests/expected/${filename}`),
+    file,
+  }
+}
 
 export interface Command {
   name: string
@@ -30,7 +55,7 @@ function commandIndex(): Command[] {
     const file = link?.at(0)?.attrGet("href")
     const name = link?.at(1)?.content
     const purpose = cells[i + 1]?.children?.map((token) => token.content).join("")
-    if (!file || !name || !purpose) throw new Error("Invalid command in generated index")
+    if (typeof file !== "string" || !file || !name || !purpose) throw new Error("Invalid command in generated index")
     commands.push({ name, file, purpose })
   }
   if (!commands.length) throw new Error("The generated command index is empty")
@@ -64,13 +89,13 @@ export function renderPage(file: string): string {
     }
     for (const child of token.children || []) {
       if (child.type === "link_open") {
-        const href = destination(child.attrGet("href") || "", file)
+        const href = destination(String(child.attrGet("href") ?? ""), file)
         child.attrSet("href", href)
         if (href.startsWith("/measurements/") && href.endsWith(".csv")) child.attrSet("download", "")
       }
       if (child.type === "image") {
         const image = child.attrGet("src")
-        if (image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)
+        if (typeof image === "string" && image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)
       }
     }
   }
