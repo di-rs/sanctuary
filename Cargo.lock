@@ -818,6 +818,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-decimal"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-traits",
+]
+
+[[package]]
 name = "cli-diff"
 version = "0.1.0"
 
@@ -1357,6 +1365,16 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "dc"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-decimal",
  "cli-schema",
  "cli-testing",
 ]

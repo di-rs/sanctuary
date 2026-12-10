@@ -82,6 +82,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [date](buildins/date/README.md) | Format the current time, a Unix timestamp, or a file modification time. |
+| [dc](buildins/dc/README.md) | Evaluate decimal stack programs with registers and exact arithmetic. |
 | [dd](buildins/dd/README.md) | Copy byte blocks with configurable sizes, offsets and record counts. |
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
