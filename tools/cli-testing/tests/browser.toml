@@ -90,3 +90,18 @@ mkdir -p flags/tests && \
     'expect = { stdout = "-lm\\n" }' \
     'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
 args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]
+
+[[cases]]
+name = "section-heading"
+setup = '''
+mkdir -p section/tests &&
+  printf '%s\n' '[package]' 'name = "section"' > section/Cargo.toml &&
+  printf '%s\n' 'schema = 1' 'binary = "section"' 'reference = "printf"' \
+    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
+    '[[cases]]' 'name = "section-dump"' 'args = ["-c", "echo; echo Section .text"]' \
+    'origin = { args = ["%s\n", "Section .text"], reason = "The older reference starts at the heading." }' \
+    'expect = { stdout = "\nSection .text\n" }' \
+    'adapt = { expected_stdout = "ensure-leading-newline", reason = "The candidate starts each section with a blank line." }' > section/tests/cases.toml
+'''
+args = ["--suite", "section/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/bin/sh"]
+after = "cli-testing --suite section/tests/cases.toml explain section-dump"

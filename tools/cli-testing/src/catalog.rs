@@ -206,12 +206,19 @@ pub struct Adaptation {
 pub enum Transform {
     Utf8Lossy,
     StripSpaceBeforeFinalNewline,
+    EnsureLeadingNewline,
 }
 
 impl Transform {
     pub(crate) fn apply(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Self::Utf8Lossy => String::from_utf8_lossy(bytes).into_owned().into_bytes(),
+            Self::EnsureLeadingNewline => {
+                if bytes.is_empty() || bytes.starts_with(b"\n") {
+                    return bytes.to_vec();
+                }
+                [b"\n".as_slice(), bytes].concat()
+            }
             Self::StripSpaceBeforeFinalNewline => {
                 let Some(prefix) = bytes.strip_suffix(b" \n") else {
                     return bytes.to_vec();
