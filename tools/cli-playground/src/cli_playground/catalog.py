@@ -87,7 +87,9 @@ class CliCatalog(Model):
 
     @model_validator(mode="after")
     def identities(self) -> Self:
-        if self.head.command.name != self.name or self.base and self.base.command.name != self.name:
+        if self.head.command.name != self.name or (
+            self.base and self.base.command.name != self.name
+        ):
             raise ValueError("catalog CLI identity mismatch")
         if (self.base is not None) != (self.comparison == "available"):
             raise ValueError("catalog comparison mismatch")
