@@ -2,3 +2,8 @@
 name = "binary-offsets"
 args = ["-t", "x", "sample.bin"]
 setup = "printf 'id\\000payload' >sample.bin"
+
+[[cases]]
+name = "continue-after-error"
+setup = "mkdir unreadable && printf saved > sample.bin"
+args = ["unreadable", "sample.bin"]
