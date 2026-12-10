@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import shutil
 from ipaddress import IPv4Address
 from pathlib import Path
 
@@ -16,7 +17,13 @@ def test_terminal_executes_preserves_input_resizes_and_cleans_up(tmp_path: Path)
         fixtures = tmp_path / "fixtures"
         fixtures.mkdir()
         (fixtures / "sample.txt").write_text("fixture contents\n")
-        terminal = LocalTerminal(tmp_path / "session", Path("/bin"), fixtures)
+        binaries = tmp_path / "artifacts"
+        binaries.mkdir()
+        for name in ("echo", "printf", "test"):
+            executable = shutil.which(name, path=os.defpath)
+            assert executable is not None
+            (binaries / name).symlink_to(executable)
+        terminal = LocalTerminal(tmp_path / "session", binaries, fixtures)
         terminal.start()
 
         async def until(expected: bytes) -> bytes:
@@ -30,6 +37,8 @@ def test_terminal_executes_preserves_input_resizes_and_cleans_up(tmp_path: Path)
 
         try:
             await until(b"133;B")
+            await terminal.write(b"type -t echo; type -t printf; type -t test; type -t pwd\n")
+            await until(b"file\r\nfile\r\nfile\r\nbuiltin\r\n")
             await terminal.write(b"this-must-not-execute")
             await terminal.write(b"\x1b[99~printf 'replacement-ok\\n'\n")
             replaced = await until(b"replacement-ok\r\n")

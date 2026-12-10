@@ -174,7 +174,12 @@ fn record(
     ))
 }
 
-fn show(fields: &[Field], rows: &[Vec<String>], args: &Args) -> io::Result<()> {
+fn show(
+    fields: &[Field],
+    rows: &[Vec<String>],
+    args: &Args,
+    out: &mut impl Write,
+) -> io::Result<()> {
     let header = fields
         .iter()
         .map(|f| f.label(args).to_string())
@@ -185,7 +190,6 @@ fn show(fields: &[Field], rows: &[Vec<String>], args: &Args) -> io::Result<()> {
             *width = (*width).max(cell.len());
         }
     }
-    let mut out = io::BufWriter::new(io::stdout().lock());
     for row in std::iter::once(&header).chain(rows) {
         for (index, ((cell, width), field)) in row.iter().zip(&widths).zip(fields).enumerate() {
             if index > 0 {
@@ -204,7 +208,12 @@ fn show(fields: &[Field], rows: &[Vec<String>], args: &Args) -> io::Result<()> {
     out.flush()
 }
 
-fn run(args: &Args) -> io::Result<ExitCode> {
+fn report(
+    args: &Args,
+    mounts: &[Mount],
+    out: &mut impl Write,
+    errors: &mut impl Write,
+) -> io::Result<ExitCode> {
     let mut fields = args.output.clone();
     if fields.is_empty() {
         fields.push(Field::Source);
@@ -218,42 +227,83 @@ fn run(args: &Args) -> io::Result<ExitCode> {
         }
         fields.push(Field::Target);
     }
-    let mounts = if args.files.is_empty() || cfg!(target_os = "linux") {
-        mounts::list()?
-    } else {
-        Vec::new()
-    };
     let mut rows = Vec::new();
     let mut status = ExitCode::SUCCESS;
+    let mut collect = |path: &Path, result: io::Result<Option<Vec<String>>>| -> io::Result<()> {
+        match result {
+            Ok(Some(row)) => rows.push(row),
+            Ok(None) => {}
+            Err(error) => {
+                writeln!(errors, "df: {}: {error}", path.display())?;
+                status = ExitCode::FAILURE;
+            }
+        }
+        Ok(())
+    };
     if args.files.is_empty() {
         let mut seen = HashSet::new();
-        for mount in &mounts {
-            if !args.all && !seen.insert((&mount.source, &mount.target)) {
-                continue;
-            }
-            if let Some(row) = record(mount, &mount.target, args, &fields)? {
-                rows.push(row);
+        for mount in mounts {
+            if args.all || seen.insert((&mount.source, &mount.target)) {
+                collect(&mount.target, record(mount, &mount.target, args, &fields))?;
             }
         }
     } else {
         for file in &args.files {
-            match mounts::containing(file, &mounts)
-                .and_then(|mount| record(&mount, file, args, &fields))
-            {
-                Ok(Some(row)) => rows.push(row),
-                Ok(None) => {}
-                Err(error) => {
-                    eprintln!("df: {}: {error}", file.display());
-                    status = ExitCode::FAILURE;
-                }
-            }
+            collect(
+                file,
+                mounts::containing(file, mounts)
+                    .and_then(|mount| record(&mount, file, args, &fields)),
+            )?;
         }
     }
     if !rows.is_empty() {
-        show(&fields, &rows, args)?;
+        show(&fields, &rows, args, out)?;
     }
     Ok(status)
 }
 fn main() -> io::Result<ExitCode> {
-    Args::run(|| run(&Args::parse()))
+    Args::run(|| {
+        let args = Args::parse();
+        let mounts = if args.files.is_empty() || cfg!(target_os = "linux") {
+            mounts::list()?
+        } else {
+            Vec::new()
+        };
+        report(
+            &args,
+            &mounts,
+            &mut io::BufWriter::new(io::stdout().lock()),
+            &mut io::stderr().lock(),
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn enumeration_continues_after_an_unavailable_mount() -> io::Result<()> {
+        let healthy = std::env::current_dir()?;
+        let missing = std::env::current_exe()?.join("missing-mount");
+        let table = mounts::list()?;
+        let mut mounts = Vec::new();
+        for (name, target) in [("first", &healthy), ("gone", &missing), ("last", &healthy)] {
+            let mut mount = mounts::containing(&healthy, &table)?;
+            name.clone_into(&mut mount.source);
+            mount.target.clone_from(target);
+            mounts.push(mount);
+        }
+        let args = Args::parse_from(["df", "--all", "--output=source"]);
+        let (mut output, mut errors) = (Vec::new(), Vec::new());
+        let status = report(&args, &mounts, &mut output, &mut errors)?;
+        if status != ExitCode::FAILURE
+            || output != b"Filesystem\nfirst\nlast\n"
+            || !String::from_utf8_lossy(&errors).contains(&*missing.to_string_lossy())
+        {
+            return Err(io::Error::other(
+                "expected both healthy rows and a diagnostic for the missing mount",
+            ));
+        }
+        Ok(())
+    }
 }
