@@ -1,14 +1,7 @@
 use cli_testing::{TestContext, cli_test};
-use std::{io, process::Command};
+use std::{io, path::Path};
 
-fn reference(args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new("/bin/hostname").args(args).output()?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(String::from_utf8_lossy(&output.stderr)))
-    }
-}
+const REFERENCE: &str = "/bin/hostname";
 
 #[cli_test]
 fn readme_example(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
@@ -17,7 +10,7 @@ fn readme_example(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
         .readme_cmd()?
         .assert()
         .success()
-        .stdout(reference(&["-s"])?)
+        .stdout(cx.reference_stdout(Path::new(REFERENCE), &["-s"])?)
         .stderr("");
     Ok(())
 }
@@ -30,7 +23,7 @@ fn matches_system_queries(cx: &TestContext) -> io::Result<()> {
             .args(args)
             .assert()
             .success()
-            .stdout(reference(args)?)
+            .stdout(cx.reference_stdout(Path::new(REFERENCE), args)?)
             .stderr("");
     }
     Ok(())

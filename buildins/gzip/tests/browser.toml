@@ -2,3 +2,9 @@
 name = "compress-file"
 setup = "printf 'build output\\n' > log.txt"
 args = ["-k", "log.txt"]
+
+[[cases]]
+name = "keep-linked-input"
+setup = "printf 'linked record\n' > record && ln record copy"
+args = ["record"]
+after = "ls record copy"

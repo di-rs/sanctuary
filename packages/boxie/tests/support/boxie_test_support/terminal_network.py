@@ -97,7 +97,9 @@ class Network:
 
 
 @asynccontextmanager
-async def network(root: Path, *, daemon: EchoDaemon | None = None) -> AsyncIterator[Network]:
+async def network(
+    root: Path, *, daemon: EchoDaemon | None = None, consumer_key_directory: Path | None = None
+) -> AsyncIterator[Network]:
     config = configuration(root)
     clock = Clock()
     daemon = daemon or EchoDaemon()
@@ -132,11 +134,13 @@ async def network(root: Path, *, daemon: EchoDaemon | None = None) -> AsyncItera
             api = create_app(
                 ApiConfig(
                     release="terminal-test",
+                    consumer_key_directory=consumer_key_directory,
                     consumers={"one": b"consumer-one-secret", "two": b"consumer-two-secret"},
                 ),
                 Admission(supervisor, artifacts),
                 artifacts,
                 client,
+                installation_id=config.identity.installation_id,
             )
             async with serve(api) as url:
                 async with httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as http:
