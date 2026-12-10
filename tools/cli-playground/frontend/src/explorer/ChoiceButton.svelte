@@ -1,13 +1,14 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from "svelte/elements";
+  import Button from "../ui/Button.svelte";
   import type { Change } from "./catalog-diff";
 
   type Props = Omit<HTMLButtonAttributes, "children"> & {
     label: string;
     query?: string;
     description?: string;
-    change?: Change;
-    valueLabel?: string;
+    change?: Change | undefined;
+    valueLabel?: string | undefined;
     suffix?: string;
   };
   let {
@@ -16,10 +17,10 @@
   const parts = $derived(query ? label.split(query) : [label]);
 </script>
 
-<button
-  type="button"
+<Button
+  variant="outline"
   data-change={change}
-  class={["w-full border border-neutral-800 bg-surface p-3 text-left wrap-anywhere text-ink enabled:hover:border-neutral-500 enabled:hover:bg-neutral-800", className]}
+  class={["w-full flex-col items-stretch gap-1 text-left wrap-anywhere", className]}
   {...attributes}
 >
   <span class="flex flex-wrap items-baseline gap-2 text-sm">
@@ -35,6 +36,6 @@
     {#if suffix}<span aria-hidden="true" class="ml-auto text-subtle">{suffix}</span>{/if}
   </span>
   {#if description}
-    <span class="mt-1 block text-[13px] leading-relaxed text-detail">{description.split("\n")[0]}</span>
+    <span class="block text-[13px] leading-relaxed text-detail">{description.split("\n")[0]}</span>
   {/if}
-</button>
+</Button>

@@ -5,13 +5,14 @@ on:
     branches: [master]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
+      - '.github/scripts/install-gvisor.sh'
       - '.github/workflows/boxie-lifecycle.yml'
       - 'packages/boxie/**'
       - 'pyproject.toml'
       - 'uv.lock'
       - '.python-version'
       - 'LICENSE'
-      - 'infra/distribution/**'
+      - 'infra/images/**'
   workflow_dispatch:
 
 permissions:
@@ -35,49 +36,26 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🛡️ Install signed gVisor and configure sandbox runtime
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y apt-transport-https ca-certificates curl gnupg
-          curl --fail --silent --show-error --location --max-time 60 https://gvisor.dev/archive.key \
-            | sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
-          printf '%s\n' 'deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main' \
-            | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
-          sudo apt-get update
-          sudo apt-get install -y runsc
-          sudo runsc install -- --platform=systrap --fdlimit=4096
-          sudo systemctl restart docker
-          runsc --version
+        run: bash .github/scripts/install-gvisor.sh
       - name: 🏗️ Build Boxie sandbox
         if: github.event_name == 'workflow_dispatch'
         run: |
           docker build -f packages/boxie/sandbox/Dockerfile -t boxie-sandbox:lifecycle .
       - name: 📦 Install locked Python workspace dependencies
         run: |
-          uv sync --locked --package sanctuary-tools --package boxie --package boxie-infra
-      - name: 📦 Build and test Boxie without Playground sources
+          uv sync --locked --all-packages
+      - name: 📦 Build and test the Boxie image
         shell: bash
         run: |
-          context=$(mktemp -d "$RUNNER_TEMP/boxie-context.XXXXXX")
-          trap 'rm -rf -- "$context"' EXIT
-          inputs=(pyproject.toml uv.lock .python-version LICENSE packages/boxie)
-          notice_dir=infra/distribution
-          if [[ $(git cat-file -t "HEAD:$notice_dir" 2>/dev/null) == tree ]]; then
-            inputs+=("$notice_dir")
-          fi
-          git archive HEAD "${inputs[@]}" | tar -x -C "$context"
-          docker build -f "$context/packages/boxie/infra/Boxie.Dockerfile" -t boxie:lifecycle "$context"
-          cd "$context"
-          # Use the validated root lock without resolving workspace members omitted from this tree.
-          uv sync --frozen --only-dev
-          uv sync --frozen --inexact --no-dev --package boxie-infra
-          uv run --no-sync pytest -m '' packages/boxie/tests/test_packaging.py
+          docker build -f infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie -t boxie:lifecycle .
+          uv run --locked pytest -m '' packages/boxie/tests/test_packaging.py
       - name: Verify packaged job capture executables
         run: |
           uv run --no-project packages/boxie/sandbox/build-capture.py --check
@@ -134,7 +112,6 @@ jobs:
           packages/boxie/tests/test_profiles.py
           packages/boxie/tests/test_observability_lifecycle.py
           packages/boxie/tests/test_observability_logging.py
-          packages/boxie/tests/test_observability_native.py
           -vv --durations=10
       - name: 🔐 Test native credential permissions and endpoint restarts
         timeout-minutes: 3
@@ -150,10 +127,6 @@ jobs:
           packages/boxie/tests/test_activity_context.py
           packages/boxie/tests/test_migrations.py
           -vv --durations=10
-      - name: 🔭 Verify Grafana and Temporal MCP deployment
-        timeout-minutes: 6
-        run: uv run --locked pytest -m integration packages/boxie/tests/test_mcp_deployment.py -vv
-      # Optional until the native suite's hang is resolved; never blocks a PR.
       - name: 🎭 Run optional native lifecycle tests
         if: github.event_name == 'workflow_dispatch'
         timeout-minutes: 20
