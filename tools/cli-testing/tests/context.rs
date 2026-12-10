@@ -274,6 +274,40 @@ adapt = {{ expected_stdout = "strip-space-before-final-newline", reason = "The o
 }
 
 #[test]
+fn section_heading_adaptation_preserves_the_candidate_and_existing_blank_lines() -> Result {
+    for (reference, candidate, matches) in [
+        ("Heading\n", "\nHeading\n", true),
+        ("\nHeading\n", "\nHeading\n", true),
+        ("", "", true),
+        ("\n\nHeading\n", "\nHeading\n", false),
+        ("Heading\n", "Heading\n", false),
+        ("Heading\n", "\nDifferent\n", false),
+        ("", "\n", false),
+    ] {
+        let args = ["-c", r#"printf %s "$1""#, "probe", candidate];
+        let recipe = format!(
+            r#"[references.source]
+program = "/bin/sh"
+platform = "{}"
+[[cases]]
+name = "section"
+args = {}
+origin = {{ reference = "source" }}
+expect = {{ stdout = {} }}
+adapt = {{ expected_stdout = "ensure-leading-newline", reason = "The older section dump starts at the heading." }}
+"#,
+            std::env::consts::OS,
+            serde_json::to_string(&args)?,
+            serde_json::to_string(reference)?,
+        );
+        let dir = package(&recipe)?;
+        let test = TestContext::new("/bin/sh", dir.path());
+        assert_eq!(test.case("section")?.check().is_ok(), matches, "{args:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn adaptation_changes_only_expected_bytes_and_requires_a_reason() -> Result {
     let cases = shell("printf '\\357\\277\\275'", "")?
         .replace(
