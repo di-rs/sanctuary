@@ -74,3 +74,63 @@ name = "adjacent-anchors"
 args = ["-", "/^^a$$/"]
 stdin = { mode = "pipe", text = "head\na\n^a$\n" }
 expect = { stdout = "7\n4\n" }
+
+[[cases]]
+name = "literal-leading-star"
+args = ["-", "/*abc/"]
+stdin = { mode = "pipe", text = "header\n*abc\ntail\n" }
+expect = { stdout = "7\n10\n" }
+
+[[cases]]
+name = "literal-after-start-anchor"
+args = ["-", "/^*abc/"]
+stdin = { mode = "pipe", text = "before\nx*abc\n*abc\n" }
+expect = { stdout = "13\n5\n" }
+
+[[cases]]
+name = "literal-after-group-start"
+args = ["-", "/\\(*abc\\)/"]
+stdin = { mode = "pipe", text = "before\nx*abc\n" }
+expect = { stdout = "7\n6\n" }
+
+[[cases]]
+name = "literal-after-alternative"
+args = ["-", "/none\\|*abc/"]
+stdin = { mode = "pipe", text = "before\n*abc\n" }
+expect = { stdout = "7\n5\n" }
+
+[[cases]]
+name = "literal-escaped-plus"
+args = ["-", "/^\\+a/"]
+stdin = { mode = "pipe", text = "before\na\n+a\n" }
+expect = { stdout = "9\n3\n" }
+
+[[cases]]
+name = "literal-escaped-question"
+args = ["-", "/\\(\\?a\\)/"]
+stdin = { mode = "pipe", text = "before\na\n?a\n" }
+expect = { stdout = "9\n3\n" }
+
+[[cases]]
+name = "literal-escaped-brace"
+args = ["-", "/\\{2\\}a/"]
+stdin = { mode = "pipe", text = "before\naa\n{2}a\n" }
+expect = { stdout = "10\n5\n" }
+
+[[cases]]
+name = "repeat-literal-star"
+args = ["-", "/^**abc/"]
+stdin = { mode = "pipe", text = "before\n**abc\n" }
+expect = { stdout = "7\n6\n" }
+
+[[cases]]
+name = "repeat-parenthesized-atom"
+args = ["-", "/^\\(ab\\)*z$/"]
+stdin = { mode = "pipe", text = "before\nababz\n" }
+expect = { stdout = "7\n6\n" }
+
+[[cases]]
+name = "escaped-interval-after-atom"
+args = ["-", "/^a\\{2,3\\}b$/"]
+stdin = { mode = "pipe", text = "before\nab\naaab\n" }
+expect = { stdout = "10\n5\n" }
