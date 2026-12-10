@@ -2,4 +2,11 @@
 2:.:readme:readme:readme
 3:.:.hidden::
 4:path:name.tar.gz:path/name.tar:name.tar
-5:.:ends.:ends.:ends.
+5:.:ends.:ends:ends
+6:dir.dot:without-suffix:dir.dot/without-suffix:without-suffix
+7:dir:a..:dir/a.:a.
+8:dir:.hidden.:dir/.hidden:.hidden
+9:dir:.:dir/:
+10:dir:..:dir/.:.
+11:./nested:ends.:./nested/ends:ends
+12:/::///:

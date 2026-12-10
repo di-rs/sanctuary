@@ -1,3 +1,7 @@
 [[cases]]
 name = "ordered-jobs"
 args = ["-kj2", "echo", "{#}:{/.}", ":::", "src/main.rs", "tests/cli.rs"]
+
+[[cases]]
+name = "path-replacements"
+args = ["-k", "echo", "{//}:{/}:{.}:{/.}", ":::", "dir/name.", "dir/a..", "dir/.hidden.", "dir/."]

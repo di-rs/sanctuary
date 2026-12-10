@@ -95,7 +95,7 @@ fn aliases_defaults_and_rename_preserve_execution_and_recording() -> Result {
 #[test]
 fn reference_receives_its_invoked_name() -> Result {
     let root = TempDir::new()?;
-    for alias in ["first-shell", "second-shell"] {
+    for alias in ["sh", "first-shell", "second-shell"] {
         let path = root.path().join(alias);
         std::os::unix::fs::symlink("/bin/sh", &path)?;
         let recipe = RECIPE

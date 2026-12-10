@@ -53,11 +53,7 @@ fn stem(path: &[u8]) -> &[u8] {
         return path;
     };
     let (prefix, suffix) = path.split_at(dot);
-    if suffix.len() > 1 && !suffix.contains(&b'/') {
-        prefix
-    } else {
-        path
-    }
+    if suffix.contains(&b'/') { path } else { prefix }
 }
 
 fn argument(template: &[u8], value: &[u8], id: usize) -> OsString {
@@ -68,10 +64,7 @@ fn argument(template: &[u8], value: &[u8], id: usize) -> OsString {
         .rsplit(|&byte| byte == b'/')
         .next()
         .unwrap_or_default();
-    let directory = std::path::Path::new(OsStr::from_bytes(value))
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .map_or(b".".as_slice(), |p| p.as_os_str().as_bytes());
+    let directory = dirname::dirname(value);
     let number = id.to_string();
     let substitutions = [
         (b"{}".as_slice(), value),

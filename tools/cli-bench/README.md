@@ -74,7 +74,7 @@ args = ["-n", "1000", "input.txt"]
 | Suite field | Meaning |
 | --- | --- |
 | `binary` | Required executable name, without a directory path |
-| `reference` | Optional comparison executable name or path |
+| `reference` | Optional executable name or path, or a table of native `darwin` and `linux` references |
 | `generate` | Biggie argument arrays, run once before the cases |
 | `env` | Environment variable names and string values |
 | `cases` | Required, nonempty list of cases |
@@ -146,7 +146,8 @@ do not select benchmark suites.
 
 For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
 it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
-and Zstandard for `zstd` round-trip checks.
+ripgrep for `rg`, and the XZ and Zstandard decoders for compression checks.
+A platform-qualified reference uses its declared executable.
 Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
 GNU reference locally on macOS, pass its path explicitly, for example
 `--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report
