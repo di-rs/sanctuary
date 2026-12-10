@@ -7,3 +7,9 @@ args = ["-n", "^alpha", "sample"]
 name = "match-before-binary-data"
 setup = "printf 'match\\nbinary\\000match\\nmatch\\n' > sample"
 args = ["-n", "match", "sample"]
+
+[[cases]]
+name = "redirected-output-alias"
+setup = "mkdir tree && printf 'seed\\n' > tree/input && printf 'seed\\n' > tree/result && ln tree/result tree/alias"
+args = ["--files", "tree"]
+after = "rg -l seed tree >> tree/result && cat tree/result"
