@@ -1,0 +1,5 @@
+binary="lsusb"
+reference="lsusb"
+[[cases]]
+name="enumerate-usb"
+args=[]

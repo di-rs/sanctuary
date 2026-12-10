@@ -1,0 +1,16 @@
+schema = 1
+isolated = true
+binary = "getfattr"
+checks = ["schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/getfattr"
+platform = "linux"
+
+[fixtures]
+sample = "sample"
+
+[[cases]]
+name = "fixture"
+args = ["-d", { fixture = "sample" }]

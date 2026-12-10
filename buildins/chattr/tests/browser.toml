@@ -1,0 +1,5 @@
+[[cases]]
+name = "file-metadata"
+setup = "touch sample"
+args = ["+d", "sample"]
+after = "lsattr sample"

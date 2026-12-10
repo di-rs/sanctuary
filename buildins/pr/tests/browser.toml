@@ -1,0 +1,4 @@
+[[cases]]
+name = "numbered-report"
+args = ["-t", "-n"]
+stdin = "build\ntest\n"

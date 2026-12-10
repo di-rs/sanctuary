@@ -1,0 +1,7 @@
+binary = "time"
+reference = "time"
+
+[[cases]]
+name = "measure-child"
+args = ["-p", "-o", "report", "/usr/bin/printf", "worker"]
+check = """awk 'NR==1 && $1=="real" { seen++ } NR==2 && $1=="user" { seen++ } NR==3 && $1=="sys" { seen++ } $2 !~ /^[0-9]+[.][0-9]+$/ { bad=1 } END { exit (seen!=3 || NR!=3 || bad) }' report"""

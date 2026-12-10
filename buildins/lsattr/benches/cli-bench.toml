@@ -1,0 +1,7 @@
+binary = "lsattr"
+reference = "lsattr"
+
+[[cases]]
+name = "file-metadata"
+prepare = "touch sample"
+args = ["-d", "sample"]

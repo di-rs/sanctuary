@@ -1,0 +1,6 @@
+binary="lspci"
+reference="lspci"
+[[cases]]
+name="captured-controller"
+args=["-n","-F","pci.dump"]
+prepare="printf '00:01.0 Device\\n00: 34 12 78 56 00 00 00 00 01 00 00 02 00 00 00 00\\n' > pci.dump"

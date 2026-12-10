@@ -1,0 +1,16 @@
+schema = 1
+isolated = true
+binary = "lsattr"
+checks = ["help", "schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/lsattr"
+platform = "linux"
+
+[fixtures]
+sample = "empty"
+
+[[cases]]
+name = "fixture"
+args = [{ fixture = "sample" }]

@@ -1,0 +1,38 @@
+schema = 1
+binary = "lsusb"
+checks = ["help","schema"]
+reference = "usbutils"
+
+[fixtures]
+snapshot = "snapshot"
+
+[references.usbutils]
+program = "/usr/bin/lsusb"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "captured"
+args = ["--sysroot", {fixture="snapshot"}]
+origin = {manual="Captured from usbutils 014 in the LinuxKit arm64 guest. The sysfs fixture contains the bus, address and USB strings from that same boot."}
+
+[[cases]]
+name = "address"
+args = ["--sysroot", {fixture="snapshot"}, "-s", "2:1"]
+origin = {manual="Captured from usbutils 014 in the LinuxKit arm64 guest. The sysfs fixture contains the bus, address and USB strings from that same boot."}
+
+[[cases]]
+name = "vendor"
+args = ["--sysroot", {fixture="snapshot"}, "-d", "1d6b:"]
+origin = {manual="Captured from usbutils 014 in the LinuxKit arm64 guest. The sysfs fixture contains the bus, address and USB strings from that same boot."}
+
+[[cases]]
+name = "product"
+args = ["--sysroot", {fixture="snapshot"}, "-d", ":0002"]
+origin = {manual="Captured from usbutils 014 in the LinuxKit arm64 guest. The sysfs fixture contains the bus, address and USB strings from that same boot."}
+
+[[cases]]
+name = "unassigned"
+args = ["--sysroot", {fixture="snapshot"}, "-d", "ffff:ffff"]
+origin = {args=["-d","ffff:ffff"], reason="The reference reads the live USB bus. This unused vendor and product pair produces the same empty result on the fixture."}
+expect = {exit=1, stdout=""}

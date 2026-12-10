@@ -1,0 +1,8 @@
+binary = "addr2line"
+reference = "/usr/bin/addr2line"
+
+[[cases]]
+name = "map-source-lines"
+prepare = "(test -f sample.elf || (printf 'int main(void) {return 17;}\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -g -gdwarf-4 -c sample.c -o sample.o && DYLD_LIBRARY_PATH=\"$(rustc --print sysroot)/lib\" \"$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-lld\" -flavor gnu -e main -Ttext=0x401000 sample.o -o sample.elf; else cc -nostdlib -no-pie -Wl,-e,main,-Ttext=0x401000 -g -gdwarf-4 sample.c -o sample.elf; fi)) && awk 'BEGIN {for (i=0;i<5000;i++) print \"401000\"}' > addresses"
+stdin = "addresses"
+args = ["-fs","-e","sample.elf"]

@@ -1,0 +1,4 @@
+[[cases]]
+name = "file-metadata"
+setup = "touch sample"
+args = ["-c", "sample"]

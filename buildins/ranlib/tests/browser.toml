@@ -1,0 +1,4 @@
+[[cases]]
+name = "index-archive"
+setup = "(test -f base.a || (awk 'BEGIN {for(i=0;i<2;i++) print \"int item_\" i \"=1;\"}' > data.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -c data.c -o data.o && DYLD_LIBRARY_PATH=\"$(rustc --print sysroot)/lib\" \"${LLVM_AR:-$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/llvm-ar}\" --format=gnu rcS base.a data.o; else cc -c data.c -o data.o && ar rcS base.a data.o; fi)) && cp base.a work.a"
+args = ["-D","work.a"]

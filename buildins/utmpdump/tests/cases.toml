@@ -1,0 +1,26 @@
+schema=1
+binary="utmpdump"
+checks=["help","schema"]
+reference="util-linux"
+[fixtures]
+single="single"
+history="history"
+empty="empty"
+[references.util-linux]
+program="/usr/bin/utmpdump"
+platform="linux"
+version_args=["--version"]
+[[cases]]
+name="empty-file"
+args=[{fixture="empty"}]
+expect={stderr="Utmp dump of tests/inputs/empty\n",stdout=""}
+[[cases]]
+name="captured-history"
+args=[{fixture="history"}]
+expect={stderr="Utmp dump of tests/inputs/history\n"}
+origin={manual="Captured from Debian util-linux 2.38.1 on arm64 using this exact 400-byte record fixture. Other Linux ABIs use a different native record width."}
+
+[[cases]]
+name="one-record"
+args=[{fixture="single"}]
+expect={stderr="Utmp dump of tests/inputs/single\n"}

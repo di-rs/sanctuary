@@ -1,0 +1,4 @@
+[[cases]]
+name = "locate-source"
+setup = "test -f sample.elf || (printf 'int main(void) {return 17;}\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -g -gdwarf-4 -c sample.c -o sample.o && DYLD_LIBRARY_PATH=\"$(rustc --print sysroot)/lib\" \"$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-lld\" -flavor gnu -e main -Ttext=0x401000 sample.o -o sample.elf; else cc -nostdlib -no-pie -Wl,-e,main,-Ttext=0x401000 -g -gdwarf-4 sample.c -o sample.elf; fi)"
+args = ["-fs","-e","sample.elf","401000"]

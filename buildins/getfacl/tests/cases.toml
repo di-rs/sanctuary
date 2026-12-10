@@ -1,0 +1,16 @@
+schema = 1
+isolated = true
+binary = "getfacl"
+checks = ["help", "schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/getfacl"
+platform = "linux"
+
+[fixtures]
+sample = "sample"
+
+[[cases]]
+name = "fixture"
+args = ["-c", { fixture = "sample" }]

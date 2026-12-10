@@ -1,0 +1,47 @@
+schema = 1
+isolated = true
+binary = "time"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/time"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "portable"
+args = ["-p", "-o", "report", "/usr/bin/printf", "worker"]
+
+[[cases]]
+name = "command"
+args = ["-f", "command=%C", "/usr/bin/printf", "%s", "two words"]
+expect = { stderr = "command=/usr/bin/printf %s two words\n" }
+
+[[cases]]
+name = "exit_status"
+args = ["-f", "exit=%x", "/bin/sh", "-c", "exit 23"]
+expect = { exit = 23, stderr = "Command exited with non-zero status 23\nexit=23\n" }
+
+[[cases]]
+name = "escapes"
+args = ["-f", "line\\nnext\\t%%", "/usr/bin/true"]
+expect = { stderr = "line\nnext\t%\n" }
+
+[[cases]]
+name = "output_file"
+args = ["-f", "write=%x", "-o", "report", "/usr/bin/printf", "output"]
+
+[[cases]]
+name = "append"
+args = ["-a", "-o", "report", "/usr/bin/true"]
+
+[[cases]]
+name = "shell_input"
+args = ["-f", "child=%x", "/bin/sh", "-c", "read -r v; printf \"%s\" \"$v\""]
+stdin = { mode = "pipe", text = "received\n" }
+expect = { stderr = "child=0\n" }
+
+[[cases]]
+name = "verbose"
+args = ["-v", "-o", "report", "/usr/bin/printf", "verbose"]

@@ -1,0 +1,7 @@
+binary = "chattr"
+reference = "chattr"
+
+[[cases]]
+name = "file-metadata"
+prepare = "touch sample"
+args = ["+d", "sample"]

@@ -1,0 +1,6 @@
+binary="utmpdump"
+reference="utmpdump"
+[[cases]]
+name="decode-session"
+args=["session"]
+prepare="case $(uname -m) in aarch64|arm64|s390x|loongarch64) width=400;; *) width=384;; esac; dd if=/dev/zero of=session bs=$width count=1 2>/dev/null && printf '\\007' | dd of=session bs=1 conv=notrunc 2>/dev/null && printf 'operator' | dd of=session bs=1 seek=44 conv=notrunc 2>/dev/null"

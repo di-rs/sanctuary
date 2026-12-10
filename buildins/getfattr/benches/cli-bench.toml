@@ -1,0 +1,7 @@
+binary = "getfattr"
+reference = "getfattr"
+
+[[cases]]
+name = "file-metadata"
+prepare = "touch sample"
+args = ["-d", "sample"]

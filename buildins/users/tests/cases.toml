@@ -1,0 +1,27 @@
+schema = 1
+binary = "users"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+database = "sessions.utmp"
+apple = "sessions.utmpx"
+empty = "empty"
+
+[references.gnu]
+program = "/usr/bin/users"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "sorted"
+args = [{ fixture = "database" }]
+
+[[cases]]
+name = "apple"
+args = [{ fixture = "apple" }]
+origin = { reference = "gnu", args = [{ fixture = "database" }], reason = "GNU Linux reads the equivalent Linux database for this Darwin input." }
+
+[[cases]]
+name = "empty"
+args = [{ fixture = "empty" }]

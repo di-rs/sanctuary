@@ -1,0 +1,4 @@
+[[cases]]
+name = "file-metadata"
+setup = "touch sample && setfattr -n user.stage -v ready sample"
+args = ["-d", "sample"]

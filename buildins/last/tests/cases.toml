@@ -1,0 +1,45 @@
+schema=1
+binary="last"
+checks=["help","schema"]
+reference="util-linux"
+[fixtures]
+single="single"
+history="history"
+empty="empty"
+[references.util-linux]
+program="/usr/bin/last"
+platform="linux"
+version_args=["--version"]
+[[cases]]
+name="empty"
+args=["-f",{fixture="empty"},"--time-format","notime"]
+expect={stdout=""}
+
+[[cases]]
+name="default"
+args=["-f", {fixture="history"}]
+origin={manual="Captured from util-linux 2.38.1 on Debian arm64 using this exact 400-byte ABI history. The footer follows the input basename."}
+
+[[cases]]
+name="iso"
+args=["--time-format", "iso", "-f", {fixture="history"}]
+origin={manual="Captured from util-linux 2.38.1 on Debian arm64 using this exact 400-byte ABI history. The footer follows the input basename."}
+
+[[cases]]
+name="limit"
+args=["-R", "-n", "2", "-f", {fixture="history"}]
+origin={manual="Captured from util-linux 2.38.1 on Debian arm64 using this exact 400-byte ABI history. The footer follows the input basename."}
+
+[[cases]]
+name="user"
+args=["-w", "-f", {fixture="history"}, "mara"]
+origin={manual="Captured from util-linux 2.38.1 on Debian arm64 using this exact 400-byte ABI history. The footer follows the input basename."}
+
+[[cases]]
+name="notime"
+args=["-R", "--time-format", "notime", "-f", {fixture="history"}]
+origin={manual="Captured from util-linux 2.38.1 on Debian arm64 using this exact 400-byte ABI history. The footer follows the input basename."}
+
+[[cases]]
+name="one-record"
+args=["--time-format=notime", "-f", {fixture="single"}]

@@ -1,0 +1,7 @@
+binary = "getfacl"
+reference = "getfacl"
+
+[[cases]]
+name = "file-metadata"
+prepare = "touch sample"
+args = ["-c", "sample"]

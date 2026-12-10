@@ -1,0 +1,4 @@
+[[cases]]
+name = "active-logins"
+args = ["sessions.utmp"]
+setup = "dd if=/dev/zero of=sessions.utmp bs=384 count=1 2>/dev/null && printf '\\007' | dd of=sessions.utmp conv=notrunc 2>/dev/null && printf 'demo' | dd of=sessions.utmp bs=1 seek=44 conv=notrunc 2>/dev/null"
