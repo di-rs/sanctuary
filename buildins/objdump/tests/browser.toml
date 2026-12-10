@@ -1,4 +1,7 @@
 [[cases]]
 name = "inspect-object"
-setup = "printf 'int counter = 1;\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -c sample.c -o sample.o; else cc -c sample.c -o sample.o; fi"
-args = ["-s","-j",".data", "sample.o"]
+args = ["-s", "-j", ".interp", "/bin/ls"]
+
+[[cases]]
+name = "section-in-second-object"
+args = ["-s", "-j", ".interp", "/lib64/ld-linux-x86-64.so.2", "/bin/ls"]
