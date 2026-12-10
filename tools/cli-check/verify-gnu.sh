@@ -55,6 +55,7 @@ mkdir reference-tree candidate-tree
 for tree in reference-tree candidate-tree; do
     (
         cd "$tree"
+        umask 0022
         mkdir_bin="$references/mkdir"
         touch_bin="$references/touch"
         if [[ $tree == candidate-tree ]]; then
@@ -65,6 +66,7 @@ for tree in reference-tree candidate-tree; do
         "$references/timeout" 10 "$mkdir_bin" scratch
         "$references/timeout" 10 "$touch_bin" scratch/input
         test -f scratch/input
+        "$references/stat" -c '%n %F %a' scratch scratch/input
     ) > "$tree.out" 2> "$tree.err"
 done
 cmp reference-tree.out candidate-tree.out
