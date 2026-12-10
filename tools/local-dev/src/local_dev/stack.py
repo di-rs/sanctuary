@@ -92,10 +92,8 @@ def docker_ready(*, daemon: bool) -> None:
         raise DevError("Docker is missing. Install Docker with the Compose plugin.")
     subprocess.run(["docker", "compose", "version"], check=True, stdout=subprocess.DEVNULL)
     if daemon:
-        result = subprocess.run(
-            ["docker", "info"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False
-        )
+        result = subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL, check=False)
         if result.returncode:
             raise DevError(
-                "Docker is not reachable. Start the daemon and check docker context show."
+                "Cannot reach the Docker engine. Check the diagnostic above and the active Docker context."
             )
