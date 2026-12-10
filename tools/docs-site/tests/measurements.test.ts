@@ -18,3 +18,10 @@ test("the measurement report serves every CSV with the original bytes", async ()
     assert.equal(await response.text(), read(`docs/measurements/${page.props.file}`))
   }
 })
+
+test("workloads and sizes are addressable sections", () => {
+  const html = renderPage("docs/cli-measurements.md")
+  for (const id of ["workload-timings", "executable-sizes"]) {
+    assert.ok(html.includes(`<h3 id="${id}">`))
+  }
+})

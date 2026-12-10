@@ -4,7 +4,8 @@ on:
     paths:
       - README.md
       - buildins/*/README.md
-      - buildins/echor/tests/expected/hello1.out
+      - buildins/echor/tests/cases.toml
+      - buildins/echor/tests/expected/**
       - packages/*/README.md
       - tools/cli-testing/README.md
       - docs/cli-roadmap.md
@@ -34,5 +35,6 @@ jobs:
         with:
           package_json_file: tools/docs-site/package.json
       - run: pnpm install --frozen-lockfile
+      - run: python3 tests/test_timing_summary.py
       - run: pnpm check
       - run: pnpm build

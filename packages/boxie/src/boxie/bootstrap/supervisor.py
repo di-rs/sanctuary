@@ -156,7 +156,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 try:
                     supervisor.profiles.reload()
                 except Exception:
-                    logging.getLogger(__name__).error(
+                    logging.getLogger("boxie.bootstrap.supervisor").error(
                         "profile reload rejected; retaining approved profiles"
                     )
 

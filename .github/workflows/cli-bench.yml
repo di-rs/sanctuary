@@ -194,7 +194,7 @@ jobs:
                   if reference:
                       for directory in directories.split(os.pathsep):
                           path = Path(directory) / Path(reference).name
-                          if path.is_file():
+                          if path.is_file() and os.access(path, os.X_OK):
                               override = ["--reference", str(path)]
                               break
               result = subprocess.run([
