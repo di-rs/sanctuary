@@ -130,3 +130,42 @@ fn verify(path: &Path, bytes: &[u8]) -> Result<()> {
         Err(format!("unexpected contents of {}", path.display()).into())
     }
 }
+
+#[cfg(target_os = "linux")]
+pub fn access_acls(cx: &TestContext, suffix: &str) -> Result<()> {
+    use xattr::FileExt;
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    let access = "system.posix_acl_access";
+    let acl = include_bytes!("tests/inputs/access.acl");
+    let plain = root.join("plain");
+    let named = root.join("named");
+    for path in [&plain, &named] {
+        fs::write(path, b"record")?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o640))?;
+    }
+    let directory = fs::File::open(root)?;
+    if let Err(error) = directory.set_xattr("system.posix_acl_default", acl) {
+        if error.kind() == io::ErrorKind::Unsupported {
+            return Ok(());
+        }
+        return Err(error.into());
+    }
+    fs::File::open(&named)?.set_xattr(access, acl)?;
+    for (name, expected) in [("plain", None), ("named", Some(acl.as_slice()))] {
+        let input = root.join(name);
+        let encoded = root.join(format!("{name}{suffix}"));
+        dir.cmd().args(["-k", name]).assert().success();
+        fs::remove_file(&input)?;
+        dir.cmd().arg("-dk").arg(&encoded).assert().success();
+        for path in [&input, &encoded] {
+            if fs::File::open(path)?.get_xattr(access)?.as_deref() != expected {
+                return Err(
+                    format!("file conversion changed the ACL on {}", path.display()).into(),
+                );
+            }
+        }
+        verify(&input, b"record")?;
+    }
+    Ok(())
+}

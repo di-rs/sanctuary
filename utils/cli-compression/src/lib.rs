@@ -100,7 +100,24 @@ const fn gzip_mode_warning(mode: u32, force: bool) -> Option<&'static str> {
     }
 }
 
-fn preserve_metadata(output: &File, source: &fs::Metadata) -> io::Result<()> {
+#[cfg(target_os = "linux")]
+fn copy_access_acl(input: &File, output: &File) -> io::Result<()> {
+    use xattr::FileExt;
+    const ACCESS: &str = "system.posix_acl_access";
+    let read = |file: &File| match file.get_xattr(ACCESS) {
+        Err(err) if err.kind() == io::ErrorKind::Unsupported => Ok(None),
+        result => result,
+    };
+    if let Some(acl) = read(input)? {
+        output.set_xattr(ACCESS, &acl)?;
+    } else if read(output)?.is_some() {
+        output.remove_xattr(ACCESS)?;
+    }
+    Ok(())
+}
+
+fn preserve_metadata(output: &File, input: &File) -> io::Result<()> {
+    let source = input.metadata()?;
     for (owner, group) in [(Some(source.uid()), None), (None, Some(source.gid()))] {
         if let Err(error) = fchown(output, owner, group)
             && error.kind() != io::ErrorKind::PermissionDenied
@@ -108,6 +125,8 @@ fn preserve_metadata(output: &File, source: &fs::Metadata) -> io::Result<()> {
             return Err(error);
         }
     }
+    #[cfg(target_os = "linux")]
+    copy_access_acl(input, output)?;
     output.set_permissions(fs::Permissions::from_mode(source.mode() & 0o777))?;
     output.set_times(FileTimes::new().set_modified(source.modified()?))
 }
@@ -151,10 +170,10 @@ fn convert_file(
             .unwrap_or_else(|| Path::new(".")),
     )?;
     let mut writer = BufWriter::new(output.as_file_mut());
-    transform(&mut BufReader::new(file), &mut writer, options.decompress)?;
+    transform(&mut BufReader::new(&file), &mut writer, options.decompress)?;
     writer.flush()?;
     drop(writer);
-    preserve_metadata(output.as_file(), &metadata)?;
+    preserve_metadata(output.as_file(), &file)?;
     if options.force {
         output.persist(&dest)?;
     } else {
