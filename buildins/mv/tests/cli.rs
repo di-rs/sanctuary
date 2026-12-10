@@ -53,6 +53,12 @@ fn no_clobber_and_replace_move_the_entry(cx: &TestContext) -> Result {
     let dir = cx.workspace()?;
     fs::write(dir.path().join("a"), b"new")?;
     fs::write(dir.path().join("b"), b"old")?;
+    dir.cmd()
+        .args(["-n", "missing", "b"])
+        .assert()
+        .code(1)
+        .stdout("")
+        .stderr(predicates::str::contains("missing"));
     let inode = fs::metadata(dir.path().join("a"))?.ino();
     dir.cmd()
         .args(["-n", "a", "b"])
