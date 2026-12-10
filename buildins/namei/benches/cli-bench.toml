@@ -1,5 +1,5 @@
 binary="namei"
-reference = "/usr/bin/namei"
+reference = { linux = "/usr/bin/namei" }
 
 [[cases]]
 name="root"

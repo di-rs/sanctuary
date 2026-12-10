@@ -16,4 +16,20 @@ expect = { exit = 0, stdout = "" }
 [[cases]]
 name = "assignment"
 args = ["-i", "TASK=inspect", "MODE=a=b", "TASK=done"]
-expect = { exit = 0, stdout = "TASK=done\nMODE=a=b\n" }
+expect = { exit = 0, stdout = "TASK=done\nMODE='a=b'\n" }
+
+[[cases]]
+name = "quoted-records"
+args = ["-i", "EMPTY=", "SPACE=a b", "APOSTROPHE=it's here", "NEWLINE=a\nb", "VAR NAME=x"]
+expect = { stdout = "EMPTY=\nSPACE='a b'\nAPOSTROPHE=\"it's here\"\nNEWLINE='a'$'\\n''b'\n'VAR NAME'=x\n" }
+
+[[cases]]
+name = "literal-output"
+args = ["-i", "VALUE=a=b"]
+env = { QUOTING_STYLE = "literal" }
+expect = { stdout = "VALUE=a=b\n" }
+
+[[cases]]
+name = "nul-records"
+args = ["-i0", "VALUE=a=b", "SPACE=a b"]
+expect = { stdout = "VALUE=a=b\u0000SPACE=a b\u0000" }
