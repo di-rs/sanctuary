@@ -142,6 +142,8 @@ fn path(mut s: &str) -> Result<Vec<(Step, bool)>> {
 }
 
 impl Filter {
+    /// # Errors
+    /// Reports unsupported or malformed filter syntax.
     pub fn parse(source: &str, vars: &HashMap<String, Json>) -> Result<Self> {
         Self::compile(source.trim(), 0, vars)
     }
@@ -210,6 +212,8 @@ impl Filter {
         };
         Ok(Self(Node::Builtin(command)))
     }
+    /// # Errors
+    /// Reports invalid operations on the supplied input value.
     pub fn apply(&self, input: Json) -> Result<Vec<Json>> {
         match &self.0 {
             Node::Constant(v) => Ok(vec![v.clone()]),

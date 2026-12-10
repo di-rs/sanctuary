@@ -905,6 +905,15 @@ name = "cli-proc"
 version = "0.1.0"
 
 [[package]]
+name = "cli-query"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "cli-regex"
 version = "0.1.0"
 dependencies = [
@@ -2568,9 +2577,9 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-input",
+ "cli-query",
  "cli-schema",
  "cli-testing",
- "indexmap",
  "serde",
  "serde_json",
 ]
@@ -4250,6 +4259,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_yaml_ng"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "ryu",
+ "serde",
+ "unsafe-libyaml",
+]
+
+[[package]]
 name = "serial2"
 version = "0.2.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5445,6 +5467,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "unsafe-libyaml"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
+
+[[package]]
 name = "uptime"
 version = "0.1.0"
 dependencies = [
@@ -6225,6 +6253,19 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
+]
+
+[[package]]
+name = "yq"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-query",
+ "cli-schema",
+ "cli-testing",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]

@@ -1,15 +1,12 @@
-mod filter;
-mod value;
 use clap::Parser;
+use cli_query::{Filter, Json, Render};
 use cli_schema::Schema;
-use filter::Filter;
 use std::{
     collections::HashMap,
     io::{self, BufRead, Write},
     path::PathBuf,
     process::ExitCode,
 };
-use value::Json;
 
 #[derive(Parser, Schema)]
 #[command(version, about)]
@@ -61,20 +58,15 @@ struct Query<'a, W> {
 }
 impl<W: Write> Query<'_, W> {
     fn emit(&mut self, input: Json) -> Result<(), (u8, String)> {
-        for mut item in self.filter.apply(input).map_err(|s| (5, s))? {
+        let render = Render {
+            raw_strings: self.args.raw_output,
+            compact: self.args.compact_output,
+            sort_keys: self.args.sort_keys,
+        };
+        for item in self.filter.apply(input).map_err(|s| (5, s))? {
             self.last = Some(item.truth());
-            if self.args.sort_keys {
-                item.sort();
-            }
-            let result = if let (true, Json::String(s)) = (self.args.raw_output, &item) {
-                self.output.write_all(s.as_bytes())
-            } else if self.args.compact_output {
-                serde_json::to_writer(&mut self.output, &item).map_err(io::Error::other)
-            } else {
-                serde_json::to_writer_pretty(&mut self.output, &item).map_err(io::Error::other)
-            };
-            result
-                .and_then(|()| self.output.write_all(b"\n"))
+            render
+                .line(item, &mut self.output)
                 .map_err(|e| (2, e.to_string()))?;
         }
         Ok(())

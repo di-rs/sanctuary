@@ -1,0 +1,4 @@
+[[cases]]
+name="enabled-jobs"
+args=["-r",".jobs[] | select(.enabled == true) | .name"]
+stdin="jobs: [{name: build, enabled: true}, {name: test, enabled: false}]"

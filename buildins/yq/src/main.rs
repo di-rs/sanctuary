@@ -1,0 +1,177 @@
+use clap::Parser;
+use cli_query::{Filter, Json, Render};
+use cli_schema::Schema;
+use serde::Deserialize;
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{self, BufRead, BufReader, Cursor, Read, Write},
+    path::PathBuf,
+    process::ExitCode,
+};
+
+#[derive(Parser, Schema)]
+#[command(version, about)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent yq output and status flags"
+)]
+struct Args {
+    #[arg(
+        short = 'r',
+        long,
+        help = "Write output strings without surrounding JSON quotes"
+    )]
+    raw_output: bool,
+    #[arg(short = 'c', long, help = "Write compact JSON output")]
+    compact_output: bool,
+    #[arg(
+        short = 's',
+        long,
+        help = "Collect all documents in an array before evaluating the filter"
+    )]
+    slurp: bool,
+    #[arg(short = 'S', long, help = "Sort object keys in the output")]
+    sort_keys: bool,
+    #[arg(short = 'e', long, help = "Use the last result to set the exit status")]
+    exit_status: bool,
+    #[arg(value_name = "FILTER", help = "jq-style expression to evaluate")]
+    filter: String,
+    #[arg(
+        value_name = "FILE",
+        help = "YAML files; read - or standard input if omitted"
+    )]
+    files: Vec<PathBuf>,
+}
+
+fn merged(value: serde_yaml_ng::Value) -> Result<serde_yaml_ng::Value, &'static str> {
+    use serde_yaml_ng::{Mapping, Value};
+    Ok(match value {
+        Value::Mapping(mut map) => {
+            let base = map.shift_remove("<<");
+            let mut ordered = Mapping::new();
+            if let Some(base) = base {
+                let sources = match base {
+                    Value::Sequence(v) => v,
+                    v => vec![v],
+                };
+                for donor in sources.into_iter().rev() {
+                    let Value::Mapping(items) = merged(donor)? else {
+                        return Err("a merge source must be a mapping");
+                    };
+                    ordered.extend(items);
+                }
+            }
+            for (k, v) in map {
+                ordered.insert(k, merged(v)?);
+            }
+            Value::Mapping(ordered)
+        }
+        Value::Sequence(v) => Value::Sequence(v.into_iter().map(merged).collect::<Result<_, _>>()?),
+        v => v,
+    })
+}
+
+type Failure = (u8, String);
+
+struct Query<'a, W> {
+    args: &'a Args,
+    filter: Filter,
+    output: W,
+    documents: Vec<Json>,
+    last: Option<bool>,
+}
+
+impl<W: Write> Query<'_, W> {
+    fn emit(&mut self, value: Json) -> Result<(), Failure> {
+        let render = Render {
+            raw_strings: self.args.raw_output,
+            compact: self.args.compact_output,
+            sort_keys: self.args.sort_keys,
+        };
+        for result in self.filter.apply(value).map_err(|e| (5, e))? {
+            self.last = Some(result.truth());
+            render
+                .line(result, &mut self.output)
+                .map_err(|e| (2, e.to_string()))?;
+        }
+        Ok(())
+    }
+    fn read(&mut self, input: impl Read) -> Result<(), Failure> {
+        let mut reader = BufReader::new(input);
+        let mut first = String::new();
+        loop {
+            first.clear();
+            if reader
+                .read_line(&mut first)
+                .map_err(|e| (1, e.to_string()))?
+                == 0
+            {
+                return Ok(());
+            }
+            let line = first.trim();
+            if !line.is_empty() && !line.starts_with('#') {
+                break;
+            }
+        }
+        for document in serde_yaml_ng::Deserializer::from_reader(Cursor::new(first).chain(reader)) {
+            let value =
+                serde_yaml_ng::Value::deserialize(document).map_err(|e| (1, e.to_string()))?;
+            let value = merged(value).map_err(|s| (1, s.to_owned()))?;
+            let value = Json::deserialize(value).map_err(|e| (1, e.to_string()))?;
+            if self.args.slurp {
+                self.documents.push(value);
+            } else {
+                self.emit(value)?;
+            }
+        }
+        Ok(())
+    }
+    fn run(&mut self) -> Result<u8, Failure> {
+        if self.args.files.is_empty() {
+            self.read(io::stdin().lock())?;
+        }
+        for path in &self.args.files {
+            if path.as_os_str() == "-" {
+                self.read(io::stdin().lock())?;
+            } else {
+                self.read(File::open(path).map_err(|e| (2, format!("{}: {e}", path.display())))?)?;
+            }
+        }
+        if self.args.slurp {
+            let docs = std::mem::take(&mut self.documents);
+            self.emit(Json::Array(docs))?;
+        }
+        self.output.flush().map_err(|e| (2, e.to_string()))?;
+        Ok(if self.args.exit_status {
+            self.last.map_or(4, |v| u8::from(!v))
+        } else {
+            0
+        })
+    }
+}
+
+fn main() -> ExitCode {
+    Args::run(|| {
+        let args = Args::parse();
+        let result = Filter::parse(&args.filter, &HashMap::new())
+            .map_err(|e| (3, e))
+            .and_then(|filter| {
+                Query {
+                    args: &args,
+                    filter,
+                    output: io::BufWriter::new(io::stdout().lock()),
+                    documents: Vec::new(),
+                    last: None,
+                }
+                .run()
+            });
+        match result {
+            Ok(code) => ExitCode::from(code),
+            Err((code, msg)) => {
+                eprintln!("yq: {msg}");
+                ExitCode::from(code)
+            }
+        }
+    })
+}

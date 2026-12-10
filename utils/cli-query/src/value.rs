@@ -81,6 +81,7 @@ impl<'de> Deserialize<'de> for Json {
     }
 }
 impl Json {
+    #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Null => "null",
@@ -91,6 +92,7 @@ impl Json {
             Self::Object(_) => "object",
         }
     }
+    #[must_use]
     pub const fn truth(&self) -> bool {
         !matches!(self, Self::Null | Self::Bool(false))
     }
@@ -110,6 +112,8 @@ impl Json {
             _ => {}
         }
     }
+    /// # Errors
+    /// Scalars cannot be iterated as arrays or objects.
     pub fn members(self) -> Result<Vec<Self>, String> {
         match self {
             Self::Array(items) => Ok(items),

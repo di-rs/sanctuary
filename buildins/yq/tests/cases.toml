@@ -1,0 +1,78 @@
+schema=1
+binary="yq"
+checks=["help","schema"]
+reference="debian"
+[references.debian]
+program="/usr/bin/yq"
+platform="linux"
+[fixtures]
+jobs="jobs.yaml"
+
+[[cases]]
+name="enabled"
+args=["-r", ".jobs[] | select(.enabled == true) | .name", { fixture = "jobs" }]
+expect = { stdout = "build\n" }
+
+[[cases]]
+name="order"
+args=["-c", ".jobs[0]", { fixture = "jobs" }]
+expect = { stdout = "{\"retries\":3,\"name\":\"build\",\"enabled\":true}\n" }
+
+[[cases]]
+name="sorted"
+args=["-Sc", ".jobs[0]", { fixture = "jobs" }]
+expect = { stdout = "{\"enabled\":true,\"name\":\"build\",\"retries\":3}\n" }
+
+[[cases]]
+name="merged"
+args=[".jobs[0].retries", { fixture = "jobs" }]
+expect = { stdout = "3\n" }
+
+[[cases]]
+name="negative_index"
+args=["-r", ".jobs[-1].name", { fixture = "jobs" }]
+expect = { stdout = "test\n" }
+
+[[cases]]
+name="length"
+args=[".jobs | length", { fixture = "jobs" }]
+expect = { stdout = "2\n" }
+
+[[cases]]
+name="keys"
+args=["-c", ".jobs[0] | keys", { fixture = "jobs" }]
+expect = { stdout = "[\"enabled\",\"name\",\"retries\"]\n" }
+
+[[cases]]
+name="default_value"
+args=["-r", ".missing // \"local\"", { fixture = "jobs" }]
+expect = { stdout = "local\n" }
+
+[[cases]]
+name="map"
+args=["-c", ".jobs | map(.name)", { fixture = "jobs" }]
+expect = { stdout = "[\"build\",\"test\"]\n" }
+
+[[cases]]
+name="slurp"
+args=["-sc", "map(.n)"]
+stdin = { mode = "pipe", text = "n: 1\n---\nn: 2\n" }
+expect = { stdout = "[1,2]\n" }
+
+[[cases]]
+name="string_type"
+args=["-r", ".a | type"]
+stdin = { mode = "pipe", text = "a: yes\n" }
+expect = { stdout = "string\n" }
+
+[[cases]]
+name="empty_yaml"
+args=["-c", "."]
+stdin = { mode = "pipe", text = "# nothing to read\n" }
+expect = { stdout = "" }
+
+[[cases]]
+name="merge_precedence"
+args=["-c", ".r"]
+stdin = { mode = "pipe", text = "a: &a {p: x, q: a}\nb: &b {p: y, z: b}\nr: {<<: [*a, *b], q: explicit}\n" }
+expect = { stdout = "{\"p\":\"x\",\"z\":\"b\",\"q\":\"explicit\"}\n" }
