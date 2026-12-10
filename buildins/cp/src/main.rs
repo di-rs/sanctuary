@@ -109,23 +109,15 @@ fn copy(source: &Path, dest: &Path, args: &Args) -> io::Result<()> {
     if !args.recursive {
         return copy_file(source, dest, args.no_clobber);
     }
-    let mut modes = Vec::new();
-    let result = copy_tree(source, dest, args.no_clobber, &mut modes);
-    modes
-        .into_iter()
-        .rev()
-        .fold(result, |result, (directory, mode)| {
-            let restored = directory.set_permissions(fs::Permissions::from_mode(mode));
-            result.and(restored)
-        })
+    copy_tree(source, dest, args.no_clobber)
 }
 
-fn copy_tree(
-    source: &Path,
-    dest: &Path,
-    skip: bool,
-    modes: &mut Vec<(File, u32)>,
-) -> io::Result<()> {
+enum TreeStep {
+    Copy(PathBuf, PathBuf),
+    Restore(File, u32),
+}
+
+fn copy_tree(source: &Path, dest: &Path, skip: bool) -> io::Result<()> {
     if fs::symlink_metadata(source)?.is_dir() {
         let physical_source = fs::canonicalize(source)?;
         let physical_dest = if dest.exists() {
@@ -140,15 +132,21 @@ fn copy_tree(
             return Err(io::Error::other("cannot copy a directory into itself"));
         }
     }
-    let mut pending = vec![(source.to_owned(), dest.to_owned())];
+    let mut pending = vec![TreeStep::Copy(source.to_owned(), dest.to_owned())];
     let mut visited = std::collections::HashSet::new();
     let mut outcome = Ok(());
-    while let Some((from, to)) = pending.pop() {
-        if let Err(error) = copy_entry(&from, &to, skip, &mut pending, &mut visited, modes) {
-            outcome = Err(io::Error::new(
-                error.kind(),
-                format!("{}: {error}", to.display()),
-            ));
+    while let Some(step) = pending.pop() {
+        let result = match step {
+            TreeStep::Copy(from, to) => copy_entry(&from, &to, skip, &mut pending, &mut visited)
+                .map_err(|error| {
+                    io::Error::new(error.kind(), format!("{}: {error}", to.display()))
+                }),
+            TreeStep::Restore(directory, mode) => {
+                directory.set_permissions(fs::Permissions::from_mode(mode))
+            }
+        };
+        if let Err(error) = result {
+            outcome = Err(error);
         }
     }
     outcome
@@ -158,9 +156,8 @@ fn copy_entry(
     from: &Path,
     to: &Path,
     skip: bool,
-    pending: &mut Vec<(PathBuf, PathBuf)>,
+    pending: &mut Vec<TreeStep>,
     visited: &mut std::collections::HashSet<(u64, u64)>,
-    modes: &mut Vec<(File, u32)>,
 ) -> io::Result<()> {
     let meta = fs::symlink_metadata(from)?;
     if meta.is_symlink() {
@@ -183,7 +180,7 @@ fn copy_entry(
             let current = handle.metadata()?.mode() & 0o777;
             let final_mode = current & meta.mode();
             if current != final_mode {
-                modes.push((handle, final_mode));
+                pending.push(TreeStep::Restore(handle, final_mode));
             }
         }
         Err(error)
@@ -193,7 +190,7 @@ fn copy_entry(
     }
     for entry in fs::read_dir(from)? {
         let entry = entry?;
-        pending.push((entry.path(), to.join(entry.file_name())));
+        pending.push(TreeStep::Copy(entry.path(), to.join(entry.file_name())));
     }
     Ok(())
 }

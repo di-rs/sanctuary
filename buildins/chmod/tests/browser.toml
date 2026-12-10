@@ -3,3 +3,9 @@ name = "make-executable"
 setup = "touch script"
 args = ["u+x", "script"]
 after = "stat -c %A script"
+
+[[cases]]
+name = "repeated-directory"
+setup = "mkdir tree && chmod 0757 tree"
+args = ["-R", "u=g,g=o", "tree", "tree"]
+after = "stat -c %a tree"

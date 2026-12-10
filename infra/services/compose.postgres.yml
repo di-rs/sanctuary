@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin
+    volumes:
+      - ${STATE}/postgres/data:/var/lib/postgresql
+      - ${STATE}/secrets/postgres/admin:/run/secrets/admin:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+    networks:
+      database:
+        aliases: [sanctuary-postgres]
+networks:
+  database: {external: true, name: "${SITE}-database"}

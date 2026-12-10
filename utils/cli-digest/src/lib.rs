@@ -185,7 +185,13 @@ fn verify<D: Digest>(
     let mut valid = true;
     let mut bad_lines = 0_usize;
     for (index, line) in reader.split(b'\n').enumerate() {
-        let line = line?;
+        let line = match line {
+            Ok(line) => line,
+            Err(error) => {
+                eprintln!("{}: {error}", Path::new(manifest).display());
+                return Ok(false);
+            }
+        };
         let line = line.strip_suffix(b"\r").unwrap_or(&line);
         if line.is_empty() || line.starts_with(b"#") {
             continue;
@@ -252,20 +258,25 @@ pub fn run<D: Digest>(label: &str, options: &Options) -> io::Result<ExitCode> {
     let mut out = BufWriter::new(io::stdout().lock());
     let mut valid = true;
     for name in &options.files {
-        let result = input(name).and_then(|mut reader| {
-            if options.check {
-                verify::<D>(&mut *reader, name, options, label, &mut out)
-            } else {
-                let digest = hash::<D>(&mut *reader)?;
-                write_record(&mut out, options, label, &digest, name.as_encoded_bytes())?;
-                Ok(true)
-            }
-        });
-        match result {
-            Ok(ok) => valid &= ok,
+        let mut reader = match input(name) {
+            Ok(reader) => reader,
             Err(error) => {
-                valid = false;
                 eprintln!("{}: {error}", Path::new(name).display());
+                valid = false;
+                continue;
+            }
+        };
+        if options.check {
+            valid &= verify::<D>(&mut *reader, name, options, label, &mut out)?;
+        } else {
+            match hash::<D>(&mut *reader) {
+                Ok(digest) => {
+                    write_record(&mut out, options, label, &digest, name.as_encoded_bytes())?;
+                }
+                Err(error) => {
+                    eprintln!("{}: {error}", Path::new(name).display());
+                    valid = false;
+                }
             }
         }
     }

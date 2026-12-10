@@ -25,9 +25,9 @@
       <span class="hidden font-mono text-[10px] text-muted desktop:inline">bash</span>
     </div>
     <div class="flex items-center gap-2.5 desktop:gap-4">
-      <Button id="disconnect-button" variant="toolbar" disabled={!terminal.connected}
+      <Button id="disconnect-button" variant="ghost" size="sm" disabled={!terminal.connected}
         onclick={() => terminal.disconnect()}>Disconnect</Button>
-      <Button id="reset-button" variant="toolbar" disabled={session.phase === "connecting"}
+      <Button id="reset-button" variant="ghost" size="sm" disabled={session.phase === "connecting"}
         title="Discard this session and open a fresh workspace" onclick={restart}>Reset session</Button>
     </div>
   </div>
@@ -36,18 +36,18 @@
       {session.message}
       {#snippet action()}
         {#if session.canReconnect}
-          <Button id="reconnect-button" variant="banner" onclick={() => terminal.reconnect()}>
+          <Button id="reconnect-button" variant="outline" size="sm" onclick={() => terminal.reconnect()}>
             Reconnect <span aria-hidden="true">↗</span>
           </Button>
         {:else if session.phase === "disconnected"}
-          <Button variant="banner" onclick={restart}>Start new session</Button>
+          <Button variant="outline" size="sm" onclick={restart}>Start new session</Button>
         {/if}
       {/snippet}
     </Banner>
   {/if}
   <div class="min-h-0 flex-1 overflow-hidden pt-3.5 pr-1.75 pb-2.5 pl-3 desktop:pt-5 desktop:pr-3.5 desktop:pb-3 desktop:pl-4.5 wide:pl-6">
-    <div id="terminal" class="size-full outline-none" role="region" aria-label="Interactive Bash terminal"
-      tabindex="-1" {@attach (host) => terminal.attach(host, environment, onTerminalError)}></div>
+    <section id="terminal" class="size-full outline-none" aria-label="Interactive Bash terminal"
+      tabindex="-1" {@attach (host) => terminal.attach(host, environment, onTerminalError)}></section>
   </div>
   <TerminalStatus {session} />
 </section>

@@ -1,0 +1,6 @@
+{
+  "extends": ["../cli-playground/frontend/biome.json"],
+  "files": {
+    "includes": ["!!**/node_modules", "!!**/dist", "!!**/.astro", "!!**/.vercel"]
+  }
+}
