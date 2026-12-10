@@ -11,7 +11,7 @@ version_args = ["--version"]
 
 [fixtures]
 reference_file = "reference"
-target = "target"
+target = "target.txt"
 
 [[cases]]
 name = "copy_ownership"
