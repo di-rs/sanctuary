@@ -40,7 +40,14 @@ line-length = 100
 "infra/control/*.py" = "py312"
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "I", "UP", "B", "PGH003", "PGH004"]
+allowed-confusables = ["×"]
+select = [
+    "ASYNC100", "ASYNC21", "ASYNC22", "ASYNC251",
+    "B", "C4", "DTZ", "E4", "E7", "E9", "ERA", "F", "FA", "FAST", "FLY", "FURB", "G",
+    "I", "ICN", "INT", "LOG", "PERF", "PGH", "PIE", "PYI", "RET", "RSE", "RUF",
+    "S2", "S30", "S32", "S5", "S601", "S602", "S605", "S609", "S61", "S7", "SLOT",
+    "T10", "TID", "UP", "YTT",
+]
 
 [tool.mypy]
 python_version = "3.15"
@@ -48,6 +55,7 @@ plugins = ["pydantic.mypy"]
 files = ["packages", "tools", "infra"]
 mypy_path = ["tools"]
 strict = true
+enable_error_code = ["exhaustive-match", "ignore-without-code", "possibly-undefined", "truthy-bool", "unused-awaitable"]
 
 [tool.pytest]
 testpaths = ["infra/tests", "packages/boxie/tests", "tools/cli-bench/tests", "tools/cli-playground/tests", "tools/cli-check/tests", "tools/local-dev/tests", "tools/cli-record/tests", "tools/repository_policy/tests", "tools/sanctuary-dev/tests"]

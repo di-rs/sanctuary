@@ -27,6 +27,7 @@ class Metadata(TypedDict):
     started: str
     platform: str
     executables: dict[str, str | None]
+    binary_bytes: dict[str, int]
     hyperfine_version: str | None
     generate: list[list[str]]
     cases: list[str]
@@ -56,14 +57,27 @@ class Arguments(argparse.Namespace):
     list: bool
 
 
-def executable(value: str | Path) -> str:
+def executable(
+    value: str | Path, *, distinct_from: str | None = None, independent: bool = False
+) -> str:
     path = Path(value).expanduser()
-    found = str(path.resolve()) if "/" in str(value) else shutil.which(str(value))
+    found = str(path.absolute()) if "/" in str(value) else shutil.which(str(value))
     require(
         found and Path(found).is_file() and os.access(found, os.X_OK),
         f"executable not found: {value}",
     )
-    return str(Path(cast(str, found)).resolve())
+    invocation = Path(cast(str, found)).absolute()
+    if distinct_from is not None:
+        require(
+            not invocation.samefile(distinct_from),
+            f"candidate and comparison resolve to the same file: {invocation}",
+        )
+        if independent:
+            require(
+                not filecmp.cmp(invocation, distinct_from, shallow=False),
+                f"candidate and independent reference have identical contents: {invocation}",
+            )
+    return str(invocation)
 
 
 def execute(
@@ -228,7 +242,11 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     root = workspace_root(args)
     requested = requested_executables(args, root, suite)
     candidate = executable(requested["candidate"])
-    baseline = executable(requested["comparison"]) if "comparison" in requested else None
+    baseline = (
+        executable(requested["comparison"], distinct_from=candidate, independent=not args.baseline)
+        if "comparison" in requested
+        else None
+    )
     biggie = executable(requested["biggie"]) if "biggie" in requested else None
     hyperfine = executable(requested["hyperfine"])
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -244,6 +262,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
             "biggie": biggie,
             "hyperfine": hyperfine,
         },
+        "binary_bytes": {"candidate": Path(candidate).stat().st_size},
         "hyperfine_version": None,
         "generate": suite.get("generate", []),
         "cases": [case["name"] for case in cases],
@@ -259,6 +278,11 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         }
         | suite.get("env", {}),
     }
+
+    if baseline:
+        metadata["binary_bytes"]["baseline" if args.baseline else "reference"] = (
+            Path(baseline).stat().st_size
+        )
 
     def save_metadata() -> None:
         (output / "metadata.json").write_text(
@@ -366,9 +390,16 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
 def doctor(args: Arguments, suite: Suite | None) -> int:
     root = workspace_root(args)
     checks: list[dict[str, object]] = []
+    candidate = None
     for name, value in requested_executables(args, root, suite).items():
         try:
-            path = executable(value)
+            path = executable(
+                value,
+                distinct_from=candidate if name == "comparison" else None,
+                independent=not args.baseline,
+            )
+            if name == "candidate":
+                candidate = path
             if name == "hyperfine":
                 require_hyperfine_2(version(path, args.timeout))
             checks.append({"name": name, "ok": True, "path": path})
