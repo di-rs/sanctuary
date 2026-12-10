@@ -262,3 +262,29 @@ def test_ruff_scopes_source_and_configuration(workspace: Path, hook: str) -> Non
     assert plan(workspace, hook, source, "apps/api/ruff.toml")[0][-2:] == ["--", "apps/api"]
     assert plan(workspace, hook, source, "prek.toml")[0][-2:] == ["--", "."]
     assert plan(workspace, hook, "apps/api/deleted.py") == []
+
+
+def test_cargo_resolves_workspace_package_with_path_namesake(tmp_path: Path) -> None:
+    from cli_check.workspace import cargo_selectors, discover
+
+    root = tmp_path / "workspace"
+    write(root, "Cargo.toml", '[workspace]\nmembers = ["member"]\nresolver = "2"\n')
+    write(
+        root,
+        "member/Cargo.toml",
+        '[package]\nname = "one"\nversion = "0.1.0"\nedition = "2021"\n'
+        '[dependencies]\nexternal = { package = "one", path = "../../external" }\n',
+    )
+    write(root, "member/src/main.rs", "fn main() {}\n")
+    write(tmp_path, "external/Cargo.toml", '[package]\nname = "one"\nversion = "0.2.0"\n')
+    write(tmp_path, "external/src/lib.rs", "")
+    subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=root, check=True)
+    selector = cargo_selectors(root, discover(root))["one"]
+    actual = subprocess.run(
+        ["cargo", "pkgid", "--offline", "--locked", "-p", selector],
+        cwd=root,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+    assert actual.stdout.strip() == f"path+{(root / 'member').as_uri()}#one@0.1.0"
