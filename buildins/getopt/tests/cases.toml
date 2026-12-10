@@ -1,0 +1,60 @@
+schema = 1
+binary = "getopt"
+checks = ["help", "schema"]
+reference = "util_linux"
+
+[references.util_linux]
+program = "/usr/bin/getopt"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "cluster"
+args = ["-o", "ab:", "--", "file", "-ab", "two words"]
+
+[[cases]]
+name = "long"
+args = ["-o", "v", "-l", "verbose,output:,color::", "--", "--verb", "--output=out file", "--color", "--", "-literal"]
+
+[[cases]]
+name = "attached"
+args = ["-o", "a::b:", "--", "-avalue", "-a", "operand", "-b", "next"]
+
+[[cases]]
+name = "quote"
+args = ["-o", "", "--", "it's mine", "", "line\nbreak"]
+
+[[cases]]
+name = "csh"
+args = ["-s", "tcsh", "-o", "", "--", "hello there", "exclaim!", "back\\slash"]
+
+[[cases]]
+name = "ordered"
+args = ["-o", "-v", "--", "first", "-v", "last"]
+
+[[cases]]
+name = "stop"
+args = ["-o", "+v", "--", "first", "-v", "last"]
+
+[[cases]]
+name = "legacy"
+args = ["ab:", "-ab", "two words", "file"]
+
+[[cases]]
+name = "invalid"
+args = ["-q", "-o", "a", "--", "-za"]
+expect = { exit = 1 }
+
+[[cases]]
+name = "report"
+args = ["-T"]
+expect = { exit = 4 }
+
+[[cases]]
+name = "single_dash"
+args = ["-a", "-o", "v", "-l", "output:", "--", "-output=name"]
+
+[[cases]]
+name = "ambiguous"
+args = ["-q", "-o", "", "-l", "details,detailed", "--", "--detail"]
+expect = { exit = 1 }

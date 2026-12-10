@@ -1,0 +1,4 @@
+[[cases]]
+name = "list-members"
+setup = "printf 'ready\\n' > status.txt && /usr/bin/ar rcS bundle.a status.txt"
+args = ["t", "bundle.a"]

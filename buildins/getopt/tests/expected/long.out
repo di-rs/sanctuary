@@ -1,0 +1,1 @@
+ --verbose --output 'out file' --color '' -- '-literal'

@@ -128,6 +128,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ar"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+]
+
+[[package]]
 name = "arch"
 version = "0.1.0"
 dependencies = [
@@ -611,6 +622,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "chgrp"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-ownership",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+]
+
+[[package]]
 name = "chmod"
 version = "0.1.0"
 dependencies = [
@@ -619,6 +641,17 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
+]
+
+[[package]]
+name = "chown"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-ownership",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
 ]
 
 [[package]]
@@ -761,6 +794,15 @@ version = "0.1.0"
 dependencies = [
  "rustix",
  "sysinfo 0.40.4",
+]
+
+[[package]]
+name = "cli-ownership"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "nix 0.31.3",
+ "uzers",
 ]
 
 [[package]]
@@ -1790,6 +1832,15 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
+]
+
+[[package]]
+name = "getopt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]

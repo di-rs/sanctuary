@@ -1,0 +1,6 @@
+binary = "getopt"
+reference = "getopt"
+
+[[cases]]
+name = "normalize-options"
+args = ["-o", "vab:", "-l", "verbose,output:,color::", "--", "input file", "-vab", "two words", "--output=build log", "--col=always", "end"]

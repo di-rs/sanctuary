@@ -1,0 +1,3 @@
+[[cases]]
+name = "normalize-options"
+args = ["-o", "av", "-l", "output:", "--", "input", "-av", "--output=result file"]

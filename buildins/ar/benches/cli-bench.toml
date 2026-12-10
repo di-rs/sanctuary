@@ -1,0 +1,8 @@
+binary = "ar"
+reference = "/usr/bin/ar"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "print-member"
+prepare = "/usr/bin/ar rcS archive.a data"
+args = ["p", "archive.a", "data"]

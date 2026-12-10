@@ -53,6 +53,7 @@ service API. The [command index](#commands) includes the Rust applications.
 
 | Command | Purpose |
 | --- | --- |
+| [ar](buildins/ar/README.md) | Create, update, inspect, and extract Unix data archives. |
 | [arch](buildins/arch/README.md) | Print the machine hardware name. |
 | [base32](buildins/base32/README.md) | Encode or decode Base32 data. |
 | [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
@@ -61,7 +62,9 @@ service API. The [command index](#commands) includes the Rust applications.
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
 | [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
+| [chgrp](buildins/chgrp/README.md) | Change the group of files and directory trees. |
 | [chmod](buildins/chmod/README.md) | Change Unix permission bits on files and directories. |
+| [chown](buildins/chown/README.md) | Change the owner and group of files and directory trees. |
 | [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
@@ -91,6 +94,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [fmt](buildins/fmt/README.md) | Join paragraphs and wrap text at word boundaries. |
 | [fold](buildins/fold/README.md) | Wrap lines to a fixed width. |
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
+| [getopt](buildins/getopt/README.md) | Normalize short and long options for shell scripts. |
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
 | [gzip](buildins/gzip/README.md) | Compress or decompress gzip streams and files. |
