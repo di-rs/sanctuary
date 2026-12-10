@@ -1,56 +1,84 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-binaries=${1:?expected absolute directory of candidate binaries}
-export LC_ALL=C TZ=UTC
+binaries=$(cd "${1:?expected candidate binary directory}" && pwd -P)
+references=$(cd "${2:-/usr/bin}" && pwd -P)
+export LC_ALL=C TZ=UTC SANCTUARY_LOG_LEVEL=off
 for candidate in "$binaries"/*; do
     name=${candidate##*/}
-    reference=/usr/bin/$name
+    reference=$references/$name
     if [[ -f $candidate && -f $reference ]] &&
         { [[ $candidate -ef $reference ]] || cmp -s "$candidate" "$reference"; }; then
-        echo "$name: candidate and reference must be independent" >&2
+        echo "Candidate and reference share an executable: $name" >&2
         exit 1
     fi
 done
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
-cd "$work"
+cd -P "$work"
 printf 'alpha\nbeta\nbeta\n' > lines
 printf 'alpha\ngamma\n' > other
 
 compare() {
-    local name=$1 reference_status=0 candidate_status=0
-    shift
-    "/usr/bin/$name" "$@" < lines > reference.out 2> reference.err || reference_status=$?
-    "$binaries/$name" "$@" < lines > candidate.out 2> candidate.err || candidate_status=$?
+    local name=$1 expected=$2 reference_status=0 candidate_status=0
+    shift 2
     printf 'Comparing %s %s\n' "$name" "$*"
-    test "$reference_status" = "${expected_status:-0}"
-    test "$reference_status" = "$candidate_status"
+    "$references/timeout" 10 "$references/$name" "$@" < lines > reference.out 2> reference.err || reference_status=$?
+    "$references/timeout" 10 "$binaries/$name" "$@" < lines > candidate.out 2> candidate.err || candidate_status=$?
+    if [[ $reference_status != "$expected" || $candidate_status != "$expected" ]]; then
+        echo "$name expected status $expected, reference returned $reference_status, candidate returned $candidate_status" >&2
+        cat reference.err candidate.err >&2
+        return 1
+    fi
     cmp reference.out candidate.out
     cmp reference.err candidate.err
 }
 
-/usr/bin/cat --version
-/usr/bin/grep --version
-/usr/bin/find . -version
-compare cat lines other
-compare head -n 2
-compare tail -n 1
-compare uniq
-compare grep beta
-expected_status=1 compare grep absent
-compare cut -c 1-3
-compare comm lines other
-compare ls lines
-compare find lines
-compare pwd
-compare echo 'two words'
-compare true
-expected_status=1 compare false
-compare basename /etc/example.txt .txt
-compare dirname /etc/example.txt
+if [[ $references == /usr/bin ]]; then
+    "$references/cat" --version
+    "$references/grep" --version
+    "$references/find" . -version
+fi
+compare cat 0 lines other
+compare head 0 -n 2
+compare tail 0 -n 1 lines
+compare uniq 0
+compare grep 0 beta
+compare grep 1 absent
+compare cut 0 -c 1-3
+compare comm 0 lines other
+compare ls 0 lines
+compare find 0 lines
+compare pwd 0
+compare echo 0 'two words'
+compare true 0
+compare false 1
+compare basename 0 /etc/example.txt .txt
+compare dirname 0 /etc/example.txt
 
-for implementation in /usr/bin "$binaries"; do
+mkdir reference-tree candidate-tree
+for tree in reference-tree candidate-tree; do
+    (
+        cd "$tree"
+        umask 0022
+        if [[ $tree == reference-tree ]]; then
+            mkdir_bin="$references/mkdir"
+            touch_bin="$references/touch"
+        else
+            mkdir_bin="$binaries/mkdir"
+            touch_bin="$binaries/touch"
+        fi
+        "$references/timeout" 10 "$mkdir_bin" scratch
+        "$references/timeout" 10 "$touch_bin" scratch/input
+        test -f scratch/input
+        "$references/stat" -c '%n %F %a' scratch scratch/input
+    ) > "$tree.out" 2> "$tree.err"
+done
+cmp reference-tree.out candidate-tree.out
+cmp reference-tree.err candidate-tree.err
+diff -r reference-tree candidate-tree
+
+for implementation in "$references" "$binaries"; do
     "$implementation/mkdir" scratch
     "$implementation/touch" scratch/input
     "$implementation/link" scratch/input scratch/alias
@@ -73,9 +101,9 @@ for implementation in /usr/bin "$binaries"; do
     cmp expected copy/moved
     printf 'ready\nready\nready\n' > expected
     writer_status=0
-    timeout -k 1 5 "$implementation/yes" ready | head -n 3 > output || writer_status=$?
+    "$references/timeout" -k 1 5 "$implementation/yes" ready | head -n 3 > output || writer_status=$?
     test "$writer_status" = 141
     cmp expected output
-    /usr/bin/rm -r copy
-    /usr/bin/rm -r scratch
+    "$references/rm" -r copy
+    "$references/rm" -r scratch
 done

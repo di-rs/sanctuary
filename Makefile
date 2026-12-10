@@ -23,3 +23,21 @@ install-python:
 .PHONY: verify-linux-vm
 verify-linux-vm:
 	bash tools/cli-check/linux-vm/verify.sh $(LINUX_CARGO_ARGS)
+
+LINUX_PLATFORM ?= $(DOCKER_DEFAULT_PLATFORM)
+
+.PHONY: verify-linux verify-local-docker verify-boxie
+verify-local-docker:
+	@set -e; endpoint="$${DOCKER_HOST:-}"; \
+		if test -n "$${DOCKER_CONTEXT:-}" || test -z "$$endpoint"; then \
+			endpoint=$$(docker context inspect --format '{{.Endpoints.docker.Host}}'); \
+		fi; \
+		case "$$endpoint" in unix://*) ;; *) echo "Select a local Docker Engine (Unix socket), got $$endpoint" >&2; exit 1 ;; esac
+	docker info --format 'Docker {{.ServerVersion}} · {{.OSType}}/{{.Architecture}}'
+
+verify-linux: verify-local-docker
+	@echo "Linux verification platform: $(if $(LINUX_PLATFORM),$(LINUX_PLATFORM),Docker engine native)"
+	docker build --builder "$$(docker context show)" $(if $(LINUX_PLATFORM),--platform "$(LINUX_PLATFORM)") --progress plain --target verify-linux --file tools/cli-playground/dev/Dockerfile .
+
+verify-boxie:
+	bash tools/cli-check/verify-boxie.sh

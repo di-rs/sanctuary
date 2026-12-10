@@ -5,7 +5,7 @@ import logging
 from collections.abc import AsyncIterable, AsyncIterator
 from contextlib import asynccontextmanager
 from types import TracebackType
-from typing import Any
+from typing import Any, Self
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from uuid import UUID
 
@@ -86,7 +86,7 @@ class SupervisorClient:
             transport=transport,
         )
 
-    async def __aenter__(self) -> SupervisorClient:
+    async def __aenter__(self) -> Self:
         return self
 
     async def __aexit__(
