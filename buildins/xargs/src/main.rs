@@ -170,19 +170,38 @@ fn replace(source: &OsStr, pattern: &[u8], with: &[u8]) -> OsString {
     OsString::from_vec(out)
 }
 
-fn run(name: &OsStr, args: &[OsString], inherit_stdin: bool) -> u8 {
+fn run(
+    name: &OsStr,
+    initial: &[OsString],
+    args: &[OsString],
+    inherit_stdin: bool,
+) -> io::Result<u8> {
     let mut command = Command::new(name);
-    command.args(args);
+    command.args(initial).args(args);
     if !inherit_stdin {
         command.stdin(Stdio::null());
     }
-    match command.status() {
+    Ok(match command.status() {
         Ok(status) if status.success() => 0,
         Ok(status) => match status.code() {
             Some(255) => 124,
             Some(_) => 123,
             None => 125,
         },
+        Err(error) if error.kind() == io::ErrorKind::ArgumentListTooLong && !args.is_empty() => {
+            if args.len() == 1 {
+                return Err(error);
+            }
+            // exec rejected the entire batch before starting the child. Keep the
+            // command's fixed arguments intact on each attempt and preserve order.
+            let (left, right) = args.split_at(args.len() / 2);
+            let first = run(name, initial, left, inherit_stdin)?;
+            if first >= 124 {
+                first
+            } else {
+                first.max(run(name, initial, right, inherit_stdin)?)
+            }
+        }
         Err(error) => {
             eprintln!("xargs: {}: {error}", name.to_string_lossy());
             if error.kind() == io::ErrorKind::NotFound {
@@ -191,7 +210,7 @@ fn run(name: &OsStr, args: &[OsString], inherit_stdin: bool) -> u8 {
                 126
             }
         }
-    }
+    })
 }
 
 impl Cli {
@@ -226,15 +245,15 @@ impl Cli {
         };
         let mut status = 0;
         let mut executed = false;
-        let mut args = initial.to_vec();
+        let mut args = Vec::new();
         let mut size = base;
-        let mut execute = |args: &[OsString]| {
-            let code = run(name, args, self.arg_file.is_some());
+        let mut execute = |fixed: &[OsString], items: &[OsString]| -> io::Result<bool> {
+            let code = run(name, fixed, items, self.arg_file.is_some())?;
             if code != 0 {
                 status = code;
             }
             executed = true;
-            code < 124
+            Ok(code < 124)
         };
         let proceed = words(&mut input, literal, replacement.is_some(), |item| {
             if let Some(pattern) = replacement {
@@ -247,7 +266,7 @@ impl Cli {
                 if bytes > limit {
                     return Err(io::Error::other("expanded command exceeds size limit"));
                 }
-                return Ok(execute(&replaced));
+                return execute(&replaced, &[]);
             }
             let added = item.len().saturating_add(1);
             if base.saturating_add(added) > limit {
@@ -256,31 +275,27 @@ impl Cli {
                 ));
             }
             if size.saturating_add(added) > limit {
-                if !execute(&args) {
+                if !execute(initial, &args)? {
                     return Ok(false);
                 }
-                args.truncate(initial.len());
+                args.clear();
                 size = base;
             }
             size = size.saturating_add(added);
             args.push(OsString::from_vec(item));
-            if self
-                .max_args
-                .is_some_and(|n| args.len().saturating_sub(initial.len()) >= n.get())
-            {
-                if !execute(&args) {
+            if self.max_args.is_some_and(|n| args.len() >= n.get()) {
+                if !execute(initial, &args)? {
                     return Ok(false);
                 }
-                args.truncate(initial.len());
+                args.clear();
                 size = base;
             }
             Ok(true)
         })?;
         if proceed
-            && (args.len() > initial.len()
-                || (!executed && !self.no_run_if_empty && replacement.is_none()))
+            && (!args.is_empty() || (!executed && !self.no_run_if_empty && replacement.is_none()))
         {
-            let code = run(name, &args, self.arg_file.is_some());
+            let code = run(name, initial, &args, self.arg_file.is_some())?;
             if code != 0 {
                 status = code;
             }
