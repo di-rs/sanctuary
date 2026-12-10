@@ -1,4 +1,5 @@
 use clap::Parser;
+use cli_env_output::EnvironmentListing;
 use cli_schema::Schema;
 use std::{
     env,
@@ -26,11 +27,13 @@ fn main() -> io::Result<ExitCode> {
         let mut output = io::BufWriter::new(io::stdout().lock());
         let mut status = ExitCode::SUCCESS;
         if args.names.is_empty() {
+            let listing = EnvironmentListing::from_environment(args.null);
             for (name, value) in env::vars_os() {
-                output.write_all(name.as_encoded_bytes())?;
-                output.write_all(b"=")?;
-                output.write_all(value.as_encoded_bytes())?;
-                output.write_all(delimiter)?;
+                listing.write_record(
+                    &mut output,
+                    name.as_encoded_bytes(),
+                    value.as_encoded_bytes(),
+                )?;
             }
         } else {
             for name in args.names {

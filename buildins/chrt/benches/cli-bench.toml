@@ -1,4 +1,5 @@
 binary = "chrt"
+platforms = ["linux"]
 reference = "chrt"
 
 [[cases]]

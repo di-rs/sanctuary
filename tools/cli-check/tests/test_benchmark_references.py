@@ -39,3 +39,11 @@ def test_provider_search_skips_nonexecutables_and_preserves_platform_paths(
     assert resolve_reference("/usr/bin/base64") == str(second / "base64")
     assert resolve_reference({"darwin": "/usr/bin/base64"}) == "/usr/bin/base64"
     assert resolve_reference({"linux": "base64"}) is None
+
+
+@pytest.mark.parametrize("value", ["[]", '["windows"]', '"linux"', '["linux", "linux"]'])
+def test_invalid_suite_platforms_are_rejected(tmp_path: Path, value: str) -> None:
+    path = tmp_path / "suite.toml"
+    path.write_text(f'binary = "free"\nplatforms = {value}\n[[cases]]\nname = "mem"\nargs = []\n')
+    with pytest.raises(ValueError, match="platforms"):
+        load_suite(path)

@@ -1,3 +1,7 @@
 [[cases]]
 name = "capacity"
 args = ["-h","/"]
+
+[[cases]]
+name = "filesystem-source-columns"
+args = ["--output=source,target", "/"]
