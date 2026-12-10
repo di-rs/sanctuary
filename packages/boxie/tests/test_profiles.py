@@ -180,7 +180,12 @@ def test_service_sighup_reload_is_atomic(
                             await asyncio.sleep(0.01)
                     config.profiles_file.write_text('{"shell":{"image_digest":"untrusted:tag"}}')
                     process.send_signal(signal.SIGHUP)
-                    await asyncio.sleep(0.05)
+                    async with asyncio.timeout(5):
+                        while (
+                            "profile_reload_rejected"
+                            not in (tmp_path / "supervisor.log").read_text()
+                        ):
+                            await asyncio.sleep(0.01)
                     assert (await client.post("/v1/profiles/resolve", json=payload)).json()[
                         "image_digest"
                     ] == replacement
