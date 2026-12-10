@@ -30,3 +30,22 @@ fn failed_object_does_not_hide_other_results(cx: &TestContext) -> Result<()> {
         .stdout(expected);
     Ok(())
 }
+
+#[cli_test]
+fn section_filter_can_match_only_one_file(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    let file = dir.copy_input("sample.elf", "a.o")?;
+    let mut bytes = std::fs::read(file)?;
+    let index = bytes
+        .windows(6)
+        .position(|w| w == b".data\0")
+        .ok_or("missing .data")?;
+    *bytes.get_mut(index).ok_or("invalid section offset")? = b'x';
+    std::fs::write(dir.path().join("b.o"), bytes)?;
+    dir.cmd()
+        .args(["-s", "-j", ".data", "b.o", "a.o"])
+        .assert()
+        .code(0)
+        .stderr("");
+    Ok(())
+}

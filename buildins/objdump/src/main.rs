@@ -99,7 +99,7 @@ fn contents<'data>(out: &mut impl Write, sec: &impl ObjectSection<'data>) -> io:
     Ok(())
 }
 
-fn inspect(path: &Path, args: &Args, out: &mut impl Write) -> io::Result<()> {
+fn inspect(path: &Path, args: &Args, matched: &mut [bool], out: &mut impl Write) -> io::Result<()> {
     let bytes = fs::read(path)?;
     let obj = object::File::parse(bytes.as_slice()).map_err(io::Error::other)?;
     let (format, arch) = architecture(&obj)?;
@@ -161,15 +161,10 @@ fn inspect(path: &Path, args: &Args, out: &mut impl Write) -> io::Result<()> {
             contents(out, section)?;
         }
     }
-    for name in &args.section {
-        if !selected
+    for (found, name) in matched.iter_mut().zip(&args.section) {
+        *found |= selected
             .iter()
-            .any(|(_, member)| *member == name.as_bytes())
-        {
-            eprintln!(
-                "objdump: warning: section '{name}' mentioned in a -j/--section option, but not found in any input file"
-            );
-        }
+            .any(|(_, member)| *member == name.as_bytes());
     }
     Ok(())
 }
@@ -180,10 +175,20 @@ fn run(args: &Args) -> io::Result<bool> {
     }
     let mut out = io::BufWriter::new(io::stdout().lock());
     let mut success = true;
+    let mut matched = vec![false; args.section.len()];
     for file in &args.files {
-        if let Err(error) = inspect(file, args, &mut out) {
+        if let Err(error) = inspect(file, args, &mut matched, &mut out) {
             eprintln!("objdump: {}: {error}", file.display());
             success = false;
+        }
+    }
+    if args.section_headers || args.full_contents {
+        for (found, name) in matched.into_iter().zip(&args.section) {
+            if !found {
+                eprintln!(
+                    "objdump: warning: section '{name}' mentioned in a -j/--section option, but not found in any input file"
+                );
+            }
         }
     }
     out.flush()?;
