@@ -110,6 +110,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [pathchk](buildins/pathchk/README.md) | Check pathnames for portability and filesystem limits. |
+| [pr](buildins/pr/README.md) | Paginate single-column text for printing. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |

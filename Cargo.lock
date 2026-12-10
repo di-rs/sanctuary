@@ -2961,6 +2961,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
 
 [[package]]
+name = "pr"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "predicates"
 version = "3.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
