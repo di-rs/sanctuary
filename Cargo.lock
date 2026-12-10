@@ -700,6 +700,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]
@@ -1785,6 +1786,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "flate2",
+ "xattr",
 ]
 
 [[package]]
@@ -5503,6 +5505,7 @@ dependencies = [
  "cli-compression",
  "cli-schema",
  "cli-testing",
+ "xattr",
  "zstd-safe",
 ]
 
