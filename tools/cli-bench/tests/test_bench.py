@@ -110,6 +110,7 @@ def test_bounded_output_checks_bytes_and_closed_pipe(bench: Bench) -> None:
     ("body", "diagnostic"),
     [
         ("sys.stdout.write('short')", "exited"),
+        ("os.write(1, b'x' * 128); sys.exit(141)", "exited"),
         ("import signal; os.kill(os.getpid(), signal.SIGPIPE)", "exited"),
         (
             "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL); "
@@ -272,3 +273,23 @@ def test_invalid_timeout_fails_without_running_tools(bench: Bench, timeout: str)
     assert "timeout must be" in result.stderr
     assert not bench.output.exists()
     assert not bench.events()
+
+
+def test_only_declared_case_runs_with_native_reference(bench: Bench) -> None:
+    bench.write_suite(
+        'name = "unpaired"\nargs = []\n[[cases]]\nname = "paired"\nargs = []\n'
+        f'reference = {{ darwin = "{bench.baseline}", linux = "{bench.baseline}" }}'
+    )
+    result = bench.run_bench(compare=False)
+    assert result.returncode == 0, result.stderr
+    metadata = json.loads((bench.output / "metadata.json").read_text())
+    assert metadata["case_references"] == {"paired": str(bench.baseline)}
+    commands = [
+        [
+            shlex.split(command)[0]
+            for command in event["hyperfine"][event["hyperfine"].index("--") + 1 :]
+        ]
+        for event in bench.events()
+        if "hyperfine" in event
+    ]
+    assert commands == [[str(bench.candidate)], [str(bench.baseline), str(bench.candidate)]]

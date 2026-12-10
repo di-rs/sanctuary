@@ -55,3 +55,28 @@ fn rejects_stdin_referring_to_itself(cx: &TestContext) {
         .stdout("")
         .stderr("-: no file was verified\n");
 }
+
+#[cfg(unix)]
+#[cli_test]
+fn stops_before_later_operands_when_stdout_closes(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    std::fs::write(dir.path().join("input"), b"abc")?;
+    let (reader, writer) = std::io::pipe()?;
+    drop(reader);
+    let output = dir
+        .std_command()
+        .args(std::iter::repeat_n("input", 256))
+        .arg("must-not-be-opened")
+        .stdout(writer)
+        .output()?;
+    let diagnostic = String::from_utf8_lossy(&output.stderr);
+    if output.status.code() != Some(1)
+        || diagnostic.is_empty()
+        || diagnostic.contains("must-not-be-opened")
+    {
+        return Err(format!("output error did not stop input processing: {diagnostic}").into());
+    }
+    Ok(())
+}
