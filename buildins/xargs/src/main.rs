@@ -170,6 +170,25 @@ fn replace(source: &OsStr, pattern: &[u8], with: &[u8]) -> OsString {
     OsString::from_vec(out)
 }
 
+fn execution_budget() -> usize {
+    let Ok(Some(limit)) = nix::unistd::sysconf(nix::unistd::SysconfVar::ARG_MAX) else {
+        return usize::MAX;
+    };
+    // POSIX reserves 2048 bytes beyond argv and the inherited environment.
+    let bytes = std::env::vars_os().fold(
+        2048_usize.saturating_add(size_of::<usize>()),
+        |sum, (key, value)| {
+            sum.saturating_add(key.as_bytes().len())
+                .saturating_add(value.as_bytes().len())
+                .saturating_add(2)
+                .saturating_add(size_of::<usize>())
+        },
+    );
+    usize::try_from(limit)
+        .unwrap_or(usize::MAX)
+        .saturating_sub(bytes)
+}
+
 fn run(
     name: &OsStr,
     initial: &[OsString],
@@ -247,6 +266,7 @@ impl Cli {
         let mut executed = false;
         let mut args = Vec::new();
         let mut size = base;
+        let exec_limit = execution_budget();
         let mut execute = |fixed: &[OsString], items: &[OsString]| -> io::Result<bool> {
             let code = run(name, fixed, items, self.arg_file.is_some())?;
             if code != 0 {
@@ -274,7 +294,11 @@ impl Cli {
                     "one argument exceeds the command size limit",
                 ));
             }
-            if size.saturating_add(added) > limit {
+            let next_size = size.saturating_add(added);
+            // Count argv[0], the new item and the terminating null pointer.
+            let pointers = initial.len().saturating_add(args.len()).saturating_add(3);
+            let exec_size = next_size.saturating_add(pointers.saturating_mul(size_of::<usize>()));
+            if !args.is_empty() && (next_size > limit || exec_size > exec_limit) {
                 if !execute(initial, &args)? {
                     return Ok(false);
                 }
