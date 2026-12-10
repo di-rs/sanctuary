@@ -1,6 +1,8 @@
 binary = "pgrep"
 reference = "/usr/bin/pgrep"
 
+# This expression cannot match a process name, regardless of the host init system.
 [[cases]]
-name = "init-count"
-args = ["-c", "-x", "init|systemd|sh"]
+name = "count-absent-process"
+args = ["-c", "-x", "a^"]
+expected_exit = 1
