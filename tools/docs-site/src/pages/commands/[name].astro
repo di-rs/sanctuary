@@ -1,0 +1,13 @@
+---
+import Layout from "../../components/Layout.astro"
+import { commands, renderPage, repositoryFile } from "../../lib/repository"
+export function getStaticPaths() {
+  return commands.map((command) => ({ params: { name: command.name }, props: { command } }))
+}
+const { command } = Astro.props
+---
+<Layout title={command.name} description={command.purpose}>
+  <div class="breadcrumbs"><a href="/commands/">Command reference</a> / {command.name}</div>
+  <article class="prose" set:html={renderPage(command.file)} />
+  <a class="source" href={repositoryFile(command.file)}>View the package README ↗</a>
+</Layout>
