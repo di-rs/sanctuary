@@ -80,17 +80,25 @@ fn terminal_receives_a_common_line_before_stdin_closes(cx: &TestContext) -> Resu
     let candidate = cx.std_command();
     let status = std::process::Command::new("python3")
         .args(["-c", r"
-import os, pty, select, subprocess, sys
+import os, pty, select, subprocess, sys, time
 master, slave = pty.openpty()
 try:
     with subprocess.Popen([sys.argv[1], '-', sys.argv[2]], stdin=subprocess.PIPE, stdout=slave) as child:
         try:
             child.stdin.write(b'a\n')
             child.stdin.flush()
-            if not select.select([master], [], [], 5)[0]:
-                raise RuntimeError('timed out waiting for a terminal line with stdin still open')
-            if os.read(master, 64).replace(b'\r\n', b'\n') != b'\t\ta\n':
-                raise RuntimeError('unexpected terminal output')
+            deadline = time.monotonic() + 5
+            line = bytearray()
+            while b'\n' not in line:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not select.select([master], [], [], remaining)[0]:
+                    raise RuntimeError(f'timed out waiting for a terminal line: {line!r}')
+                chunk = os.read(master, 64)
+                if not chunk:
+                    raise RuntimeError(f'terminal closed before the first line: {line!r}')
+                line.extend(chunk)
+            if line.replace(b'\r\n', b'\n') != b'\t\ta\n':
+                raise RuntimeError(f'unexpected terminal output: {line!r}')
         finally:
             child.stdin.close()
             child.wait(timeout=5)

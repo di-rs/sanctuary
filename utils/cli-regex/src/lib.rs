@@ -3,19 +3,46 @@
 use regex::bytes::{Regex, RegexBuilder};
 use std::io;
 
-fn bracket_member<'a>(chars: &mut std::str::Chars<'a>) -> io::Result<&'a str> {
+struct BracketMember<'a> {
+    text: &'a str,
+    range_endpoint: bool,
+}
+
+fn bracket_member<'a>(chars: &mut std::str::Chars<'a>) -> io::Result<BracketMember<'a>> {
     let source = chars.as_str();
     let first = chars
         .next()
         .ok_or_else(|| io::Error::other("unclosed bracket expression"))?;
-    if first == '[' && chars.as_str().starts_with(':') {
-        let (_, rest) = source
-            .split_once(":]")
-            .ok_or_else(|| io::Error::other("unclosed character class"))?;
-        *chars = rest.chars();
-        return Ok(source.split_at(source.len().saturating_sub(rest.len())).0);
+    let delimiter = match (first, chars.clone().next()) {
+        ('[', Some(':')) => ":]",
+        ('[', Some('.')) => ".]",
+        ('[', Some('=')) => "=]",
+        _ => {
+            return Ok(BracketMember {
+                text: source.split_at(first.len_utf8()).0,
+                range_endpoint: true,
+            });
+        }
+    };
+    chars.next();
+    let (name, rest) = chars
+        .as_str()
+        .split_once(delimiter)
+        .ok_or_else(|| io::Error::other("unclosed bracket member"))?;
+    *chars = rest.chars();
+    if delimiter == ":]" {
+        return Ok(BracketMember {
+            text: source.split_at(source.len().saturating_sub(rest.len())).0,
+            range_endpoint: false,
+        });
     }
-    Ok(source.split_at(first.len_utf8()).0)
+    if name.len() != 1 {
+        return Err(io::Error::other("invalid byte collation element"));
+    }
+    Ok(BracketMember {
+        text: name,
+        range_endpoint: delimiter == ".]",
+    })
 }
 
 fn class_text(converted: &mut String, member: &str) {
@@ -39,16 +66,16 @@ fn bracket_expression(chars: &mut std::str::Chars<'_>, converted: &mut String) -
         {
             chars.next();
             let last = bracket_member(chars)?;
-            if first.starts_with("[:") || last.starts_with("[:") {
-                return Err(io::Error::other("character class used as a range endpoint"));
+            if !first.range_endpoint || !last.range_endpoint {
+                return Err(io::Error::other("invalid bracket range endpoint"));
             }
-            if first <= last {
-                class_text(&mut members, first);
+            if first.text <= last.text {
+                class_text(&mut members, first.text);
                 members.push('-');
-                class_text(&mut members, last);
+                class_text(&mut members, last.text);
             }
         } else {
-            class_text(&mut members, first);
+            class_text(&mut members, first.text);
         }
         if chars.as_str().starts_with(']') {
             chars.next();
