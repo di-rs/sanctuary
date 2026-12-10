@@ -111,22 +111,35 @@ jobs:
         with:
           tool: hyperfine@2.0.0
           fallback: none
-      - name: Install GNU benchmark references on macOS
+      - name: Install benchmark references on macOS
         if: runner.os == 'macOS'
+        env:
+          PACKAGES: ${{ needs.select.outputs.packages }}
         run: |
-          test -x "$(brew --prefix coreutils)/libexec/gnubin/nproc" || brew install --skip-link coreutils
-          echo "BENCHMARK_REFERENCE_DIRS=$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gettext)/bin:$(brew --prefix moreutils)/bin:$(brew --prefix zstd)/bin" >> "$GITHUB_ENV"
-      - name: Install sponge on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'sponge')
-        run: test -x "$(brew --prefix moreutils)/bin/sponge" || brew install --skip-link moreutils
-      - name: Install envsubst on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'envsubst')
-        run: test -x "$(brew --prefix gettext)/bin/envsubst" || brew install --skip-link gettext
-      - name: Install Zstandard for round-trip checks on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'zstd')
-        run: |
-          test -x "$(brew --prefix zstd)/bin/zstd" || brew install --skip-link zstd
-          echo "$(brew --prefix zstd)/bin" >> "$GITHUB_PATH"
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          packages = set(json.loads(os.environ["PACKAGES"]))
+          providers = {"envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
+                       "tree": "tree", "xz": "xz", "zstd": "zstd"}
+          formulas = [("coreutils", "libexec/gnubin", "nproc")]
+          formulas.extend((formula, "bin", name) for name, formula in providers.items() if name in packages)
+          directories = []
+          for formula, subdir, binary in formulas:
+              prefix = subprocess.check_output(["brew", "--prefix", formula], text=True).strip()
+              directory = Path(prefix) / subdir
+              if not (directory / binary).is_file():
+                  subprocess.run(["brew", "install", "--skip-link", formula], check=True)
+              directories.append(str(directory))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print("BENCHMARK_REFERENCE_DIRS=" + os.pathsep.join(directories), file=env)
+          with open(os.environ["GITHUB_PATH"], "a") as path:
+              for directory in directories[1:]:
+                  print(directory, file=path)
+          PYTHON
       - name: Install Linux benchmark references
         if: runner.os == 'Linux'
         env:
@@ -139,11 +152,12 @@ jobs:
           import subprocess
 
           providers = {
-              "envsubst": "gettext-base", "hexdump": "bsdextrautils",
-              "look": "bsdextrautils", "sponge": "moreutils", "xxd": "xxd", "zstd": "zstd",
+              "bzip2": "bzip2", "envsubst": "gettext-base", "fd": "fd-find", "hexdump": "bsdextrautils",
+              "look": "bsdextrautils", "mountpoint": "util-linux", "namei": "util-linux",
+              "rg": "ripgrep", "sponge": "moreutils", "tree": "tree", "xxd": "xxd", "xz": "xz-utils", "zstd": "zstd",
           }
           selected = json.loads(os.environ["PACKAGES"])
-          missing = sorted({providers[name] for name in selected if name in providers and not shutil.which(name)})
+          missing = sorted({providers[name] for name in selected if name in providers and not shutil.which("fdfind" if name == "fd" else name)})
           if missing:
               subprocess.run(["sudo", "apt-get", "update"], check=True)
               subprocess.run(["sudo", "apt-get", "install", "-y", "--no-install-recommends", *missing], check=True)
@@ -179,26 +193,14 @@ jobs:
           import os
           import subprocess
           import sys
-          import tomllib
-          from pathlib import Path
 
           suites = json.loads(os.environ["SUITES"])
           if not suites:
               raise SystemExit("No benchmark suites selected")
           failed = []
           for suite in suites:
-              override = []
-              if directories := os.environ.get("BENCHMARK_REFERENCE_DIRS"):
-                  with Path(suite).open("rb") as source:
-                      reference = tomllib.load(source).get("reference")
-                  if reference:
-                      for directory in directories.split(os.pathsep):
-                          path = Path(directory) / Path(reference).name
-                          if path.is_file() and os.access(path, os.X_OK):
-                              override = ["--reference", str(path)]
-                              break
               result = subprocess.run([
-                  sys.executable, "tools/cli-bench/bench.py", suite, *override,
+                  sys.executable, "tools/cli-bench/bench.py", suite,
                   "--warmup", os.environ["WARMUP"], "--runs", os.environ["RUNS"],
                   "--output", os.path.join(os.environ["BENCHMARK_OUTPUT"], suite.replace("/", "-")),
               ])

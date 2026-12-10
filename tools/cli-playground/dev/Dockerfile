@@ -24,17 +24,19 @@ RUN cargo install --locked --git https://github.com/chmln/sd \
 COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
 RUN sh /tmp/verify-sd.sh /upstream/bin/sd
 
-# The Bookworm sd predates the catalog's streaming and across modes.
-FROM rust-base AS sd-reference
-RUN cargo install --locked --git https://github.com/chmln/sd \
-    --rev 44febdf86343c653255ae4f20f5e1882dad6be17 --root /upstream sd-cli
-COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
-RUN sh /tmp/verify-sd.sh /upstream/bin/sd
+# Bookworm bat predates the catalog's numbered pipes and relative line ranges.
+FROM scratch AS bat-amd64
+ADD --checksum=sha256:350b244087c555d316f82c3c2ee45e3273b4dac2530890be892452eb8aa3d22c https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-x86_64-unknown-linux-musl.tar.gz /bat.tar.gz
+
+FROM scratch AS bat-arm64
+ADD --checksum=sha256:4a071fc6bcf3cd6eca70981b172cf0f0e25ba8caa286daddaf4303576172f9bd https://github.com/sharkdp/bat/releases/download/v0.27.0/bat-v0.27.0-aarch64-unknown-linux-musl.tar.gz /bat.tar.gz
+
+FROM bat-${TARGETARCH} AS bat-archive
 
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        acl attr bat binutils brotli bsdextrautils bzip2 \
+        acl attr binutils brotli bsdextrautils bzip2 \
         coreutils cpio debianutils diffutils dos2unix e2fsprogs fd-find \
         file findutils gettext-base grep gzip hostname jq \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
@@ -42,6 +44,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         psmisc pv python3 ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=bat-archive,source=/bat.tar.gz,target=/tmp/bat.tar.gz \
+    tar -xOzf /tmp/bat.tar.gz --wildcards '*/bat' > /usr/bin/batcat && \
+    chmod 0755 /usr/bin/batcat && /usr/bin/batcat --version
 COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
@@ -60,12 +65,12 @@ RUN --mount=type=bind,target=/src \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
     rm -rf "$CARGO_TARGET_DIR"
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.2.0 AS frontend
+FROM ghcr.io/voidzero-dev/vite-plus:1.10.0 AS frontend
 WORKDIR /frontend
 COPY --chown=vp:vp tools/cli-playground/frontend/ ./
 RUN vp install --frozen-lockfile && vp build --outDir /frontend/dist
 
-FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
 FROM python:3.15-slim AS python
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
