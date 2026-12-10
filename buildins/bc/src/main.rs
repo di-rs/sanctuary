@@ -3,8 +3,8 @@ use cli_decimal::Number;
 use cli_schema::Schema;
 use std::{
     collections::BTreeMap,
-    fs,
-    io::{self, Read, Write},
+    fs::File,
+    io::{self, BufRead, BufReader, Write},
     path::PathBuf,
     process::ExitCode,
 };
@@ -26,21 +26,11 @@ enum Token<'a> {
     Number(&'a str),
     Name(&'a str),
     Op(char),
-    End,
 }
 
 fn lex(mut s: &str) -> Result<Vec<Token<'_>>, &'static str> {
     let mut tokens = Vec::new();
     while let Some(c) = s.chars().next() {
-        if let Some(rest) = s.strip_prefix("/*") {
-            let (_, tail) = rest.split_once("*/").ok_or("unterminated comment")?;
-            s = tail;
-            continue;
-        }
-        if let Some(rest) = s.strip_prefix('#') {
-            s = rest.trim_start_matches(|c| c != '\n');
-            continue;
-        }
         let (token, n) = match c {
             '0'..='9' | '.' => {
                 let n = s
@@ -56,7 +46,6 @@ fn lex(mut s: &str) -> Result<Vec<Token<'_>>, &'static str> {
                 let word = s.get(..n).ok_or("invalid identifier")?;
                 (Some(Token::Name(word)), n)
             }
-            ';' | '\n' => (Some(Token::End), 1),
             '+' | '-' | '*' | '/' | '%' | '^' | '(' | ')' | '=' => (Some(Token::Op(c)), 1),
             v if v.is_ascii_whitespace() => (None, 1),
             _ => return Err("unsupported input character"),
@@ -94,33 +83,96 @@ impl Environment {
         }
         Ok(())
     }
-    fn run(&mut self, src: &str, out: &mut impl Write) -> Result<bool, Box<dyn std::error::Error>> {
-        let src = src.replace("\\\n", "");
-        let tokens = lex(&src)?;
-        for statement in tokens.split(|t| *t == Token::End).filter(|s| !s.is_empty()) {
-            if statement == [Token::Name("quit")] {
-                return Ok(false);
-            }
-            let (store, part) = match statement {
-                [Token::Name(n), Token::Op('='), rest @ ..] => (Some(*n), rest),
-                _ => (None, statement),
-            };
-            let mut parser = Expression {
-                env: self,
-                input: part,
-            };
-            let result = parser.parse(0, 0)?;
-            if !parser.input.is_empty() {
-                return Err("unexpected token after expression".into());
-            }
-            if let Some(name) = store {
-                self.assign(name, result)?;
-            } else {
-                writeln!(out, "{result}")?;
-                self.last = result;
-            }
+    fn statement(
+        &mut self,
+        text: &str,
+        out: &mut impl Write,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let tokens = lex(text)?;
+        let statement = tokens.as_slice();
+        if statement.is_empty() {
+            return Ok(true);
+        }
+        if statement == [Token::Name("quit")] {
+            return Ok(false);
+        }
+        let (store, part) = match statement {
+            [Token::Name(n), Token::Op('='), rest @ ..] => (Some(*n), rest),
+            _ => (None, statement),
+        };
+        let mut parser = Expression {
+            env: self,
+            input: part,
+        };
+        let result = parser.parse(0, 0)?;
+        if !parser.input.is_empty() {
+            return Err("unexpected token after expression".into());
+        }
+        if let Some(name) = store {
+            self.assign(name, result)?;
+        } else {
+            writeln!(out, "{result}")?;
+            self.last = result;
         }
         Ok(true)
+    }
+    fn run(
+        &mut self,
+        mut reader: impl BufRead,
+        out: &mut impl Write,
+    ) -> Result<bool, Box<dyn std::error::Error>> {
+        let mut line = String::new();
+        let mut pending = String::new();
+        let mut comment = false;
+        loop {
+            let count = reader.read_line(&mut line)?;
+            if count == 0 && line.is_empty() {
+                break;
+            }
+            if line.ends_with("\\\n") {
+                line.truncate(line.len().saturating_sub(2));
+                continue;
+            }
+            let mut rest = line.as_str();
+            while !rest.is_empty() {
+                if comment {
+                    let Some((_, tail)) = rest.split_once("*/") else {
+                        break;
+                    };
+                    comment = false;
+                    rest = tail;
+                } else {
+                    let n = rest.find(['/', '#', ';', '\n']).unwrap_or(rest.len());
+                    let (part, tail) = rest.split_at(n);
+                    pending.push_str(part);
+                    if let Some(tail) = tail.strip_prefix("/*") {
+                        pending.push(' ');
+                        comment = true;
+                        rest = tail;
+                    } else if let Some(tail) = tail.strip_prefix('/') {
+                        pending.push('/');
+                        rest = tail;
+                    } else if tail.is_empty() {
+                        break;
+                    } else {
+                        if !self.statement(&pending, out)? {
+                            return Ok(false);
+                        }
+                        pending.clear();
+                        if tail.starts_with('#') {
+                            break;
+                        }
+                        rest = tail.strip_prefix([';', '\n']).unwrap_or_default();
+                    }
+                }
+            }
+            out.flush()?;
+            line.clear();
+        }
+        if comment {
+            return Err("unterminated comment".into());
+        }
+        self.statement(&pending, out)
     }
 }
 struct Expression<'a, 'b> {
@@ -167,7 +219,7 @@ impl Expression<'_, '_> {
                 self.close()?;
                 n
             }
-            _ => return Err("expected an operand"),
+            Token::Op(_) => return Err("expected an operand"),
         };
         while let Some((Token::Op(op), rest)) = self.input.split_first() {
             let level = match op {
@@ -198,13 +250,12 @@ fn run(args: Args) -> Result<(), Box<dyn std::error::Error>> {
     let mut env = Environment::default();
     let mut out = io::BufWriter::new(io::stdout().lock());
     for file in args.files {
-        if !env.run(&fs::read_to_string(file)?, &mut out)? {
+        if !env.run(BufReader::new(File::open(file)?), &mut out)? {
+            out.flush()?;
             return Ok(());
         }
     }
-    let mut input = String::new();
-    io::stdin().read_to_string(&mut input)?;
-    env.run(&input, &mut out)?;
+    env.run(io::stdin().lock(), &mut out)?;
     out.flush()?;
     Ok(())
 }

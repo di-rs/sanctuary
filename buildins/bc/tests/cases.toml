@@ -101,3 +101,21 @@ name="quit"
 args=["-q"]
 stdin = { mode = "pipe", text = "12; quit; 99\n" }
 expect={stdout="12\n"}
+
+[[cases]]
+name="quit_ignores_later_invalid_input"
+args=["-q"]
+stdin = { mode = "pipe", text = "12\nquit\n@\n" }
+expect={stdout="12\n"}
+
+[[cases]]
+name = "comment_continuation"
+args = ["-q"]
+stdin = { mode = "pipe", text = "2 /* several\nlines */ + 3; 4\\\n2 # end\n" }
+expect = { stdout = "5\n42\n" }
+
+[[cases]]
+name = "quit_on_same_line"
+args = ["-q"]
+stdin = { mode = "pipe", text = "12;quit;@\n" }
+expect = { stdout = "12\n" }

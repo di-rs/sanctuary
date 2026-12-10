@@ -2,3 +2,8 @@
 name="decimal-rate"
 args=["-q"]
 stdin="scale=3; total=17; total/8\n"
+
+[[cases]]
+name = "quit-before-invalid-input"
+args = ["-q"]
+stdin = "12\nquit\n@\n"
