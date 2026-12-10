@@ -97,7 +97,10 @@ code that performs the operation itself.
 A package author owns its README, fixtures, demo and benchmark. Document the
 exact interface implemented, including unsupported flags and platform differences.
 A passing pipeline should agree with an independent reference on bytes, exit
-status and filesystem effects. Include failure cases such as a missing operand,
+status and filesystem effects. Report how many reference cases the harness
+selected, matched and skipped on each OS, with the reasons for skips. Count
+a command toward verified coverage only when an independent comparison ran.
+Include failure cases such as a missing operand,
 an unreadable path or a closed output pipe when relevant. The
 [CLI development guide](cli-development.md) describes the package checks.
 

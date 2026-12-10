@@ -14,7 +14,7 @@ export class WorkspaceTerminal {
   connected = $derived(this.session.phase === "connected");
   #browser: BrowserTerminal | undefined;
 
-  attach(host: HTMLDivElement, environment: RunnableEnvironment, onError: () => void) {
+  attach(host: HTMLElement, environment: RunnableEnvironment, onError: () => void) {
     let mounted = true;
     void import("./browser")
       .then(({ createBrowserTerminal }) => {
