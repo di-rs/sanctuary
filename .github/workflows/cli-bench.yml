@@ -193,26 +193,14 @@ jobs:
           import os
           import subprocess
           import sys
-          import tomllib
-          from pathlib import Path
 
           suites = json.loads(os.environ["SUITES"])
           if not suites:
               raise SystemExit("No benchmark suites selected")
           failed = []
           for suite in suites:
-              override = []
-              if directories := os.environ.get("BENCHMARK_REFERENCE_DIRS"):
-                  with Path(suite).open("rb") as source:
-                      reference = tomllib.load(source).get("reference")
-                  if isinstance(reference, str):
-                      for directory in directories.split(os.pathsep):
-                          path = Path(directory) / Path(reference).name
-                          if path.is_file():
-                              override = ["--reference", str(path)]
-                              break
               result = subprocess.run([
-                  sys.executable, "tools/cli-bench/bench.py", suite, *override,
+                  sys.executable, "tools/cli-bench/bench.py", suite,
                   "--warmup", os.environ["WARMUP"], "--runs", os.environ["RUNS"],
                   "--output", os.path.join(os.environ["BENCHMARK_OUTPUT"], suite.replace("/", "-")),
               ])

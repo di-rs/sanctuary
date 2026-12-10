@@ -16,7 +16,7 @@
 </script>
 
 {#if operands.length}
-  <div class="-mt-1 mb-5 wrap-anywhere" role="group" aria-label="Argument usage">
+  <fieldset class="-mt-1 mb-5 wrap-anywhere" aria-label="Argument usage">
     <CodeBlock code={[cli, ...node.path, ...operands.map((op) => op.usage)].join(" ")} />
     {#each operands as { argument, name } (argument.id)}
       <p class="mt-1 text-xs leading-relaxed">
@@ -24,5 +24,5 @@
         <span class="text-muted"> · {argument.required ? "required" : "optional"}{#if argument.default_values.length} · defaults to <code class="text-detail">{argument.default_values.join(", ")}</code>{/if}</span>
       </p>
     {/each}
-  </div>
+  </fieldset>
 {/if}

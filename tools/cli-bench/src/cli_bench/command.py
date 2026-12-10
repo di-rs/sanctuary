@@ -57,7 +57,9 @@ class Arguments(argparse.Namespace):
     list: bool
 
 
-def executable(value: str | Path, *, distinct_from: str | None = None) -> str:
+def executable(
+    value: str | Path, *, distinct_from: str | None = None, independent: bool = False
+) -> str:
     path = Path(value).expanduser()
     found = str(path.absolute()) if "/" in str(value) else shutil.which(str(value))
     require(
@@ -70,6 +72,11 @@ def executable(value: str | Path, *, distinct_from: str | None = None) -> str:
             not invocation.samefile(distinct_from),
             f"candidate and comparison resolve to the same file: {invocation}",
         )
+        if independent:
+            require(
+                not filecmp.cmp(invocation, distinct_from, shallow=False),
+                f"candidate and independent reference have identical contents: {invocation}",
+            )
     return str(invocation)
 
 
@@ -236,7 +243,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     requested = requested_executables(args, root, suite)
     candidate = executable(requested["candidate"])
     baseline = (
-        executable(requested["comparison"], distinct_from=candidate)
+        executable(requested["comparison"], distinct_from=candidate, independent=not args.baseline)
         if "comparison" in requested
         else None
     )
@@ -386,7 +393,11 @@ def doctor(args: Arguments, suite: Suite | None) -> int:
     candidate = None
     for name, value in requested_executables(args, root, suite).items():
         try:
-            path = executable(value, distinct_from=candidate if name == "comparison" else None)
+            path = executable(
+                value,
+                distinct_from=candidate if name == "comparison" else None,
+                independent=not args.baseline,
+            )
             if name == "candidate":
                 candidate = path
             if name == "hyperfine":

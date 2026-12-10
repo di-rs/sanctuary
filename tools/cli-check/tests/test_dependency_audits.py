@@ -164,3 +164,16 @@ def test_audit_workflow(
     if case == "advisory":
         assert "fixture advisory" in result.stdout.lower() or "fixture-advisory" in result.stdout
         assert '"error"' not in result.stdout
+
+
+def test_ci_uses_one_explicit_uv_version() -> None:
+    pins: dict[str, set[str]] = {}
+    for workflow in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        document = yaml.safe_load(workflow.read_text())
+        for job_name, job in document["jobs"].items():
+            for step in job.get("steps", []):
+                if str(step.get("uses", "")).startswith("astral-sh/setup-uv@"):
+                    version = step.get("with", {}).get("version")
+                    assert isinstance(version, str) and version, (workflow.name, job_name)
+                    pins.setdefault(version, set()).add(workflow.name)
+    assert len(pins) == 1, pins
