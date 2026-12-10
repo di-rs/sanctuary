@@ -39,8 +39,7 @@ async def locked_preview(session: AsyncSession, pr: int) -> Preview:
     await session.exec(
         insert(Preview).values(pr=pr, id=identifier(pr), closed=False).on_conflict_do_nothing()
     )
-    row = (await session.exec(select(Preview).where(Preview.pr == pr).with_for_update())).one()
-    return row
+    return (await session.exec(select(Preview).where(Preview.pr == pr).with_for_update())).one()
 
 
 def artifact_value(row: Revision | Upload) -> ArtifactMetadata:
@@ -59,13 +58,13 @@ async def preview_value(session: AsyncSession, row: Preview) -> PreviewRecord | 
     )
     build = (
         BuildStatus.model_validate(
-            dict(
-                sha=row.build_sha,
-                run_id=row.run_id,
-                run_number=row.run_number,
-                run_attempt=row.run_attempt,
-                state=row.build_state,
-            )
+            {
+                "sha": row.build_sha,
+                "run_id": row.run_id,
+                "run_number": row.run_number,
+                "run_attempt": row.run_attempt,
+                "state": row.build_state,
+            }
         )
         if row.build_state
         else None
