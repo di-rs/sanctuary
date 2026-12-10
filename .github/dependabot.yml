@@ -70,7 +70,7 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
   - package-ecosystem: docker
-    directory: /tools/cli-playground
+    directories: [/tools/cli-playground, /tools/cli-playground/dev]
     patterns: ['*']
     multi-ecosystem-group: container-images
   - package-ecosystem: docker
@@ -85,7 +85,7 @@ updates:
       - dependency-name: ubuntu
         versions: ['< 24.04', '>= 24.05']
   - package-ecosystem: docker-compose
-    directory: /infra/services
+    directories: [/infra/services, /packages/boxie/native-test/temporal, /packages/boxie/native-test/postgres, /tools/cli-playground]
     schedule:
       interval: weekly
     labels: ["dependencies", "type:dependencies", "docker", "risk:high", "impact:persistence"]

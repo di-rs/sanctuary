@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
       - name: Check the PR evidence for direct CLI changes
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
@@ -48,9 +48,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Git policy hooks
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5
+          tool: prek@0.6.1
           fallback: none
       - name: 📜 Load pinned Gitmoji policy
         env:
