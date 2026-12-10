@@ -26,8 +26,8 @@ description: Use when adding, changing, or reviewing CLI tests, fixture expectat
 Add `cli-testing.workspace = true` under `[dev-dependencies]`. Keep reusable inputs
 in `tests/inputs/` and raw expectations in `tests/expected/`. Read the
 [helper guide and schema](../../../tools/cli-testing/docs/testing.md) when authoring a
-catalog or using the context API. The representative catalogs are catr, cutr, and
-grepr; existing packages can retain their native tests and generators.
+catalog or using the context API. The representative catalogs are cat, cut, and
+grep; existing packages can retain their native tests and generators.
 
 Use schema 1 for new catalogs. Declare each input filename once in `[fixtures]`;
 `inputs/` is implied. Cases reference stable IDs with `{ fixture = "fox" }` in
@@ -39,7 +39,7 @@ files; `all = "."` names the whole inputs directory.
 
 ```toml
 schema = 1
-binary = "catr"
+binary = "cat"
 reference = "cat"
 
 [fixtures]
@@ -89,7 +89,7 @@ use cli_testing::{Context, Result, test_case};
 
 #[test_case("tsv_b1_8")]
 fn tsv_b1_8(cx: &mut Context) -> Result<()> {
-    // BSD cut emits raw bytes; cutr replaces incomplete UTF-8 sequences.
+    // BSD cut emits raw bytes; cut replaces incomplete UTF-8 sequences.
     cx.map_expected_stdout(|bytes| {
         String::from_utf8_lossy(bytes).into_owned().into_bytes()
     })?;
@@ -129,7 +129,7 @@ fn creates_file(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-This example belongs to touchr. Existing `cargo_bin_cmd!()`, `fixtures!()`, and
+This example belongs to touch. Existing `cargo_bin_cmd!()`, `fixtures!()`, and
 `assert_fs::TempDir` remain available. Read input and expected files before running
 a manual command. Assert exact status and both streams: `.failure()` alone can
 accept a crash. Use explicit predicates only for genuinely variable diagnostics.
@@ -154,7 +154,7 @@ For catalog packages, use [cli-testing](../../../tools/cli-testing/README.md):
    `discover --root DIR` to locate catalogs and pass the selected `--suite PATH`.
    Inspect `list` / `explain`, the package README, and the selected reference.
    Verify its implementation and version or OS release. Pilot BSD references are
-   explicit macOS system paths; cutr requires `LC_ALL=en_US.UTF-8`. Never silently
+   explicit macOS system paths; cut requires `LC_ALL=en_US.UTF-8`. Never silently
    substitute GNU tools or generate expectations from the candidate.
 2. Use `validate` for catalog and fixture ownership, then `compare --candidate`
    for automatic cases. Run Rust-owned cases through native tests; comparison

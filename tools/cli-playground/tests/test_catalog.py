@@ -24,9 +24,9 @@ from .helpers import AUTH, binary_bundle, clean_git_env, elf_binary, git_commit,
 
 def test_catalog_is_validated_and_stripped_from_executable_artifact(tmp_path: Path) -> None:
     expected = catalog()
-    bundle = binary_bundle({"echor": elf_binary(), "catalog.json": expected.canonical()})
-    assert binary_archive(bundle) == {"echor": elf_binary()}
-    parsed = archive_catalog(bundle, "a" * 40, {"echor": hashlib.sha256(elf_binary()).hexdigest()})
+    bundle = binary_bundle({"echo": elf_binary(), "catalog.json": expected.canonical()})
+    assert binary_archive(bundle) == {"echo": elf_binary()}
+    parsed = archive_catalog(bundle, "a" * 40, {"echo": hashlib.sha256(elf_binary()).hexdigest()})
     assert parsed == expected
     source = tmp_path / "upload.zip"
     source.write_bytes(bundle)
@@ -64,7 +64,7 @@ def test_rejects_invalid_metadata(invalid: str) -> None:
         parse_catalog(
             json.dumps(value).encode(),
             "a" * 40,
-            {"echor": hashlib.sha256(elf_binary()).hexdigest()},
+            {"echo": hashlib.sha256(elf_binary()).hexdigest()},
         )
 
 
@@ -85,7 +85,7 @@ def test_catalog_route_is_revision_scoped_and_upload_identity_is_immutable(
     api_client: TestClient,
 ) -> None:
     original = catalog()
-    saved = upload(api_client, clis={"echor": elf_binary(), "catalog.json": original.canonical()})
+    saved = upload(api_client, clis={"echo": elf_binary(), "catalog.json": original.canonical()})
     url = f"/api/environments/{saved['id']}/revisions/{'a' * 40}/catalog"
     assert api_client.get(url).json() == original.model_dump(by_alias=True)
     upload(api_client, sha="c" * 40)
@@ -96,7 +96,7 @@ def test_catalog_route_is_revision_scoped_and_upload_identity_is_immutable(
     response = api_client.post(
         "/api/environments?sha=" + "a" * 40 + "&pr=123",
         headers=AUTH,
-        content=binary_bundle({"echor": elf_binary(), "catalog.json": changed.canonical()}),
+        content=binary_bundle({"echo": elf_binary(), "catalog.json": changed.canonical()}),
     )
     assert response.status_code == 409
     assert api_client.get(url).json() == original.model_dump(by_alias=True)
@@ -110,7 +110,7 @@ def test_invalid_catalog_never_reaches_boxie(api_client: TestClient) -> None:
     response = api_client.post(
         "/api/environments?sha=" + "a" * 40 + "&pr=123",
         headers=AUTH,
-        content=binary_bundle({"echor": elf_binary(), "catalog.json": json.dumps(value).encode()}),
+        content=binary_bundle({"echo": elf_binary(), "catalog.json": json.dumps(value).encode()}),
     )
     assert response.status_code == 422
 

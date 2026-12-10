@@ -16,7 +16,7 @@ Levels are `off`, `error`, `warn`, `info`, `debug`, and `trace`. For example,
 from the workspace root:
 
 ```sh
-SANCTUARY_LOG_LEVEL=off cargo run -p catr -- Cargo.toml
+SANCTUARY_LOG_LEVEL=off cargo run -p cat -- Cargo.toml
 ```
 
 ## Find log files
@@ -29,7 +29,7 @@ is ignored; invalid levels and unavailable storage produce warnings.
 
 ## Command-specific controls
 
-Biggie's `-L` overrides its file threshold, Grepr's verbosity controls console
+Biggie's `-L` overrides its file threshold, Grep's verbosity controls console
 logging, and Kara disables console logging to protect its interface.
 Required command diagnostics still appear when logging is off.
 

@@ -12,9 +12,9 @@ const example = homeExample()
       <div class="mt-7 flex flex-wrap items-center gap-6"><a class="primary" href="/commands/">Browse {commands.length} commands <span aria-hidden="true">→</span></a><a class="text-link" href="/harness/">Inside the harness</a></div>
     </div>
     <figure class="specimen">
-      <CommandExample title="Run echor from the checkout" value={example.command} client:idle />
+      <CommandExample title="Run echo from the checkout" value={example.command} client:idle />
       <div class="output"><span>Expected stdout</span><pre>{example.stdout}</pre></div>
-      <figcaption><a href={repositoryFile(example.file)}>echor / hello1 fixture <span aria-hidden="true">↗</span></a></figcaption>
+      <figcaption><a href={repositoryFile(example.file)}>echo / hello1 fixture <span aria-hidden="true">↗</span></a></figcaption>
     </figure>
   </section>
   <section class="overview" aria-labelledby="inside"><h2 id="inside">Inside the project</h2>

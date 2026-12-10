@@ -32,9 +32,8 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
         else f"pr-{number}.{os.environ['PREVIEW_ZONE']}"
     )
     container = f"{site.site}-{name}-web-1"
-    networks = json.loads(subprocess.check_output(["docker", "inspect", container]))[0][
-        "NetworkSettings"
-    ]["Networks"]
+    inspection = await asyncio.to_thread(subprocess.check_output, ["docker", "inspect", container])
+    networks = json.loads(inspection)[0]["NetworkSettings"]["Networks"]
     address = networks[site.site + "-web"]["IPAddress"]
     origin = "https://" + hostname
     page = identifier(number)
@@ -69,7 +68,10 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
                         "type": "input",
                         "epoch": epoch,
                         "source": "user",
-                        "data": "echor sanctuary'healthy'\n",
+                        "data": (
+                            "[[ $(command -v echo) == /opt/artifact/echo ]] "
+                            "&& echo sanctuary'healthy' || printf '%s%s\\n' sanctuary missing-echo\n"
+                        ),
                     }
                 )
             )
@@ -78,6 +80,8 @@ async def exercise_terminal(site: Site, name: str, number: int, revision: str) -
                 frame = await socket.recv()
                 if isinstance(frame, bytes):
                     output.extend(frame[8:])
+                    if b"sanctuarymissing-echo" in output:
+                        raise AssertionError("the bundled echo did not resolve and run")
         stopped = await client.delete(
             path + "/" + binding["id"], headers={"Authorization": "Bearer " + binding["credential"]}
         )
