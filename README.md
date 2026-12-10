@@ -155,6 +155,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [rg](buildins/rg/README.md) | Search source files with regular expressions and repository ignore rules. |
 | [rm](buildins/rm/README.md) | Remove files, symlinks, and directory trees. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
+| [rsync](buildins/rsync/README.md) | Synchronize regular files and directories between local paths. |
 | [sed](buildins/sed/README.md) | Edit byte streams with addressed commands and substitutions. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
 | [setsid](buildins/setsid/README.md) | Run a command in a new session. |

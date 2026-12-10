@@ -3809,6 +3809,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rsync"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "filetime",
+ "globset",
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
