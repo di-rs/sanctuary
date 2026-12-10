@@ -1,0 +1,8 @@
+binary = "link"
+reference = "/bin/link"
+
+[[cases]]
+name = "create-hard-link"
+args = ["source", "alias"]
+prepare = "printf 'shared' > source && rm -f alias"
+check = "test source -ef alias"

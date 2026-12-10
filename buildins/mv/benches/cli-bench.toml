@@ -1,0 +1,8 @@
+binary = "mv"
+reference = "mv"
+
+[[cases]]
+name = "rename-regular-file"
+prepare = "printf 'payload' > source && rm -f renamed"
+args = ["source", "renamed"]
+check = "test ! -e source && test -f renamed"

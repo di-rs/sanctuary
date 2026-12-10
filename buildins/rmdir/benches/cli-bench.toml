@@ -1,0 +1,8 @@
+binary = "rmdir"
+reference = "rmdir"
+
+[[cases]]
+name = "remove-empty-parents"
+prepare = "mkdir -p tree/parent/leaf"
+args = ["-p", "tree/parent/leaf"]
+check = "test ! -e tree"

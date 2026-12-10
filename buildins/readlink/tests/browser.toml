@@ -1,0 +1,4 @@
+[[cases]]
+name = "inspect-link"
+setup = "ln -s payload readlink-demo"
+args = ["readlink-demo"]

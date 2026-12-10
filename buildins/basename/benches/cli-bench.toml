@@ -1,0 +1,10 @@
+binary = "basename"
+reference = "/usr/bin/basename"
+
+[[cases]]
+name = "strip-suffix"
+args = ["work/src/services/engine/main.rs", ".rs"]
+
+[[cases]]
+name = "multiple-names"
+args = ["-a", "work/src/main.rs", "work/lib/nested.rs", "work/schema/types.rs", "work/tests/cli.rs"]

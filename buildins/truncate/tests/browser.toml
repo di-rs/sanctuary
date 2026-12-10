@@ -1,0 +1,5 @@
+[[cases]]
+name = "shrink-file"
+setup = "printf abcdef > example"
+args = ["-s", "3", "example"]
+after = "cat example"
