@@ -1,5 +1,5 @@
 binary="findmnt"
-reference="findmnt"
+reference = { linux = "/usr/bin/findmnt" }
 
 [[cases]]
 name="root-target"

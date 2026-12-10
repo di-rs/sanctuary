@@ -1,7 +1,10 @@
 cli_testing::readme_example!(0, "job: ready\njob: done\n");
 
 use cli_testing::{TestContext, cli_test};
-use std::{fs, os::unix::fs::PermissionsExt};
+use std::{
+    fs, io,
+    os::unix::fs::{MetadataExt, PermissionsExt, chown},
+};
 
 #[cli_test]
 fn in_place_edit_preserves_backup_bytes_and_permissions(
@@ -10,16 +13,32 @@ fn in_place_edit_preserves_backup_bytes_and_permissions(
     let dir = cx.workspace()?;
     let path = dir.path().join("state");
     fs::write(&path, b"status=old\nkeep\n")?;
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o750))?;
+    if let Err(error) = chown(&path, Some(12345), Some(12346))
+        && error.kind() != io::ErrorKind::PermissionDenied
+    {
+        return Err(error.into());
+    }
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o6750))?;
+    let original = fs::metadata(&path)?;
     dir.cmd()
         .args(["--in-place=.bak", "s/old/new/", "state"])
         .assert()
         .success();
-    if fs::read(&path)? != b"status=new\nkeep\n"
-        || fs::read(dir.path().join("state.bak"))? != b"status=old\nkeep\n"
-        || fs::metadata(path)?.permissions().mode() & 0o777 != 0o750
-    {
-        return Err("in-place contents, permissions, or backup differ".into());
+    let backup = dir.path().join("state.bak");
+    let edited = fs::metadata(&path)?;
+    let saved = fs::metadata(&backup)?;
+    if fs::read(path)? != b"status=new\nkeep\n" || fs::read(backup)? != b"status=old\nkeep\n" {
+        return Err("in-place edit or backup contents differ".into());
+    }
+    if saved.ino() != original.ino() {
+        return Err("backup did not retain the original inode".into());
+    }
+    for metadata in [edited, saved] {
+        if (metadata.uid(), metadata.gid(), metadata.mode())
+            != (original.uid(), original.gid(), original.mode())
+        {
+            return Err("in-place edit or backup metadata differ".into());
+        }
     }
     Ok(())
 }
