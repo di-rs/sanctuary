@@ -46,14 +46,7 @@ impl Identity {
     /// # Errors
     /// Returns an error when the operating system cannot enumerate group memberships.
     pub fn group_ids(&self) -> io::Result<Vec<u32>> {
-        let supplementary = if let Some(user) = &self.account {
-            account_groups(user)?
-        } else {
-            rustix::process::getgroups()?
-                .iter()
-                .map(|g| g.as_raw())
-                .collect()
-        };
+        let supplementary = self.supplementary_groups()?;
         let mut groups = Vec::new();
         for group in [self.gid, self.egid].into_iter().chain(supplementary) {
             if !groups.contains(&group) {
@@ -62,6 +55,37 @@ impl Identity {
         }
         Ok(groups)
     }
+
+    #[cfg(target_os = "macos")]
+    fn supplementary_groups(&self) -> io::Result<Vec<u32>> {
+        use uucore::entries::{Locate, Passwd};
+        let account = self
+            .account
+            .as_ref()
+            .and_then(|user| user.name().to_str())
+            .map_or_else(|| Passwd::locate(self.uid), Passwd::locate);
+        match account {
+            Ok(user) => Ok(user.belongs_to()),
+            Err(error) if self.account.is_none() && error.kind() == io::ErrorKind::NotFound => {
+                process_groups()
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn supplementary_groups(&self) -> io::Result<Vec<u32>> {
+        self.account
+            .as_ref()
+            .map_or_else(process_groups, account_groups)
+    }
+}
+
+fn process_groups() -> io::Result<Vec<u32>> {
+    Ok(rustix::process::getgroups()?
+        .iter()
+        .map(|g| g.as_raw())
+        .collect())
 }
 
 #[cfg(target_os = "linux")]
@@ -75,7 +99,7 @@ fn account_groups(user: &uzers::User) -> io::Result<Vec<u32>> {
         .collect())
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn account_groups(user: &uzers::User) -> io::Result<Vec<u32>> {
     uzers::get_user_groups(user.name(), user.primary_group_id())
         .map(|groups| groups.iter().map(uzers::Group::gid).collect())

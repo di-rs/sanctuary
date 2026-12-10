@@ -93,6 +93,20 @@ fn aliases_defaults_and_rename_preserve_execution_and_recording() -> Result {
 }
 
 #[test]
+fn reference_receives_its_invoked_name() -> Result {
+    let root = TempDir::new()?;
+    let recipe = RECIPE
+        .replace("/bin/cat", "/bin/sh")
+        .replace("args = []", r#"args = ["-c", 'printf %s "$0"']"#);
+    setup(&root, &recipe, "inputs", "expected")?;
+    let suite = Suite::load(root.path().join("tests/cases.toml"))?;
+    let captured = cli_testing::reference::run(&suite, suite.case("pipe")?)?;
+    assert_eq!(captured.output.stdout, b"sh");
+    assert_eq!(captured.identity.program, fs::canonicalize("/bin/sh")?);
+    Ok(())
+}
+
+#[test]
 fn matching_names_allow_system_references_and_reject_identical_candidates() -> Result {
     let root = TempDir::new()?;
     setup(
