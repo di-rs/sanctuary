@@ -25,7 +25,7 @@ class Preview(Table, table=True):
     __tablename__ = "preview"
     __table_args__ = (
         UniqueConstraint("id"),
-        CheckConstraint("pr > 0", name="positive_pr"),
+        CheckConstraint("pr >= 0", name="environment_number"),
         CheckConstraint(
             "num_nonnulls(build_state, build_sha, run_id, run_number, run_attempt) = 0 OR (num_nonnulls(build_state, build_sha, run_id, run_number, run_attempt) = 5 AND build_state IN ('building','failed','empty','cancelled','ready') AND run_id > 0 AND run_number > 0 AND run_attempt > 0)",
             name="valid_build",
@@ -78,6 +78,8 @@ class Binding(Table, table=True):
     sandbox: dict[str, Any] = Field(sa_column=Column(JSONB, nullable=False))
     pending_stop: bool = Field(default=False, index=True)
     stop_request_id: UUID | None = None
+    sandbox_scope: str | None = None
+    stop_absent: bool = False
     attachment_deadline: float | None = None
     attached: bool = False
     attachment_claim: int = Field(default=0, sa_type=BigInteger)

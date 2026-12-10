@@ -38,3 +38,23 @@ fn includes_other_whitespace_only_on_request(cx: &TestContext) {
         .stderr("")
         .stdout("a\x0bb\r\nc\n");
 }
+
+#[cfg(unix)]
+#[cli_test]
+fn reports_a_read_error_and_scans_later_operands(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    std::fs::create_dir(dir.path().join("unreadable-directory"))?;
+    std::fs::write(dir.path().join("next-file"), b"valid")?;
+    let result = dir
+        .cmd()
+        .args(["unreadable-directory", "next-file"])
+        .assert()
+        .code(1)
+        .stdout("valid\n");
+    if !String::from_utf8_lossy(&result.get_output().stderr).contains("unreadable-directory") {
+        return Err("read diagnostic omitted the operand".into());
+    }
+    Ok(())
+}
