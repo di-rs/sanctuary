@@ -2016,6 +2016,7 @@ name = "getfacl"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-fileattrs",
  "cli-schema",
  "cli-testing",
  "uzers",
@@ -4265,6 +4266,7 @@ name = "setfacl"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-fileattrs",
  "cli-schema",
  "cli-testing",
  "uzers",

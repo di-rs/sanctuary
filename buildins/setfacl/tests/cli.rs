@@ -46,12 +46,30 @@ fn named_permissions_require_filesystem_acl_support(
     match result {
         Ok(()) => {
             cmd.assert().success();
-            if xattr::get_deref(&path, "system.posix_acl_access")?.is_none() {
-                return Err("missing extended ACL".into());
+            // Linux's version-2 xattr ABI, independently specified here in canonical order.
+            let expected = [
+                (1u16, 7u16, u32::MAX),
+                (2, 7, 42),
+                (4, 6, u32::MAX),
+                (16, 7, u32::MAX),
+                (32, 1, u32::MAX),
+            ];
+            let mut raw = 2u32.to_le_bytes().to_vec();
+            for (tag, bits, id) in expected {
+                raw.extend(tag.to_le_bytes());
+                raw.extend(bits.to_le_bytes());
+                raw.extend(id.to_le_bytes());
+            }
+            if xattr::get_deref(&path, "system.posix_acl_access")?.as_deref() != Some(&raw)
+                || fs::metadata(&path)?.mode() & 0o777 != 0o771
+            {
+                return Err(
+                    "named ACL or effective mode differs from the requested entries".into(),
+                );
             }
         }
         Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
-            cmd.assert().failure();
+            cmd.assert().code(1);
             if fs::metadata(&path)?.mode() & 0o777 != 0o751 {
                 return Err("failed change altered permissions".into());
             }
