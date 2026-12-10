@@ -64,3 +64,72 @@ fn script_arguments_preserve_order_across_sources(
         .stdout("final");
     Ok(())
 }
+
+#[cli_test]
+fn exits_with_a_live_writer_when_no_more_input_is_needed(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        io::Write,
+        process::Stdio,
+        thread,
+        time::{Duration, Instant},
+    };
+
+    for (script, input) in [("1q;$p", &b"first\n"[..]), ("$!q", &b"first\nx"[..])] {
+        let mut child = cx
+            .std_command()
+            .args(["-e", script])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut writer = child.stdin.take().ok_or("missing pipe")?;
+        writer.write_all(input)?;
+        let start = Instant::now();
+        while child.try_wait()?.is_none() && start.elapsed() < Duration::from_secs(3) {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let exited = child.try_wait()?.is_some();
+        drop(writer);
+        let output = child.wait_with_output()?;
+        if !exited
+            || !output.status.success()
+            || output.stdout != b"first\n"
+            || !output.stderr.is_empty()
+        {
+            return Err(format!("{script} waited for EOF or emitted an unexpected result").into());
+        }
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn quit_publishes_only_the_current_in_place_file(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("first"), b"one\ntwo\n")?;
+    fs::write(dir.path().join("second"), b"three\nfour\n")?;
+    dir.cmd()
+        .args([
+            "--in-place=.bak",
+            "-e",
+            "1q;$p",
+            "first",
+            "second",
+            "absent",
+        ])
+        .assert()
+        .success()
+        .stdout("")
+        .stderr("");
+    if fs::read(dir.path().join("first"))? != b"one\n"
+        || fs::read(dir.path().join("first.bak"))? != b"one\ntwo\n"
+        || fs::read(dir.path().join("second"))? != b"three\nfour\n"
+        || dir.path().join("second.bak").try_exists()?
+    {
+        return Err("quit failed to limit in-place updates to the current file".into());
+    }
+    Ok(())
+}

@@ -23,3 +23,8 @@ after = "stat -c '%u:%g %a %n' state state.bak && cat state state.bak"
 name = "longest-alternative"
 args = ["-E", "s/foo|foobar/[&]/g"]
 stdin = "foobar and food\n"
+
+[[cases]]
+name = "quit-before-later-input"
+setup = "printf 'first\\n' > first"
+args = ["-e", "1q;$p", "first", "unused-missing-input"]
