@@ -133,6 +133,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-archive",
+ "cli-mode",
  "cli-schema",
  "cli-testing",
  "tempfile",
@@ -2681,6 +2682,7 @@ name = "lsblk"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-mounts",
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
