@@ -54,25 +54,34 @@ fn continues_after_one_destination_fails(
 fn pipe_mode_continues_after_stdout_closes(
     cx: &TestContext,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    use std::{io::Write, process::Stdio};
+    use std::{io, time::Duration};
+    use wait_timeout::ChildExt as _;
+
     let dir = cx.workspace()?;
+    let data = vec![0x81; 256 * 1024];
+    let input = dir.path().join("input");
+    let errors = dir.path().join("errors");
+    fs::write(&input, &data)?;
+    let (reader, writer) = io::pipe()?;
+    drop(reader);
     let mut child = dir
         .std_command()
         .args(["-p", "copy"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
+        .stdin(fs::File::open(input)?)
+        .stdout(writer)
+        .stderr(fs::File::create(&errors)?)
         .spawn()?;
-    drop(child.stdout.take());
-    let data = vec![0x81; 256 * 1024];
-    child
-        .stdin
-        .take()
-        .ok_or("missing child stdin")?
-        .write_all(&data)?;
-    let result = child.wait_with_output()?;
-    if result.status.code() != Some(0)
-        || !result.stderr.is_empty()
+    let status = match child.wait_timeout(Duration::from_secs(10)) {
+        Ok(Some(status)) => status,
+        result => {
+            let _ = child.kill();
+            child.wait()?;
+            result?;
+            return Err("tee did not exit after its output pipe closed".into());
+        }
+    };
+    if status.code() != Some(0)
+        || !fs::read(errors)?.is_empty()
         || fs::read(dir.path().join("copy"))? != data
     {
         return Err("a closed pipe interrupted the file copy".into());

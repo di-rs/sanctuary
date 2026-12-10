@@ -1,0 +1,27 @@
+---
+import Layout from "../components/Layout.astro"
+import CommandExample from "../components/CommandExample"
+import { commands, homeExample, repositoryFile } from "../lib/repository"
+const example = homeExample()
+---
+<Layout title="A workshop for Rust CLIs" description="Explore Sanctuary's Rust command collection and the harness used to develop, test and measure it.">
+  <section class="hero grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+    <div>
+      <h1>A workshop for<br /><em>Rust CLIs.</em></h1>
+      <p class="lead">Sanctuary pairs small Unix commands with a harness that lets an engineer or a coding agent check the same contract. Each command comes with its source, examples and test evidence.</p>
+      <div class="mt-7 flex flex-wrap items-center gap-6"><a class="primary" href="/commands/">Browse {commands.length} commands <span aria-hidden="true">→</span></a><a class="text-link" href="/harness/">Inside the harness</a></div>
+    </div>
+    <figure class="specimen">
+      <CommandExample title="Run echor from the checkout" value={example.command} client:idle />
+      <div class="output"><span>Expected stdout</span><pre>{example.stdout}</pre></div>
+      <figcaption><a href={repositoryFile(example.file)}>echor / hello1 fixture <span aria-hidden="true">↗</span></a></figcaption>
+    </figure>
+  </section>
+  <section class="overview" aria-labelledby="inside"><h2 id="inside">Inside the project</h2>
+    <div class="overview-grid grid gap-8 md:grid-cols-3">
+      <article><h3><a href="/harness/">The CLI harness <span aria-hidden="true">↗</span></a></h3><p>Follow one command from independently recorded outputs to native tests and a package-owned benchmark.</p></article>
+      <article><h3><a href="/architecture/">Workspace architecture <span aria-hidden="true">↗</span></a></h3><p>See how standalone Cargo binaries, Python development tools and the browser playground fit together.</p></article>
+      <article><h3><a href="/boxie/">Boxie <span aria-hidden="true">↗</span></a></h3><p>Trace a preview from its private execution request to an isolated process, and see what survives a restart.</p></article>
+    </div>
+  </section>
+</Layout>

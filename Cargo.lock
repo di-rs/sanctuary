@@ -3877,6 +3877,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "signal-hook",
+ "wait-timeout",
 ]
 
 [[package]]
