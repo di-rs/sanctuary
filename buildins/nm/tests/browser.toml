@@ -1,4 +1,7 @@
 [[cases]]
 name = "inspect-object"
-setup = "printf 'int counter = 1;\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -c sample.c -o sample.o; else cc -c sample.c -o sample.o; fi"
-args = ["-g", "-j", "sample.o"]
+args = ["-g", "-j", "common.elf"]
+
+[[cases]]
+name = "common-symbol-size"
+args = ["common.elf"]
