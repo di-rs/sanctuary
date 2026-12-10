@@ -3,3 +3,9 @@ name = "split-sections"
 args = ["-f", "section-", "-", "/^==/"]
 stdin = "build\n== test ==\npass\n"
 after = "cat section-01"
+
+[[cases]]
+name = "literal-section-marker"
+args = ["-f", "part-", "-", "/a^b/"]
+stdin = "header\na^b\ntail\n"
+after = "cat part-01"
