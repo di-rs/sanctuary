@@ -116,7 +116,14 @@ again in the hyperfine report.
 
 Each completed case produces `<name>.json` and `<name>.md`. The output directory
 also contains `suite.toml` and `metadata.json`, which records settings, executable
-paths, completed cases, and overall status. If a run fails, inspect its error and
+paths, completed cases, and overall status. The `binary_bytes` field gives
+the candidate and comparison executable sizes on that host. Symlinks count the
+target's full file size, including a complete multicall binary. Shared libraries,
+debug sidecars and other installed files need separate accounting for a deployment
+size comparison. The runner preserves each invocation name and rejects references
+that point to the candidate through a symlink or hard link. It also checks
+independent references for identical file contents. A previous-build baseline
+may have identical contents at a separate path. If a run fails, inspect its error and
 metadata, then rerun with a new output directory. Temporary inputs are removed.
 
 Progress and the results path go to stdout; runner errors go to stderr. Exit
@@ -136,6 +143,14 @@ Benchmarks run on Ubuntu 24.04 and macOS 15 when a CLI's `src/**/*.rs` or
 `build.rs` changes relative to the merge base. Each command receives one measured
 run and no warmup. Manifest-only, shared-library-only, and PR title or body edits
 do not select benchmark suites.
+
+For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
+it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
+and Zstandard for `zstd` round-trip checks.
+Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
+GNU reference locally on macOS, pass its path explicitly, for example
+`--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report
+records the executable used for each comparison.
 
 The comment starts with completed measurement counts, warnings, and a summary
 by package and platform. Expand a package for case timings and comparison ratios;

@@ -170,7 +170,7 @@ def test_cancellation_privacy_and_run_boundary(
                     await Replayer(
                         workflows=[SandboxLifecycle], data_converter=pydantic_data_converter
                     ).replay_workflow(WorkflowHistory.from_json(handle.id, serialized))
-                    runs.append(run_id)
+                    runs.append(history)
                     last = history.events[-1]
                     run_id = (
                         last.workflow_execution_continued_as_new_event_attributes.new_execution_run_id
@@ -183,7 +183,7 @@ def test_cancellation_privacy_and_run_boundary(
                     assert decisions.removal_attempts == list(range(1, 102))
                     cleanup_commands = [
                         event.activity_task_scheduled_event_attributes.activity_type.name
-                        for event in history.events
+                        for event in runs[0].events
                         if event.HasField("activity_task_scheduled_event_attributes")
                     ]
                     assert cleanup_commands.count("request_stop") == 1
