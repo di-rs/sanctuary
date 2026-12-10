@@ -9,8 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
-
-tempfile = "3.27"
+cli-file-replace = { path = "../../utils/cli-file-replace" }
 
 [dev-dependencies]
 cli-testing.workspace = true

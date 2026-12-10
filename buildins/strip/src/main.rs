@@ -7,9 +7,7 @@ use object::{
     read::elf::{ElfFile, FileHeader, SectionHeader},
 };
 use std::{
-    fs,
-    io::{self, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt},
+    fs, io,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -167,35 +165,7 @@ fn strip(input: &Path, dest: &Path, all: bool) -> io::Result<()> {
     }
     let mut data = fs::read(input)?;
     let output = rewrite(&mut data, all)?;
-    let parent = dest
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let mut temp = tempfile::NamedTempFile::new_in(parent)?;
-    temp.write_all(&output)?;
-    temp.as_file().set_permissions(fs::Permissions::from_mode(
-        before.permissions().mode() & 0o777,
-    ))?;
-    if input == dest {
-        let current = fs::symlink_metadata(input)?;
-        if (
-            before.dev(),
-            before.ino(),
-            before.len(),
-            before.mtime(),
-            before.mtime_nsec(),
-        ) != (
-            current.dev(),
-            current.ino(),
-            current.len(),
-            current.mtime(),
-            current.mtime_nsec(),
-        ) {
-            return Err(io::Error::other("input changed during stripping"));
-        }
-    }
-    temp.persist(dest)?;
-    Ok(())
+    cli_file_replace::replace(input, dest, &before, &output)
 }
 
 fn run(args: &Args) -> bool {

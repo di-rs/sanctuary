@@ -95,3 +95,26 @@ fn extracts_upstream_archive_without_overwrite(cx: &TestContext) -> Result<()> {
         .code(1);
     Ok(())
 }
+
+#[cli_test]
+fn archive_creation_respects_the_child_umask(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("input"), b"hello")?;
+    for (mask, expected) in [("022", 0o644), ("077", 0o600)] {
+        let path = dir.path().join(mask);
+        let output = Command::new("/bin/sh")
+            .current_dir(dir.path())
+            .args(["-c", r#"umask "$1" && exec "$2" rc "$1" input"#, "sh", mask])
+            .arg(cx.std_command().get_program())
+            .output()?;
+        if !output.status.success()
+            || !output.stderr.is_empty()
+            || !output.stdout.is_empty()
+            || fs::metadata(path)?.permissions().mode() & 0o777 != expected
+        {
+            return Err(format!("archive creation with umask {mask} failed").into());
+        }
+    }
+    Ok(())
+}
