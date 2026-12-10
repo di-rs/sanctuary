@@ -38,7 +38,13 @@ fn run(cli: &Cli) -> Result<(), CliError> {
     let reader1 = get_reader(file1)?;
     let reader2 = get_reader(file2)?;
 
-    let mut output = BufWriter::new(stdout().lock());
+    let stream = stdout().lock();
+    // Stdout already flushes each terminal line. Buffer only redirected output.
+    let mut output = if stream.is_terminal() {
+        BufWriter::with_capacity(0, stream)
+    } else {
+        BufWriter::new(stream)
+    };
     let compared = compare(reader1, reader2, cli.insensitive, |column| {
         cli.report(column, &mut output)
     });

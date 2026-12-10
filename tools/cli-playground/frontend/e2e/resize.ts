@@ -53,7 +53,7 @@ export async function observeTerminalResize(page: Page) {
             waiting.acknowledged = true;
         });
       }
-      send(value: string | Blob | BufferSource) {
+      override send(value: string | Blob | BufferSource) {
         super.send(value);
         const waiting = trace.waiting;
         if (waiting?.socket !== this || typeof value !== "string") return;
