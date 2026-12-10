@@ -3757,6 +3757,7 @@ dependencies = [
  "regex-automata",
  "regex-syntax",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]

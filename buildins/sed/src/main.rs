@@ -2,7 +2,7 @@ mod script;
 mod substitution;
 use clap::{CommandFactory, FromArgMatches, Parser};
 use cli_schema::Schema;
-use script::{Flow, Instruction};
+use script::{Flow, Instruction, Space};
 use std::{
     ffi::OsString,
     fs,
@@ -51,59 +51,69 @@ struct Args {
     operands: Vec<OsString>,
 }
 
+fn at_end(
+    input: &mut impl Iterator<Item = io::Result<Box<dyn BufRead>>>,
+    reader: &mut Box<dyn BufRead>,
+) -> io::Result<bool> {
+    while reader.fill_buf()?.is_empty() {
+        let Some(next) = input.next() else {
+            return Ok(true);
+        };
+        *reader = next?;
+    }
+    Ok(false)
+}
+
 fn process(
     input: impl IntoIterator<Item = io::Result<Box<dyn BufRead>>>,
     program: &mut [Instruction],
     quiet: bool,
     out: &mut impl Write,
-) -> io::Result<()> {
-    let lookahead = program.iter().any(Instruction::needs_last);
-    let mut hold = Vec::new();
+) -> io::Result<Flow> {
+    let mut input = input.into_iter();
+    let mut reader: Box<dyn BufRead> = Box::new(io::empty());
+    let mut hold = Space::empty();
     let mut number = 0_usize;
     let mut needs_separator = false;
-    let mut apply = |mut line: Vec<u8>, last: bool| -> io::Result<bool> {
+    let mut line = Space::empty();
+    while !at_end(&mut input, &mut reader)? {
+        line.bytes.clear();
+        reader.read_until(b'\n', &mut line.bytes)?;
         number = number.saturating_add(1);
-        let terminated = line.last() == Some(&b'\n');
-        if terminated {
-            line.pop();
+        line.terminated = line.bytes.last() == Some(&b'\n');
+        if line.terminated {
+            line.bytes.pop();
         }
-        let mut emit = |text: &[u8], force: bool| -> io::Result<()> {
+        let mut emit = |text: &[u8], terminated: bool| -> io::Result<()> {
             if needs_separator {
                 out.write_all(b"\n")?;
             }
             out.write_all(text)?;
-            if terminated || force {
+            if terminated {
                 out.write_all(b"\n")?;
             }
-            needs_separator = !(terminated || force);
+            needs_separator = !terminated;
             Ok(())
         };
-        let flow = script::run(program, number, last, &mut line, &mut hold, &mut emit)?;
+        let flow = script::run(
+            program,
+            number,
+            &mut || at_end(&mut input, &mut reader),
+            &mut line,
+            &mut hold,
+            &mut emit,
+        )?;
         if !quiet && !matches!(flow, Flow::Delete) {
-            emit(&line, false)?;
+            emit(&line.bytes, line.terminated)?;
         }
-        Ok(matches!(flow, Flow::Quit))
-    };
-    let mut pending = None;
-    for reader in input {
-        let mut reader = reader?;
-        let mut line = Vec::new();
-        while reader.read_until(b'\n', &mut line)? > 0 {
-            if lookahead {
-                if let Some(previous) = pending.replace(std::mem::take(&mut line))
-                    && apply(previous, false)?
-                {
-                    return Ok(());
-                }
-            } else if apply(std::mem::take(&mut line), false)? {
-                return Ok(());
+        if matches!(flow, Flow::Quit) {
+            if needs_separator {
+                out.write_all(b"\n")?;
             }
+            return Ok(flow);
         }
     }
-    if let Some(last) = pending {
-        apply(last, true)?;
-    }
-    Ok(())
+    Ok(Flow::Continue)
 }
 
 fn backup(path: &Path, suffix: &OsString) -> PathBuf {
@@ -112,7 +122,25 @@ fn backup(path: &Path, suffix: &OsString) -> PathBuf {
     PathBuf::from(name)
 }
 
-fn copy_file_metadata(output: &fs::File, source: &fs::Metadata) -> io::Result<()> {
+#[cfg(target_os = "linux")]
+fn copy_access_acl(input: &fs::File, output: &fs::File) -> io::Result<()> {
+    use xattr::FileExt;
+    const ACCESS: &str = "system.posix_acl_access";
+    let read = |file: &fs::File| match file.get_xattr(ACCESS) {
+        Err(err) if err.kind() == io::ErrorKind::Unsupported => Ok(None),
+        result => result,
+    };
+    if let Some(acl) = read(input)? {
+        output.set_xattr(ACCESS, &acl)?;
+    } else if read(output)?.is_some() {
+        output.remove_xattr(ACCESS)?;
+    }
+    Ok(())
+}
+
+fn copy_file_metadata(output: &fs::File, input: &fs::File) -> io::Result<()> {
+    let source = input.metadata()?;
+    let mut permissions = source.permissions();
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt, fchown};
@@ -127,11 +155,13 @@ fn copy_file_metadata(output: &fs::File, source: &fs::Metadata) -> io::Result<()
             }
             let actual = output.metadata()?;
             if actual.uid() != source.uid() || actual.gid() != source.gid() {
-                return output.set_permissions(fs::Permissions::from_mode(source.mode() & !0o6000));
+                permissions.set_mode(source.mode() & !0o6000);
             }
         }
     }
-    output.set_permissions(source.permissions())
+    #[cfg(target_os = "linux")]
+    copy_access_acl(input, output)?;
+    output.set_permissions(permissions)
 }
 
 fn replace_with_backup(
@@ -199,24 +229,28 @@ fn main() -> io::Result<ExitCode> {
                     instruction.reset();
                 }
                 let source = fs::File::open(&file)?;
-                let metadata = source.metadata()?;
-                if !metadata.is_file() {
+                if !source.metadata()?.is_file() {
                     return Err(io::Error::other("in-place editing requires regular files"));
                 }
                 let mut temp = tempfile::NamedTempFile::new_in(
                     file.parent().unwrap_or_else(|| Path::new(".")),
                 )?;
-                {
+                let flow = {
                     let mut out = io::BufWriter::new(temp.as_file_mut());
-                    let reader: Box<dyn BufRead> = Box::new(io::BufReader::new(source));
-                    process([Ok(reader)], &mut program, args.quiet, &mut out)?;
+                    let reader: Box<dyn BufRead> =
+                        Box::new(io::BufReader::new(source.try_clone()?));
+                    let flow = process([Ok(reader)], &mut program, args.quiet, &mut out)?;
                     out.flush()?;
-                }
-                copy_file_metadata(temp.as_file(), &metadata)?;
+                    flow
+                };
+                copy_file_metadata(temp.as_file(), &source)?;
                 if suffix.is_empty() {
                     temp.persist(&file).map_err(|e| e.error)?;
                 } else {
                     replace_with_backup(temp, &file, &backup(&file, &suffix))?;
+                }
+                if matches!(flow, Flow::Quit) {
+                    break;
                 }
             }
         } else {
