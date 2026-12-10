@@ -123,7 +123,7 @@ jobs:
           from pathlib import Path
 
           packages = set(json.loads(os.environ["PACKAGES"]))
-          providers = {"envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
+          providers = {"envsubst": "gettext", "fd": "fd", "getopt": "gnu-getopt", "rg": "ripgrep", "sponge": "moreutils",
                        "tree": "tree", "xz": "xz", "zstd": "zstd"}
           formulas = [("coreutils", "libexec/gnubin", "nproc")]
           formulas.extend((formula, "bin", name) for name, formula in providers.items() if name in packages)
