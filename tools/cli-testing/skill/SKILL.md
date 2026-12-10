@@ -24,7 +24,7 @@ Start with reads:
 ```sh
 cli-testing --json doctor
 cli-testing --json discover --root . --limit 10
-cli-testing --json --suite buildins/cutr/tests/cases.toml explain tsv_b8
+cli-testing --json --suite buildins/cut/tests/cases.toml explain tsv_b8
 ```
 
 Use `validate` to check recipes and fixture ownership. Use `compare --candidate

@@ -84,11 +84,11 @@ def test_release_schema_keeps_preview_bytes_out_of_the_host_config() -> None:
 
 
 def test_complete_cli_diff_and_non_cli_paths() -> None:
-    roots = {"buildins/echor", "packages/kara"}
+    roots = {"buildins/echo", "packages/kara"}
     for path in (
         "Cargo.lock",
         "utils/cli-schema/src/lib.rs",
-        "buildins/echor/README.md",
+        "buildins/echo/README.md",
         "packages/kara/tests/options.toml",
     ):
         assert changed_cli(["notes.md"] * 350 + [path], roots)

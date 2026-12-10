@@ -20,7 +20,7 @@ export function nativeArchive(binary: string): Buffer {
         "-c",
         `import sys,zipfile
 with open(sys.argv[1], 'rb') as source, zipfile.ZipFile(sys.argv[2], 'w') as archive:
-    info = zipfile.ZipInfo('echor')
+    info = zipfile.ZipInfo('echo')
     info.external_attr = 0o100555 << 16
     with archive.open(info, 'w') as target:
         remaining = int(sys.argv[3])

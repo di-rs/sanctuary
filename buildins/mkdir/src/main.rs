@@ -1,0 +1,19 @@
+use color_eyre::Result;
+
+mod cli;
+use cli::Cli;
+use mkdir::create_directory;
+
+fn main() -> Result<std::process::ExitCode> {
+    <Cli as cli_schema::Schema>::run(|| {
+        color_eyre::install()?;
+        cli_log::try_run("mkdir", |cli| run(&cli))
+    })
+}
+
+fn run(cli: &Cli) -> Result<()> {
+    for dir in &cli.dirs {
+        create_directory(dir, cli.parent)?;
+    }
+    Ok(())
+}

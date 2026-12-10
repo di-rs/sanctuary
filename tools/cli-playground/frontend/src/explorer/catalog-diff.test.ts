@@ -95,7 +95,7 @@ describe("public interface comparison", () => {
     const tree = compareCommand(command({ args: [{ ...original, ...change }] }), base, "available");
     expect(tree.args[0].change).toBe("changed");
   });
-  it.each([{ long_about: "Detailed usage" }, { usage_override: "catr FILE" }])(
+  it.each([{ long_about: "Detailed usage" }, { usage_override: "cat FILE" }])(
     "detects a single command change %j",
     (change) => {
       expect(compareCommand(command(change), command(), "available").change).toBe("changed");

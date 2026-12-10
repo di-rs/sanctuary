@@ -163,7 +163,7 @@ def test_failed_publication_preserves_ready_revision_and_recovers_exact_upload(
                         params={"sha": "b" * 40, "pr": 123},
                         headers=AUTH,
                         content=binary_bundle(
-                            {"echor": binary, "catalog.json": reference.canonical()}
+                            {"echo": binary, "catalog.json": reference.canonical()}
                         ),
                     )
                     assert failed.status_code == (503 if failure == "reply" else 500)
