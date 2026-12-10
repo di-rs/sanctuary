@@ -101,17 +101,17 @@ impl ForegroundTerminal {
             Err(Errno::ESRCH | Errno::EPERM) => return Ok(None),
             Err(error) => return Err(error.into()),
         }
-        let guard = Self {
+        Ok(Some(Self {
             terminal,
             child_group,
-        };
-        match killpg(child_group, Signal::SIGCONT) {
-            Ok(()) | Err(Errno::ESRCH) => Ok(Some(guard)),
-            Err(error) => Err(error.into()),
-        }
+        }))
     }
 
     fn handle_stop(&self, signal: Signal) -> io::Result<()> {
+        if signal == Signal::SIGSTOP {
+            // A stopped command still has a deadline. Only relay terminal job-control stops.
+            return Ok(());
+        }
         // A read may stop the child before hand_over gives it the terminal.
         if matches!(signal, Signal::SIGTTIN | Signal::SIGTTOU)
             && tcgetpgrp(&self.terminal) == Ok(self.child_group)
@@ -152,6 +152,11 @@ fn ignore_missing(result: nix::Result<()>) -> io::Result<()> {
     }
 }
 
+fn signal_process_and_group(pid: Pid, signal: Signal) -> io::Result<()> {
+    ignore_missing(kill(pid, signal))?;
+    ignore_missing(killpg(pid, signal))
+}
+
 impl Args {
     fn send(&self, pid: Pid, signal: Signal) -> io::Result<()> {
         if self.verbose {
@@ -162,9 +167,12 @@ impl Args {
                     .map_or_else(String::new, |s| s.to_string_lossy().into_owned())
             );
         }
-        ignore_missing(kill(pid, signal))?;
-        if !self.foreground {
-            ignore_missing(killpg(pid, signal))?;
+        if self.foreground {
+            return ignore_missing(kill(pid, signal));
+        }
+        signal_process_and_group(pid, signal)?;
+        if !matches!(signal, Signal::SIGKILL | Signal::SIGCONT) {
+            signal_process_and_group(pid, Signal::SIGCONT)?;
         }
         Ok(())
     }
@@ -245,9 +253,6 @@ impl Args {
                         self.signal
                     };
                     self.send(pid, sig)?;
-                    if !self.foreground && !matches!(sig, Signal::SIGKILL | Signal::SIGCONT) {
-                        self.send(pid, Signal::SIGCONT)?;
-                    }
                     killed = sig == Signal::SIGKILL;
                     until = if awaiting_kill {
                         None
