@@ -5,7 +5,7 @@ use std::{
     io::{self, BufReader, BufWriter, IsTerminal, Read, Write},
     os::unix::{
         ffi::OsStrExt,
-        fs::{MetadataExt, PermissionsExt},
+        fs::{MetadataExt, PermissionsExt, fchown},
     },
     path::{Path, PathBuf},
     process::ExitCode,
@@ -88,21 +88,50 @@ fn stream(input: &mut dyn Read, options: &Options, transform: Transform) -> io::
     buffered.flush()
 }
 
+const fn gzip_mode_warning(mode: u32, force: bool) -> Option<&'static str> {
+    if mode & 0o4000 != 0 {
+        Some("is set-user-ID on execution - ignored")
+    } else if mode & 0o2000 != 0 {
+        Some("is set-group-ID on execution - ignored")
+    } else if mode & 0o1000 != 0 && !force {
+        Some("has the sticky bit set - file ignored")
+    } else {
+        None
+    }
+}
+
+fn preserve_metadata(output: &File, source: &fs::Metadata) -> io::Result<()> {
+    for (owner, group) in [(Some(source.uid()), None), (None, Some(source.gid()))] {
+        if let Err(error) = fchown(output, owner, group)
+            && error.kind() != io::ErrorKind::PermissionDenied
+        {
+            return Err(error);
+        }
+    }
+    output.set_permissions(fs::Permissions::from_mode(source.mode() & 0o777))?;
+    output.set_times(FileTimes::new().set_modified(source.modified()?))
+}
+
 fn convert_file(
     path: &Path,
     suffix: &str,
     keep_by_default: bool,
     options: &Options,
     transform: Transform,
-) -> io::Result<()> {
+) -> io::Result<Option<&'static str>> {
     if options.stdout || options.test {
-        return stream(&mut BufReader::new(File::open(path)?), options, transform);
+        return stream(&mut BufReader::new(File::open(path)?), options, transform).map(|()| None);
     }
     if !fs::symlink_metadata(path)?.is_file() {
         return Err(io::Error::other("expected a regular file"));
     }
     let file = File::open(path)?;
     let metadata = file.metadata()?;
+    if suffix == ".gz"
+        && let Some(message) = gzip_mode_warning(metadata.mode(), options.force)
+    {
+        return Ok(Some(message));
+    }
     let remove_source = options.rm || (!keep_by_default && !options.keep);
     if !keep_by_default && remove_source && !options.force && metadata.nlink() > 1 {
         return Err(io::Error::other(
@@ -125,12 +154,7 @@ fn convert_file(
     transform(&mut BufReader::new(file), &mut writer, options.decompress)?;
     writer.flush()?;
     drop(writer);
-    output
-        .as_file()
-        .set_permissions(fs::Permissions::from_mode(metadata.mode() & 0o777))?;
-    output
-        .as_file()
-        .set_times(FileTimes::new().set_modified(metadata.modified()?))?;
+    preserve_metadata(output.as_file(), &metadata)?;
     if options.force {
         output.persist(&dest)?;
     } else {
@@ -143,7 +167,7 @@ fn convert_file(
         }
         fs::remove_file(path)?;
     }
-    Ok(())
+    Ok(None)
 }
 
 pub fn run(
@@ -153,22 +177,27 @@ pub fn run(
     options: &Options,
     transform: Transform,
 ) -> ExitCode {
-    let mut success = true;
+    let mut status = ExitCode::SUCCESS;
     let files = options.files.iter().map(PathBuf::as_path);
     for path in files.chain(options.files.is_empty().then_some(Path::new("-"))) {
         let result = if path == Path::new("-") {
-            stream(&mut io::stdin().lock(), options, transform)
+            stream(&mut io::stdin().lock(), options, transform).map(|()| None)
         } else {
             convert_file(path, suffix, keep_by_default, options, transform)
         };
-        if let Err(error) = result {
-            eprintln!("{program}: {}: {error}", path.display());
-            success = false;
+        match result {
+            Ok(None) => {}
+            Ok(Some(warning)) => {
+                eprintln!("{program}: {} {warning}", path.display());
+                if status == ExitCode::SUCCESS {
+                    status = ExitCode::from(2);
+                }
+            }
+            Err(error) => {
+                eprintln!("{program}: {}: {error}", path.display());
+                status = ExitCode::FAILURE;
+            }
         }
     }
-    if success {
-        ExitCode::SUCCESS
-    } else {
-        ExitCode::FAILURE
-    }
+    status
 }

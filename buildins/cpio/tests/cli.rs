@@ -130,3 +130,38 @@ fn redirected_archive_is_excluded_from_members(cx: &TestContext) -> Result<()> {
         .stderr("");
     Ok(())
 }
+
+#[cli_test]
+fn restores_mode_after_children_and_late_directory_headers(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = cx.workspace()?;
+    let fixture = include_bytes!("inputs/private-directories.cpio");
+    for name in ["fresh", "existing"] {
+        let root = dir.path().join(name);
+        fs::create_dir(&root)?;
+        if name == "existing" {
+            fs::create_dir(root.join("private"))?;
+            fs::set_permissions(root.join("private"), fs::Permissions::from_mode(0o755))?;
+        }
+        cx.cmd()
+            .current_dir(&root)
+            .args(["-id", "--quiet"])
+            .write_stdin(fixture.as_slice())
+            .assert()
+            .success();
+        for (path, mode) in [("private", 0o700), ("private/locked", 0o500)] {
+            if fs::metadata(root.join(path))?.permissions().mode() & 0o777 != mode {
+                return Err(format!("wrong mode for {path} in {name} tree").into());
+            }
+        }
+        if fs::read(root.join("private/locked/note"))? != b"inside\n" {
+            return Err("wrong bytes inside the private directory".into());
+        }
+        // Let the test harness remove the extracted read-only directory.
+        fs::set_permissions(
+            root.join("private/locked"),
+            fs::Permissions::from_mode(0o700),
+        )?;
+    }
+    Ok(())
+}
