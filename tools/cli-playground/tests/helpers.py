@@ -38,7 +38,7 @@ def upload(
     client: TestClient,
     content: bytes | None = None,
     *,
-    cli: str = "echor",
+    cli: str = "echo",
     sha: str = "a" * 40,
     pr: int = 123,
     clis: dict[str, bytes] | None = None,
@@ -172,7 +172,7 @@ def build_upload(
             "run_number": run,
             "run_attempt": attempt,
         },
-        content=binary_bundle({"echor": elf_binary(payload)}),
+        content=binary_bundle({"echo": elf_binary(payload)}),
     )
     return response
 

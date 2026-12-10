@@ -24,12 +24,12 @@ def test_checkout_matches_pr_dependency_graph_when_base_adds_a_package(
     repo: Repository, job: str
 ) -> None:
     repo.git("checkout", "-b", "feature")
-    repo.write("buildins/tailr/src/main.rs", "// changed\n")
+    repo.write("buildins/tail/src/main.rs", "// changed\n")
     head = repo.commit()
     repo.git("checkout", "main")
     repo.write("buildins/newcli/Cargo.toml", '[package]\nname = "newcli"\n')
     repo.write("buildins/newcli/src/main.rs", "fn main() {}\n")
-    repo.lock({name: [] for name in ("biggie", "echor", "tailr", "wcr", "newcli")})
+    repo.lock({name: [] for name in ("biggie", "echo", "tail", "wc", "newcli")})
     repo.base = repo.commit()
     repo.git("merge", "--no-edit", "feature")
     merge = repo.git("rev-parse", "HEAD")
@@ -56,7 +56,7 @@ def test_checkout_matches_pr_dependency_graph_when_base_adds_a_package(
         capture_output=True,
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["binaries"] == ["tailr"]
+    assert json.loads(result.stdout)["binaries"] == ["tail"]
 
 
 @pytest.mark.parametrize("failed", [[], ["one/suite.toml"], ["one/suite.toml", "three/suite.toml"]])

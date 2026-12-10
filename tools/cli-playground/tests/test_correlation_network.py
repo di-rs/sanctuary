@@ -101,7 +101,7 @@ def test_response_id_finds_three_service_logs(tmp_path: Path) -> None:
                 "/api/environments",
                 params={"sha": "a" * 40, "pr": 123},
                 headers={"Authorization": "Bearer deployment-secret"},
-                content=binary_bundle({"echor": elf_binary()}),
+                content=binary_bundle({"echo": elf_binary()}),
             )
             assert response.status_code == 201, response.text
             identity = response.headers["x-request-id"]

@@ -14,6 +14,6 @@ def test_record_requires_named_demos(tmp_path: Path, monkeypatch: pytest.MonkeyP
         '[[cases]]\nname = "first"\nargs = []\n[[cases]]\nname = "second"\nargs = ["-n"]\n'
     )
     monkeypatch.setattr(command, "cli_package", lambda *_: SimpleNamespace(directory=tmp_path))
-    for args in (["echor"], ["echor", "typo"]):
+    for args in (["echo"], ["echo", "typo"]):
         with pytest.raises(DevError, match="first, second"):
             command.record(tmp_path, command.parser().parse_args(args))

@@ -4,8 +4,8 @@ Record the named CLI demos you want to show in a pull request. From a Sanctuary
 checkout, list a package’s demos and choose one to film.
 
 ```sh
-uv run --locked cli-record echor --list
-uv run --locked cli-record echor no-newline
+uv run --locked cli-record echo --list
+uv run --locked cli-record echo no-newline
 ```
 
 Demo names and inputs come from the package’s `tests/browser.toml`. Recording

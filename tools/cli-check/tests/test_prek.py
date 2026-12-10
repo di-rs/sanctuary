@@ -80,14 +80,14 @@ def test_python_tests_skip_rust_hooks_but_rust_fixtures_select_them(
     root, env = hook_repo
     configure(root, "cargo-clippy", "cli-check")
     env = stub_tools(root, env, "uv")
-    for name in ("packages/boxie/tests/test_app.py", "buildins/echor/tests/inputs/data.txt"):
+    for name in ("packages/boxie/tests/test_app.py", "buildins/echo/tests/inputs/data.txt"):
         path = root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("fixture")
     result = run(root, env, "--files", "packages/boxie/tests/test_app.py")
     assert result.returncode == 0, result.stdout + result.stderr
     assert not (root / "trace").exists()
-    result = run(root, env, "--files", "buildins/echor/tests/inputs/data.txt")
+    result = run(root, env, "--files", "buildins/echo/tests/inputs/data.txt")
     assert result.returncode == 0, result.stdout + result.stderr
     assert len((root / "trace").read_text().splitlines()) == 2
 

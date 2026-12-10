@@ -1,0 +1,175 @@
+schema = 1
+binary = "grep"
+checks = ["help", "schema"]
+reference = "grep"
+
+[fixtures]
+all = "."
+bustle = "bustle.txt"
+empty = "empty.txt"
+fox = "fox.txt"
+nobody = "nobody.txt"
+
+[references.grep]
+program = "/usr/bin/grep"
+platform = "macos"
+
+[[cases]]
+name = "empty_file"
+args = ["foo", { fixture = "empty" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "empty_regex"
+args = ["", { fixture = "fox" }]
+
+[[cases]]
+name = "bustle_capitalized"
+args = ["The", { fixture = "bustle" }]
+
+[[cases]]
+name = "bustle_lowercase"
+args = ["the", { fixture = "bustle" }]
+
+[[cases]]
+name = "bustle_insensitive"
+args = ["--insensitive", "the", { fixture = "bustle" }]
+origin = { args = ["-i", "the", { fixture = "bustle" }], reason = "BSD grep uses -i for grep's --insensitive option." }
+
+[[cases]]
+name = "nobody"
+args = ["nobody", { fixture = "nobody" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "nobody_insensitive"
+args = ["-i", "nobody", { fixture = "nobody" }]
+
+[[cases]]
+name = "multiple_files"
+args = ["The", { fixtures = ["bustle", "empty", "fox", "nobody"] }]
+
+[[cases]]
+name = "multiple_files_insensitive"
+args = ["-i", "the", { fixtures = ["bustle", "empty", "fox", "nobody"] }]
+
+[[cases]]
+name = "recursive"
+args = ["--recursive", "dog", { fixture = "all" }]
+
+[[cases]]
+name = "recursive_insensitive"
+args = ["-ri", "then", { fixture = "all" }]
+
+[[cases]]
+name = "sensitive_count_capital"
+args = ["--count", "The", { fixture = "bustle" }]
+
+[[cases]]
+name = "sensitive_count_lower"
+args = ["--count", "the", { fixture = "bustle" }]
+
+[[cases]]
+name = "insensitive_count"
+args = ["-ci", "the", { fixture = "bustle" }]
+
+[[cases]]
+name = "nobody_count"
+args = ["-c", "nobody", { fixture = "nobody" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "nobody_count_insensitive"
+args = ["-ci", "nobody", { fixture = "nobody" }]
+
+[[cases]]
+name = "sensitive_count_multiple"
+args = ["-c", "The", { fixtures = ["bustle", "empty", "fox", "nobody"] }]
+
+[[cases]]
+name = "insensitive_count_multiple"
+args = ["-ic", "the", { fixtures = ["bustle", "empty", "fox", "nobody"] }]
+
+[[cases]]
+name = "stdin"
+args = ["The"]
+stdin = { mode = "pipe", files = ["bustle"] }
+expect = { stdout_file = "bustle_capitalized.out" }
+
+[[cases]]
+name = "stdin_insensitive_count"
+args = ["-ci", "the", "-"]
+stdin = { mode = "pipe", files = ["bustle", "empty", "fox", "nobody"] }
+
+[[cases]]
+name = "recursive_insensitive_count"
+args = ["-ric", "the", { fixtures = ["empty", "nobody", "bustle", "fox"] }]
+origin = { reason = "Explicit operand order preserves the historical fixture from recursive enumeration. Directory traversal has separate Rust coverage." }
+
+[[cases]]
+name = "stdin_no_match"
+args = ["absent"]
+stdin = { mode = "pipe", text = "alpha\nbeta\n" }
+expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "stdin_no_match_count"
+args = ["-c", "absent", "-"]
+stdin = { mode = "pipe", text = "alpha\nbeta\n" }
+expect = { exit = 1, stdout = "0\n" }
+
+[[cases]]
+name = "anchored_matching_lines"
+args = ["^alpha$"]
+stdin = { mode = "pipe", text = "alpha\n\nbeta\nalpha" }
+origin = { manual = "The first and last records are alpha. grep preserves their original bytes and BSD grep appends LF to its final output record." }
+expect = { stdout = "alpha\nalpha" }
+
+[[cases]]
+name = "anchored_blank_line"
+args = ["^$"]
+stdin = { mode = "pipe", text = "alpha\n\nbeta\n" }
+expect = { stdout = "\n" }
+
+[[cases]]
+name = "anchored_match_count"
+args = ["-c", "^alpha$"]
+stdin = { mode = "pipe", text = "alpha\n\nbeta\nalpha" }
+expect = { stdout = "2\n" }
+
+[[cases]]
+name = "anchored_inverted_lines"
+args = ["-v", "^alpha$"]
+stdin = { mode = "pipe", text = "alpha\n\nbeta\nomega" }
+origin = { manual = "Inverting the alpha match selects the blank, beta and omega records. grep writes them verbatim, including omega's missing final LF." }
+expect = { stdout = "\nbeta\nomega" }
+
+[[cases]]
+name = "anchored_inverted_count"
+args = ["-vc", "^alpha$"]
+stdin = { mode = "pipe", text = "alpha\n\nbeta\nalpha" }
+expect = { stdout = "2\n" }
+
+[[cases]]
+name = "anchored_carriage_return"
+args = ["^alpha\r$"]
+stdin = { mode = "pipe", text = "alpha\r\nalpha\n" }
+expect = { stdout = "alpha\r\n" }
+
+[[cases]]
+name = "empty_stdin_empty_regex_count"
+args = ["--count", ""]
+stdin = { mode = "pipe", text = "" }
+expect = { exit = 1, stdout = "0\n" }
+
+[[cases]]
+name = "requires_operands"
+args = []
+origin = { manual = "Searching requires a pattern operand." }
+expect = { exit = 2, stdout = "", stderr_contains = "required arguments were not provided" }
+
+[[cases]]
+name = "rejects_invalid_pattern"
+args = ["*foo", { fixture = "fox" }]
+origin = { manual = "Search patterns must be valid regular expressions; a leading repetition operator is invalid." }
+expect = { exit = 2, stdout = "", stderr_contains = "invalid pattern passed `*foo`" }

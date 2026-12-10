@@ -15,7 +15,7 @@ export const repositoryFile = (file: string) => new URL(file, source).href
 export const read = (file: string) => readFileSync(resolve(root, file), "utf8")
 
 export function homeExample() {
-  const file = "buildins/echor/tests/cases.toml"
+  const file = "buildins/echo/tests/cases.toml"
   const suite = parse(read(file))
   const cases = suite["cases"]
   const row = Array.isArray(cases) && cases.find((entry) => typeof entry === "object" && entry !== null && "name" in entry && entry["name"] === "hello1")
@@ -33,7 +33,7 @@ export function homeExample() {
   const quote = (arg: string) => `'${arg.replaceAll("'", "'\"'\"'")}'`
   return {
     command: ["cargo run -q -p", quote(binary), "--", ...args.map(quote)].join(" "),
-    stdout: exact ?? read(`buildins/echor/tests/expected/${filename}`),
+    stdout: exact ?? read(`buildins/echo/tests/expected/${filename}`),
     file,
   }
 }

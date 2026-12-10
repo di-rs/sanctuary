@@ -7,7 +7,7 @@ from cli_playground.catalog import Argument, Arity, Catalog, CliCatalog, CliSche
 from .helpers import elf_binary
 
 
-def schema(name: str = "echor", about: str = "Write text") -> CliSchema:
+def schema(name: str = "echo", about: str = "Write text") -> CliSchema:
     return CliSchema(
         schema_version=1,
         command=Command(
@@ -48,7 +48,7 @@ def catalog(sha: str = "a" * 40, about: str = "Write text") -> Catalog:
         base_sha="b" * 40,
         clis=[
             CliCatalog(
-                name="echor",
+                name="echo",
                 binary_sha256=hashlib.sha256(elf_binary()).hexdigest(),
                 head=schema(about=about),
                 base=schema(about="Old description"),

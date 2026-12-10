@@ -1,0 +1,30 @@
+[package]
+license.workspace = true
+name = "ls"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cli-log.workspace = true
+chrono = "0.4.45"
+clap = { workspace = true }
+exitcode = { workspace = true }
+tabular = "0.2.0"
+thiserror = { workspace = true }
+uzers = "0.12.2"
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+serde_json.workspace = true
+assert_fs = { workspace = true }
+predicates = { workspace = true }
+pretty_assertions = { workspace = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

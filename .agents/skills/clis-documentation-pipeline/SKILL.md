@@ -150,7 +150,7 @@ performed, and any unresolved questions. For review-only work, deliver the memo.
 The final artifact should stand on its own for someone who never saw the chat.
 
 Example invocation: "Use $clis-documentation-pipeline to update
-buildins/echor/README.md for new users, with verified examples and exit behavior."
+buildins/echo/README.md for new users, with verified examples and exit behavior."
 
 For upstream versions, licenses, local adaptations, and updates, read
 [upstream sources](references/upstream.md) when maintaining these skills.
