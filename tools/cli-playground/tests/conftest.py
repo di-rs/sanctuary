@@ -112,8 +112,7 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         if item.path.parent == Path(__file__).parent and (
             item.path.name in DATABASE_TESTS
-            or isinstance(item, pytest.Function)
-            and "api_client" in item.fixturenames
+            or (isinstance(item, pytest.Function) and "api_client" in item.fixturenames)
         ):
             item.add_marker(pytest.mark.integration)
 

@@ -92,6 +92,7 @@ class LocalTerminal(FakeTerminal):
         os.set_blocking(self.master, False)
         self.process: subprocess.Popen[bytes] | None = None
         self.loop = asyncio.get_running_loop()
+        self.closing: asyncio.Task[None] | None = None
 
     def start(self) -> None:
         rc = self.root / ".bashrc"
@@ -137,7 +138,8 @@ class LocalTerminal(FakeTerminal):
             self.loop.remove_reader(self.master)
         # Bound the staging queue independently of the supervisor's replay limit.
         if self.queue.qsize() >= 256:
-            asyncio.create_task(self.close())
+            self.loop.remove_reader(self.master)
+            self.closing = self.loop.create_task(self.close())
         else:
             self.queue.put_nowait(data)
 
