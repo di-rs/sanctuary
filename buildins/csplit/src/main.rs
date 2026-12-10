@@ -3,12 +3,12 @@ use cli_schema::Schema;
 use regex::bytes::{Regex, RegexBuilder};
 use std::{
     ffi::OsString,
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs::OpenOptions,
+    io::{self, Read, Write},
     num::NonZeroUsize,
     ops::Range,
     os::unix::fs::MetadataExt,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::ExitCode,
 };
 
@@ -233,15 +233,9 @@ fn main() -> io::Result<ExitCode> {
         if width > 255 {
             return Err(io::Error::other("suffix exceeds filename length"));
         }
+        let (source, mut input) = cli_input::open_with_metadata(&args.file)?;
         let mut data = Vec::new();
-        cli_input::for_each(std::slice::from_ref(&args.file), |input| {
-            input.read_to_end(&mut data).map(|_| ())
-        })?;
-        let source = fs::metadata(if args.file == Path::new("-") {
-            Path::new("/dev/stdin")
-        } else {
-            &args.file
-        })?;
+        input.read_to_end(&mut data)?;
         let mut out = io::BufWriter::new(io::stdout().lock());
         let pieces = segments(&data, &args.patterns)?;
         for (sequence, piece) in pieces
