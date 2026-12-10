@@ -39,3 +39,8 @@ after = "python3 -c \"import os; acl = 'system.posix_acl_access'; print('File AC
 name = "multiline-pattern-space"
 args = ["-E", 's/start/a\nb/;s/[a&&b]/x/g;s/x.x/ready/']
 stdin = "start\n"
+
+[[cases]]
+name = "basic-bracket-tab"
+args = ['s/[\t]/[TAB]/g']
+stdin = "literal t and a\ttab\n"
