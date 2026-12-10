@@ -1,0 +1,4 @@
+[[cases]]
+name="discard-characters"
+args=["-c","-f","UTF-8","-t","ASCII"]
+stdin="fast☕\n"

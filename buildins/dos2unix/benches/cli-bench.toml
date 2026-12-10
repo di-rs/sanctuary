@@ -1,0 +1,8 @@
+binary = "dos2unix"
+reference = "dos2unix"
+
+[[cases]]
+name = "convert-line-endings"
+args = []
+stdin = "jobs.txt"
+prepare = """awk 'BEGIN { for(i=1;i<=100000;i++) printf "Job %08d is ready\\r\\n", i }' >jobs.txt"""

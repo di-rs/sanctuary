@@ -80,6 +80,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [df](buildins/df/README.md) | Report filesystem capacity, availability and inode usage. |
 | [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
+| [dos2unix](buildins/dos2unix/README.md) | Convert text to Unix line endings. |
 | [du](buildins/du/README.md) | Summarize allocated disk space and apparent file sizes. |
 | [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
@@ -102,6 +103,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
 | [hexdump](buildins/hexdump/README.md) | Display binary files as hexadecimal words or canonical hex and ASCII. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
+| [iconv](buildins/iconv/README.md) | Convert text streams between Unicode and single-byte character encodings. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
 | [install](buildins/install/README.md) | Install files or create directories with explicit permissions. |
 | [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
@@ -168,6 +170,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [uname](buildins/uname/README.md) | Print selected kernel and machine information. |
 | [unexpand](buildins/unexpand/README.md) | Compress blank runs into tabs at configurable tab stops. |
 | [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
+| [unix2dos](buildins/unix2dos/README.md) | Convert text to DOS line endings. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |

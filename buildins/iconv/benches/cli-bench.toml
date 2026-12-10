@@ -1,0 +1,7 @@
+binary="iconv"
+reference="iconv"
+generate=[["text","--seed","42","--lines","100000","input.txt"]]
+
+[[cases]]
+name="utf8-to-ascii"
+args=["-f","UTF-8","-t","ASCII","input.txt"]

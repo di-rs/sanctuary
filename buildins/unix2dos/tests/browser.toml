@@ -1,0 +1,4 @@
+[[cases]]
+name = "convert-line-endings"
+args = []
+stdin = "job=ready\n"

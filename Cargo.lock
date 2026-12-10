@@ -808,6 +808,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-newlines"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "memchr",
+ "nix 0.31.3",
+ "tempfile",
+]
+
+[[package]]
 name = "cli-ownership"
 version = "0.1.0"
 dependencies = [
@@ -1367,6 +1378,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d4b8a88685455ed29a21542a33abd9cb6510b6b129abadabdcef0f4c55bc8f61"
 dependencies = [
  "litrs",
+]
+
+[[package]]
+name = "dos2unix"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-newlines",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -2072,6 +2093,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "iconv"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -4804,6 +4835,16 @@ name = "unit-prefix"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "81e544489bf3d8ef66c953931f56617f423cd4b5494be343d9b9d3dda037b9a3"
+
+[[package]]
+name = "unix2dos"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-newlines",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "unlink"
