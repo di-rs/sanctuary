@@ -113,3 +113,37 @@ fn write_failure_preserves_the_accepted_prefix() {
         assert_eq!(writer.flushes, 0);
     }
 }
+
+#[test]
+fn seekable_lines_match_streams_across_block_edges_and_start_offsets() {
+    for padding in [8191, 8192, 8193] {
+        let mut input = Vec::from(b"skip\n".as_slice());
+        input.extend(std::iter::repeat_n(0xff, padding));
+        input.extend_from_slice(b"\n\n\0last");
+        for trailing_newline in [false, true] {
+            if trailing_newline {
+                input.push(b'\n');
+            }
+            for offset in [0, 5, 24, input.len()] {
+                let (_, remaining) = input.split_at(offset);
+                for count in [-200, -3, -2, -1, 0, 1, 2, 20] {
+                    let count = TakeValue::TakeNum(count);
+                    let mut seekable = Cursor::new(&input);
+                    seekable.set_position(u64::try_from(offset).unwrap());
+                    let mut actual = Vec::new();
+                    tail::print_file_lines(
+                        &mut seekable,
+                        &mut actual,
+                        count,
+                        u64::try_from(input.len()).unwrap(),
+                    )
+                    .unwrap();
+                    let mut expected = Vec::new();
+                    tail::print_stream_lines(remaining, &mut expected, count).unwrap();
+                    assert_eq!(actual, expected);
+                    assert_eq!(seekable.position(), u64::try_from(input.len()).unwrap());
+                }
+            }
+        }
+    }
+}

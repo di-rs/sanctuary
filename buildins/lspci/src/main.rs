@@ -186,45 +186,70 @@ fn dump(path: &Path) -> io::Result<Vec<Device>> {
     }
     Ok(devices)
 }
-fn matches(raw: Option<&str>, limit: u16, value: u16) -> io::Result<bool> {
+fn selector_field(raw: Option<&str>, limit: u16) -> io::Result<Option<u16>> {
     let Some(s) = raw.filter(|s| !s.is_empty() && *s != "*") else {
-        return Ok(true);
+        return Ok(None);
     };
     let n = u16::from_str_radix(s, 16).map_err(io::Error::other)?;
     if n > limit {
         return Err(io::Error::other("PCI selection is out of range"));
     }
-    Ok(n == value)
+    Ok(Some(n))
 }
-fn selected(d: &Device, args: &Args) -> io::Result<bool> {
-    if let Some(filter) = &args.device {
-        let mut parts = filter.split(':');
-        let v = parts.next();
-        let id = parts.next();
-        if id.is_none() || parts.next().is_some() {
-            return Err(io::Error::other("use vendor:device for ID selection"));
+
+struct Selector {
+    vendor: Option<u16>,
+    device: Option<u16>,
+    domain: Option<u16>,
+    bus: Option<u16>,
+    slot: Option<u16>,
+    function: Option<u16>,
+}
+
+impl Selector {
+    fn parse(args: &Args) -> io::Result<Self> {
+        let (vendor, device) = if let Some(filter) = &args.device {
+            let (vendor, device) = filter
+                .split_once(':')
+                .filter(|(_, d)| !d.contains(':'))
+                .ok_or_else(|| io::Error::other("use vendor:device for ID selection"))?;
+            (Some(vendor), Some(device))
+        } else {
+            (None, None)
+        };
+        let address = args.slot.as_deref().unwrap_or_default();
+        let (prefix, function) = address
+            .split_once('.')
+            .map_or((address, None), |(p, f)| (p, Some(f)));
+        let mut parts = prefix.rsplit(':');
+        let slot = parts.next();
+        let bus = parts.next();
+        let domain = parts.next();
+        if parts.next().is_some() {
+            return Err(io::Error::other("invalid PCI address selection"));
         }
-        if !matches(v, u16::MAX, d.vendor)? || !matches(id, u16::MAX, d.id)? {
-            return Ok(false);
-        }
+        Ok(Self {
+            vendor: selector_field(vendor, u16::MAX)?,
+            device: selector_field(device, u16::MAX)?,
+            domain: selector_field(domain, u16::MAX)?,
+            bus: selector_field(bus, 255)?,
+            slot: selector_field(slot, 31)?,
+            function: selector_field(function, 7)?,
+        })
     }
-    let Some(filter) = &args.slot else {
-        return Ok(true);
-    };
-    let (prefix, fun) = filter
-        .split_once('.')
-        .map_or((filter.as_str(), None), |(a, b)| (a, Some(b)));
-    let mut parts = prefix.rsplit(':');
-    let slot = parts.next();
-    let bus = parts.next();
-    let domain = parts.next();
-    if parts.next().is_some() {
-        return Err(io::Error::other("invalid PCI address selection"));
+
+    fn matches(&self, d: &Device) -> bool {
+        [
+            (self.vendor, d.vendor),
+            (self.device, d.id),
+            (self.domain, d.addr.domain),
+            (self.bus, u16::from(d.addr.bus)),
+            (self.slot, u16::from(d.addr.slot)),
+            (self.function, u16::from(d.addr.function)),
+        ]
+        .into_iter()
+        .all(|(filter, actual)| filter.is_none_or(|value| value == actual))
     }
-    Ok(matches(domain, u16::MAX, d.addr.domain)?
-        && matches(bus, 255, u16::from(d.addr.bus))?
-        && matches(slot, 31, u16::from(d.addr.slot))?
-        && matches(fun, 7, u16::from(d.addr.function))?)
 }
 fn describe(device: &Device, ids: &Ids, mode: u8) -> String {
     let class = format!("{:04x}", device.class);
@@ -260,6 +285,7 @@ fn describe(device: &Device, ids: &Ids, mode: u8) -> String {
     }
 }
 fn run(args: &Args, out: &mut impl Write) -> io::Result<()> {
+    let selector = Selector::parse(args)?;
     let mut devices = match &args.dump {
         Some(path) => dump(path)?,
         None => sysfs(&args.sysroot)?,
@@ -281,7 +307,7 @@ fn run(args: &Args, out: &mut impl Write) -> io::Result<()> {
         .map_or_else(Ids::default, |s| Ids::read(&s))
     };
     for d in devices {
-        if selected(&d, args)? {
+        if selector.matches(&d) {
             write!(
                 out,
                 "{} {}",

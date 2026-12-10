@@ -2,3 +2,9 @@
 name = "list-members"
 setup = "printf 'ready\\n' > status.txt && /usr/bin/ar rcS bundle.a status.txt"
 args = ["t", "bundle.a"]
+
+[[cases]]
+name = "archive-mode"
+setup = "umask 022 && printf 'ready\\n' > status.txt"
+args = ["rcS", "bundle.a", "status.txt"]
+after = "ls -l bundle.a"

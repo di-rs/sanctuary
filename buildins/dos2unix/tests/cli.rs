@@ -57,3 +57,67 @@ fn new_file_is_separate_and_existing_files_survive_invalid_input(
     }
     Ok(())
 }
+
+#[cli_test]
+fn converts_pipe_before_eof(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        io::{Read, Write},
+        process::Stdio,
+        sync::mpsc,
+        thread,
+    };
+
+    let mut child = cx
+        .std_command()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().ok_or("missing input pipe")?;
+    let mut output = child.stdout.take().ok_or("missing output pipe")?;
+    let (tx, rx) = mpsc::channel();
+    let reader = thread::spawn(move || {
+        let mut line = [0; 6];
+        let result = output.read_exact(&mut line).map(|()| line);
+        let _ = tx.send(result);
+    });
+    input.write_all(b"ready\r\n")?;
+    let received = rx.recv_timeout(Duration::from_secs(5));
+    drop(input);
+    let status = child.wait()?;
+    reader.join().map_err(|_| "reader failed")?;
+    if received?? != *b"ready\n" || !status.success() {
+        return Err("conversion failed before producer closed its input".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn utf16_surrogate_pair_and_crlf_across_blocks(cx: &TestContext) {
+    // Following the BOM, the high surrogate occupies the last unit in a full block.
+    for little in [true, false] {
+        let text = format!("{}💻\r\n", "a".repeat(4095));
+        let mut input = if little {
+            vec![0xff, 0xfe]
+        } else {
+            vec![0xfe, 0xff]
+        };
+        for unit in text.encode_utf16() {
+            input.extend(if little {
+                unit.to_le_bytes()
+            } else {
+                unit.to_be_bytes()
+            });
+        }
+        cx.cmd()
+            .write_stdin(input)
+            .assert()
+            .success()
+            .stdout(text.replace("\r\n", "\n"));
+    }
+    let text = format!("{}\r\nb", "a".repeat(8192));
+    cx.cmd()
+        .write_stdin(text.as_bytes())
+        .assert()
+        .success()
+        .stdout(text.replace("\r\n", "\n"));
+}
