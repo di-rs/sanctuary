@@ -2,3 +2,8 @@
 name = "read-version"
 setup = "printf 'Name: garden\\nDescription: demonstration library\\nVersion: 2.4\\n' > garden.pc"
 args = ["--modversion","./garden.pc"]
+
+[[cases]]
+name = "forced-includes"
+setup = "printf 'Name: garden\\nDescription: build headers\\nVersion: 1\\nCflags: -include one.h -include two.h\\n' > garden.pc"
+args = ["--cflags", "./garden.pc"]
