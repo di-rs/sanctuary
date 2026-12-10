@@ -68,6 +68,7 @@ impl Environment {
     fn get(&self, name: &str) -> Number {
         match name {
             "scale" => self.scale.into(),
+            "ibase" | "obase" => 10.into(),
             "last" => self.last.clone(),
             _ => self.vars.get(name).cloned().unwrap_or_default(),
         }
@@ -76,7 +77,11 @@ impl Environment {
         match name {
             "scale" => self.scale = n.setting()?,
             "last" => self.last = n,
-            "ibase" | "obase" => return Err("only decimal radix is supported"),
+            "ibase" | "obase" => {
+                if n.setting()? != 10 {
+                    return Err("only decimal radix is supported");
+                }
+            }
             _ => {
                 self.vars.insert(name.into(), n);
             }

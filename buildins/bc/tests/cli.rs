@@ -31,3 +31,15 @@ fn evaluates_multiple_files_and_stdin_in_order(
         .stdout("65\n");
     Ok(())
 }
+
+#[cli_test]
+fn rejects_alternate_radices(cx: &TestContext) {
+    for assignment in ["ibase=2", "obase=16"] {
+        cx.cmd()
+            .write_stdin(assignment)
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr("bc: only decimal radix is supported\n");
+    }
+}

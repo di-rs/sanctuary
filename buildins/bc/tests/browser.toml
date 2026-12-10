@@ -7,3 +7,8 @@ stdin="scale=3; total=17; total/8\n"
 name = "quit-before-invalid-input"
 args = ["-q"]
 stdin = "12\nquit\n@\n"
+
+[[cases]]
+name = "decimal-radices"
+args = ["-q"]
+stdin = "ibase; obase; ibase=10; obase=ibase; ibase + obase\n"
