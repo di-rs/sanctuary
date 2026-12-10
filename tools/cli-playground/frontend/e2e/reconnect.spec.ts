@@ -228,7 +228,7 @@ test("real product/API/supervisor reconnect preserves one PTY and Unicode screen
   );
   await page.getByRole("button", { name: "Reconnect", exact: true }).click();
   await expect(page.locator("#connection-status")).toHaveText("Connected");
-  expect((await screen.innerText()).split("unique-漢🙂-marker")).toHaveLength(2);
+  expect((await screen.textContent())?.split("unique-漢🙂-marker")).toHaveLength(2);
   const current = await sandboxById(request, first.id);
   expect(current.epoch).toBe(first.epoch + 1);
   expect(current.writes).toEqual(old.writes);
@@ -409,7 +409,7 @@ test("duplicate frames and pending xterm writes survive transport loss without d
   await expect(page.locator("#connection-status")).toHaveText("Connected");
   const screen = page.locator(".xterm-accessibility-tree");
   await expect(screen).toContainText("pending-once-漢🙂");
-  expect((await screen.innerText()).split("pending-once-漢🙂")).toHaveLength(2);
+  expect((await screen.textContent())?.split("pending-once-漢🙂")).toHaveLength(2);
   expect(
     await page.evaluate(
       () => (window as unknown as { terminalTrace: Trace }).terminalTrace.cursors,
