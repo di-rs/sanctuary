@@ -11,7 +11,7 @@ cli-schema.workspace = true
 filetime = "0.2"
 globset = "0.4"
 tempfile = "3.27"
-rustix = { version = "1.1", features = ["fs"] }
+rustix = { version = "1.1", features = ["fs", "process"] }
 
 [dev-dependencies]
 cli-testing.workspace = true
