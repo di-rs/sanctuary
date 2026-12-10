@@ -1,12 +1,18 @@
 use clap::Parser;
 use cli_schema::Schema;
-use ignore::{WalkBuilder, overrides::OverrideBuilder};
+use ignore::{
+    Walk, WalkBuilder,
+    overrides::{Override, OverrideBuilder},
+};
 use regex::bytes::{RegexSet, RegexSetBuilder};
 use std::{
     ffi::OsString,
-    fs::File,
+    fs::{File, Metadata},
     io::{self, BufRead, BufReader, Write},
-    os::{fd::AsFd, unix::fs::FileTypeExt},
+    os::{
+        fd::AsFd,
+        unix::fs::{FileTypeExt, MetadataExt},
+    },
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -72,15 +78,26 @@ struct Args {
     operands: Vec<OsString>,
 }
 
+fn descriptor_metadata(fd: &impl AsFd) -> io::Result<Metadata> {
+    File::from(fd.as_fd().try_clone_to_owned()?).metadata()
+}
+
 fn stream_stdin() -> bool {
-    io::stdin()
-        .as_fd()
-        .try_clone_to_owned()
-        .and_then(|fd| File::from(fd).metadata())
-        .is_ok_and(|m| {
-            let t = m.file_type();
-            t.is_file() || t.is_fifo() || t.is_socket()
-        })
+    descriptor_metadata(&io::stdin()).is_ok_and(|metadata| {
+        let kind = metadata.file_type();
+        kind.is_file() || kind.is_fifo() || kind.is_socket()
+    })
+}
+
+fn is_output_file(
+    output: Option<&Metadata>,
+    input_metadata: impl FnOnce() -> io::Result<Metadata>,
+) -> io::Result<bool> {
+    let Some(output) = output else {
+        return Ok(false);
+    };
+    let input = input_metadata()?;
+    Ok(input.is_file() && (input.dev(), input.ino()) == (output.dev(), output.ino()))
 }
 
 fn read_text_line(input: &mut impl BufRead, line: &mut Vec<u8>) -> io::Result<bool> {
@@ -184,6 +201,18 @@ fn inputs(args: &mut Args) -> Result<(RegexSet, Vec<PathBuf>, bool), Box<dyn std
     Ok((patterns, paths, implicit))
 }
 
+fn searchable_paths(path: &Path, args: &Args, overrides: &Override) -> Walk {
+    WalkBuilder::new(path)
+        .hidden(!args.hidden)
+        .ignore(!args.no_ignore)
+        .git_ignore(!args.no_ignore)
+        .git_global(!args.no_ignore)
+        .git_exclude(!args.no_ignore)
+        .overrides(overrides.clone())
+        .sort_by_file_path(Path::cmp)
+        .build()
+}
+
 fn run(mut args: Args) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let (patterns, paths, implicit) = inputs(&mut args)?;
     let mut overrides = OverrideBuilder::new(".");
@@ -193,11 +222,21 @@ fn run(mut args: Args) -> Result<ExitCode, Box<dyn std::error::Error>> {
     let overrides = overrides.build()?;
     let prefix = !args.no_filename
         && (args.with_filename || paths.len() > 1 || paths.first().is_some_and(|p| p.is_dir()));
-    let mut out = io::BufWriter::new(io::stdout().lock());
+    let stdout = io::stdout();
+    let output_file = if args.files {
+        None
+    } else {
+        let metadata = descriptor_metadata(&stdout)?;
+        metadata.is_file().then_some(metadata)
+    };
+    let mut out = io::BufWriter::new(stdout.lock());
     let mut found = false;
     let mut failed = false;
     for path in paths {
         if !args.files && path == Path::new("-") {
+            if is_output_file(output_file.as_ref(), || descriptor_metadata(&io::stdin()))? {
+                continue;
+            }
             found |= search(
                 &mut io::stdin().lock(),
                 Path::new("<stdin>"),
@@ -207,15 +246,7 @@ fn run(mut args: Args) -> Result<ExitCode, Box<dyn std::error::Error>> {
                 &mut out,
             )?;
         } else {
-            let mut walk = WalkBuilder::new(&path);
-            walk.hidden(!args.hidden)
-                .ignore(!args.no_ignore)
-                .git_ignore(!args.no_ignore)
-                .git_global(!args.no_ignore)
-                .git_exclude(!args.no_ignore)
-                .overrides(overrides.clone())
-                .sort_by_file_path(Path::cmp);
-            for entry in walk.build() {
+            for entry in searchable_paths(&path, &args, &overrides) {
                 let entry = match entry {
                     Ok(value) => value,
                     Err(error) => {
@@ -245,6 +276,9 @@ fn run(mut args: Args) -> Result<ExitCode, Box<dyn std::error::Error>> {
                 }
                 match File::open(entry.path()) {
                     Ok(file) => {
+                        if is_output_file(output_file.as_ref(), || file.metadata())? {
+                            continue;
+                        }
                         found |= search(
                             &mut BufReader::new(file),
                             name,
