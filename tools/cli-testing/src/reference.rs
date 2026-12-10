@@ -83,7 +83,7 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
     env.extend(case.env.clone());
     env.extend(reference.env.clone());
     env.extend(case.origin.env.clone());
-    let mut command = crate::std_command(&reference.program, suite.package_dir());
+    let mut command = reference_command(&reference.program, suite.package_dir());
     let directory = suite.case_directory(case)?;
     if let Some(directory) = &directory {
         command.current_dir(directory.path());
@@ -170,6 +170,18 @@ pub fn compare(suite: &Suite, case: &Case, candidate: &std::path::Path) -> Resul
     Ok(())
 }
 
+fn reference_command(
+    program: &std::path::Path,
+    directory: &std::path::Path,
+) -> std::process::Command {
+    let mut command = crate::std_command(program, directory);
+    #[cfg(unix)]
+    if let Some(name) = program.file_name() {
+        std::os::unix::process::CommandExt::arg0(&mut command, name);
+    }
+    command
+}
+
 pub(crate) fn identity(program: &std::path::Path, version_args: &[String]) -> Result<Identity> {
     let (release_tool, release_args): (&str, &[&str]) = if cfg!(target_os = "macos") {
         ("/usr/bin/sw_vers", &[])
@@ -183,7 +195,7 @@ pub(crate) fn identity(program: &std::path::Path, version_args: &[String]) -> Re
     let version = if version_args.is_empty() {
         None
     } else {
-        let mut command = crate::std_command(program, ".");
+        let mut command = reference_command(program, std::path::Path::new("."));
         command.args(version_args).stdin(Stdio::null());
         let output = capture(command, None)?;
         check_status("reference version", &output, 0)?;
