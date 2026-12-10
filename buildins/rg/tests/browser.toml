@@ -2,3 +2,8 @@
 name = "numbered-search"
 setup = "printf 'alpha\\nbeta\\nalpha two\\n' > sample"
 args = ["-n", "^alpha", "sample"]
+
+[[cases]]
+name = "match-before-binary-data"
+setup = "printf 'match\\nbinary\\000match\\nmatch\\n' > sample"
+args = ["-n", "match", "sample"]

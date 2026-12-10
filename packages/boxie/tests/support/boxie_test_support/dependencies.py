@@ -12,7 +12,7 @@ from psycopg import sql
 
 # Keep the disposable test server on the deployed PostgreSQL major.
 POSTGRES_IMAGE = (
-    "postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42"
+    "postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e"
 )
 
 

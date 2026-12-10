@@ -90,32 +90,53 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
     Ok(false)
 }
 
-fn integer(value: &[u8]) -> io::Result<(bool, u64)> {
+fn integer(value: &[u8], signed: bool, status: &mut ExitCode) -> (bool, u64) {
     if let Some(tail) = value
         .strip_prefix(b"'")
         .or_else(|| value.strip_prefix(b"\""))
     {
-        return Ok((false, u64::from(tail.first().copied().unwrap_or(0))));
+        return (false, u64::from(tail.first().copied().unwrap_or(0)));
     }
     if value.is_empty() {
-        return Ok((false, 0));
+        return (false, 0);
     }
-    let text = std::str::from_utf8(value)
-        .map_err(io::Error::other)?
-        .trim_start();
-    let negative = text.starts_with('-');
-    let unsigned = text.strip_prefix(['-', '+']).unwrap_or(text);
-    let (digits, radix) = unsigned
-        .strip_prefix("0x")
-        .or_else(|| unsigned.strip_prefix("0X"))
-        .map_or_else(
-            || (unsigned, if unsigned.starts_with('0') { 8 } else { 10 }),
-            |hex| (hex, 16),
-        );
-    Ok((
-        negative,
-        u64::from_str_radix(digits, radix).map_err(io::Error::other)?,
-    ))
+    let text = value.trim_ascii_start();
+    let negative = text.starts_with(b"-");
+    let unsigned = text
+        .strip_prefix(b"-")
+        .or_else(|| text.strip_prefix(b"+"))
+        .unwrap_or(text);
+    let hex = unsigned
+        .strip_prefix(b"0x")
+        .or_else(|| unsigned.strip_prefix(b"0X"))
+        .filter(|tail| tail.first().is_some_and(u8::is_ascii_hexdigit));
+    let (digits, radix) = match hex {
+        Some(hex) => (hex, 16),
+        None if unsigned.starts_with(b"0") => (unsigned, 8),
+        None => (unsigned, 10),
+    };
+    let length = digits
+        .iter()
+        .take_while(|&&d| char::from(d).is_digit(radix))
+        .count();
+    let (prefix, rest) = digits.split_at(length);
+    let limit = match (signed, negative) {
+        (false, _) => u64::MAX,
+        (true, true) => i64::MIN.unsigned_abs(),
+        (true, false) => i64::MAX.unsigned_abs(),
+    };
+    let magnitude = std::str::from_utf8(prefix)
+        .ok()
+        .and_then(|s| u64::from_str_radix(s, radix).ok());
+    let (result, diagnostic) = match magnitude {
+        _ if prefix.is_empty() => ((false, 0), "expected a numeric value"),
+        Some(n) if n <= limit && rest.is_empty() => return (negative, n),
+        Some(n) if n <= limit => ((negative, n), "value not completely converted"),
+        _ => ((signed && negative, limit), "numerical result out of range"),
+    };
+    eprintln!("printf: '{}': {diagnostic}", String::from_utf8_lossy(value));
+    *status = ExitCode::FAILURE;
+    result
 }
 
 fn pad(out: &mut impl Write, byte: u8, mut count: usize) -> io::Result<()> {
@@ -215,7 +236,13 @@ impl Spec {
         Ok(())
     }
 
-    fn emit(&self, kind: u8, data: &[u8], out: &mut impl Write) -> io::Result<bool> {
+    fn emit(
+        &self,
+        kind: u8,
+        data: &[u8],
+        out: &mut impl Write,
+        status: &mut ExitCode,
+    ) -> io::Result<bool> {
         match kind {
             b's' | b'c' | b'b' => {
                 let mut buffer = Vec::new();
@@ -245,8 +272,8 @@ impl Spec {
                 Ok(cancel)
             }
             b'd' | b'i' | b'u' | b'o' | b'x' | b'X' => {
-                let (negative, magnitude) = integer(data)?;
                 let signed = matches!(kind, b'd' | b'i');
+                let (negative, magnitude) = integer(data, signed, status);
                 let value = if negative && !signed {
                     magnitude.wrapping_neg()
                 } else {
@@ -280,7 +307,8 @@ impl Spec {
     }
 }
 
-fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
+fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
+    let mut status = ExitCode::SUCCESS;
     let mut values = args.values.iter().peekable();
     loop {
         let mut used = false;
@@ -292,7 +320,7 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
             let stop = escaped(literal, false, &mut bytes)?;
             out.write_all(&bytes)?;
             if stop {
-                return Ok(());
+                return Ok(status);
             }
             let Some(tail) = rest.strip_prefix(b"%") else {
                 break;
@@ -304,14 +332,14 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
             }
             let (spec, directive, remaining) = Spec::parse(tail)?;
             let value = values.next().map_or(&[][..], |s| s.as_encoded_bytes());
-            if spec.emit(directive, value, out)? {
-                return Ok(());
+            if spec.emit(directive, value, out, &mut status)? {
+                return Ok(status);
             }
             used = true;
             text = remaining;
         }
         if !used || values.peek().is_none() {
-            return Ok(());
+            return Ok(status);
         }
     }
 }
@@ -319,8 +347,8 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<()> {
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let mut out = io::BufWriter::new(io::stdout().lock());
-        format(&Args::parse(), &mut out)?;
+        let status = format(&Args::parse(), &mut out)?;
         out.flush()?;
-        Ok(ExitCode::SUCCESS)
+        Ok(status)
     })
 }

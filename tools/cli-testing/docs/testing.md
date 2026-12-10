@@ -17,10 +17,10 @@ reference, and never update expectations.
 
 Put the first runnable example in the README's first section, in a top-level
 `sh` fence preceded by the `<!-- cli-example -->` comment. End the example with
-`cargo run -q -p NAME --` and its arguments on one line. For a package that
-shares its name with a dependency, use
-`cargo run -q --manifest-path buildins/NAME/Cargo.toml --`. You can prepare inputs
-with POSIX shell commands before the invocation or pipe a `printf` into it.
+`cargo run -q -p NAME --` and its arguments on one line. When a registry dependency
+shares the package name, use `cargo run -q --bin NAME --` or select the manifest
+with `cargo run -q --manifest-path buildins/NAME/Cargo.toml --`. You can prepare
+inputs with POSIX shell commands before the invocation or pipe a `printf` into it.
 
 In `tests/cli.rs`, register the expected exit status and exact stdout. For
 example, the [echo README](../../../buildins/echo/README.md) prints a greeting.
@@ -195,7 +195,7 @@ automatic execution. It does not undo an earlier explicit `run()`.
 | `map_expected_stdout`, `expect_stderr`, `expect_exit` | Customize the contract before running. Actual output stays unchanged. |
 | `run`, `check` | Capture once, or capture and assert the configured contract. |
 
-Set `isolated = true` at the top of a catalog when a command creates or modifies files. Each candidate and each reference invocation gets its own temporary working directory. Declared file and directory operands are copied to their original `tests/...` paths. Assertions and stdin continue to load their original fixtures. The working directory is removed after execution.
+Set `isolated = true` at the top of a catalog when a command creates or modifies files. Each candidate and each reference invocation gets its own temporary working directory. Declared file and directory operands are copied to their original `tests/...` paths. On Unix, copied operands retain hard-link relationships to other declared inputs in the same case. Assertions and stdin continue to load their original fixtures. The working directory is removed after execution.
 
 Temporary resources created by `cx.workspace()` stay alive through execution and
 final checks, then are cleaned up. Copy needed operands into that workspace before
@@ -323,7 +323,7 @@ to `expected/`; `[paths]` overrides these directories.
 | `stdin` | `mode = "pipe"` with either `text` (including empty) or nonempty `files`; or `mode = "file"` with `path`. |
 | `expect` | Optional inline object. `exit` in 0–255 defaults to `0`, including when `expect` is omitted; one of `stdout` / `stdout_file` / `stdout_contains`, and one of `stderr` / `stderr_file` / `stderr_contains`. Contains modes require nonempty text and a manual origin. Omitted stdout defaults to `<case-name>.out`; omitted stderr defaults to empty. |
 | `origin` | A known `reference` (inherited from the suite if omitted) or nonempty `manual` explanation. Reference recipes may override `args`, `exit`, `stderr` (inline text), and `env`. Overrides require `reason`, except an exit identical to the candidate's. |
-| `adapt` | Requires a reference origin and a nonempty `reason`. Set `expected_stdout` to `"utf8-lossy"` to replace invalid UTF-8, or `"strip-space-before-final-newline"` to remove one ASCII space immediately before the final LF from expected stdout. |
+| `adapt` | Requires a reference origin and a nonempty `reason`. Set `expected_stdout` to `"utf8-lossy"` to replace invalid UTF-8, `"strip-space-before-final-newline"` to remove one ASCII space immediately before the final LF, or `"ensure-leading-newline"` to prepend LF to nonempty reference output that begins with another byte. |
 
 Reference status and stderr default to the candidate's declared contract.
 For grep's no-match behavior, retain the default candidate exit `0`, declare

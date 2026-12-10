@@ -36,7 +36,7 @@ def test_reattach_fences_stale_controls_and_terminal_replies_do_not_renew_idle(
     tmp_path: Path,
 ) -> None:
     async def exercise() -> None:
-        supervisor, request, daemon, clock, _ = await setup(tmp_path)
+        supervisor, request, _, clock, _ = await setup(tmp_path)
         try:
             await settled(supervisor, request.ref, SandboxState.READY)
             epoch = await supervisor.attach(request.ref, attachment_order=1)
@@ -85,7 +85,10 @@ def test_pty_drain_does_not_wait_for_reader_and_payload_cap_is_exact(tmp_path: P
     asyncio.run(exercise())
 
 
-def test_network_replay_resize_barrier_and_browser_heartbeat(tmp_path: Path) -> None:
+@pytest.mark.parametrize("resume_after", [0, 2])
+def test_network_replay_resize_barrier_and_browser_heartbeat(
+    tmp_path: Path, resume_after: int
+) -> None:
     import json
     from collections.abc import AsyncIterator
     from contextlib import asynccontextmanager
@@ -178,7 +181,7 @@ def test_network_replay_resize_barrier_and_browser_heartbeat(tmp_path: Path) -> 
                             {
                                 "type": "attach",
                                 "attachment_order": 2,
-                                "resume_after": 2,
+                                "resume_after": resume_after,
                                 "cols": 100,
                                 "rows": 30,
                             }
@@ -186,6 +189,16 @@ def test_network_replay_resize_barrier_and_browser_heartbeat(tmp_path: Path) -> 
                     )
                     successor = json.loads(await new.recv())["epoch"]
                     assert successor > epoch
+                    if resume_after == 0:
+                        assert json.loads(await new.recv()) == {
+                            "type": "geometry",
+                            "epoch": successor,
+                            "sequence": 0,
+                            "cols": 80,
+                            "rows": 24,
+                        }
+                        assert await new.recv() == (1).to_bytes(8, "big") + b"first"
+                        assert await new.recv() == (2).to_bytes(8, "big") + b"reply"
                     assert json.loads(await new.recv()) == {
                         "type": "geometry",
                         "epoch": successor,
@@ -193,7 +206,11 @@ def test_network_replay_resize_barrier_and_browser_heartbeat(tmp_path: Path) -> 
                         "cols": 100,
                         "rows": 30,
                     }
-                    assert json.loads(await new.recv())["type"] == "replay_complete"
+                    assert json.loads(await new.recv()) == {
+                        "type": "replay_complete",
+                        "epoch": successor,
+                        "sequence": 2,
+                    }
                     await old.close()
                     await new.send(
                         json.dumps({"type": "heartbeat", "epoch": successor, "nonce": 1})
@@ -421,6 +438,7 @@ def test_attachment_order_requires_json_integer_without_changing_epoch_or_grace(
                     + f"/v1/sandboxes/{identifier}/terminal?consumer_id=one"
                 )
                 headers = {"Authorization": "Bearer supervisor-test-secret"}
+            current = None
             if healthy:
                 current = await connections.enter_async_context(
                     connect(url, additional_headers=headers)
@@ -446,7 +464,7 @@ def test_attachment_order_requires_json_integer_without_changing_epoch_or_grace(
                         await asyncio.wait_for(rejected.recv(), 1)
                 assert record.model_dump() == before
                 assert vars(net.supervisor.executions[record.id].timers) == grace
-            if healthy:
+            if current is not None:
                 assert current.close_code is None
                 await current.send(
                     json.dumps(

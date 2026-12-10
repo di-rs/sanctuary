@@ -1,9 +1,9 @@
 use clap::Parser;
-use cli_mode::{ModeSpec, process_mask};
+use cli_mode::{ModeSpec, process_mask, unix_mode};
 use cli_schema::Schema;
 use nix::{
     fcntl::AT_FDCWD,
-    sys::stat::{FchmodatFlags, Mode, fchmodat},
+    sys::stat::{FchmodatFlags, fchmodat},
 };
 use std::{
     collections::HashSet,
@@ -40,7 +40,7 @@ enum Task {
 }
 
 fn change(path: &Path, mode: u32, explicit: bool) -> io::Result<()> {
-    let bits = Mode::from_bits_truncate(mode.try_into().map_err(io::Error::other)?);
+    let bits = unix_mode(mode)?;
     fchmodat(
         AT_FDCWD,
         path,
@@ -114,6 +114,9 @@ fn main() -> ExitCode {
         while let Some(task) = stack.pop() {
             let (path, result) = match task {
                 Task::Visit(path, explicit) => {
+                    if explicit {
+                        visited.clear();
+                    }
                     let result = args.visit(path.clone(), mask, explicit, &mut visited, &mut stack);
                     (path, result)
                 }

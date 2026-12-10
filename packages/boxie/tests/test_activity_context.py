@@ -47,7 +47,7 @@ def test_context_lookup_failure_does_not_fail_activity(monkeypatch: pytest.Monke
                 assert current_request_id() is None
                 await asyncio.sleep(10)
 
-            async def __aexit__(self, *args: Any) -> None:
+            async def __aexit__(self, *args: object) -> None:
                 pass
 
         resolver = build_activity_context_resolver(cast(SessionFactory, Session))
