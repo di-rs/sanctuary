@@ -16,6 +16,7 @@ readme = "README.md"
 include = ["README.md", "LICENSE", "build.rs", "Cargo.toml", "src/**/*.rs"]
 
 [workspace.dependencies]
+cli-env-output = { path = "utils/cli-env-output" }
 cli-log = { path = "utils/cli-log" }
 cli-schema = { version = "0.1.0", path = "utils/cli-schema" }
 cli-testing = { path = "tools/cli-testing" }

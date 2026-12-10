@@ -1,3 +1,7 @@
 [[cases]]
 name = "isolated-environment"
 args = ["-i","MODE=test"]
+
+[[cases]]
+name = "quote-special-values"
+args = ["-i", "MODE=a=b", "TASK=ship it", "EMPTY="]

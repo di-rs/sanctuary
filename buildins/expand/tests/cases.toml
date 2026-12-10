@@ -76,3 +76,8 @@ name = "initial_only"
 args = ["-i"]
 stdin = { mode = "pipe", text = "  \t \ta\t\n\b\t\nx\t\t" }
 expect = { exit = 0, stdout = "                a\t\n\b\t\nx\t\t" }
+
+[[cases]]
+name = "nul_column"
+args = ["-t", "4"]
+stdin = { mode = "pipe", text = "A\u0000\tB\n\u0000\tC\n" }
