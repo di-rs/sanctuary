@@ -3,7 +3,7 @@ use cli_schema::Schema;
 use std::{
     ffi::{OsStr, OsString},
     io::{self, Write},
-    process::{Command, ExitCode},
+    process::ExitCode,
     sync::LazyLock,
 };
 
@@ -37,26 +37,45 @@ fn locale_codeset() -> String {
     if name.eq_ignore_ascii_case("C.UTF-8") || name.eq_ignore_ascii_case("C.UTF8") {
         return "UTF-8".into();
     }
-    // The host locale database resolves aliases and rejects uninstalled locales.
-    if let Ok(result) = Command::new("/usr/bin/locale").arg("charmap").output()
-        && result.status.success()
-        && let Ok(label) = std::str::from_utf8(&result.stdout)
-    {
-        let label = label.trim();
-        if !label.is_empty() {
-            return label.into();
-        }
-        // Darwin leaves the codeset empty for valid locales with its default UTF-8 encoding.
-        if cfg!(target_os = "macos") {
-            return "UTF-8".into();
-        }
+    installed_codeset(name).unwrap_or_else(|| "ASCII".into())
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let locale = locale::SystemLocaleFactory::new(name).ok()?;
+    Some(
+        locale
+            .langinfo(locale::linux::langinfo::CODESET)
+            .into_owned(),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn installed_codeset(name: &str) -> Option<String> {
+    // Darwin locale aliases point to the character table for the actual codeset.
+    let entry = std::path::Path::new(name);
+    if entry.file_name()? != name {
+        return None;
     }
-    // Minimal images may provide libc without the locale utility.
-    name.split('@')
-        .next()
-        .and_then(|base| base.split_once('.'))
-        .map_or("ASCII", |(_, codeset)| codeset)
-        .to_owned()
+    let table = std::path::Path::new("/usr/share/locale")
+        .join(entry)
+        .join("LC_CTYPE")
+        .canonicalize()
+        .ok()?;
+    let owner = table.parent()?.file_name()?.to_str()?;
+    Some(
+        owner
+            .split_once('.')
+            .map_or(owner, |(_, encoding)| encoding)
+            .to_owned(),
+    )
+}
+
+#[cfg(not(any(target_os = "macos", all(target_os = "linux", target_env = "gnu"))))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let base = name.split('@').next()?;
+    base.split_once('.')
+        .map(|(_, encoding)| encoding.to_owned())
 }
 
 static CODESET: LazyLock<String> = LazyLock::new(locale_codeset);
