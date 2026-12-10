@@ -110,6 +110,7 @@ def test_bounded_output_checks_bytes_and_closed_pipe(bench: Bench) -> None:
     ("body", "diagnostic"),
     [
         ("sys.stdout.write('short')", "exited"),
+        ("os.write(1, b'x' * 128); sys.exit(141)", "exited"),
         ("import signal; os.kill(os.getpid(), signal.SIGPIPE)", "exited"),
         (
             "import signal; signal.signal(signal.SIGPIPE, signal.SIG_DFL); "

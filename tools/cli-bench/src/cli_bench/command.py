@@ -299,19 +299,24 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
                     )
                     commands.insert(0, [baseline, *reference_args])
-                if "stdout_prefix_bytes" in case:
-                    commands = [
-                        bounded_output(command, case["stdout_prefix_bytes"]) for command in commands
+                prefix = case.get("stdout_prefix_bytes")
+                probes = commands
+                if prefix is not None:
+                    probe = str(Path(__file__).with_name("bounded_probe.py"))
+                    probes = [
+                        [sys.executable, probe, str(prefix), *command] for command in commands
                     ]
                 preflight(
                     case,
-                    commands,
+                    probes,
                     work,
                     captures,
                     env,
                     args.timeout,
                     sys.stderr.fileno() if args.json else None,
                 )
+                if prefix is not None:
+                    commands = [bounded_output(command, prefix) for command in commands]
                 shell_commands = [shlex.join(command) for command in commands]
                 json_path, markdown_path = (
                     staging / f"{case['name']}.json",
