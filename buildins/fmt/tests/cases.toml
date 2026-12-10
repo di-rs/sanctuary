@@ -16,7 +16,14 @@ stdin = { mode = "pipe", text = "read the\nnext line\n" }
 [[cases]]
 name = "hard_limit"
 args = ["-w5"]
+stdin = { mode = "pipe", text = "aaa bbb ccc\n" }
+
+[[cases]]
+name = "balanced-width"
+args = ["-w5"]
 stdin = { mode = "pipe", text = "aa bb cc dd ee\n" }
+origin = { manual = "The documented width-balancing algorithm chooses this layout when multiple layouts fit." }
+expect = { stdout = "aa\nbb cc\ndd ee\n" }
 
 [[cases]]
 name = "uniform"
