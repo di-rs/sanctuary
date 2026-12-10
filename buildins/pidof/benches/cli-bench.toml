@@ -1,4 +1,5 @@
 binary = "pidof"
+platforms = ["linux"]
 reference = "/usr/bin/pidof"
 
 # A missing executable exercises the full scan without depending on the name of PID 1.
