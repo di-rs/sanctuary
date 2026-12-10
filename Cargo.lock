@@ -2905,7 +2905,6 @@ dependencies = [
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
- "serde_json",
 ]
 
 [[package]]
