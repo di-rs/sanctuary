@@ -3,6 +3,7 @@
 import fcntl
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -78,6 +79,47 @@ def test_reference_override_uses_reference_arguments(bench: Bench) -> None:
     bench.write_suite('name = "sample"\nargs = ["candidate"]\nreference_args = ["BSD"]')
     result = bench.run_bench("--reference", str(bench.baseline), compare=False)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("doctor", [True, False])
+@pytest.mark.parametrize("copied", [True, False])
+@pytest.mark.parametrize("per_case", [True, False])
+def test_refuses_candidate_as_its_own_reference(
+    bench: Bench, doctor: bool, copied: bool, per_case: bool
+) -> None:
+    alias = bench.root / "installed"
+    if copied:
+        shutil.copy2(bench.candidate, alias)
+    else:
+        alias.hardlink_to(bench.candidate)
+    options = ["--doctor"] if doctor else []
+    if per_case:
+        bench.write_suite(f'name = "sample"\nargs = []\nreference = {json.dumps(str(alias))}')
+    else:
+        bench.write_suite()
+        options += ["--reference", str(alias)]
+    result = bench.run_bench(*options, compare=False)
+    assert result.returncode == 1
+    reason = "identical contents" if copied else "same file"
+    assert reason in result.stdout + result.stderr
+    assert not bench.events()
+    assert not bench.output.exists()
+
+
+def test_reference_keeps_its_multicall_name(bench: Bench) -> None:
+    provider = bench.executable(
+        "multicall", "assert sys.argv[0].endswith('/applet'); print('same')"
+    )
+    applet = bench.root / "applet"
+    applet.symlink_to(provider)
+    bench.write_suite()
+    result = bench.run_bench("--reference", str(applet), compare=False)
+    assert result.returncode == 0, result.stderr
+    metadata = json.loads((bench.output / "metadata.json").read_text())
+    assert metadata["binary_bytes"] == {
+        "candidate": bench.candidate.stat().st_size,
+        "reference": provider.stat().st_size,
+    }
 
 
 def test_stdin_named_null_is_a_file_not_hyperfine_null_device(bench: Bench) -> None:
@@ -241,6 +283,7 @@ def test_only_declared_case_runs_with_native_reference(bench: Bench) -> None:
     assert result.returncode == 0, result.stderr
     metadata = json.loads((bench.output / "metadata.json").read_text())
     assert metadata["case_references"] == {"paired": str(bench.baseline)}
+    assert metadata["binary_bytes"]["reference:paired"] == bench.baseline.stat().st_size
     commands = [
         [
             shlex.split(command)[0]

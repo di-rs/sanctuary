@@ -1,10 +1,16 @@
 # Tell an empty search from an incomplete count in Shish
 
-An operator is trying Sanctuary's `grep` in a runbook that uses the system `grep`
-to count rejected parcels. Each parcel has one line in its depot's log.
-Before reporting zero rejections at shift handoff, the operator needs to
-know that the search read both depots' logs. Shish, Sanctuary's local
-shell, could put `grep 1 (input error) | wc 0` below the count.
+An operator tried Sanctuary's historical `grepr` in a runbook that uses the
+system `grep` to count rejected parcels. Each parcel has one line in its
+depot's log. Before reporting zero rejections at shift handoff, the
+operator needs to know that the search read both depots' logs. Shish,
+Sanctuary's local shell, could put `grepr 1 (input error) | wc 0` below
+the count.
+
+Today's Sanctuary `grep` returns 2 for an input error and 1 for a
+complete search with no matches. Those stage codes distinguish the two
+outcomes. The experiment below records why an earlier version of the
+runbook needed a label. [Current search behavior](../../buildins/grep/README.md#before-using-it)
 
 A GitPython user fixed a quoting error and still saw the same exception
 whenever `git grep` found no matches. A Starship user asked to see
@@ -14,16 +20,19 @@ and [Starship prompt request](https://github.com/starship/starship/issues/193)
 
 ## Reproduce the two zero counts
 
-In the Sanctuary checkout, build its grep binary, then start Shish in a
-temporary directory. The prompt shows each command's exit
-code from left to right, followed by the shell's overall status.
-[Shish invocation](../../packages/shish/README.md#invocation)
+From a Sanctuary checkout, build the revision used for the experiment in
+a temporary directory. Start its Shish with a prompt that shows each
+command's exit code from left to right, followed by the shell's overall
+status. [Shish invocation](../../packages/shish/README.md#invocation)
 
 ```sh
-cargo build --locked -p grep
-export SANCTUARY_GREP="$PWD/target/debug/grep"
-cd "$(mktemp -d)"
-PS1='stages=(${PIPESTATUS[*]}) shell=$? > ' shish --bash
+experiment=$(mktemp -d)
+mkdir "$experiment/source"
+git archive 3865f1d4ac207126e391912c972e32f51409b350 | tar -x -C "$experiment/source"
+(cd "$experiment/source" && cargo build --locked --target-dir "$experiment/build" -p grepr -p shish)
+export SANCTUARY_GREP="$experiment/build/debug/grepr"
+cd "$experiment"
+PS1='stages=(${PIPESTATUS[*]}) shell=$? > ' "$experiment/build/debug/shish" --bash
 ```
 
 Enter these lines in that session. The west log arrives between searches.
@@ -38,16 +47,14 @@ printf 'ACCEPT parcel-02\n' > west.log
 On macOS both pipelines printed `0` and left `stages=(1 0) shell=0` at
 the prompt. Enabling `set -o pipefail` changed both overall statuses to
 `1`. System `grep` uses `1` for a complete search with no matches.
-Sanctuary's `grep` exits zero for that case and can return `1` after reading only
-the available files.
-[Search behavior](../../buildins/grep/README.md#before-using-it)
-and [reference fixtures](../../buildins/grep/tests/cases.toml)
+The pinned `grepr` exits zero for that case and can return `1` after
+reading only the available files.
 
 | Search and inputs | Count | Handoff |
 | --- | --- | --- |
-| Sanctuary `grep`, west log missing | 0 | Request `west.log`, the file named on stderr. |
+| Historical `grepr`, west log missing | 0 | Request `west.log`, the file named on stderr. |
 | System `grep`, both logs present | 0 | Report zero rejections across the two logs. |
-| Sanctuary `grep`, east has one rejection and west is missing | 1 | Report the east rejection and leave the total open. |
+| Historical `grepr`, east has one rejection and west is missing | 1 | Report the east rejection and leave the total open. |
 
 ## Add the meaning beside the code
 

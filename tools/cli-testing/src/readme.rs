@@ -37,16 +37,25 @@ pub fn script(readme: &Path, binary: &Path) -> Result<String> {
     let invocation = block
         .pop()
         .ok_or_else(|| bad_example("the introductory example is empty"))?;
-    let (setup, arguments) = invocation
-        .strip_prefix(&cargo)
-        .map(|args| ("", args))
-        .or_else(|| {
+    let binary_selector = format!("cargo run -q --bin {name} --");
+    let (setup, arguments) = [&cargo, &binary_selector]
+        .into_iter()
+        .find_map(|launcher| {
             invocation
-                .rsplit_once(&format!(" | {cargo}"))
-                .filter(|(producer, _)| producer.starts_with("printf "))
+                .strip_prefix(launcher)
+                .map(|args| ("", args))
+                .or_else(|| {
+                    invocation
+                        .rsplit_once(&format!(" | {launcher}"))
+                        .filter(|(producer, _)| producer.starts_with("printf "))
+                })
+                .filter(|(_, args)| args.is_empty() || args.starts_with(' '))
         })
-        .filter(|(_, args)| args.is_empty() || args.starts_with(' '))
-        .ok_or_else(|| bad_example(&format!("end the introductory example with `{cargo}`")))?;
+        .ok_or_else(|| {
+            bad_example(&format!(
+                "end the introductory example with `{cargo}` or `{binary_selector}`"
+            ))
+        })?;
     let command = if setup.is_empty() {
         format!("exec \"$1\"{arguments}")
     } else {
