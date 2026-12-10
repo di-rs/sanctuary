@@ -24,4 +24,4 @@ def test_verifier_rejects_candidate_identical_to_reference(tmp_path: Path, alias
         check=False,
     )
     assert result.returncode == 1
-    assert "true: candidate and reference must be independent" in result.stderr
+    assert "Candidate and reference share an executable: true" in result.stderr
