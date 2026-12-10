@@ -4,7 +4,8 @@ on:
     paths:
       - README.md
       - buildins/*/README.md
-      - buildins/echor/tests/expected/hello1.out
+      - buildins/echor/tests/cases.toml
+      - buildins/echor/tests/expected/**
       - packages/*/README.md
       - tools/cli-testing/README.md
       - docs/cli-roadmap.md
