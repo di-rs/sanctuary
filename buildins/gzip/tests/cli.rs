@@ -93,3 +93,9 @@ fn special_modes_skip_named_files_before_publication(
     }
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+#[cli_test]
+fn named_outputs_preserve_access_acls(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
+    support::access_acls(cx, ".gz")
+}
