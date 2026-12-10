@@ -16,37 +16,48 @@ RUN --mount=type=bind,target=/src \
     fi; \
     cargo -Z unstable-options build --locked "$@" --artifact-dir /out
 
+# The Bookworm sd predates the catalog's streaming and across modes.
+FROM rust-base AS sd-reference
+RUN cargo install --locked --git https://github.com/chmln/sd \
+    --rev 44febdf86343c653255ae4f20f5e1882dad6be17 --root /upstream sd-cli
+COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
+RUN sh /tmp/verify-sd.sh /upstream/bin/sd
+
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
-ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
-        dos2unix fd-find file findutils gettext-base grep gzip \
-        hostname jq moreutils patch pkg-config procps psmisc \
-        python3 ripgrep sed tar tree unzip util-linux \
-        xxd xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+        acl attr bat binutils brotli bsdextrautils bzip2 \
+        coreutils cpio debianutils diffutils dos2unix e2fsprogs fd-find \
+        file findutils gettext-base grep gzip hostname jq \
+        llvm lz4 mawk miller moreutils ncal ncurses-bin \
+        parallel patch patchelf pciutils pkg-config plocate procps \
+        psmisc pv python3 ripgrep rsync sed \
+        tar time tree unzip usbutils util-linux xxd \
+        xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
     useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
     install -d -o verifier -g verifier /verify/cargo
 USER 65532:65532
+# Every checkout uses /src, so compiled workspace artifacts must stay local to this build.
 RUN --mount=type=bind,target=/src \
     --mount=type=cache,id=sanctuary-verify-linux-registry,target=/verify/cargo/registry,uid=65532,gid=65532,sharing=locked \
-    --mount=type=cache,id=sanctuary-verify-linux-${TARGETARCH},target=/verify/target,uid=65532,gid=65532,sharing=locked \
     echo "Verifying $TARGETPLATFORM" && \
     cargo build --locked --workspace --all-features --bins && \
-    cargo test --locked --workspace --all-features && \
+    RUST_TEST_THREADS=2 cargo test --locked --workspace --all-features && \
     /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
     python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
-    bash tools/cli-check/verify-gnu.sh /verify/target/debug
+    bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
+    rm -rf "$CARGO_TARGET_DIR"
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.2.0 AS frontend
+FROM ghcr.io/voidzero-dev/vite-plus:1.10.0 AS frontend
 WORKDIR /frontend
 COPY --chown=vp:vp tools/cli-playground/frontend/ ./
 RUN vp install --frozen-lockfile && vp build --outDir /frontend/dist
 
-FROM ghcr.io/astral-sh/uv:0.13.0 AS uv
+FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
 FROM python:3.15-slim AS python
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
