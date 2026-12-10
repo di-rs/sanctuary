@@ -1,0 +1,10 @@
+---
+import Layout from "../../components/Layout.astro"
+import { commands } from "../../lib/repository"
+---
+<Layout title="Command reference" description="Usage, compatibility notes and independent test fixtures for Sanctuary's commands.">
+  <header class="page-head"><h1>Command reference</h1><p class="lead">Each page comes from the README maintained beside the executable. Check its documented options and compatibility limits before substituting it in a script.</p></header>
+  <ul class="directory grid md:grid-cols-2">
+    {commands.map(({ name, purpose }) => <li><a href={`/commands/${name}/`}><strong>{name}</strong><span>{purpose}</span></a></li>)}
+  </ul>
+</Layout>

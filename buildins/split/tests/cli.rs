@@ -63,3 +63,76 @@ fn consecutive_records_keep_unterminated_input_and_empty_lines(
     }
     Ok(())
 }
+
+#[cli_test]
+fn splits_long_lines_across_input_buffers(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let mut first = vec![b'x'; 256 * 1024];
+    first.push(b'\n');
+    let mut input = first.clone();
+    input.extend_from_slice(b"last");
+    dir.cmd()
+        .args(["-l1", "-", "part"])
+        .write_stdin(input)
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    if fs::read(dir.path().join("partaa"))? != first
+        || fs::read(dir.path().join("partab"))? != b"last"
+        || dir.path().join("partac").exists()
+    {
+        return Err("multi-buffer line was split or final record changed".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn writes_a_long_line_before_stdin_reaches_eof(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{
+        io::Write,
+        thread,
+        time::{Duration, Instant},
+    };
+    let dir = cx.workspace()?;
+    let (reader, mut writer) = std::io::pipe()?;
+    let mut child = dir
+        .std_command()
+        .args(["-l1", "-", "part"])
+        .stdin(reader)
+        .spawn()?;
+    let feeder = thread::spawn(move || {
+        let data = vec![b'x'; 64 * 1024];
+        let written = writer.write_all(&data);
+        (writer, written, data)
+    });
+    let started = Instant::now();
+    let output = dir.path().join("partaa");
+    let visible = loop {
+        if fs::metadata(&output).is_ok_and(|m| m.len() > 0) {
+            break true;
+        }
+        if started.elapsed() > Duration::from_secs(5) {
+            break false;
+        }
+        thread::sleep(Duration::from_millis(10));
+    };
+    if !visible {
+        let _ = child.kill();
+    }
+    let (writer, written, data) = feeder.join().map_err(|_| "stdin feeder panicked")?;
+    drop(writer);
+    let status = child.wait()?;
+    if !visible {
+        return Err("split buffered a long record until EOF".into());
+    }
+    written?;
+    if !status.success() || fs::read(output)? != data {
+        return Err("streamed output lost bytes".into());
+    }
+    Ok(())
+}

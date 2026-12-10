@@ -32,7 +32,7 @@
     <h1 id="error-title" class={heading}>{failure.title}</h1>
     <p id="error-message" class={description}>{failure.message}</p>
     {#if failure.retryable}
-      <Button id="retry-button" variant="primary" onclick={restart}>Try again ↗</Button>
+      <Button id="retry-button" class="mt-4" onclick={restart}>Try again ↗</Button>
     {/if}
   {:else if pendingBuild}
     <span>PULL REQUEST #{pendingBuild.pr}</span>
@@ -49,7 +49,7 @@
         {/if}
       </p>
     {/if}
-    <Button onclick={restart}>Refresh status</Button>
+    <Button class="mt-4" variant="outline" onclick={restart}>Refresh status</Button>
   {:else}
     <span>PREPARING WORKSPACE</span>
     <h1 class={heading}>Opening your playground<span class="motion-safe:animate-pulse">.</span></h1>
