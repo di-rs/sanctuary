@@ -3,3 +3,9 @@ name = "rename-file"
 setup = "printf 'contents' > draft"
 args = ["draft", "final"]
 after = "cat final"
+
+[[cases]]
+name = "no-clobber-missing-source"
+setup = "printf 'original content\\n' > destination"
+args = ["-n", "missing", "destination"]
+after = "cat destination"

@@ -1,7 +1,9 @@
 """Process-level regressions; fixture executables replace external tools only."""
 
+import fcntl
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -77,6 +79,40 @@ def test_reference_override_uses_reference_arguments(bench: Bench) -> None:
     bench.write_suite('name = "sample"\nargs = ["candidate"]\nreference_args = ["BSD"]')
     result = bench.run_bench("--reference", str(bench.baseline), compare=False)
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize("doctor", [True, False])
+@pytest.mark.parametrize("copied", [True, False])
+def test_refuses_candidate_as_its_own_reference(bench: Bench, doctor: bool, copied: bool) -> None:
+    alias = bench.root / "installed"
+    if copied:
+        shutil.copy2(bench.candidate, alias)
+    else:
+        alias.hardlink_to(bench.candidate)
+    bench.write_suite()
+    options = ["--doctor"] if doctor else []
+    result = bench.run_bench("--reference", str(alias), *options, compare=False)
+    assert result.returncode == 1
+    reason = "identical contents" if copied else "same file"
+    assert reason in result.stdout + result.stderr
+    assert not bench.events()
+    assert not bench.output.exists()
+
+
+def test_reference_keeps_its_multicall_name(bench: Bench) -> None:
+    provider = bench.executable(
+        "multicall", "assert sys.argv[0].endswith('/applet'); print('same')"
+    )
+    applet = bench.root / "applet"
+    applet.symlink_to(provider)
+    bench.write_suite()
+    result = bench.run_bench("--reference", str(applet), compare=False)
+    assert result.returncode == 0, result.stderr
+    metadata = json.loads((bench.output / "metadata.json").read_text())
+    assert metadata["binary_bytes"] == {
+        "candidate": bench.candidate.stat().st_size,
+        "reference": provider.stat().st_size,
+    }
 
 
 def test_stdin_named_null_is_a_file_not_hyperfine_null_device(bench: Bench) -> None:
@@ -195,7 +231,7 @@ def test_existing_output_is_not_overwritten(bench: Bench) -> None:
 def test_timeout_stops_process_tree_and_records_failure(
     bench: Bench, hanging_process: tuple[str, Path], phase: str
 ) -> None:
-    body, pids = hanging_process
+    body, lock_path = hanging_process
     hanging = bench.executable("hanging", body, version="hyperfine 2.0.0")
     case, top = 'name = "sample"\nargs = []', ""
     if phase in ("prepare", "check"):
@@ -212,17 +248,13 @@ def test_timeout_stops_process_tree_and_records_failure(
     bench.write_suite(case, top)
     started = time.monotonic()
     result = bench.run_bench("--timeout", "0.5", compare=False)
-    assert time.monotonic() - started < 4
     assert_failed_unpublished(bench, result)
     metadata = json.loads((bench.output / "metadata.json").read_text())
     assert "timed out" in metadata["error"]
     assert metadata["completed_cases"] == []
-    # Orphaned zombies may await init on Linux; neither process may still execute.
-    for pid in json.loads(pids.read_text()):
-        state = subprocess.run(
-            ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True
-        ).stdout.strip()
-        assert not state or state.startswith("Z"), (pid, state)
+    with lock_path.open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    assert time.monotonic() - started < 4
 
 
 @pytest.mark.parametrize("timeout", ["0", "-1", "nan", "inf"])
