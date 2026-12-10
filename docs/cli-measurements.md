@@ -1,6 +1,6 @@
 # CLI measurements on macOS and Linux
 
-On December 9–10, 2026 (UTC), an Apple M5 Max ran 143 Sanctuary commands. Across 157 paired measurements, Sanctuary had a lower median time in 93. The paired size comparisons show a smaller Sanctuary executable for `jq`, `objdump`, `readelf`, `rg`, `size`. These results cover the specific macOS workloads below. The Linux results below cover three tail workloads. The December dependency set still needs a full benchmark sweep.
+On December 9–10, 2026 (UTC), an Apple M5 Max ran 143 Sanctuary commands in the first two development-build series. Across 157 paired measurements in those series, Sanctuary had a lower median time in 93. In those two series, the smaller Sanctuary executables were `jq`, `objdump`, `readelf`, `rg`, and `size`. Later sections report the locked-build follow-ups and three Linux tail workloads measured in an emulated ARM64 guest.
 
 ## Linux ARM64 tail measurements
 
@@ -41,6 +41,7 @@ Each macOS ARM64 comparison used a release binary, three warmups and 20 timed ob
 | `users` | list-active-logins | GNU coreutils | 2.210 | 318.640 | 0.01× | 811,088 | 93,576 |
 | `who` | list-active-logins | GNU coreutils | 2.814 | 351.181 | 0.01× | 895,648 | 112,528 |
 | `zipinfo` | list-members | Info-ZIP | 1.778 | 3.490 | 0.51× | 844,896 | 682,928 |
+
 
 ## Source revisions
 
