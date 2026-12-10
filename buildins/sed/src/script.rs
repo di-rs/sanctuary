@@ -10,11 +10,16 @@ enum Address {
 }
 
 impl Address {
-    fn matches(&self, number: usize, last: bool, text: &[u8]) -> bool {
+    fn matches(
+        &self,
+        number: usize,
+        last: &mut impl FnMut() -> io::Result<bool>,
+        text: &[u8],
+    ) -> io::Result<bool> {
         match self {
-            Self::Number(n) => number == *n,
-            Self::Last => last,
-            Self::Search(re) => re.is_match(text),
+            Self::Number(n) => Ok(number == *n),
+            Self::Last => last(),
+            Self::Search(re) => Ok(re.is_match(text)),
         }
     }
 }
@@ -275,28 +280,45 @@ fn expansion(bytes: &[u8], pattern: &Pattern, text: &[u8], out: &mut Vec<u8>) {
 }
 
 impl Instruction {
-    pub const fn needs_last(&self) -> bool {
-        matches!(self.first, Some(Address::Last)) || matches!(self.end, Some(Address::Last))
-    }
     pub const fn reset(&mut self) {
         self.active = false;
     }
 
-    fn selected(&mut self, number: usize, last: bool, text: &[u8]) -> bool {
+    fn selected(
+        &mut self,
+        number: usize,
+        last: &mut impl FnMut() -> io::Result<bool>,
+        text: &[u8],
+    ) -> io::Result<bool> {
         let entered = !self.active;
         let selected = self.active
-            || self
-                .first
-                .as_ref()
-                .is_none_or(|a| a.matches(number, last, text));
+            || match &self.first {
+                Some(address) => address.matches(number, last, text)?,
+                None => true,
+            };
         if selected && let Some(end) = &self.end {
             self.active = match end {
                 Address::Number(n) => number < *n,
-                Address::Last => !last,
-                Address::Search(_) => entered || !end.matches(number, last, text),
+                Address::Last => !last()?,
+                Address::Search(_) => entered || !end.matches(number, last, text)?,
             };
         }
-        selected != self.invert
+        Ok(selected != self.invert)
+    }
+}
+
+#[derive(Clone)]
+pub struct Space {
+    pub bytes: Vec<u8>,
+    pub terminated: bool,
+}
+
+impl Space {
+    pub const fn empty() -> Self {
+        Self {
+            bytes: Vec::new(),
+            terminated: true,
+        }
     }
 }
 
@@ -309,17 +331,17 @@ pub enum Flow {
 pub fn run(
     program: &mut [Instruction],
     number: usize,
-    last: bool,
-    text: &mut Vec<u8>,
-    hold: &mut Vec<u8>,
+    last: &mut impl FnMut() -> io::Result<bool>,
+    text: &mut Space,
+    hold: &mut Space,
     emit: &mut impl FnMut(&[u8], bool) -> io::Result<()>,
 ) -> io::Result<Flow> {
     for inst in program {
-        if !inst.selected(number, last, text) {
+        if !inst.selected(number, last, &text.bytes)? {
             continue;
         }
         match &mut inst.action {
-            Action::Print => emit(text, false)?,
+            Action::Print => emit(&text.bytes, text.terminated)?,
             Action::Number => emit(number.to_string().as_bytes(), true)?,
             Action::Delete => return Ok(Flow::Delete),
             Action::Quit => return Ok(Flow::Quit),
@@ -336,17 +358,17 @@ pub fn run(
                 let mut result = Vec::new();
                 let mut start = 0;
                 let mut changed = false;
-                let mut search = Searcher::new(Input::new(text.as_slice()));
+                let mut search = Searcher::new(Input::new(text.bytes.as_slice()));
                 let mut count = 0usize;
                 while let Some(m) = search.advance(|input| Ok(pattern.find(input))) {
                     count = count.saturating_add(1);
                     if count < *occurrence {
                         continue;
                     }
-                    if let Some(prefix) = text.get(start..m.start()) {
+                    if let Some(prefix) = text.bytes.get(start..m.start()) {
                         result.extend_from_slice(prefix);
                     }
-                    expansion(replacement, pattern, text, &mut result);
+                    expansion(replacement, pattern, &text.bytes, &mut result);
                     start = m.end();
                     changed = true;
                     if !*global {
@@ -354,12 +376,12 @@ pub fn run(
                     }
                 }
                 if changed {
-                    if let Some(tail) = text.get(start..) {
+                    if let Some(tail) = text.bytes.get(start..) {
                         result.extend_from_slice(tail);
                     }
-                    *text = result;
+                    text.bytes = result;
                     if *print {
-                        emit(text, false)?;
+                        emit(&text.bytes, text.terminated)?;
                     }
                 }
             }

@@ -25,6 +25,11 @@ args = ["-E", "s/foo|foobar/[&]/g"]
 stdin = "foobar and food\n"
 
 [[cases]]
+name = "quit-before-later-input"
+setup = "printf 'first\\n' > first"
+args = ["-e", "1q;$p", "first", "unused-missing-input"]
+
+[[cases]]
 name = "in-place-access-acl"
 setup = "printf 'old\\n' > notes && python3 -c \"import base64, os; os.setxattr('notes', 'system.posix_acl_access', base64.b64decode('AgAAAAEABgD/////AgAGADswAAAEAAAA/////xAABAD/////IAAAAP////8='))\""
 args = ["--in-place=.bak", "s/old/new/", "notes"]

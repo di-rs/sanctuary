@@ -2,7 +2,7 @@ mod script;
 mod substitution;
 use clap::{CommandFactory, FromArgMatches, Parser};
 use cli_schema::Schema;
-use script::{Flow, Instruction};
+use script::{Flow, Instruction, Space};
 use std::{
     ffi::OsString,
     fs,
@@ -51,59 +51,69 @@ struct Args {
     operands: Vec<OsString>,
 }
 
+fn at_end(
+    input: &mut impl Iterator<Item = io::Result<Box<dyn BufRead>>>,
+    reader: &mut Box<dyn BufRead>,
+) -> io::Result<bool> {
+    while reader.fill_buf()?.is_empty() {
+        let Some(next) = input.next() else {
+            return Ok(true);
+        };
+        *reader = next?;
+    }
+    Ok(false)
+}
+
 fn process(
     input: impl IntoIterator<Item = io::Result<Box<dyn BufRead>>>,
     program: &mut [Instruction],
     quiet: bool,
     out: &mut impl Write,
-) -> io::Result<()> {
-    let lookahead = program.iter().any(Instruction::needs_last);
-    let mut hold = Vec::new();
+) -> io::Result<Flow> {
+    let mut input = input.into_iter();
+    let mut reader: Box<dyn BufRead> = Box::new(io::empty());
+    let mut hold = Space::empty();
     let mut number = 0_usize;
     let mut needs_separator = false;
-    let mut apply = |mut line: Vec<u8>, last: bool| -> io::Result<bool> {
+    let mut line = Space::empty();
+    while !at_end(&mut input, &mut reader)? {
+        line.bytes.clear();
+        reader.read_until(b'\n', &mut line.bytes)?;
         number = number.saturating_add(1);
-        let terminated = line.last() == Some(&b'\n');
-        if terminated {
-            line.pop();
+        line.terminated = line.bytes.last() == Some(&b'\n');
+        if line.terminated {
+            line.bytes.pop();
         }
-        let mut emit = |text: &[u8], force: bool| -> io::Result<()> {
+        let mut emit = |text: &[u8], terminated: bool| -> io::Result<()> {
             if needs_separator {
                 out.write_all(b"\n")?;
             }
             out.write_all(text)?;
-            if terminated || force {
+            if terminated {
                 out.write_all(b"\n")?;
             }
-            needs_separator = !(terminated || force);
+            needs_separator = !terminated;
             Ok(())
         };
-        let flow = script::run(program, number, last, &mut line, &mut hold, &mut emit)?;
+        let flow = script::run(
+            program,
+            number,
+            &mut || at_end(&mut input, &mut reader),
+            &mut line,
+            &mut hold,
+            &mut emit,
+        )?;
         if !quiet && !matches!(flow, Flow::Delete) {
-            emit(&line, false)?;
+            emit(&line.bytes, line.terminated)?;
         }
-        Ok(matches!(flow, Flow::Quit))
-    };
-    let mut pending = None;
-    for reader in input {
-        let mut reader = reader?;
-        let mut line = Vec::new();
-        while reader.read_until(b'\n', &mut line)? > 0 {
-            if lookahead {
-                if let Some(previous) = pending.replace(std::mem::take(&mut line))
-                    && apply(previous, false)?
-                {
-                    return Ok(());
-                }
-            } else if apply(std::mem::take(&mut line), false)? {
-                return Ok(());
+        if matches!(flow, Flow::Quit) {
+            if needs_separator {
+                out.write_all(b"\n")?;
             }
+            return Ok(flow);
         }
     }
-    if let Some(last) = pending {
-        apply(last, true)?;
-    }
-    Ok(())
+    Ok(Flow::Continue)
 }
 
 fn backup(path: &Path, suffix: &OsString) -> PathBuf {
@@ -225,18 +235,22 @@ fn main() -> io::Result<ExitCode> {
                 let mut temp = tempfile::NamedTempFile::new_in(
                     file.parent().unwrap_or_else(|| Path::new(".")),
                 )?;
-                {
+                let flow = {
                     let mut out = io::BufWriter::new(temp.as_file_mut());
                     let reader: Box<dyn BufRead> =
                         Box::new(io::BufReader::new(source.try_clone()?));
-                    process([Ok(reader)], &mut program, args.quiet, &mut out)?;
+                    let flow = process([Ok(reader)], &mut program, args.quiet, &mut out)?;
                     out.flush()?;
-                }
+                    flow
+                };
                 copy_file_metadata(temp.as_file(), &source)?;
                 if suffix.is_empty() {
                     temp.persist(&file).map_err(|e| e.error)?;
                 } else {
                     replace_with_backup(temp, &file, &backup(&file, &suffix))?;
+                }
+                if matches!(flow, Flow::Quit) {
+                    break;
                 }
             }
         } else {
