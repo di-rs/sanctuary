@@ -113,7 +113,10 @@ def test_macos_comparisons_use_declared_references(suite_workflow: Path) -> None
     root = suite_workflow.parent
     gnu = root / "gnubin"
     gnu.mkdir()
-    (gnu / "base64").touch()
+    unusable = root / "not-executable"
+    unusable.mkdir()
+    (unusable / "base64").touch()
+    (gnu / "base64").touch(mode=0o755)
     suites = {
         "encoded.toml": 'reference = "/usr/bin/base64"',
         "native.toml": 'reference = "/usr/bin/xxd"',
@@ -126,7 +129,7 @@ def test_macos_comparisons_use_declared_references(suite_workflow: Path) -> None
         cwd=root,
         env=os.environ
         | {
-            "BENCHMARK_REFERENCE_DIRS": os.pathsep.join([str(root / "unused"), str(gnu)]),
+            "BENCHMARK_REFERENCE_DIRS": os.pathsep.join([str(unusable), str(gnu)]),
             "SUITES": json.dumps(list(suites)),
             "FAILED_SUITES": "[]",
             "RUNS": "1",
