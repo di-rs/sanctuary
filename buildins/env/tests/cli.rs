@@ -9,7 +9,8 @@ fn prints_modified_environment_as_bytes(cx: &TestContext) {
         .env_clear()
         .env("REMOVE", "before")
         .env("KEEP", "after")
-        .args(["-0", "-u", "REMOVE", "EXTRA=first", "EXTRA=last", "EMPTY="])
+        .args(["-0", "-u", "REMOVE", "-u", "__LLVM_PROFILE_RT_INIT_ONCE"])
+        .args(["EXTRA=first", "EXTRA=last", "EMPTY="])
         .arg(OsStr::from_bytes(b"RAW=\xff"))
         .assert()
         .success()
@@ -20,7 +21,7 @@ fn prints_modified_environment_as_bytes(cx: &TestContext) {
         .args(["-", "AFTER=a=b"])
         .assert()
         .success()
-        .stdout("AFTER=a=b\n")
+        .stdout("AFTER='a=b'\n")
         .stderr("");
 }
 
