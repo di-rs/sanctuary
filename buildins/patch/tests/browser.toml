@@ -1,0 +1,5 @@
+[[cases]]
+name = "apply-change"
+setup = "printf 'head\\nold\\ntail\\n' >job"
+args = ["-p1"]
+stdin = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n"

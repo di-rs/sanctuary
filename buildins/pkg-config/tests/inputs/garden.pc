@@ -1,0 +1,8 @@
+prefix=/opt/garden
+Name: garden
+Description: fixture root package
+Version: 2.4
+Requires: leaf >= 1.2
+Cflags: -I${prefix}/include -DSHARED
+Libs: -L${prefix}/lib -lgarden
+Libs.private: -lpthread

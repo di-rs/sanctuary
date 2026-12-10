@@ -1,0 +1,4 @@
+[[cases]]
+name = "read-version"
+setup = "printf 'Name: garden\\nDescription: demonstration library\\nVersion: 2.4\\n' > garden.pc"
+args = ["--modversion","./garden.pc"]

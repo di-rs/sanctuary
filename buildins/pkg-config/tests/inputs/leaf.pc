@@ -1,0 +1,8 @@
+prefix=/opt/leaf
+includedir=${prefix}/include
+Name: leaf
+Description: fixture dependency
+Version: 1.12.3
+Cflags: -I${includedir} -DSHARED
+Libs: -L${prefix}/lib -lleaf
+Libs.private: -lm

@@ -127,7 +127,9 @@ service API. The [command index](#commands) includes the Rust applications.
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
+| [patch](buildins/patch/README.md) | Apply unified diffs to text files. |
 | [pathchk](buildins/pathchk/README.md) | Check pathnames for portability and filesystem limits. |
+| [pkg-config](buildins/pkg-config/README.md) | Query compiler flags, linker flags, variables, and installed package versions. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |

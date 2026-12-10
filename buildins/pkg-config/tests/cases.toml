@@ -1,0 +1,37 @@
+schema = 1
+binary = "pkg-config"
+checks = ["help","schema"]
+reference = "pkgconf"
+
+[references.pkgconf]
+program = "/usr/bin/pkg-config"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+leaf = "leaf.pc"
+
+[[cases]]
+name = "modversion"
+args = ["--modversion", { fixture = "leaf" }]
+expect = { stdout = "1.12.3\n" }
+
+[[cases]]
+name = "public-flags"
+args = ["--cflags","--libs", { fixture = "leaf" }]
+expect = { stdout = "-I/opt/leaf/include -DSHARED -L/opt/leaf/lib -lleaf\n" }
+
+[[cases]]
+name = "static-flags"
+args = ["--libs","--static", { fixture = "leaf" }]
+expect = { stdout = "-L/opt/leaf/lib -lleaf -lm\n" }
+
+[[cases]]
+name = "expanded-variable"
+args = ["--variable=includedir", { fixture = "leaf" }]
+expect = { stdout = "/opt/leaf/include\n" }
+
+[[cases]]
+name = "minimum-version-failure"
+args = ["--atleast-version=1.13", { fixture = "leaf" }]
+expect = { exit = 1, stdout = "", stderr = "" }

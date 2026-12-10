@@ -1,0 +1,7 @@
+binary = "pkg-config"
+reference = "/usr/bin/pkg-config"
+
+[[cases]]
+name = "expand-package-flags"
+prepare = "printf 'prefix=/opt/bench\\nName: bench\\nDescription: library\\nVersion: 1.5\\nCflags: -I${prefix}/include -DFAST\\nLibs: -L${prefix}/lib -lbench\\n' > bench.pc"
+args = ["--cflags","--libs","./bench.pc"]

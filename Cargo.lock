@@ -3019,6 +3019,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "patch"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "getrandom",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "pathchk"
 version = "0.1.0"
 dependencies = [
@@ -3142,6 +3154,16 @@ name = "pin-project-lite"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a89322df9ebe1c1578d689c92318e070967d1042b512afbe49518723f4e6d5cd"
+
+[[package]]
+name = "pkg-config"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "shlex",
+]
 
 [[package]]
 name = "pkg-config"
@@ -5691,5 +5713,5 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ef0a8027ec3ee71300ab3bcbcd0393f434aa72b91ca6d635a39941deae8eea0"
 dependencies = [
  "cc",
- "pkg-config",
+ "pkg-config 0.3.34",
 ]
