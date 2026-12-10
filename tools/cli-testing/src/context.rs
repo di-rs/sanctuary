@@ -42,6 +42,30 @@ impl TestContext {
         crate::std_command(&self.binary, &self.package_dir)
     }
 
+    /// Capture the clean stdout of a successful host reference using the candidate's test defaults.
+    ///
+    /// # Errors
+    /// Reports a missing absolute oracle path, a failed launch, a nonzero exit or a diagnostic.
+    pub fn reference_stdout(&self, program: &Path, args: &[&str]) -> std::io::Result<Vec<u8>> {
+        if !program.is_absolute() {
+            return Err(std::io::Error::other(
+                "a reference requires an absolute executable path",
+            ));
+        }
+        let output = crate::command(program, &self.package_dir)
+            .args(args)
+            .output()?;
+        if output.status.success() && output.stderr.is_empty() {
+            return Ok(output.stdout);
+        }
+        Err(std::io::Error::other(format!(
+            "{} exited with {}: {}",
+            program.display(),
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        )))
+    }
+
     #[must_use]
     pub fn fixtures(&self) -> Fixtures {
         Fixtures::with_paths(self.package_dir.join("tests"), self.fixture_paths.clone())
