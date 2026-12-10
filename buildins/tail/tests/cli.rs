@@ -271,3 +271,28 @@ fn broken_stdout_does_not_wait_for_later_stdin(cx: &TestContext) -> Result<()> {
 }
 
 cli_testing::readme_example!(0, "blue\n");
+
+#[cfg(target_os = "linux")]
+#[cli_test]
+fn sysfs_attribute_with_an_advertised_page_length(cx: &TestContext) -> Result<()> {
+    let path = std::path::Path::new("/sys/devices/system/cpu/online");
+    if !path.exists() {
+        return Ok(());
+    }
+    let bytes = std::fs::read(path)?;
+    cx.cmd()
+        .args(["-n", "1"])
+        .arg(path)
+        .assert()
+        .code(0)
+        .stdout(bytes.clone())
+        .stderr("");
+    cx.cmd()
+        .args(["-c", "1"])
+        .arg(path)
+        .assert()
+        .code(0)
+        .stdout(bytes.last().copied().into_iter().collect::<Vec<_>>())
+        .stderr("");
+    Ok(())
+}
