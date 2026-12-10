@@ -88,3 +88,8 @@ name = "backspace"
 args = ["-at", "4"]
 stdin = { mode = "pipe", text = "ab\b   \t\n \b   z" }
 expect = { exit = 0, stdout = "ab\b\t\t\n \b   z" }
+
+[[cases]]
+name = "nul_column"
+args = ["-t", "4"]
+stdin = { mode = "pipe", text = "A\u0000   B\n\u0000    C\n" }
