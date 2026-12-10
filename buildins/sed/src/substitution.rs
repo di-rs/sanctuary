@@ -57,7 +57,8 @@ impl Pattern {
             let config = syntax::Config::new()
                 .unicode(false)
                 .utf8(false)
-                .case_insensitive(insensitive);
+                .case_insensitive(insensitive)
+                .dot_matches_new_line(true);
             let expression =
                 syntax::parse_with(first.as_str(), &config).map_err(io::Error::other)?;
             let nfa = thompson::NFA::compiler()
