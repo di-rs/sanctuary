@@ -1,0 +1,7 @@
+binary = "awk"
+reference = "awk"
+generate = [["text", "--seed", "42", "--lines", "100000", "records.txt"]]
+
+[[cases]]
+name = "select-first-field"
+args = ["{print $1}", "records.txt"]

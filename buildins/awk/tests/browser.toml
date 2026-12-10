@@ -1,0 +1,4 @@
+[[cases]]
+name = "filter-status"
+args = ['$2 == "ready" {print $1}']
+stdin = "api ready\nworker idle\n"

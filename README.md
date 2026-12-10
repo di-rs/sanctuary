@@ -55,6 +55,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | --- | --- |
 | [ar](buildins/ar/README.md) | Create, update, inspect, and extract Unix data archives. |
 | [arch](buildins/arch/README.md) | Print the machine hardware name. |
+| [awk](buildins/awk/README.md) | Select records and print fields from text streams. |
 | [b2sum](buildins/b2sum/README.md) | Compute and verify variable-length BLAKE2b checksums. |
 | [base32](buildins/base32/README.md) | Encode or decode Base32 data. |
 | [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
