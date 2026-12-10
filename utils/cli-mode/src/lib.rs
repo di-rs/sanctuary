@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 
 pub mod display;
+pub mod file_access;
 
 use nix::sys::stat::{Mode, umask};
 use std::str::FromStr;
