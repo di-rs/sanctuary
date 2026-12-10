@@ -64,3 +64,42 @@ fn script_arguments_preserve_order_across_sources(
         .stdout("final");
     Ok(())
 }
+
+#[cfg(target_os = "linux")]
+#[cli_test]
+fn in_place_edits_retain_source_access_acls(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use xattr::FileExt;
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    let access = "system.posix_acl_access";
+    let acl = include_bytes!("inputs/access.acl");
+    let plain = root.join("plain");
+    let named = root.join("named");
+    for path in [&plain, &named] {
+        fs::write(path, b"old\n")?;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o640))?;
+    }
+    let directory = fs::File::open(root)?;
+    if let Err(error) = directory.set_xattr("system.posix_acl_default", acl) {
+        if error.kind() == io::ErrorKind::Unsupported {
+            return Ok(());
+        }
+        return Err(error.into());
+    }
+    fs::File::open(&named)?.set_xattr(access, acl)?;
+    dir.cmd()
+        .args(["--in-place=.bak", "s/old/new/", "plain", "named"])
+        .assert()
+        .success();
+    for (name, expected) in [("plain", None), ("named", Some(acl.as_slice()))] {
+        for suffix in ["", ".bak"] {
+            let path = root.join(format!("{name}{suffix}"));
+            if fs::File::open(path)?.get_xattr(access)?.as_deref() != expected {
+                return Err("edited file or backup has a different access ACL".into());
+            }
+        }
+    }
+    Ok(())
+}

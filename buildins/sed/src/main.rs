@@ -112,7 +112,25 @@ fn backup(path: &Path, suffix: &OsString) -> PathBuf {
     PathBuf::from(name)
 }
 
-fn copy_file_metadata(output: &fs::File, source: &fs::Metadata) -> io::Result<()> {
+#[cfg(target_os = "linux")]
+fn copy_access_acl(input: &fs::File, output: &fs::File) -> io::Result<()> {
+    use xattr::FileExt;
+    const ACCESS: &str = "system.posix_acl_access";
+    let read = |file: &fs::File| match file.get_xattr(ACCESS) {
+        Err(err) if err.kind() == io::ErrorKind::Unsupported => Ok(None),
+        result => result,
+    };
+    if let Some(acl) = read(input)? {
+        output.set_xattr(ACCESS, &acl)?;
+    } else if read(output)?.is_some() {
+        output.remove_xattr(ACCESS)?;
+    }
+    Ok(())
+}
+
+fn copy_file_metadata(output: &fs::File, input: &fs::File) -> io::Result<()> {
+    let source = input.metadata()?;
+    let mut permissions = source.permissions();
     #[cfg(unix)]
     {
         use std::os::unix::fs::{MetadataExt, PermissionsExt, fchown};
@@ -127,11 +145,13 @@ fn copy_file_metadata(output: &fs::File, source: &fs::Metadata) -> io::Result<()
             }
             let actual = output.metadata()?;
             if actual.uid() != source.uid() || actual.gid() != source.gid() {
-                return output.set_permissions(fs::Permissions::from_mode(source.mode() & !0o6000));
+                permissions.set_mode(source.mode() & !0o6000);
             }
         }
     }
-    output.set_permissions(source.permissions())
+    #[cfg(target_os = "linux")]
+    copy_access_acl(input, output)?;
+    output.set_permissions(permissions)
 }
 
 fn replace_with_backup(
@@ -199,8 +219,7 @@ fn main() -> io::Result<ExitCode> {
                     instruction.reset();
                 }
                 let source = fs::File::open(&file)?;
-                let metadata = source.metadata()?;
-                if !metadata.is_file() {
+                if !source.metadata()?.is_file() {
                     return Err(io::Error::other("in-place editing requires regular files"));
                 }
                 let mut temp = tempfile::NamedTempFile::new_in(
@@ -208,11 +227,12 @@ fn main() -> io::Result<ExitCode> {
                 )?;
                 {
                     let mut out = io::BufWriter::new(temp.as_file_mut());
-                    let reader: Box<dyn BufRead> = Box::new(io::BufReader::new(source));
+                    let reader: Box<dyn BufRead> =
+                        Box::new(io::BufReader::new(source.try_clone()?));
                     process([Ok(reader)], &mut program, args.quiet, &mut out)?;
                     out.flush()?;
                 }
-                copy_file_metadata(temp.as_file(), &metadata)?;
+                copy_file_metadata(temp.as_file(), &source)?;
                 if suffix.is_empty() {
                     temp.persist(&file).map_err(|e| e.error)?;
                 } else {
