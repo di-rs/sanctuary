@@ -9,7 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-compression = { path = "../../utils/cli-compression" }
 cli-schema.workspace = true
-zstd-safe = { version = "7.2.4", default-features = false, features = ["std"] }
+zstd-safe = { version = "7.4.0", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 cli-testing.workspace = true
