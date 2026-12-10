@@ -14,6 +14,6 @@ The output contains one tab before `item`. By default only initial blank runs ch
 
 Use `-t N` for a fixed tab width or `-t 3,8` for explicit positions. A final `/N` continues at multiples of N. A final `+N` spaces later positions relative to the last explicit stop. Supplying `-t` enables conversion throughout the line. With `--first-only`, conversion ends at each line’s first nonblank byte.
 
-Columns count bytes in every locale. Newlines reset the column and backspaces move it left, down to zero. Multiple files form one continuous input stream. Use `-` for stdin, or omit all files. A missing file produces a diagnostic and status 1 while the remaining files are processed.
+Column counting follows the C locale. A NUL byte is copied without advancing the column. Newlines reset the column and backspaces move it left, down to zero. Multiple files form one continuous input stream. Use `-` for stdin, or omit all files. A missing file produces a diagnostic and status 1 while the remaining files are processed.
 
 [GNU unexpand](https://www.gnu.org/software/coreutils/manual/html_node/unexpand-invocation.html) · [All commands](../../README.md#commands)

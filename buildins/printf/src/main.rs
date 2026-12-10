@@ -1,15 +1,17 @@
 use clap::Parser;
 use cli_schema::Schema;
 use std::{
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::{self, Write},
     process::ExitCode,
+    sync::LazyLock,
 };
 
 #[derive(Parser, Schema)]
 #[command(version, about)]
 struct Args {
     #[arg(
+        allow_hyphen_values = true,
         value_name = "FORMAT",
         help = "Output format with directives and backslash escapes"
     )]
@@ -23,8 +25,111 @@ struct Args {
     values: Vec<OsString>,
 }
 
-fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bool> {
+fn locale_codeset() -> String {
+    let locale = ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|value| !value.is_empty());
+    let name = locale.as_deref().unwrap_or("C");
+    if matches!(name, "C" | "POSIX") {
+        return "ASCII".into();
+    }
+    // musl uses UTF-8 for all named locales other than C and POSIX.
+    if cfg!(target_env = "musl")
+        || name.eq_ignore_ascii_case("C.UTF-8")
+        || name.eq_ignore_ascii_case("C.UTF8")
+    {
+        return "UTF-8".into();
+    }
+    installed_codeset(name).unwrap_or_else(|| "ASCII".into())
+}
+
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let locale = locale::SystemLocaleFactory::new(name).ok()?;
+    Some(
+        locale
+            .langinfo(locale::linux::langinfo::CODESET)
+            .into_owned(),
+    )
+}
+
+#[cfg(target_os = "macos")]
+fn installed_codeset(name: &str) -> Option<String> {
+    // Darwin locale aliases point to the character table for the actual codeset.
+    let entry = std::path::Path::new(name);
+    if entry.file_name()? != name {
+        return None;
+    }
+    let table = std::path::Path::new("/usr/share/locale")
+        .join(entry)
+        .join("LC_CTYPE")
+        .canonicalize()
+        .ok()?;
+    let owner = table.parent()?.file_name()?.to_str()?;
+    Some(
+        owner
+            .split_once('.')
+            .map_or(owner, |(_, encoding)| encoding)
+            .to_owned(),
+    )
+}
+
+#[cfg(not(any(target_os = "macos", all(target_os = "linux", target_env = "gnu"))))]
+fn installed_codeset(name: &str) -> Option<String> {
+    let base = name.split('@').next()?;
+    base.split_once('.')
+        .map(|(_, encoding)| encoding.to_owned())
+}
+
+static CODESET: LazyLock<String> = LazyLock::new(locale_codeset);
+
+fn write_unicode(out: &mut Vec<u8>, number: u32, escape: u8) -> io::Result<()> {
+    let Some(ch) = char::from_u32(number) else {
+        if number > u32::from(char::MAX) {
+            return write!(out, "\\U{number:08X}");
+        }
+        let name = match escape {
+            b'u' => format!("\\u{number:04x}"),
+            _ => format!("\\U{number:08x}"),
+        };
+        return Err(io::Error::other(format!(
+            "invalid universal character name {name}"
+        )));
+    };
+    let mut buffer = [0; 4];
+    let utf8: &str = ch.encode_utf8(&mut buffer);
+    if ch.is_ascii()
+        || CODESET.eq_ignore_ascii_case("UTF-8")
+        || CODESET.eq_ignore_ascii_case("UTF8")
+    {
+        out.extend_from_slice(utf8.as_bytes());
+        return Ok(());
+    }
+    #[cfg(not(target_env = "musl"))]
+    if let Ok(encoded) = iconv_native::convert(utf8.as_bytes(), "UTF-8", &CODESET)
+        && !matches!(encoded.as_slice(), b"?" | b"*")
+    {
+        out.extend_from_slice(&encoded);
+        return Ok(());
+    }
+    if u16::try_from(number).is_ok() {
+        write!(out, "\\u{number:04X}")?;
+    } else {
+        write!(out, "\\U{number:08X}")?;
+    }
+    Ok(())
+}
+
+fn escaped<'a>(
+    mut bytes: &'a [u8],
+    argument: bool,
+    out: &mut Vec<u8>,
+) -> io::Result<(bool, &'a [u8])> {
     while let Some((&byte, tail)) = bytes.split_first() {
+        if byte == b'%' && !argument {
+            break;
+        }
         bytes = tail;
         if byte != b'\\' {
             out.push(byte);
@@ -46,9 +151,9 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
             b'v' => 11,
             b'\\' => b'\\',
             b'"' => b'"',
-            b'c' => return Ok(true),
+            b'c' => return Ok((true, bytes)),
             _ => {
-                let (base, limit, mut number, mut any) = match value {
+                let (base, limit, mut number, optional_digits) = match value {
                     b'0' if argument => (8, 3, 0, true),
                     b'0'..=b'7' if !argument => (8, 2, u32::from(value.saturating_sub(b'0')), true),
                     b'x' => (16, 2, 0, false),
@@ -59,6 +164,7 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
                         continue;
                     }
                 };
+                let start = bytes.len();
                 for _ in 0..limit {
                     let Some((&digit, rest)) = bytes.split_first() else {
                         break;
@@ -70,16 +176,16 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
                         .checked_mul(base)
                         .and_then(|n| n.checked_add(part))
                         .ok_or_else(|| io::Error::other("escape overflow"))?;
-                    any = true;
                     bytes = rest;
                 }
-                if !any {
-                    return Err(io::Error::other("escape requires digits"));
+                let count = start.saturating_sub(bytes.len());
+                if (!optional_digits && count == 0)
+                    || (matches!(value, b'u' | b'U') && count != limit)
+                {
+                    return Err(io::Error::other("missing hexadecimal number in escape"));
                 }
                 if matches!(value, b'u' | b'U') {
-                    let ch = char::from_u32(number)
-                        .ok_or_else(|| io::Error::other("invalid Unicode scalar"))?;
-                    out.extend_from_slice(ch.encode_utf8(&mut [0; 4]).as_bytes());
+                    write_unicode(out, number, value)?;
                     continue;
                 }
                 number.to_le_bytes().first().copied().unwrap_or_default()
@@ -87,15 +193,36 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
         };
         out.push(direct);
     }
-    Ok(false)
+    Ok((false, bytes))
+}
+
+fn quoted_character(data: &[u8]) -> Option<(u32, &[u8])> {
+    let (&first, rest) = data.split_first()?;
+    if !first.is_ascii()
+        && (CODESET.eq_ignore_ascii_case("UTF-8") || CODESET.eq_ignore_ascii_case("UTF8"))
+        && let Some(ch) = data.utf8_chunks().next()?.valid().chars().next()
+    {
+        return Some((u32::from(ch), data.split_at(ch.len_utf8()).1));
+    }
+    Some((u32::from(first), rest))
 }
 
 fn integer(value: &[u8], signed: bool, status: &mut ExitCode) -> (bool, u64) {
     if let Some(tail) = value
         .strip_prefix(b"'")
         .or_else(|| value.strip_prefix(b"\""))
+        && let Some((ch, rest)) = quoted_character(tail)
     {
-        return (false, u64::from(tail.first().copied().unwrap_or(0)));
+        if !rest.is_empty() && std::env::var_os("POSIXLY_CORRECT").is_none() {
+            let mut err = io::stderr().lock();
+            let _ = err.write_all(b"printf: warning: ");
+            let _ = err.write_all(rest);
+            let _ = writeln!(
+                err,
+                ": character(s) following character constant have been ignored"
+            );
+        }
+        return (false, u64::from(ch));
     }
     if value.is_empty() {
         return (false, 0);
@@ -246,7 +373,14 @@ impl Spec {
         match kind {
             b's' | b'c' | b'b' => {
                 let mut buffer = Vec::new();
-                let cancel = kind == b'b' && escaped(data, true, &mut buffer)?;
+                let cancel = kind == b'b'
+                    && match escaped(data, true, &mut buffer) {
+                        Ok((stop, _)) => stop,
+                        Err(error) => {
+                            out.write_all(&buffer)?;
+                            return Err(error);
+                        }
+                    };
                 let body = if kind == b'b' {
                     buffer.as_slice()
                 } else {
@@ -314,11 +448,10 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
         let mut used = false;
         let mut text = args.format.as_encoded_bytes();
         while !text.is_empty() {
-            let index = text.iter().position(|b| *b == b'%').unwrap_or(text.len());
-            let (literal, rest) = text.split_at(index);
             let mut bytes = Vec::new();
-            let stop = escaped(literal, false, &mut bytes)?;
+            let parsed = escaped(text, false, &mut bytes);
             out.write_all(&bytes)?;
+            let (stop, rest) = parsed?;
             if stop {
                 return Ok(status);
             }
@@ -344,11 +477,28 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
     }
 }
 
-fn main() -> io::Result<ExitCode> {
+fn parse_args() -> Args {
+    let mut argv = std::env::args_os();
+    let program = argv.next();
+    let mut operands = argv.collect::<Vec<_>>();
+    let sole_option = matches!(operands.as_slice(), [value] if matches!(value.to_str(), Some("-h" | "--help" | "-V" | "--version")));
+    if !sole_option
+        && operands
+            .first()
+            .is_some_and(|value| value != OsStr::new("--"))
+    {
+        operands.insert(0, "--".into());
+    }
+    Args::parse_from(program.into_iter().chain(operands))
+}
+
+fn main() -> ExitCode {
     Args::run(|| {
         let mut out = io::BufWriter::new(io::stdout().lock());
-        let status = format(&Args::parse(), &mut out)?;
-        out.flush()?;
-        Ok(status)
+        let status = format(&parse_args(), &mut out);
+        out.flush().and(status).unwrap_or_else(|error| {
+            eprintln!("printf: {error}");
+            ExitCode::FAILURE
+        })
     })
 }

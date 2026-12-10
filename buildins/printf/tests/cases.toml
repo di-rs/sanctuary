@@ -106,3 +106,112 @@ name = "overflow-with-trailing-junk"
 args = ["%d:%s", "9223372036854775808x", "after"]
 origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
 expect = { exit = 1, stdout = "9223372036854775807:after", stderr_contains = "9223372036854775808x" }
+
+[[cases]]
+name = "escaped-percent-repeats"
+args = ["\\%s:%s", "first", "second"]
+expect = { stdout = "\\%s:first\\%s:second" }
+
+[[cases]]
+name = "escaped-percent-no-operand"
+args = ["\\%d"]
+expect = { stdout = "\\%d" }
+
+[[cases]]
+name = "even-backslashes-before-directive"
+args = ["\\\\%s", "word"]
+expect = { stdout = "\\word" }
+
+[[cases]]
+name = "odd-backslashes-before-percent"
+args = ["\\\\\\%s:%s", "value"]
+expect = { stdout = "\\\\%s:value" }
+
+[[cases]]
+name = "escaped-and-active-percent"
+args = ["\\%%s", "word"]
+expect = { stdout = "\\%word" }
+
+[[cases]]
+name = "numeric-escape-then-directive"
+args = ["\\x25%s\\045%s", "left", "right"]
+expect = { stdout = "%left%right" }
+
+[[cases]]
+name = "percent-in-b-operand"
+args = ["%b:%s", "\\%s", "word"]
+expect = { stdout = "\\%s:word" }
+
+[[cases]]
+name = "stop-escape-before-percent"
+args = ["\\c%s", "unused"]
+expect = { stdout = "" }
+
+[[cases]]
+name = "quoted-utf8-characters"
+args = ["%d %x", "'é", '"😀']
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "233 1f600" }
+
+[[cases]]
+name = "quoted-c-locale-byte"
+args = ["%d", "'é"]
+env = { LC_ALL = "C", LC_CTYPE = "C.UTF-8", POSIXLY_CORRECT = "1" }
+expect = { stdout = "195" }
+
+[[cases]]
+name = "quoted-utf8-with-suffix"
+args = ["%d", "'érest"]
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "233", stderr = "printf: warning: rest: character(s) following character constant have been ignored\n" }
+
+[[cases]]
+name = "short-unicode-escape"
+args = ['before\u12']
+expect = { exit = 1, stdout = "before", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "interrupted-unicode-escape"
+args = ['pre%s\u123z%s', "fix", "unused"]
+expect = { exit = 1, stdout = "prefix", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "short-unicode-operand"
+args = ["%b:%s", 'prefix\U00000e9', "unused"]
+expect = { exit = 1, stdout = "prefix", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "complete-unicode-escapes"
+args = ['\u00e9%b', '\U0001f600']
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "é😀" }
+
+[[cases]]
+name = "hyphen-leading-format"
+args = ["-%s\\n", "item"]
+
+[[cases]]
+name = "hyphen-leading-long-format"
+args = ["--row=%s", "value"]
+
+[[cases]]
+name = "explicit-hyphen-format"
+args = ["--", "-%s", "row"]
+
+[[cases]]
+name = "unicode-c-locale-escapes"
+args = ["A:\\U000000e9:%b", "\\u20ac:\\U0001f600"]
+env = { LC_ALL = "C", LC_CTYPE = "C.UTF-8" }
+
+[[cases]]
+name = "unicode-ctype-escapes"
+args = ["\\u00e9:%b", "\\U0001f600"]
+env = { LC_ALL = "", LC_CTYPE = "C.UTF-8", LANG = "C" }
+
+[[cases]]
+name = "option-like-values"
+args = ["%s:%s", "--help", "-V"]
+
+[[cases]]
+name = "unicode-out-of-range"
+args = ['before\U00110000:%b', '\Uffffffff']
