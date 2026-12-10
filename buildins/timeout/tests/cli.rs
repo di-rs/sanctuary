@@ -67,6 +67,49 @@ fn external_termination_starts_the_kill_grace_period(cx: &TestContext) {
 }
 
 #[cli_test]
+fn external_termination_reaches_a_stopped_command(cx: &TestContext) -> std::io::Result<()> {
+    let status = std::process::Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import os, signal, subprocess, sys, time
+from pathlib import Path
+
+child = "trap 'exit 37' TERM; echo $$; kill -STOP $$; exit 42"
+with subprocess.Popen([sys.argv[1], "0", "/bin/sh", "-c", child],
+                      stdout=subprocess.PIPE, start_new_session=True) as monitor:
+    pid = int(monitor.stdout.readline())
+    try:
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if sys.platform == "linux":
+                lines = Path(f"/proc/{pid}/status").read_text().splitlines()
+                state = next(line for line in lines if line.startswith("State:")).split()[1]
+            else:
+                state = subprocess.check_output(["ps", "-o", "stat=", "-p", str(pid)], text=True).strip()
+            if state.startswith("T"):
+                break
+            time.sleep(0.01)
+        else:
+            raise RuntimeError("child did not stop")
+        monitor.terminate()
+        if monitor.wait(timeout=5) != 37:
+            raise RuntimeError("child did not handle TERM")
+    finally:
+        if monitor.poll() is None:
+            os.kill(pid, signal.SIGKILL)
+            monitor.kill()
+"#,
+        ])
+        .arg(cx.std_command().get_program())
+        .status()?;
+    if !status.success() {
+        return Err(std::io::Error::other("stopped command did not handle TERM"));
+    }
+    Ok(())
+}
+
+#[cli_test]
 fn sigkill_after_timeout_returns_137(cx: &TestContext) {
     cx.cmd()
         .args(["0.1", "/bin/sh", "-c", "trap 'kill -KILL $$' TERM; sleep 1"])
@@ -105,8 +148,6 @@ def read_until(marker):
 try:
     read_until(b"timeout-test> ")
     child = """
-import signal
-signal.signal(signal.SIGCONT, lambda *_: print("input" + "-resumed", flush=True))
 print("input" + "-ready", flush=True)
 print("got:" + input(), flush=True)
 print("suspend" + "-ready", flush=True)
@@ -119,14 +160,25 @@ print("got:" + input(), flush=True)
     output = read_until(b"suspend-ready")
     if b"got:ready" not in output:
         raise RuntimeError(f"foreground read failed: {output!r}")
+    foreground = os.tcgetpgrp(terminal)
     os.write(terminal, b"\x1a")  # Ctrl-Z
     read_until(b"timeout-test> ")
     os.write(terminal, b"fg; echo exit=$?\n")
-    read_until(b"input-resumed")
+    deadline = time.monotonic() + 5
+    while os.tcgetpgrp(terminal) != foreground:
+        if time.monotonic() >= deadline:
+            raise RuntimeError("fg did not return the terminal to the command")
+        time.sleep(0.01)
     os.write(terminal, b"again\n")
     output = read_until(b"timeout-test> ")
     if b"got:again" not in output or b"exit=0" not in output:
         raise RuntimeError(f"resumed foreground read failed: {output!r}")
+
+    command = shlex.join([sys.argv[1], "0.4", "/bin/sh", "-c", "kill -STOP $$; exit 42"])
+    os.write(terminal, command.encode() + b"; echo exit=$?\n")
+    output = read_until(b"timeout-test> ")
+    if b"exit=124" not in output:
+        raise RuntimeError(f"stopped child survived its deadline: {output!r}")
 finally:
     os.kill(pid, signal.SIGKILL)
     os.close(terminal)

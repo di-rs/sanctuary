@@ -6,3 +6,13 @@ args = ["2", "/bin/sh", "-c", "printf ready"]
 name = "regrouped-command"
 args = ["0.4", "python3", "-c", "import os,time; os.setpgid(0,os.getpgid(os.getppid())); print('changed process group',flush=True); time.sleep(2); print('completed')"]
 after = "echo timeout status $?"
+
+[[cases]]
+name = "stopped-command"
+args = ["0.4", "/bin/sh", "-c", "echo stopping; kill -STOP $$; echo resumed"]
+after = "echo timeout status $?"
+
+[[cases]]
+name = "forward-termination"
+args = ["0", "/bin/sh", "-c", "trap 'echo terminated; exit 37' TERM; monitor=$PPID; (sleep 0.3; kill -TERM \"$monitor\") & echo stopping; kill -STOP $$"]
+after = "echo timeout status $?"
