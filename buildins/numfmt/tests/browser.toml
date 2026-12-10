@@ -2,3 +2,8 @@
 name = "human-sizes"
 args = ["--to=iec-i"]
 stdin = "1024\n1536\n"
+
+[[cases]]
+name = "binary-record-fields"
+args = ["--to=iec-i", "1024\tlabel"]
+after = '''printf '1024\t\377\n' | numfmt --to=iec-i | od -An -tx1'''
