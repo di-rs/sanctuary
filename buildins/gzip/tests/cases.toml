@@ -1,3 +1,18 @@
 schema = 1
 binary = "gzip"
 checks = ["help", "schema"]
+
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/gzip"
+platform = "linux"
+
+[fixtures]
+encoded = "reference.gz"
+
+[[cases]]
+name = "decode_upstream_frame"
+args = ["-dc"]
+stdin = { mode = "pipe", files = ["encoded"] }
+expect = { exit = 0 }
