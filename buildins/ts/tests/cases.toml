@@ -1,0 +1,45 @@
+schema = 1
+binary = "ts"
+checks = ["help", "schema"]
+reference = "moreutils"
+
+[references.moreutils]
+program = "/usr/bin/ts"
+platform = "linux"
+
+[fixtures]
+raw = "records.bin"
+
+[[cases]]
+name = "literal"
+args = ["log"]
+stdin = { mode = "pipe", text = "build\ntest\n" }
+
+[[cases]]
+name = "incomplete_line"
+args = ["%%"]
+stdin = { mode = "pipe", text = "\nlast" }
+
+[[cases]]
+name = "since_start"
+args = ["-s", "%F"]
+stdin = { mode = "pipe", text = "first\nsecond\n" }
+
+[[cases]]
+name = "interval"
+args = ["-i", "%Y-%m"]
+stdin = { mode = "pipe", text = "a\n\nb" }
+
+[[cases]]
+name = "monotonic"
+args = ["-m", "-s", "%F"]
+stdin = { mode = "pipe", text = "done\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "input_bytes"
+args = ["-i", "%F"]
+stdin = { mode = "pipe", files = ["raw"] }

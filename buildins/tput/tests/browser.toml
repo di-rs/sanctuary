@@ -1,0 +1,3 @@
+[[cases]]
+name = "palette"
+args = ["-T", "xterm-256color", "colors"]

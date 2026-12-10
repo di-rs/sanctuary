@@ -28,6 +28,12 @@ pub struct Process {
     pub arguments: Vec<OsString>,
     pub executable: Option<PathBuf>,
     pub state: u8,
+    pub group: u32,
+    pub session: u32,
+    pub tty: u32,
+    pub cpu_ticks: u64,
+    pub nice: i32,
+    pub start_ticks: u64,
 }
 
 fn process(dir: &Path, pid: u32) -> Option<Process> {
@@ -40,6 +46,24 @@ fn process(dir: &Path, pid: u32) -> Option<Process> {
         .split_ascii_whitespace();
     let state = *tail.next()?.as_bytes().first()?;
     let parent = tail.next()?.parse().ok()?;
+    let mut tail = tail.enumerate();
+    let mut group = 0;
+    let mut session = 0;
+    let mut tty = 0;
+    let mut cpu_ticks = 0u64;
+    let mut nice = 0;
+    let mut start_ticks = 0;
+    for (index, field) in &mut tail {
+        match index {
+            0 => group = field.parse().unwrap_or_default(),
+            1 => session = field.parse().unwrap_or_default(),
+            2 => tty = field.parse().unwrap_or_default(),
+            9 | 10 => cpu_ticks = cpu_ticks.saturating_add(field.parse().unwrap_or_default()),
+            14 => nice = field.parse().unwrap_or_default(),
+            17 => start_ticks = field.parse().unwrap_or_default(),
+            _ => {}
+        }
+    }
     let bytes = fs::read(dir.join("cmdline")).unwrap_or_default();
     let arguments = if bytes.is_empty() {
         Vec::new()
@@ -58,6 +82,12 @@ fn process(dir: &Path, pid: u32) -> Option<Process> {
         arguments,
         executable: fs::read_link(dir.join("exe")).ok(),
         state,
+        group,
+        session,
+        tty,
+        cpu_ticks,
+        nice,
+        start_ticks,
     })
 }
 

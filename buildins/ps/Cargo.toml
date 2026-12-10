@@ -1,0 +1,23 @@
+[package]
+name = "ps"
+version = "0.1.0"
+description = "Print selected Linux process IDs, names and resource usage as a table."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-proc = { path = "../../utils/cli-proc" }
+nix = { version = "0.31", features = ["user", "feature"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

@@ -773,6 +773,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "clear"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-terminal",
+ "cli-testing",
+]
+
+[[package]]
 name = "cli-archive"
 version = "0.1.0"
 dependencies = [
@@ -903,6 +913,13 @@ dependencies = [
 [[package]]
 name = "cli-sysfs"
 version = "0.1.0"
+
+[[package]]
+name = "cli-terminal"
+version = "0.1.0"
+dependencies = [
+ "terminfo",
+]
 
 [[package]]
 name = "cli-testing"
@@ -3388,6 +3405,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pgrep"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
 name = "phf"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3611,6 +3639,17 @@ dependencies = [
  "bitflags 2.13.1",
  "chrono",
  "hex",
+]
+
+[[package]]
+name = "ps"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -4965,6 +5004,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tput"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-terminal",
+ "cli-testing",
+]
+
+[[package]]
 name = "tr"
 version = "0.1.0"
 dependencies = [
@@ -5077,6 +5126,16 @@ dependencies = [
  "target-tuple",
  "termcolor",
  "toml",
+]
+
+[[package]]
+name = "ts"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -6086,6 +6145,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zipinfo"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "glob",
 ]
 
 [[package]]

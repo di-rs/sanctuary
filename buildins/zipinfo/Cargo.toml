@@ -1,0 +1,22 @@
+[package]
+name = "zipinfo"
+version = "0.1.0"
+description = "Inspect ZIP central-directory names, permissions, compression and sizes."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+glob = "0.3"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

@@ -1,0 +1,3 @@
+[[cases]]
+name = "init-count"
+args = ["-c", "-x", "init|systemd|sh"]

@@ -1,0 +1,6 @@
+binary = "pgrep"
+reference = "/usr/bin/pgrep"
+
+[[cases]]
+name = "init-count"
+args = ["-c", "-x", "init|systemd|sh"]

@@ -1,0 +1,7 @@
+binary = "zipinfo"
+reference = "/usr/bin/zipinfo"
+
+[[cases]]
+name = "list-members"
+prepare = """python3 -c 'import zipfile; z=zipfile.ZipFile("results.zip","w"); [z.writestr(f"logs/{i:05}.txt","ok") for i in range(2000)]; z.close()'"""
+args = ["-1", "results.zip"]

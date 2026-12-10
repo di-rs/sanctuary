@@ -1,0 +1,23 @@
+[package]
+name = "pgrep"
+version = "0.1.0"
+description = "Find Linux process IDs by name, argument vector or parent process."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-proc = { path = "../../utils/cli-proc" }
+regex = "1"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false
