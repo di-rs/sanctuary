@@ -5,3 +5,7 @@ args = ["-kj2", "echo", "{#}:{/.}", ":::", "src/main.rs", "tests/cli.rs"]
 [[cases]]
 name = "path-replacements"
 args = ["-k", "echo", "{//}:{/}:{.}:{/.}", ":::", "dir/name.", "dir/a..", "dir/.hidden.", "dir/."]
+
+[[cases]]
+name = "quoted-filenames"
+args = ["-kj1", "printf '%s\\n' \"file: {/}\"", ":::", "notes/April plan.txt", "notes/Mia's notes.txt"]
