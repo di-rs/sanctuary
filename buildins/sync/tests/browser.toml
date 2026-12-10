@@ -2,3 +2,9 @@
 name = "flush-file"
 setup = "printf data > data.bin"
 args = ["data.bin"]
+
+[[cases]]
+name = "write-only"
+setup = "printf saved > file && chmod 0200 file"
+args = ["file"]
+after = "chmod 0600 file && cat file"
