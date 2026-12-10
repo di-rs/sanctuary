@@ -16,4 +16,6 @@ The example prints `alfa zulu zulu`. With an empty login database it prints no b
 
 With no operand the command reads the host’s login database. A missing default file produces an empty session list. Supply a filename to inspect a native-endian Linux utmp or an Apple utmpx database. The reader skips shutdown, login-prompt and terminated-session records. The supported data source is the file database.
 
+For a database copied from a different ABI, pass `--format linux32` (384-byte records), `--format linux64` (400-byte records), or `--format darwin`. The override resolves files whose length fits both Linux layouts.
+
 [GNU users](https://www.gnu.org/software/coreutils/manual/html_node/users-invocation.html) · [Login record formats](../../utils/cli-utmp/README.md) · [All commands](../../README.md#commands)
