@@ -1,0 +1,64 @@
+schema = 1
+binary = "xmllint"
+checks = ["help", "schema"]
+reference = "libxml"
+[references.libxml]
+program = "/usr/bin/xmllint"
+platform = "linux"
+[fixtures]
+report = "report.xml"
+
+[[cases]]
+name = "jobs"
+args = ["--xpath", "count(//job)", { fixture = "report" }]
+expect = { stdout = "2\n" }
+
+[[cases]]
+name = "names"
+args = ["--xpath", "count(/report/job/name)", { fixture = "report" }]
+expect = { stdout = "2\n" }
+
+[[cases]]
+name = "attributes"
+args = ["--xpath", "count(/report/*/@id)", { fixture = "report" }]
+expect = { stdout = "2\n" }
+
+[[cases]]
+name = "zero"
+args = ["--xpath", "count(//missing)", { fixture = "report" }]
+expect = { stdout = "0\n" }
+
+[[cases]]
+name = "exists"
+args = ["--xpath", "boolean(/report/job)", { fixture = "report" }]
+expect = { stdout = "true\n" }
+
+[[cases]]
+name = "absent"
+args = ["--xpath", "boolean(//missing)", { fixture = "report" }]
+expect = { stdout = "false\n" }
+
+[[cases]]
+name = "first_attribute"
+args = ["--xpath", "string(/report/job/@id)", { fixture = "report" }]
+expect = { stdout = "one\n" }
+
+[[cases]]
+name = "escaped"
+args = ["--xpath", "string(//name)", { fixture = "report" }]
+expect = { stdout = "build & test\n" }
+
+[[cases]]
+name = "empty"
+args = ["--xpath", "string(//missing)", { fixture = "report" }]
+expect = { stdout = "\n" }
+
+[[cases]]
+name = "descendant_text"
+args = ["--xpath", "string(//job)", { fixture = "report" }]
+expect = { stdout = "build & test\n" }
+
+[[cases]]
+name = "valid"
+args = ["--noout", { fixture = "report" }]
+expect = { stdout = "" }

@@ -1,0 +1,4 @@
+[[cases]]
+name = "count-tests"
+args = ["--xpath", "count(//test)", "-"]
+stdin = '<report><test/><suite><test/></suite></report>'
