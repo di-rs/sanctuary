@@ -63,3 +63,28 @@ fn consecutive_records_keep_unterminated_input_and_empty_lines(
     }
     Ok(())
 }
+
+#[cli_test]
+fn splits_long_lines_across_input_buffers(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let mut first = vec![b'x'; 256 * 1024];
+    first.push(b'\n');
+    let mut input = first.clone();
+    input.extend_from_slice(b"last");
+    dir.cmd()
+        .args(["-l1", "-", "part"])
+        .write_stdin(input)
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    if fs::read(dir.path().join("partaa"))? != first
+        || fs::read(dir.path().join("partab"))? != b"last"
+        || dir.path().join("partac").exists()
+    {
+        return Err("multi-buffer line was split or final record changed".into());
+    }
+    Ok(())
+}
