@@ -1,0 +1,2 @@
+<?xml version="1.0"?>
+<report><job id="one"><name>build &amp; test</name></job><job id="two"><name>ship</name></job></report>

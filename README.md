@@ -233,6 +233,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [who](buildins/who/README.md) | List active terminal sessions from a login database. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |
 | [xargs](buildins/xargs/README.md) | Build bounded command argument lists from an input stream. |
+| [xmllint](buildins/xmllint/README.md) | Check local XML documents and evaluate scalar XPath queries. |
 | [xxd](buildins/xxd/README.md) | Create and reverse hexadecimal or binary dumps. |
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 | [zipinfo](buildins/zipinfo/README.md) | Inspect ZIP central-directory names, permissions, compression and sizes. |
