@@ -2,3 +2,9 @@
 name = "convert-line-endings"
 args = []
 stdin = "job=ready\n"
+
+[[cases]]
+name = "preserve-access-acl"
+setup = "printf 'a\\n' > notes && python3 -c \"import base64, os; acl=base64.b64decode('AgAAAAEABgD/////AgAEAP7/AAAEAAAA/////xAABAD/////IAAAAP////8='); os.setxattr('notes', 'system.posix_acl_access', acl); open('saved-acl', 'wb').write(acl)\""
+args = ["-q", "notes"]
+after = "python3 -c \"import os; assert os.getxattr('notes', 'system.posix_acl_access') == open('saved-acl', 'rb').read(); print('Access ACL preserved')\" && od -An -tx1 notes"
