@@ -1,0 +1,6 @@
+binary = "printf"
+reference = "printf"
+
+[[cases]]
+name = "format-repeated-rows"
+args = ["%08x %s\\n", "9999", "build", "127", "test", "56", "publish"]

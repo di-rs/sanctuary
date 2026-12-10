@@ -1,0 +1,36 @@
+[[cases]]
+name = "split-sections"
+args = ["-f", "section-", "-", "/^==/"]
+stdin = "build\n== test ==\npass\n"
+after = "cat section-01"
+
+[[cases]]
+name = "literal-section-marker"
+args = ["-f", "part-", "-", "/a^b/"]
+stdin = "header\na^b\ntail\n"
+after = "cat part-01"
+
+[[cases]]
+name = "literal-leading-star"
+args = ["-f", "part-", "-", "/^*abc/"]
+stdin = "header\n*abc\ntail\n"
+after = "cat part-01"
+
+[[cases]]
+name = "literal-class-operators"
+args = ["-f", "part-", "-", "/^[a&&b]$/"]
+stdin = "intro\n&\nend\n"
+after = "cat part-01"
+
+[[cases]]
+name = "collating-section"
+args = ["-f", "part-", "-", "/^[[=a=][.b.]]$/"]
+stdin = "heading\nb\ntail\n"
+after = "cat part-01"
+
+[[cases]]
+name = "clean-failed-pieces"
+setup = "mkdir piece-01"
+args = ["-f", "piece-", "-", "2"]
+stdin = "first\nsecond\n"
+after = "test ! -e piece-00 && test -d piece-01 && echo 'New piece removed; existing directory preserved'"

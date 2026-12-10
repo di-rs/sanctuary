@@ -1,0 +1,24 @@
+schema = 1
+isolated = true
+binary = "split"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/split"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "bytes"
+args = ["-b2", "-", "piece"]
+stdin = { mode = "pipe", text = "a\u0000bcd" }
+
+[[cases]]
+name = "lines"
+args = ["-l1", "-d", "-", "piece"]
+stdin = { mode = "pipe", text = "a\nb\nc" }

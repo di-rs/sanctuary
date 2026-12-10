@@ -1,0 +1,61 @@
+schema = 1
+binary = "numfmt"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+binary_records = "binary-records.bin"
+binary_zero_records = "binary-zero-records.bin"
+
+[references.gnu]
+program = "/usr/bin/numfmt"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "iec"
+args = ["--to=iec-i"]
+stdin = { mode = "pipe", text = "1024\n1536\n1048575\n" }
+
+[[cases]]
+name = "si"
+args = ["--to=si", "--", "1001", "-1100", "1000000"]
+
+[[cases]]
+name = "from_auto"
+args = ["--from=auto"]
+stdin = { mode = "pipe", text = "1.5Ki\n.75M\n1536\n" }
+
+[[cases]]
+name = "units"
+args = ["--to=iec", "--suffix=B"]
+stdin = { mode = "pipe", text = "1048576B\n12000B\n" }
+
+[[cases]]
+name = "round"
+args = ["--to=si", "--round=down", "--", "1001", "-1001"]
+
+[[cases]]
+name = "zero"
+args = ["-z", "--from=si"]
+stdin = { mode = "pipe", text = "32k\u00002M\u0000" }
+
+[[cases]]
+name = "field"
+args = ["--to=si"]
+stdin = { mode = "pipe", text = "    1024 size\n9000 bytes" }
+
+[[cases]]
+name = "rounded_zero"
+args = ["--to=si", "--round=nearest"]
+stdin = { mode = "pipe", text = "-0.04\n-0.10\n-0.51\n" }
+
+[[cases]]
+name = "binary-records"
+args = ["--to=iec-i"]
+stdin = { mode = "pipe", files = ["binary_records"] }
+
+[[cases]]
+name = "binary-zero-records"
+args = ["-z", "--to=iec-i"]
+stdin = { mode = "pipe", files = ["binary_zero_records"] }

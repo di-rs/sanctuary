@@ -1,0 +1,39 @@
+schema = 1
+binary = "tr"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/tr"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "case"
+args = ["[:upper:]", "[:lower:]"]
+stdin = { mode = "pipe", text = "Agent RUN\n" }
+
+[[cases]]
+name = "delete_squeeze"
+args = ["-ds", "[:digit:]", " "]
+stdin = { mode = "pipe", text = "a1  0 b22   c" }
+
+[[cases]]
+name = "complement"
+args = ["-cd", "a-z\\n"]
+stdin = { mode = "pipe", text = "1a!z\nZ" }
+
+[[cases]]
+name = "truncated"
+args = ["-t", "abc", "z"]
+stdin = { mode = "pipe", text = "abca" }
+
+[[cases]]
+name = "octal"
+args = ["\\000-\\002", "a-c"]
+stdin = { mode = "pipe", text = "\u0000\u0001\u0002" }
+
+[[cases]]
+name = "squeeze"
+args = ["-s", " "]
+stdin = { mode = "pipe", text = "   a   b" }

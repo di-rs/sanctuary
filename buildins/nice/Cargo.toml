@@ -1,0 +1,22 @@
+[package]
+name = "nice"
+description = "Print the current scheduling priority or execute a command at an adjusted priority."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+rustix = { version = "1", features = ["process"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

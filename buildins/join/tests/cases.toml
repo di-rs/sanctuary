@@ -1,0 +1,36 @@
+schema = 1
+binary = "join"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/join"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+left = "left"
+right = "right"
+alt = "alt"
+zero = "zero"
+
+[[cases]]
+name = "pairs"
+args = [{ fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "unmatched"
+args = ["-v", "1", "-v", "2", { fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "outer"
+args = ["-a", "1", "-a", "2", { fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "column"
+args = ["-1", "2", { fixture = "alt" }, { fixture = "right" }]
+
+[[cases]]
+name = "nul"
+args = ["-z", "-i", "-t", ":", { fixture = "zero" }, "-"]
+stdin = { mode = "pipe", text = "A:R\u0000B:S\u0000" }

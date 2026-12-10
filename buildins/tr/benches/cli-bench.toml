@@ -1,0 +1,8 @@
+binary = "tr"
+reference = "tr"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "lowercase"
+args = ["[:upper:]", "[:lower:]"]
+stdin = "input.txt"

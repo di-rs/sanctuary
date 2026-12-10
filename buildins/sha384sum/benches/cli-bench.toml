@@ -1,0 +1,7 @@
+binary = "sha384sum"
+reference = "sha384sum"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "digest-file"
+args = ["input.txt"]

@@ -1,0 +1,7 @@
+binary = "strings"
+reference = "/usr/bin/strings"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "full-file"
+args = ["-a", "input.txt"]

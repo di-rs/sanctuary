@@ -1,0 +1,11 @@
+binary = "sum"
+reference = "sum"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "bsd-file"
+args = ["input.txt"]
+
+[[cases]]
+name = "sysv-file"
+args = ["-s", "input.txt"]

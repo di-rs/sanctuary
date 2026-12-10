@@ -1,0 +1,10 @@
+[[cases]]
+name = "compare-integers"
+args = ["17", "-gt", "4"]
+after = "printf 'status=%s\\n' \"$?\""
+
+[[cases]]
+name = "empty-group"
+setup = "enable -n test && type -t test"
+args = ["(", ")"]
+after = "printf \"status=%s\\n\" \"$?\""

@@ -1,0 +1,6 @@
+binary = "nice"
+reference = "/usr/bin/nice"
+
+[[cases]]
+name = "current-priority"
+args = []

@@ -1,0 +1,27 @@
+[package]
+name = "printf"
+description = "Write formatted byte strings and integer values."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+
+[target.'cfg(not(target_env = "musl"))'.dependencies]
+iconv-native = "0.2"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+locale = "0.2.2"

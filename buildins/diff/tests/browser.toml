@@ -1,0 +1,5 @@
+[[cases]]
+name = "review-change"
+setup = "printf 'build\\n' > original"
+args = ["-u", "-L", "original", "-L", "updated", "original", "-"]
+stdin = "test\n"

@@ -1,0 +1,4 @@
+[[cases]]
+name = "fold-case"
+args = ["[:upper:]", "[:lower:]"]
+stdin = "Agent RUN\n"

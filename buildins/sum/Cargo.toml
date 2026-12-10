@@ -1,0 +1,22 @@
+[package]
+name = "sum"
+description = "Compute historical BSD and System V checksums."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-input = { path = "../../utils/cli-input" }
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

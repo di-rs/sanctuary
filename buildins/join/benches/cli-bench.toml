@@ -1,0 +1,7 @@
+binary = "join"
+reference = "join"
+
+[[cases]]
+name = "join-keys"
+args = ["left", "right"]
+prepare = """awk 'BEGIN { for (i = 1; i <= 50000; i++) printf "%08d left\\n", i }' >left && sed s/left/right/ left >right"""

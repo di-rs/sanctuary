@@ -1,0 +1,10 @@
+[[cases]]
+name = "canonical"
+args = ["-C"]
+stdin = "Sanctuary"
+
+[[cases]]
+name = "bounded-file-list"
+setup = "printf A > one; mkfifo unused"
+args = ["-C", "-n", "1", "one", "unused"]
+after = "echo hexdump status $?"

@@ -56,15 +56,21 @@ service API. The [command index](#commands) includes the Rust applications.
 | Command | Purpose |
 | --- | --- |
 | [arch](buildins/arch/README.md) | Print the machine hardware name. |
+| [base32](buildins/base32/README.md) | Encode or decode Base32 data. |
+| [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
+| [basenc](buildins/basenc/README.md) | Encode and decode binary data using a selected alphabet. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
 | [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
+| [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
 | [comm](buildins/comm/README.md) | comm compares two sorted text inputs and prints lines unique to either input or common to both. |
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
+| [csplit](buildins/csplit/README.md) | Split an input at line numbers or regular-expression matches. |
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
+| [diff](buildins/diff/README.md) | Compare two files and emit normal or unified differences. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
 | [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
 | [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
@@ -78,37 +84,53 @@ service API. The [command index](#commands) includes the Rust applications.
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
 | [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
 | [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
+| [hexdump](buildins/hexdump/README.md) | Display binary files as hexadecimal words or canonical hex and ASCII. |
 | [hostname](buildins/hostname/README.md) | Print the running system's host name. |
 | [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
+| [join](buildins/join/README.md) | Join sorted inputs on a matching field. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
+| [look](buildins/look/README.md) | Find records beginning with a prefix in a sorted dictionary. |
 | [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
+| [nice](buildins/nice/README.md) | Print the current scheduling priority or execute a command at an adjusted priority. |
 | [nl](buildins/nl/README.md) | Number lines within logical pages. |
 | [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
+| [numfmt](buildins/numfmt/README.md) | Format numeric input with decimal or binary unit suffixes. |
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
+| [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
+| [sha224sum](buildins/sha224sum/README.md) | Compute and verify SHA-224 checksums. |
+| [sha256sum](buildins/sha256sum/README.md) | Compute and verify SHA-256 checksums. |
+| [sha384sum](buildins/sha384sum/README.md) | Compute and verify SHA-384 checksums. |
+| [sha512sum](buildins/sha512sum/README.md) | Compute and verify SHA-512 checksums. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
 | [shuf](buildins/shuf/README.md) | Shuffle records or sample an integer range. |
 | [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |
 | [sort](buildins/sort/README.md) | Sort records by byte value. |
+| [split](buildins/split/README.md) | Divide a file into numbered or alphabetic pieces. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
+| [strings](buildins/strings/README.md) | Extract printable ASCII runs and their offsets from raw files. |
+| [sum](buildins/sum/README.md) | Compute historical BSD and System V checksums. |
 | [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
 | [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
+| [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
+| [timeout](buildins/timeout/README.md) | Run a command with a deadline and optional kill grace period. |
 | [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
+| [tr](buildins/tr/README.md) | Translate, delete, or squeeze bytes in a stream. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
 | [tsort](buildins/tsort/README.md) | Order dependency pairs topologically. |

@@ -1,0 +1,4 @@
+[[cases]]
+name = "encode-stream"
+args = []
+stdin = "Sanctuary"

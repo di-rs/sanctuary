@@ -1,0 +1,10 @@
+[[cases]]
+name = "hash-stream"
+args = []
+stdin = "hello sanctuary"
+
+[[cases]]
+name = "output-failure"
+setup = "printf data > first"
+args = ["first"]
+after = "set --; for i in {1..256}; do set -- \"$@\" first; done; sha256sum \"$@\" unused >/dev/full; printf 'status=%s\\n' \"$?\""

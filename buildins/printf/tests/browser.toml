@@ -1,0 +1,29 @@
+[[cases]]
+name = "format-rows"
+args = ["%s=%04d\\n", "build", "7", "test", "19"]
+
+[[cases]]
+name = "signed-limits"
+setup = "enable -n printf"
+args = ["%d\\n", "9223372036854775808", "3"]
+
+[[cases]]
+name = "recover-numeric-operands"
+setup = "enable -n printf"
+args = ["%d:%s\\n", "12x", "after", "7", "next"]
+
+[[cases]]
+name = "escaped-percent"
+setup = "enable -n printf"
+args = ['\%s:%s\n', "first", "second"]
+
+[[cases]]
+name = "unicode-operands-and-escapes"
+setup = "enable -n printf; export LC_ALL=C.UTF-8"
+args = ['%d %x\n%b', "'é", '"😀', 'invalid: \u12']
+
+[[cases]]
+name = "hyphen-format-and-locale-escapes"
+setup = "enable -n printf; export LC_ALL=C"
+args = ['-%s: \u00e9 %b\n', 'C', '\U0001f600']
+after = '''LC_ALL=C.UTF-8 printf '-%s: \u00e9 %b\n' UTF-8 '\U0001f600''''

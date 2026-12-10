@@ -1,0 +1,4 @@
+[[cases]]
+name = "hash-stream"
+args = []
+stdin = "hello sanctuary"

@@ -1,0 +1,56 @@
+schema = 1
+binary = "timeout"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/timeout"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "completes"
+args = ["2", "/bin/sh", "-c", "printf ready"]
+
+[[cases]]
+name = "exit_code"
+args = ["2", "/bin/sh", "-c", "exit 7"]
+expect = { exit = 7 }
+
+[[cases]]
+name = "expired"
+args = ["0.03", "/bin/sleep", "2"]
+expect = { exit = 124 }
+
+[[cases]]
+name = "zero"
+args = ["0", "/bin/sh", "-c", "printf done"]
+
+[[cases]]
+name = "forward_args"
+args = ["1s", "/bin/sh", "-c", "printf %s \"$1\"", "sh", "--flag"]
+
+[[cases]]
+name = "preserve"
+args = ["--preserve-status", "0.03", "/bin/sleep", "2"]
+expect = { exit = 143 }
+
+[[cases]]
+name = "sub-nanosecond-deadline"
+args = ["1e-10", "/bin/sleep", "0.2"]
+expect = { exit = 124, stdout = "" }
+
+[[cases]]
+name = "underflowing-positive-duration"
+args = ["1e-1000", "/bin/sleep", "0.2"]
+expect = { exit = 124, stdout = "" }
+
+[[cases]]
+name = "sub-nanosecond-grace"
+args = ["--foreground", "-s", "CONT", "-k", "1e-10", "0.03", "/bin/sleep", "0.3"]
+expect = { exit = 137, stdout = "" }
+
+[[cases]]
+name = "zero-with-exponent"
+args = ["0e-1000", "/bin/sh", "-c", "exit 7"]
+expect = { exit = 7, stdout = "" }

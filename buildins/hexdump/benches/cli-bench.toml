@@ -1,0 +1,7 @@
+binary = "hexdump"
+reference = "/usr/bin/hexdump"
+generate = [["text", "--seed", "42", "--lines", "4096", "input.txt"]]
+
+[[cases]]
+name = "canonical"
+args = ["-C","input.txt"]

@@ -1,0 +1,7 @@
+--- before
++++ after
+@@ -2 +2 @@
+-beta
++gamma
+@@ -4,0 +5 @@
++done

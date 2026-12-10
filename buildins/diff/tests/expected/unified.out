@@ -1,0 +1,9 @@
+--- before
++++ after
+@@ -1,4 +1,5 @@
+ alpha
+-beta
++gamma
+ keep
+ last
++done

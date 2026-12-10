@@ -1,0 +1,51 @@
+schema = 1
+binary = "base64"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/base64"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+binary = "binary"
+
+[[cases]]
+name = "encode_binary"
+args = []
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "encode_file"
+args = [{ fixture = "binary" }]
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "narrow_wrap"
+args = ["-w3"]
+stdin = { mode = "pipe", text = "0123456789" }
+
+[[cases]]
+name = "no_wrap"
+args = ["-w0"]
+stdin = { mode = "pipe", text = "data" }
+
+[[cases]]
+name = "decode"
+args = ["-d"]
+stdin = { mode = "pipe", text = "/wABgFJ1c3Q=" }
+
+[[cases]]
+name = "ignore_noise"
+args = ["-di"]
+stdin = { mode = "pipe", text = "/wA!!\nBgFJ1c3Q=" }
+
+[[cases]]
+name = "invalid_character"
+args = ["-d"]
+stdin = { mode = "pipe", text = "!" }
+expect = { exit = 1, stderr = "base64: invalid input\n" }
