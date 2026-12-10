@@ -1,0 +1,24 @@
+---
+import Layout from "../components/Layout.astro"
+import CommandExample from "../components/CommandExample"
+import { repositoryFile } from "../lib/repository"
+---
+<Layout title="The CLI harness" description="See how an agent can turn a command's behavioral contract into independently checkable Rust code.">
+  <div class="breadcrumbs"><a href="/">Sanctuary</a> / Harness</div>
+  <article class="prose">
+    <h1>The CLI harness</h1>
+    <p class="lead">An agent can implement a command and still misunderstand what it should do. Sanctuary gives the reviewer an independent answer to compare with the resulting binary.</p>
+    <h2>Start with one observable behavior</h2>
+    <p>For <a href="/commands/echor/">echor</a>, the <code>hello1</code> case passes one argument to the executable. The catalog names macOS <code>/bin/echo</code> as its reference. Its expected output includes a trailing newline. A separate case exercises <code>-n</code>, where that last byte must disappear.</p>
+    <p><a href={repositoryFile("buildins/echor/tests/cases.toml")}>Inspect the case catalog ↗</a></p>
+    <h2>Run it through the public entry point</h2>
+    <p>From a configured checkout, the developer and the agent run the same package check. Native cases launch the binary, send input and compare its output and exit status. The introductory README example is also executable.</p>
+    <CommandExample title="Check echor" value="uv run --locked sdev check echor" client:idle />
+    <h2>Measure the implementation</h2>
+    <p>Each finite benchmark names its inputs and arguments. Build a release binary first, run the suite on the same host as the reference, and keep the raw measurements. For echor, the suite exercises a short list of operands with and without a final newline.</p>
+    <CommandExample title="Run echor’s benchmark" value={'cargo build --release --locked -p echor\nuv run --locked sdev bench buildins/echor/benches/cli-bench.toml'} client:idle />
+    <p>Inspect the <a href={repositoryFile("buildins/echor/benches/cli-bench.toml")}>benchmark suite</a>, <a href={repositoryFile("tools/cli-bench/README.md")}>runner prerequisites</a> and <a href={repositoryFile(".github/workflows/cli-size.yml")}>binary size workflow</a> before drawing conclusions about speed or size.</p>
+    <h2>Review a change</h2>
+    <p>The contributor documents supported flags and deliberate differences. Package-owned browser cases give reviewers a reproducible demonstration of a visible change. The <a href={repositoryFile("docs/cli-development.md")}>CLI development guide</a> covers creating a crate, recording its first demo and running the independent checks.</p>
+  </article>
+</Layout>
