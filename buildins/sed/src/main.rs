@@ -51,21 +51,41 @@ struct Args {
     operands: Vec<OsString>,
 }
 
+fn opened<T>(result: io::Result<T>, path: &Path, status: &mut ExitCode) -> Option<T> {
+    match result {
+        Ok(input) => Some(input),
+        Err(error) => {
+            let message = error.to_string();
+            let reason = message
+                .rsplit_once(" (os error ")
+                .map_or(message.as_str(), |(text, _)| text);
+            let mut diagnostic = b"sed: can't read ".to_vec();
+            diagnostic.extend_from_slice(path.as_os_str().as_encoded_bytes());
+            diagnostic.extend_from_slice(b": ");
+            diagnostic.extend_from_slice(reason.as_bytes());
+            diagnostic.push(b'\n');
+            let _ = io::stderr().lock().write_all(&diagnostic);
+            *status = ExitCode::from(2);
+            None
+        }
+    }
+}
+
 fn at_end(
-    input: &mut impl Iterator<Item = io::Result<Box<dyn BufRead>>>,
+    input: &mut impl Iterator<Item = Box<dyn BufRead>>,
     reader: &mut Box<dyn BufRead>,
 ) -> io::Result<bool> {
     while reader.fill_buf()?.is_empty() {
         let Some(next) = input.next() else {
             return Ok(true);
         };
-        *reader = next?;
+        *reader = next;
     }
     Ok(false)
 }
 
 fn process(
-    input: impl IntoIterator<Item = io::Result<Box<dyn BufRead>>>,
+    input: impl IntoIterator<Item = Box<dyn BufRead>>,
     program: &mut [Instruction],
     quiet: bool,
     out: &mut impl Write,
@@ -220,6 +240,7 @@ fn main() -> io::Result<ExitCode> {
         }
         let files: Vec<_> = operands.map(PathBuf::from).collect();
         let mut program = script::compile(&sources.join("\n"), args.extended)?;
+        let mut status = ExitCode::SUCCESS;
         if let Some(suffix) = args.in_place {
             if files.is_empty() || files.iter().any(|p| p == Path::new("-")) {
                 return Err(io::Error::other("in-place editing requires file operands"));
@@ -228,7 +249,9 @@ fn main() -> io::Result<ExitCode> {
                 for instruction in &mut program {
                     instruction.reset();
                 }
-                let source = fs::File::open(&file)?;
+                let Some(source) = opened(fs::File::open(&file), &file, &mut status) else {
+                    continue;
+                };
                 if !source.metadata()?.is_file() {
                     return Err(io::Error::other("in-place editing requires regular files"));
                 }
@@ -239,7 +262,7 @@ fn main() -> io::Result<ExitCode> {
                     let mut out = io::BufWriter::new(temp.as_file_mut());
                     let reader: Box<dyn BufRead> =
                         Box::new(io::BufReader::new(source.try_clone()?));
-                    let flow = process([Ok(reader)], &mut program, args.quiet, &mut out)?;
+                    let flow = process([reader], &mut program, args.quiet, &mut out)?;
                     out.flush()?;
                     flow
                 };
@@ -256,14 +279,16 @@ fn main() -> io::Result<ExitCode> {
         } else {
             let mut out = io::BufWriter::new(io::stdout().lock());
             process(
-                cli_input::named_inputs(&files).map(|(_, reader)| reader),
+                cli_input::named_inputs(&files).filter_map(|(name, reader)| {
+                    opened(reader, name.unwrap_or_else(|| Path::new("-")), &mut status)
+                }),
                 &mut program,
                 args.quiet,
                 &mut out,
             )?;
             out.flush()?;
         }
-        Ok(ExitCode::SUCCESS)
+        Ok(status)
     })
 }
 
