@@ -1,4 +1,4 @@
 [[cases]]
 name = "strip-debug"
-setup = "printf 'int counter = 17;\\n' > sample.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -g -c sample.c -o input.o; else cc -g -c sample.c -o input.o; fi"
-args = ["--strip-debug","-o","release.o","input.o"]
+args = ["--strip-debug", "-o", "release.o", "debug.elf"]
+after = "wc -c debug.elf release.o"
