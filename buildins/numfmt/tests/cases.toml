@@ -3,6 +3,10 @@ binary = "numfmt"
 checks = ["help", "schema"]
 reference = "gnu"
 
+[fixtures]
+binary_records = "binary-records.bin"
+binary_zero_records = "binary-zero-records.bin"
+
 [references.gnu]
 program = "/usr/bin/numfmt"
 platform = "linux"
@@ -45,3 +49,13 @@ stdin = { mode = "pipe", text = "    1024 size\n9000 bytes" }
 name = "rounded_zero"
 args = ["--to=si", "--round=nearest"]
 stdin = { mode = "pipe", text = "-0.04\n-0.10\n-0.51\n" }
+
+[[cases]]
+name = "binary-records"
+args = ["--to=iec-i"]
+stdin = { mode = "pipe", files = ["binary_records"] }
+
+[[cases]]
+name = "binary-zero-records"
+args = ["-z", "--to=iec-i"]
+stdin = { mode = "pipe", files = ["binary_zero_records"] }

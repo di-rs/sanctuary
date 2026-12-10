@@ -1,0 +1,12 @@
+[package]
+name = "cli-env-output"
+description = "Write environment listings with GNU shell escaping or raw NUL terminators."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+unicode-general-category = "1.1"
+
+[lints]
+workspace = true
