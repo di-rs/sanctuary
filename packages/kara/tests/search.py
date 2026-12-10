@@ -26,6 +26,13 @@ def main() -> None:
         [b"/target", b"\r", b"iX", b"\x1b", b"\x13\x11"],
         b"one Xtarget two",
     )
+    for suffix in ("e\u0301", "👩‍💻", "🇦🇧"):
+        check(
+            binary,
+            b"one target two",
+            [f"/target{suffix}\x7f\r".encode(), b"iX", b"\x1b", b"\x13\x11"],
+            b"one Xtarget two",
+        )
     check(
         binary,
         b"one target two",
@@ -77,6 +84,12 @@ def main() -> None:
         ([b"/hit\r", b"?absent", b"\x1b", b"n"], b"hit--hit--Xhit"),
     ):
         check(binary, b"hit--hit--hit", [*keys, b"iX", b"\x1b", b"\x13\x11"], expected)
+    check(
+        binary,
+        b"------hit\nhit--hit",
+        [b"/hit\r", b"N", b"iX", b"\x1b", b"\x13\x11"],
+        b"------hit\nXhit--hit",
+    )
     check(binary, b"hit--hit", [b"/hit\r", b"d", b"n", b"iX", b"\x1b", b"\x13\x11"], b"it--Xhit")
 
 
