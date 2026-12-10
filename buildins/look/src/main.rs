@@ -112,9 +112,6 @@ fn search(args: &Args, path: &Path, output: &mut impl Write) -> io::Result<bool>
             Ordering::Greater => break,
             Ordering::Equal => {
                 output.write_all(&line)?;
-                if !line.ends_with(b"\n") {
-                    output.write_all(b"\n")?;
-                }
                 matched = true;
             }
         }
