@@ -17,7 +17,8 @@ reference, and never update expectations.
 
 Put the first runnable example in the README's first section, in a top-level
 `sh` fence preceded by the `<!-- cli-example -->` comment. End the example with
-`cargo run -q -p NAME --` and its arguments on one line. You can prepare inputs
+`cargo run -q -p NAME --` and its arguments on one line. Use
+`cargo run -q --bin NAME --` when a registry dependency shares the package name. You can prepare inputs
 with POSIX shell commands before the invocation or pipe a `printf` into it.
 
 In `tests/cli.rs`, register the expected exit status and exact stdout. For
@@ -192,6 +193,8 @@ automatic execution. It does not undo an earlier explicit `run()`.
 | `workspace` | Create an owned temporary cwd; subsequent calls reuse it. An existing workspace remains accessible after running. |
 | `map_expected_stdout`, `expect_stderr`, `expect_exit` | Customize the contract before running. Actual output stays unchanged. |
 | `run`, `check` | Capture once, or capture and assert the configured contract. |
+
+Set `isolated = true` at the top of a catalog when a command creates or modifies files. Each candidate and each reference invocation gets its own temporary working directory. Declared file and directory operands are copied to their original `tests/...` paths. On Unix, copied operands retain hard-link relationships to other declared inputs in the same case. Assertions and stdin continue to load their original fixtures. The working directory is removed after execution.
 
 Temporary resources created by `cx.workspace()` stay alive through execution and
 final checks, then are cleaned up. Copy needed operands into that workspace before
