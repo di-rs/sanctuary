@@ -84,3 +84,19 @@ fn selects_search_directory_and_checks_numeric_versions(cx: &TestContext) -> Res
         .stdout(format!("{}\n", root.display()));
     Ok(())
 }
+
+#[cli_test]
+fn keeps_repeated_switches_with_separate_operands(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::write(
+        dir.path().join("headers.pc"),
+        "Name: headers\nDescription: headers\nVersion: 1\nCflags: -include one.h -include two.h\n",
+    )?;
+    dir.cmd()
+        .args(["--cflags", "./headers.pc"])
+        .assert()
+        .code(0)
+        .stdout("-include one.h -include two.h\n")
+        .stderr("");
+    Ok(())
+}

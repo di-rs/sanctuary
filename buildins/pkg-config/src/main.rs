@@ -133,7 +133,14 @@ fn flags(
     let mut seen = HashSet::new();
     all.reverse();
     all.retain(|f| {
-        !matches!(f.as_str(), "-I/usr/include" | "-L/usr/lib") && seen.insert(f.clone())
+        if matches!(f.as_str(), "-I/usr/include" | "-L/usr/lib") {
+            return false;
+        }
+        let attached = ["-D", "-I", "-L", "-l"].iter().any(|prefix| {
+            f.strip_prefix(prefix)
+                .is_some_and(|operand| !operand.is_empty())
+        });
+        !attached || seen.insert(f.clone())
     });
     all.reverse();
     Ok(all)
