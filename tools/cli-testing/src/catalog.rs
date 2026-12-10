@@ -205,12 +205,21 @@ pub struct Adaptation {
 #[serde(rename_all = "kebab-case")]
 pub enum Transform {
     Utf8Lossy,
+    StripSpaceBeforeFinalNewline,
 }
 
 impl Transform {
     pub(crate) fn apply(self, bytes: &[u8]) -> Vec<u8> {
         match self {
             Self::Utf8Lossy => String::from_utf8_lossy(bytes).into_owned().into_bytes(),
+            Self::StripSpaceBeforeFinalNewline => {
+                let Some(prefix) = bytes.strip_suffix(b" \n") else {
+                    return bytes.to_vec();
+                };
+                let mut result = prefix.to_vec();
+                result.push(b'\n');
+                result
+            }
         }
     }
 }

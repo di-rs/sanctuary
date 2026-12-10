@@ -76,8 +76,9 @@ tests and reference generators too.
 
 Compare exact bytes without trimming, sorting, newline conversion, or wildcard
 matching. If the contract needs an adaptation, explain it beside the case.
-`expected_stdout = "utf8-lossy"` is the only named TOML adaptation and changes
-only expected bytes. Document command-specific differences in the package README.
+The named TOML adaptations affect only expected stdout. Use `utf8-lossy` for
+invalid UTF-8 and `strip-space-before-final-newline` for one extra ASCII space
+immediately before the final LF. Document command-specific differences in the package README.
 Manual origins must name an independent specification or worked example.
 
 ## Customize a Rust-owned case

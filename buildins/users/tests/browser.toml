@@ -2,3 +2,8 @@
 name = "active-logins"
 args = ["sessions.utmp"]
 setup = "dd if=/dev/zero of=sessions.utmp bs=384 count=1 2>/dev/null && printf '\\007' | dd of=sessions.utmp conv=notrunc 2>/dev/null && printf 'demo' | dd of=sessions.utmp bs=1 seek=44 conv=notrunc 2>/dev/null"
+
+[[cases]]
+name = "explicit-linux-layout"
+args = ["--format", "linux64", "sessions.utmp"]
+setup = "dd if=/dev/zero of=sessions.utmp bs=400 count=24 2>/dev/null && printf '\\007' | dd of=sessions.utmp bs=1 seek=9200 conv=notrunc 2>/dev/null && printf 'demo' | dd of=sessions.utmp bs=1 seek=9244 conv=notrunc 2>/dev/null"

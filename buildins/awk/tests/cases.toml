@@ -84,3 +84,17 @@ stdin = { mode = "pipe", text = "" }
 name = "zero_field"
 args = ["{print $00,$NF}"]
 stdin = { mode = "pipe", text = "   \nrow last\n" }
+
+[[cases]]
+name = "fs-before-f"
+args = ["-v", "FS=:", "-F", " ", "{print $1}"]
+stdin = { mode = "pipe", text = "a:b c\n" }
+expect = { stdout = "a:b\n" }
+origin = { reference = "bsd" }
+
+[[cases]]
+name = "f-before-fs"
+args = ["-F", " ", "-v", "FS=:", "{print $1}"]
+stdin = { mode = "pipe", text = "a:b c\n" }
+expect = { stdout = "a:b\n" }
+origin = { reference = "bsd" }

@@ -6,6 +6,7 @@ use std::{
 };
 #[derive(Clone)]
 pub struct Mount {
+    pub device_number: Option<String>,
     pub source: String,
     pub target: PathBuf,
     pub kind: String,
@@ -37,7 +38,8 @@ fn unescape(bytes: &[u8]) -> Vec<u8> {
 fn linux_mount(line: &[u8]) -> Option<Mount> {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
     let mut fields = line.split(|&byte| byte == b' ');
-    let root = PathBuf::from(OsString::from_vec(unescape(fields.nth(3)?)));
+    let device_number = std::str::from_utf8(fields.nth(2)?).ok()?.to_owned();
+    let root = PathBuf::from(OsString::from_vec(unescape(fields.next()?)));
     let target = PathBuf::from(OsString::from_vec(unescape(fields.next()?)));
     let vfs = std::str::from_utf8(fields.next()?).ok()?;
     fields.find(|field| *field == b"-")?;
@@ -51,6 +53,7 @@ fn linux_mount(line: &[u8]) -> Option<Mount> {
         }
     }
     Some(Mount {
+        device_number: Some(device_number),
         root,
         options: options.join(","),
         source,
@@ -110,6 +113,7 @@ pub fn containing(path: &Path, _mounts: &[Mount]) -> io::Result<Mount> {
     }
     let info = rustix::fs::statfs(path)?;
     Ok(Mount {
+        device_number: None,
         options: if info.f_flags & 1 == 0 { "rw" } else { "ro" }.to_owned(),
         root: PathBuf::from("/"),
         source: String::from_utf8_lossy(&bytes(&info.f_mntfromname)).into_owned(),
