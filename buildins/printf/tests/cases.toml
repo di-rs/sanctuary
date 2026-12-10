@@ -106,3 +106,43 @@ name = "overflow-with-trailing-junk"
 args = ["%d:%s", "9223372036854775808x", "after"]
 origin = { manual = "GNU prints the converted value, continues formatting and diagnoses the operand with an invocation-dependent prefix." }
 expect = { exit = 1, stdout = "9223372036854775807:after", stderr_contains = "9223372036854775808x" }
+
+[[cases]]
+name = "escaped-percent-repeats"
+args = ["\\%s:%s", "first", "second"]
+expect = { stdout = "\\%s:first\\%s:second" }
+
+[[cases]]
+name = "escaped-percent-no-operand"
+args = ["\\%d"]
+expect = { stdout = "\\%d" }
+
+[[cases]]
+name = "even-backslashes-before-directive"
+args = ["\\\\%s", "word"]
+expect = { stdout = "\\word" }
+
+[[cases]]
+name = "odd-backslashes-before-percent"
+args = ["\\\\\\%s:%s", "value"]
+expect = { stdout = "\\\\%s:value" }
+
+[[cases]]
+name = "escaped-and-active-percent"
+args = ["\\%%s", "word"]
+expect = { stdout = "\\%word" }
+
+[[cases]]
+name = "numeric-escape-then-directive"
+args = ["\\x25%s\\045%s", "left", "right"]
+expect = { stdout = "%left%right" }
+
+[[cases]]
+name = "percent-in-b-operand"
+args = ["%b:%s", "\\%s", "word"]
+expect = { stdout = "\\%s:word" }
+
+[[cases]]
+name = "stop-escape-before-percent"
+args = ["\\c%s", "unused"]
+expect = { stdout = "" }
