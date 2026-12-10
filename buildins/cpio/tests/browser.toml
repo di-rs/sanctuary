@@ -7,3 +7,9 @@ args = ["-it", "--quiet", "-F", "bundle.cpio"]
 name = "redirected-archive"
 setup = "touch note && printf 'note\\noutput.cpio\\n' | cpio -o --quiet > output.cpio"
 args = ["-it", "--quiet", "-F", "output.cpio"]
+
+[[cases]]
+name = "private-directory"
+setup = "mkdir -p source/private dest && printf record > source/private/note && chmod 700 source/private && (cd source && printf 'private\\nprivate/note\\n' | cpio -o -H newc --quiet) > input.cpio && cd dest"
+args = ["-id", "--quiet", "-F", "../input.cpio"]
+after = "stat -c '%a %n' private private/note"
