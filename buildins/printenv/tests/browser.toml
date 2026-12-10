@@ -2,3 +2,9 @@
 name = "read-config"
 setup = "export SANCTUARY_COLOR=amber"
 args = ["SANCTUARY_COLOR"]
+
+[[cases]]
+name = "list-and-read-quoted-value"
+setup = "export SANCTUARY_QUOTE='a=b'"
+args = ["SANCTUARY_QUOTE"]
+after = "printenv | grep '^SANCTUARY_QUOTE='"
