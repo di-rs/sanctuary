@@ -182,6 +182,9 @@ fn run(args: &Args) -> Result<ExitCode, Box<dyn std::error::Error>> {
             continue;
         }
         let mut walk = WalkBuilder::new(root);
+        if !args.no_ignore {
+            walk.add_custom_ignore_filename(".fdignore");
+        }
         walk.hidden(!args.hidden)
             .ignore(!args.no_ignore)
             .git_ignore(!args.no_ignore)

@@ -43,3 +43,23 @@ fn invalid_mode_preserves_operand(cx: &TestContext) -> Result<(), Box<dyn std::e
     }
     Ok(())
 }
+
+#[cli_test]
+fn repeats_symbolic_changes_for_each_explicit_directory(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let tree = dir.path().join("tree");
+    fs::create_dir(&tree)?;
+    fs::set_permissions(&tree, fs::Permissions::from_mode(0o757))?;
+    dir.cmd()
+        .args(["-R", "u=g,g=o", "tree", "tree"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    if fs::metadata(tree)?.permissions().mode() & 0o777 != 0o777 {
+        return Err("the second directory operand was skipped".into());
+    }
+    Ok(())
+}

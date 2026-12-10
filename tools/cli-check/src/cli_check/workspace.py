@@ -3,6 +3,7 @@
 import json
 import subprocess
 import tomllib
+from collections import Counter
 from pathlib import Path
 from typing import cast
 
@@ -124,14 +125,13 @@ def discover(root: Path, *, timeout: float | None = None) -> list[Package]:
 
 
 def cargo_selectors(root: Path, packages: list[Package]) -> dict[str, str]:
-    external = {
-        record["name"]
+    counts = Counter(
+        string(record["name"], "package.name")
         for record in tables(load_toml(root / "Cargo.lock")["package"])
-        if "source" in record
-    }
+    )
     return {
         package.name: f"path+{package.directory.as_uri()}#{package.name}"
-        if package.name in external
+        if counts[package.name] > 1
         else package.name
         for package in packages
     }
