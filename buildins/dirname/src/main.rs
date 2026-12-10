@@ -20,31 +20,12 @@ struct Args {
     names: Vec<OsString>,
 }
 
-fn trim_slashes(mut path: &[u8]) -> &[u8] {
-    while let Some(rest) = path.strip_suffix(b"/") {
-        path = rest;
-    }
-    path
-}
-
-fn dirname(path: &[u8]) -> &[u8] {
-    let trimmed = trim_slashes(path);
-    if trimmed.is_empty() && !path.is_empty() {
-        return b"/";
-    }
-    let Some(parent) = trimmed.rsplitn(2, |byte| *byte == b'/').nth(1) else {
-        return b".";
-    };
-    let parent = trim_slashes(parent);
-    if parent.is_empty() { b"/" } else { parent }
-}
-
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
         let mut output = io::BufWriter::new(io::stdout().lock());
         for name in &args.names {
-            output.write_all(dirname(name.as_encoded_bytes()))?;
+            output.write_all(dirname::dirname(name.as_encoded_bytes()))?;
             output.write_all(if args.zero { b"\0" } else { b"\n" })?;
         }
         output.flush()?;
