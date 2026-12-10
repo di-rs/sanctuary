@@ -30,7 +30,7 @@ function commandIndex(): Command[] {
     const file = link?.at(0)?.attrGet("href")
     const name = link?.at(1)?.content
     const purpose = cells[i + 1]?.children?.map((token) => token.content).join("")
-    if (!file || !name || !purpose) throw new Error("Invalid command in generated index")
+    if (typeof file !== "string" || !file || !name || !purpose) throw new Error("Invalid command in generated index")
     commands.push({ name, file, purpose })
   }
   if (!commands.length) throw new Error("The generated command index is empty")
@@ -65,13 +65,13 @@ export function renderPage(file: string): string {
     }
     for (const child of token.children || []) {
       if (child.type === "link_open") {
-        const href = destination(child.attrGet("href") || "", file)
+        const href = destination(String(child.attrGet("href") ?? ""), file)
         child.attrSet("href", href)
         if (href.startsWith("/measurements/") && href.endsWith(".csv")) child.attrSet("download", "")
       }
       if (child.type === "image") {
         const image = child.attrGet("src")
-        if (image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)
+        if (typeof image === "string" && image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)
       }
     }
   }
