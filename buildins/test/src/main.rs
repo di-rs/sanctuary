@@ -98,10 +98,11 @@ fn evaluate(mut words: &[OsString]) -> Result<bool, &'static str> {
                 words = rest;
                 continue;
             }
-            [open, rest @ .., close] if open == "(" && close == ")" => {
+            [open, rest @ .., close] if !rest.is_empty() && open == "(" && close == ")" => {
                 words = rest;
                 continue;
             }
+            [open, close] if open == "(" && close == ")" => return Err("invalid expression"),
             [op, value] => unary(op, value)?,
             _ => return Err("invalid expression"),
         };
