@@ -24,6 +24,18 @@ RUN cargo install --locked --git https://github.com/chmln/sd \
 COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
 RUN sh /tmp/verify-sd.sh /upstream/bin/sd
 
+FROM rust-base AS coreutils-reference
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        libacl1-dev libattr1-dev libcap-dev libgmp-dev libselinux1-dev && \
+    install -d -o nobody -g nogroup /tmp/coreutils-build /tmp/coreutils-install
+ADD --chmod=0444 --checksum=sha256:a480198559733e9b3da999e90543ac6f888a2caa544d8d664c5a1f17e528e210 \
+    https://ftp.gnu.org/gnu/coreutils/coreutils-9.12.tar.xz /tmp/coreutils.tar.xz
+USER nobody:nogroup
+WORKDIR /tmp/coreutils-build
+RUN tar -xf /tmp/coreutils.tar.xz --strip-components=1 && \
+    ./configure --prefix=/usr --enable-install-program=arch && \
+    make -j4 && make DESTDIR=/tmp/coreutils-install install-exec
+
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -36,6 +48,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
+COPY --from=coreutils-reference /tmp/coreutils-install/usr/bin/ /usr/bin/
+COPY --from=coreutils-reference /tmp/coreutils-install/usr/libexec/ /usr/libexec/
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
     useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
