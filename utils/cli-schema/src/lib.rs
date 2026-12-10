@@ -51,15 +51,15 @@ pub fn emit<C: CommandFactory>() -> Option<ExitCode> {
 /// Export an argument-insensitive utility, without adding help or version flags.
 #[must_use]
 pub fn emit_empty(name: &'static str, about: &'static str) -> Option<ExitCode> {
-    requested().then(|| {
-        print(&schema(
-            Command::new(name)
-                .about(about)
-                .disable_help_flag(true)
-                .disable_version_flag(true)
-                .disable_help_subcommand(true),
-        ))
-    })
+    requested().then(|| print(&empty_schema(name, about)))
+}
+
+fn empty_schema(name: &str, about: &str) -> Value {
+    json!({"schema_version": 1, "command": {
+        "name": name, "about": about, "long_about": null,
+        "usage": format!("Usage: {name}"), "usage_override": null,
+        "args": [], "aliases": [], "subcommands": [],
+    }})
 }
 
 fn print(value: &Value) -> ExitCode {
@@ -187,4 +187,24 @@ fn argument(arg: &Arg, owner: &[String]) -> Value {
         "num_args": {"min": range.min_values(), "max": (range.max_values() != usize::MAX).then_some(range.max_values())},
         "action": action, "global": arg.is_global_set(), "owner": owner,
     })
+}
+
+#[cfg(test)]
+mod empty_tests {
+    use super::{Command, empty_schema, schema};
+
+    #[test]
+    fn argument_insensitive_schemas_match_the_general_exporter() {
+        for (name, about) in [
+            ("true", "Return success"),
+            ("two words", "A quote \" and a newline\n"),
+        ] {
+            let ordinary = Command::new(name)
+                .about(about)
+                .disable_help_flag(true)
+                .disable_version_flag(true)
+                .disable_help_subcommand(true);
+            assert_eq!(empty_schema(name, about), schema(ordinary));
+        }
+    }
 }
