@@ -47,3 +47,42 @@ fn keeps_lines_before_the_binary_boundary_for_files_and_pipes(
         .stderr("");
     Ok(())
 }
+
+#[cli_test]
+fn redirected_output_identity_is_excluded_from_content_searches(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let output = dir.path().join("result");
+    fs::write(&output, "seed\n")?;
+    fs::hard_link(&output, dir.path().join("alias"))?;
+    std::os::unix::fs::symlink("result", dir.path().join("link"))?;
+    for path in ["result", "alias", "link", "-", "."] {
+        let result = dir
+            .std_command()
+            .args(["-l", "seed", path])
+            .stdin(fs::File::open(&output)?)
+            .stdout(fs::OpenOptions::new().append(true).open(&output)?)
+            .output()?;
+        if result.status.code() != Some(1)
+            || !result.stderr.is_empty()
+            || fs::read(&output)? != b"seed\n"
+        {
+            return Err(format!("searched output alias {path}").into());
+        }
+    }
+
+    fs::write(dir.path().join("input"), "seed\n")?;
+    let result = dir
+        .std_command()
+        .args(["-l", "seed", "."])
+        .stdout(fs::OpenOptions::new().append(true).open(&output)?)
+        .output()?;
+    if !result.status.success()
+        || !result.stderr.is_empty()
+        || fs::read(output)? != b"seed\n./input\n"
+    {
+        return Err("a distinct matching input must still be listed".into());
+    }
+    Ok(())
+}

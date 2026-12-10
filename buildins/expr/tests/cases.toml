@@ -36,3 +36,33 @@ args = ["substr", "bytes", "2", "3"]
 name = "false"
 args = ["3", "<", "2"]
 expect = { exit = 1 }
+
+[[cases]]
+name = "longest-prefix"
+args = ["ab", ":", "a\\|ab"]
+expect = { stdout = "2\n", exit = 0 }
+
+[[cases]]
+name = "longest-prefix-capture"
+args = ["match", "ab", "\\(a\\|ab\\)"]
+expect = { stdout = "ab\n", exit = 0 }
+
+[[cases]]
+name = "no-prefix"
+args = ["cab", ":", "a\\|ab"]
+expect = { stdout = "0\n", exit = 1 }
+
+[[cases]]
+name = "unmatched-prefix-capture"
+args = ["cab", ":", "\\(a\\|ab\\)"]
+expect = { stdout = "\n", exit = 1 }
+
+[[cases]]
+name = "capture-tie"
+args = ["a", ":", "\\(\\|a\\)\\(a*\\)"]
+expect = { stdout = "a\n", exit = 0 }
+
+[[cases]]
+name = "newline-prefix"
+args = ["a\nb", ":", "a.b"]
+expect = { stdout = "3\n", exit = 0 }

@@ -42,16 +42,17 @@ fn boolean(value: bool) -> Vec<u8> {
 }
 
 fn match_text(text: &[u8], source: &[u8]) -> io::Result<Vec<u8>> {
-    let re = cli_regex::basic(std::str::from_utf8(source).map_err(io::Error::other)?)?;
-    let caps = re
-        .captures(text)
-        .filter(|c| c.get(0).is_some_and(|m| m.start() == 0));
-    if re.captures_len() > 1 {
-        Ok(caps
-            .and_then(|c| c.get(1))
-            .map_or_else(Vec::new, |m| m.as_bytes().to_vec()))
+    let source = std::str::from_utf8(source).map_err(io::Error::other)?;
+    let mut expression = cli_regex::CapturingRegex::compile(source, false, false)?;
+    let matched = expression.prefix(text);
+    if expression.has_groups() {
+        Ok(matched
+            .and_then(|_| expression.group(1))
+            .and_then(|span| text.get(span))
+            .unwrap_or_default()
+            .to_vec())
     } else {
-        Ok(number(caps.and_then(|c| c.get(0)).map_or(0, |m| m.len())))
+        Ok(number(matched.map_or(0, |span| span.len())))
     }
 }
 

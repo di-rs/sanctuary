@@ -13,3 +13,9 @@ name = "private-directory"
 setup = "mkdir -p source/private dest && printf record > source/private/note && chmod 700 source/private && /usr/bin/tar -cf input.tar -C source private"
 args = ["-xf", "input.tar", "-C", "dest"]
 after = "stat -c '%a %n' dest/private dest/private/note"
+
+[[cases]]
+name = "regular-file-umask"
+setup = "mkdir source dest && printf record > source/report && chmod 666 source/report && /usr/bin/tar -cf input.tar -C source report && umask 077"
+args = ["-xf", "input.tar", "-C", "dest"]
+after = "stat -c '%a %n' source/report dest/report"
