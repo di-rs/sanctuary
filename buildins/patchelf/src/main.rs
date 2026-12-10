@@ -6,7 +6,7 @@ use object::{
 };
 use std::{
     fs,
-    io::{self, Write},
+    io::{self, Read, Write},
     path::PathBuf,
     process::ExitCode,
 };
@@ -184,11 +184,14 @@ fn inspect<Elf: FileHeader>(
 }
 
 fn run(args: &Args) -> io::Result<()> {
-    let meta = fs::symlink_metadata(&args.file)?;
-    if args.remove_rpath && !meta.is_file() {
-        return Err(io::Error::other("expected regular input file"));
-    }
-    let mut data = fs::read(&args.file)?;
+    let mut source = if args.remove_rpath {
+        cli_file_replace::open_regular(&args.file)?
+    } else {
+        fs::File::open(&args.file)?
+    };
+    let meta = source.metadata()?;
+    let mut data = Vec::new();
+    source.read_to_end(&mut data)?;
     let file = object::File::parse(data.as_slice()).map_err(io::Error::other)?;
     let mut out = io::BufWriter::new(io::stdout().lock());
     let edit = match &file {
@@ -204,7 +207,7 @@ fn run(args: &Args) -> io::Result<()> {
         update.apply(&mut data)?;
     }
     let dest = args.output.as_deref().unwrap_or(&args.file);
-    cli_file_replace::replace(&args.file, dest, &meta, &data)
+    cli_file_replace::replace(&args.file, dest, &source, &meta, &data)
 }
 
 fn main() -> ExitCode {
