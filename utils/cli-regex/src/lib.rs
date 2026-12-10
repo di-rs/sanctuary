@@ -8,11 +8,45 @@ struct BracketMember<'a> {
     range_endpoint: bool,
 }
 
-fn bracket_member<'a>(chars: &mut std::str::Chars<'a>) -> io::Result<BracketMember<'a>> {
+fn escaped_class_byte(source: &str) -> Option<(u8, usize)> {
+    let escaped = source.strip_prefix('\\')?;
+    if let Some(hex) = escaped.strip_prefix('x') {
+        return u8::from_str_radix(hex.get(..2)?, 16).ok().map(|b| (b, 4));
+    }
+    let byte = match escaped.bytes().next()? {
+        b'a' => 7,
+        b'f' => 12,
+        b'n' => b'\n',
+        b'r' => b'\r',
+        b't' => b'\t',
+        b'v' => 11,
+        _ => return None,
+    };
+    Some((byte, 2))
+}
+
+fn range_value(text: &str) -> Option<u32> {
+    escaped_class_byte(text)
+        .map(|(byte, _)| u32::from(byte))
+        .or_else(|| text.chars().next().map(u32::from))
+}
+
+fn bracket_member<'a>(
+    chars: &mut std::str::Chars<'a>,
+    extended: bool,
+) -> io::Result<BracketMember<'a>> {
     let source = chars.as_str();
     let first = chars
         .next()
         .ok_or_else(|| io::Error::other("unclosed bracket expression"))?;
+    if extended && let Some((_, width)) = escaped_class_byte(source) {
+        let (text, rest) = source.split_at(width);
+        *chars = rest.chars();
+        return Ok(BracketMember {
+            text,
+            range_endpoint: true,
+        });
+    }
     let delimiter = match (first, chars.clone().next()) {
         ('[', Some(':')) => ":]",
         ('[', Some('.')) => ".]",
@@ -52,24 +86,28 @@ fn class_text(converted: &mut String, member: &str) {
     converted.push_str(member);
 }
 
-fn bracket_expression(chars: &mut std::str::Chars<'_>, converted: &mut String) -> io::Result<()> {
+fn bracket_expression(
+    chars: &mut std::str::Chars<'_>,
+    converted: &mut String,
+    extended: bool,
+) -> io::Result<()> {
     let negated = chars.as_str().starts_with('^');
     if negated {
         chars.next();
     }
     let mut members = String::new();
     loop {
-        let first = bracket_member(chars)?;
+        let first = bracket_member(chars, extended)?;
         if let Some(after_dash) = chars.as_str().strip_prefix('-')
             && !after_dash.starts_with(']')
             && !after_dash.is_empty()
         {
             chars.next();
-            let last = bracket_member(chars)?;
+            let last = bracket_member(chars, extended)?;
             if !first.range_endpoint || !last.range_endpoint {
                 return Err(io::Error::other("invalid bracket range endpoint"));
             }
-            if first.text <= last.text {
+            if range_value(first.text) <= range_value(last.text) {
                 class_text(&mut members, first.text);
                 members.push('-');
                 class_text(&mut members, last.text);
@@ -99,21 +137,29 @@ fn bracket_expression(chars: &mut std::str::Chars<'_>, converted: &mut String) -
     Ok(())
 }
 
-/// Compile a byte-oriented basic regular expression.
+/// Translate POSIX bracket expressions and basic or extended operators into byte-regex syntax.
 ///
 /// # Errors
-///
-/// Returns a compilation error for unsupported or malformed expressions.
-pub fn basic(pattern: &str) -> io::Result<Regex> {
+/// Returns an error for an incomplete escape or an invalid bracket expression.
+pub fn translated(pattern: &str, extended: bool) -> io::Result<String> {
     let mut converted = String::new();
     let mut chars = pattern.chars();
     let mut branch_start = true;
     let mut can_repeat = false;
     while let Some(c) = chars.next() {
         if c == '[' {
-            bracket_expression(&mut chars, &mut converted)?;
+            bracket_expression(&mut chars, &mut converted, extended)?;
             branch_start = false;
             can_repeat = true;
+        } else if extended {
+            converted.push(c);
+            if c == '\\' {
+                converted.push(
+                    chars
+                        .next()
+                        .ok_or_else(|| io::Error::other("incomplete regex escape"))?,
+                );
+            }
         } else if c == '\\' {
             let escaped = chars
                 .next()
@@ -142,7 +188,16 @@ pub fn basic(pattern: &str) -> io::Result<Regex> {
             branch_start = false;
         }
     }
-    RegexBuilder::new(&converted)
+    Ok(converted)
+}
+
+/// Compile a byte-oriented basic regular expression.
+///
+/// # Errors
+///
+/// Returns a compilation error for unsupported or malformed expressions.
+pub fn basic(pattern: &str) -> io::Result<Regex> {
+    RegexBuilder::new(&translated(pattern, false)?)
         .unicode(false)
         .build()
         .map_err(io::Error::other)
