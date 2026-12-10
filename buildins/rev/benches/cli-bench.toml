@@ -1,0 +1,7 @@
+binary = "rev"
+reference = "/usr/bin/rev"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "reverse-lines"
+args = ["input.txt"]

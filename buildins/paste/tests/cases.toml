@@ -1,0 +1,49 @@
+schema = 1
+binary = "paste"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/paste"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+left = "left"
+right = "right"
+empty = "empty"
+nul = "nul"
+raw = "raw"
+
+[[cases]]
+name = "uneven"
+args = [{ fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "serial_empty"
+args = ["-s", { fixture = "empty" }, { fixture = "right" }]
+
+[[cases]]
+name = "stdin_columns"
+args = ["-d", ",", "-", "-"]
+stdin = { mode = "pipe", text = "1\n2\n3" }
+
+[[cases]]
+name = "zero"
+args = ["-z", { fixture = "nul" }, { fixture = "nul" }]
+
+[[cases]]
+name = "serial"
+args = ["-sd", ",;", { fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "empty_delimiter"
+args = ["-d", "\\0", { fixture = "left" }, { fixture = "right" }]
+
+[[cases]]
+name = "raw"
+args = [{ fixture = "raw" }, { fixture = "empty" }]
+
+[[cases]]
+name = "escaped_delimiters"
+args = ["-d", "\\n\\t", { fixture = "left" }, { fixture = "right" }, { fixture = "left" }]

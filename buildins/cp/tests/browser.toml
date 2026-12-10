@@ -1,0 +1,11 @@
+[[cases]]
+name = "copy-file"
+setup = "printf 'contents' > source"
+args = ["source", "copy"]
+after = "cat copy"
+
+[[cases]]
+name = "recursive-permissions"
+setup = "mkdir -p source/child && touch source/child/keep && chmod 0555 source/child"
+args = ["-R", "source", "copy"]
+after = "stat -c \"%a %n\" copy/child && cat copy/child/keep"

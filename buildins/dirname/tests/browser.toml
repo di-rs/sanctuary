@@ -1,0 +1,3 @@
+[[cases]]
+name = "parent-directories"
+args = ["src/bin/main.rs", "Cargo.toml"]

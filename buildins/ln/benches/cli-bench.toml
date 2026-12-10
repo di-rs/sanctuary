@@ -1,0 +1,8 @@
+binary = "ln"
+reference = "ln"
+
+[[cases]]
+name = "create-hard-link"
+prepare = "printf abc > source && rm -f alias"
+args = ["source", "alias"]
+check = "test source -ef alias"
