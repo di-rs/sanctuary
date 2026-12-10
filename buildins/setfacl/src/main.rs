@@ -151,8 +151,11 @@ mod linux {
     pub(super) const ACCESS: &str = "system.posix_acl_access";
     pub(super) const DEFAULT: &str = "system.posix_acl_default";
     pub(super) fn read(path: &Path, name: &str) -> io::Result<Option<Acl>> {
-        let Some(bytes) = xattr::get_deref(path, name)? else {
-            return Ok(None);
+        let bytes = match xattr::get_deref(path, name) {
+            Ok(Some(bytes)) => bytes,
+            Ok(None) => return Ok(None),
+            Err(e) if e.kind() == io::ErrorKind::Unsupported => return Ok(None),
+            Err(e) => return Err(e),
         };
         let records = bytes
             .strip_prefix(&2u32.to_le_bytes())
@@ -186,7 +189,7 @@ mod linux {
         xattr::set_deref(path, name, &bytes)
     }
     pub(super) fn clear(path: &Path, name: &str) -> io::Result<()> {
-        if xattr::get_deref(path, name)?.is_some() {
+        if read(path, name)?.is_some() {
             xattr::remove_deref(path, name)?;
         }
         Ok(())
@@ -212,20 +215,27 @@ fn apply(path: &Path, args: &Args, changes: &[Change]) -> io::Result<()> {
         };
         let saved = linux::read(path, name)?;
         if args.remove_all {
-            if let Some(acl) = saved {
-                let mut mode_acl = acl.clone();
-                if let Some(mask) = acl.get(&(16, BASE))
-                    && let Some(group) = mode_acl.get_mut(&(4, BASE))
+            if let Some(mut acl) = saved {
+                if let Some(mask) = acl.get(&(16, BASE)).copied()
+                    && let Some(group) = acl.get_mut(&(4, BASE))
                 {
                     *group &= mask;
                 }
-                linux::clear(path, linux::ACCESS)?;
-                fs::set_permissions(path, fs::Permissions::from_mode(base_mode(&mode_acl, mode)))?;
+                acl.retain(|k, _| matches!(k.0, 1 | 4 | 32));
+                linux::save(path, linux::ACCESS, &acl)?;
             }
             return Ok(());
         }
         if args.default && !meta.is_dir() {
             return Err(invalid("default ACL requires a directory"));
+        }
+        if !args.default
+            && saved.is_none()
+            && changes.iter().all(|(k, _)| matches!(k.0, 1 | 4 | 32))
+        {
+            let mut acl = basic(mode);
+            update(&mut acl, changes, args.no_mask);
+            return fs::set_permissions(path, fs::Permissions::from_mode(base_mode(&acl, mode)));
         }
         let mut acl = if let Some(acl) = saved {
             acl
