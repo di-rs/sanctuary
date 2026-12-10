@@ -123,8 +123,8 @@ jobs:
           from pathlib import Path
 
           packages = set(json.loads(os.environ["PACKAGES"]))
-          providers = {"envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
-                       "tree": "tree", "xz": "xz", "zstd": "zstd"}
+          providers = {"dos2unix": "dos2unix", "envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
+                       "tree": "tree", "unix2dos": "dos2unix", "xz": "xz", "zstd": "zstd"}
           formulas = [("coreutils", "libexec/gnubin", "nproc")]
           formulas.extend((formula, "bin", name) for name, formula in providers.items() if name in packages)
           directories = []
@@ -152,9 +152,9 @@ jobs:
           import subprocess
 
           providers = {
-              "bzip2": "bzip2", "envsubst": "gettext-base", "fd": "fd-find", "hexdump": "bsdextrautils",
+              "bzip2": "bzip2", "dos2unix": "dos2unix", "envsubst": "gettext-base", "fd": "fd-find", "hexdump": "bsdextrautils",
               "look": "bsdextrautils", "mountpoint": "util-linux", "namei": "util-linux",
-              "rg": "ripgrep", "sponge": "moreutils", "tree": "tree", "xxd": "xxd", "xz": "xz-utils", "zstd": "zstd",
+              "rg": "ripgrep", "sponge": "moreutils", "tree": "tree", "unix2dos": "dos2unix", "xxd": "xxd", "xz": "xz-utils", "zstd": "zstd",
           }
           selected = json.loads(os.environ["PACKAGES"])
           missing = sorted({providers[name] for name in selected if name in providers and not shutil.which("fdfind" if name == "fd" else name)})
