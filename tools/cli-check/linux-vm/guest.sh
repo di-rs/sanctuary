@@ -3,7 +3,9 @@ set -eu
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C TZ=UTC HOME=/tmp TMPDIR=/tmp
 if [ "$(id -u)" = 0 ]; then
     mount -t proc proc /proc
-    trap 'echo o > /proc/sysrq-trigger; exec sleep 3600' EXIT
+    sleep infinity &
+    waiter=$!
+    trap 'echo o > /proc/sysrq-trigger; wait "$waiter"' EXIT
     mount -t sysfs sysfs /sys
     mount -t tmpfs -o mode=1777 tmpfs /tmp
     uname -srmo
