@@ -118,6 +118,32 @@ impl<'a> Query<'a> {
     }
 }
 
+const XML_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
+
+fn declaration_value<'a>(input: &mut &'a str, name: &str) -> Option<&'a str> {
+    let field = input.strip_prefix(XML_SPACE)?.trim_start_matches(XML_SPACE);
+    let value = field
+        .strip_prefix(name)?
+        .trim_start_matches(XML_SPACE)
+        .strip_prefix('=')?
+        .trim_start_matches(XML_SPACE);
+    let quote = value.chars().next().filter(|c| matches!(c, '\'' | '"'))?;
+    let (value, rest) = value.strip_prefix(quote)?.split_once(quote)?;
+    *input = rest;
+    Some(value)
+}
+
+fn valid_declaration(declaration: &str) -> bool {
+    let Some(mut fields) = declaration.strip_prefix("xml") else {
+        return false;
+    };
+    declaration_value(&mut fields, "version") == Some("1.0")
+        && declaration_value(&mut fields, "encoding")
+            .is_none_or(|v| v.eq_ignore_ascii_case("utf-8"))
+        && declaration_value(&mut fields, "standalone").is_none_or(|v| matches!(v, "yes" | "no"))
+        && fields.trim_start_matches(XML_SPACE).is_empty()
+}
+
 #[derive(Default)]
 struct Document<'a> {
     query: Option<&'a Query<'a>>,
@@ -204,6 +230,9 @@ impl Document<'_> {
                     doc.close();
                 }
                 Event::End(_) => doc.close(),
+                Event::Text(t) if t.contains("]]>") => {
+                    return Err("unexpected ]]> in character data".into());
+                }
                 Event::Text(t) => doc.text(&t.xml_content(XmlVersion::Explicit1_0))?,
                 Event::CData(t) => {
                     if doc.stack.is_empty() {
@@ -225,12 +254,7 @@ impl Document<'_> {
                     }
                 }
                 Event::Decl(d) => {
-                    if !first
-                        || d.version()? != "1.0"
-                        || d.encoding()
-                            .transpose()?
-                            .is_some_and(|s| !s.eq_ignore_ascii_case("utf-8"))
-                    {
+                    if !first || !valid_declaration(&d) {
                         return Err("expected an initial UTF-8 XML 1.0 declaration".into());
                     }
                 }

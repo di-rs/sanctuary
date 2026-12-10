@@ -15,6 +15,11 @@ fn rejects_invalid_documents(cx: &TestContext) {
         "<9a/>",
         "<a><!--broken--comment--></a>",
         "<a x='<bad'/>",
+        "<a>]]></a>",
+        "<?xml version='1.0' standalone='sometimes'?><a/>",
+        "<?xml version='1.0' standalone='yes' encoding='utf-8'?><a/>",
+        "<?xml version='1.0'version='1.0'?><a/>",
+        "<?xml version='1.0' extra='yes'?><a/>",
     ] {
         cx.cmd()
             .args(["--noout", "-"])
@@ -33,4 +38,20 @@ fn rejects_unsupported_query(cx: &TestContext) {
         .assert()
         .code(10)
         .stdout("");
+}
+
+#[cli_test]
+fn accepts_escaped_delimiter_and_ordered_declaration(cx: &TestContext) {
+    for decl in [
+        "<?xml version='1.0' standalone='no'?>",
+        "<?xml version = '1.0' encoding='uTf-8' standalone='yes' ?>",
+    ] {
+        cx.cmd()
+            .args(["--xpath", "string(/a)", "-"])
+            .write_stdin(format!("{decl}<a>]]&gt;</a>"))
+            .assert()
+            .code(0)
+            .stdout("]]>\n")
+            .stderr("");
+    }
 }

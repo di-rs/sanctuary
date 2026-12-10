@@ -2,3 +2,8 @@
 name = "count-tests"
 args = ["--xpath", "count(//test)", "-"]
 stdin = '<report><test/><suite><test/></suite></report>'
+
+[[cases]]
+name = "validate-character-data"
+args = ["--noout", "-"]
+stdin = "<report>]]></report>"
