@@ -10,6 +10,7 @@ on:
       - 'packages/boxie/sandbox/Dockerfile'
       - 'packages/boxie/sandbox/Dockerfile.dockerignore'
       - 'packages/boxie/sandbox/shell.sh'
+      - 'packages/boxie/sandbox/artifact-builtins.bash'
       - 'packages/boxie/sandbox/fixtures/**'
 
 permissions:
