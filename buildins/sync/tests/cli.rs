@@ -47,3 +47,18 @@ fn flushes_files_and_preserves_bytes(cx: &TestContext) -> Result<(), Box<dyn std
     }
     Ok(())
 }
+
+#[cli_test]
+fn flushes_a_write_only_file(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = cx.workspace()?;
+    let file = dir.path().join("write-only");
+    fs::write(&file, b"saved bytes")?;
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o200))?;
+    dir.cmd().arg(&file).assert().code(0).stdout("").stderr("");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
+    if fs::read(file)? != b"saved bytes" {
+        return Err("sync changed the write-only file".into());
+    }
+    Ok(())
+}
