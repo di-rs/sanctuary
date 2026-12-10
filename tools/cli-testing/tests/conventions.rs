@@ -112,6 +112,29 @@ fn reference_receives_its_invoked_name() -> Result {
 }
 
 #[test]
+fn promotion_rejects_captures_without_an_invocation_name() -> Result {
+    let root = TempDir::new()?;
+    setup(&root, RECIPE, "inputs", "expected")?;
+    let suite = Suite::load(root.path().join("tests/cases.toml"))?;
+    let stage = TempDir::new()?;
+    let destination = stage.path().join("capture");
+    recording::record(&suite, &destination)?;
+    let manifest = destination.join("recording.json");
+    let mut capture: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
+    let identity = capture
+        .pointer_mut("/cases/0/identity")
+        .and_then(serde_json::Value::as_object_mut)
+        .ok_or("missing recorded reference")?;
+    identity.remove("argv0");
+    fs::write(manifest, serde_json::to_vec(&capture)?)?;
+    assert!(
+        recording::preview(&suite, &destination)
+            .is_err_and(|error| error.to_string().contains("invocation"))
+    );
+    Ok(())
+}
+
+#[test]
 fn matching_names_allow_system_references_and_reject_identical_candidates() -> Result {
     let root = TempDir::new()?;
     setup(
