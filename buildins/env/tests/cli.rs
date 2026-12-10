@@ -21,7 +21,7 @@ fn prints_modified_environment_as_bytes(cx: &TestContext) {
         .args(["-", "AFTER=a=b"])
         .assert()
         .success()
-        .stdout("AFTER=a=b\n")
+        .stdout("AFTER='a=b'\n")
         .stderr("");
 }
 

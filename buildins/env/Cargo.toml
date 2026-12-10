@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+cli-env-output.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 
