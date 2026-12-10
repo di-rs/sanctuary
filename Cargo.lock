@@ -4093,7 +4093,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "nix 0.31.3",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
