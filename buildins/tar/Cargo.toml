@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
+cli-mode = { path = "../../utils/cli-mode" }
+uzers = { version = "0.12", default-features = false }
 flate2 = "1.1"
 cli-archive = { path = "../../utils/cli-archive" }
 tar-format = { package = "tar", version = "0.4.46", default-features = false }
