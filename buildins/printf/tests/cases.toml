@@ -185,3 +185,33 @@ name = "complete-unicode-escapes"
 args = ['\u00e9%b', '\U0001f600']
 env = { LC_ALL = "C.UTF-8" }
 expect = { stdout = "é😀" }
+
+[[cases]]
+name = "hyphen-leading-format"
+args = ["-%s\\n", "item"]
+
+[[cases]]
+name = "hyphen-leading-long-format"
+args = ["--row=%s", "value"]
+
+[[cases]]
+name = "explicit-hyphen-format"
+args = ["--", "-%s", "row"]
+
+[[cases]]
+name = "unicode-c-locale-escapes"
+args = ["A:\\U000000e9:%b", "\\u20ac:\\U0001f600"]
+env = { LC_ALL = "C", LC_CTYPE = "C.UTF-8" }
+
+[[cases]]
+name = "unicode-ctype-escapes"
+args = ["\\u00e9:%b", "\\U0001f600"]
+env = { LC_ALL = "", LC_CTYPE = "C.UTF-8", LANG = "C" }
+
+[[cases]]
+name = "option-like-values"
+args = ["%s:%s", "--help", "-V"]
+
+[[cases]]
+name = "unicode-out-of-range"
+args = ['before\U00110000:%b', '\Uffffffff']
