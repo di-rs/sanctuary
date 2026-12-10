@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
+
+[target.'cfg(not(target_env = "musl"))'.dependencies]
 iconv-native = "0.2"
 
 [dev-dependencies]

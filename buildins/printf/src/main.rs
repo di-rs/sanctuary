@@ -34,7 +34,11 @@ fn locale_codeset() -> String {
     if matches!(name, "C" | "POSIX") {
         return "ASCII".into();
     }
-    if name.eq_ignore_ascii_case("C.UTF-8") || name.eq_ignore_ascii_case("C.UTF8") {
+    // musl uses UTF-8 for all named locales other than C and POSIX.
+    if cfg!(target_env = "musl")
+        || name.eq_ignore_ascii_case("C.UTF-8")
+        || name.eq_ignore_ascii_case("C.UTF8")
+    {
         return "UTF-8".into();
     }
     installed_codeset(name).unwrap_or_else(|| "ASCII".into())
@@ -100,11 +104,16 @@ fn write_unicode(out: &mut Vec<u8>, number: u32, escape: u8) -> io::Result<()> {
         || CODESET.eq_ignore_ascii_case("UTF8")
     {
         out.extend_from_slice(utf8.as_bytes());
-    } else if let Ok(encoded) = iconv_native::convert(utf8.as_bytes(), "UTF-8", &CODESET)
+        return Ok(());
+    }
+    #[cfg(not(target_env = "musl"))]
+    if let Ok(encoded) = iconv_native::convert(utf8.as_bytes(), "UTF-8", &CODESET)
         && !matches!(encoded.as_slice(), b"?" | b"*")
     {
         out.extend_from_slice(&encoded);
-    } else if u16::try_from(number).is_ok() {
+        return Ok(());
+    }
+    if u16::try_from(number).is_ok() {
         write!(out, "\\u{number:04X}")?;
     } else {
         write!(out, "\\U{number:08X}")?;
