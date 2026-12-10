@@ -18,7 +18,11 @@ args = ["-k", "echo", "{}", ":::", "'quoted'", "$HOME", "a;b", "a|b", "one two"]
 
 [[cases]]
 name = "path_replacements"
-args = ["-k", "echo", "{#}:{//}:{/}:{.}:{/.}", ":::", "docs/start.md", "readme", ".hidden", "path/name.tar.gz", "ends."]
+args = [
+    "-k", "echo", "{#}:{//}:{/}:{.}:{/.}", ":::", "docs/start.md", "readme",
+    ".hidden", "path/name.tar.gz", "ends.", "dir.dot/without-suffix", "dir/a..",
+    "dir/.hidden.", "dir/.", "dir/..", "./nested/ends.", "///",
+]
 
 [[cases]]
 name = "stdin_records"
