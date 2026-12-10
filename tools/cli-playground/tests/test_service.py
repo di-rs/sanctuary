@@ -64,7 +64,7 @@ def test_expiry_cleanup_preserves_build_refreshed_during_session_shutdown(
             release.set()
             await cleaning
         assert await service.metadata(metadata.id) == refreshed
-        with pytest.raises(ArtifactConflictError, match="^stale build$"):
+        with pytest.raises(ArtifactConflictError, match=r"^stale build$"):
             (await service.update_build(123, previous))
 
     asyncio.run(exercise())
@@ -222,7 +222,7 @@ def test_newer_build_event_supersedes_a_streaming_upload(
         )
         assert metadata.build is not None and metadata.build.sha == "b" * 40
         release.set()
-        with pytest.raises(ArtifactConflictError, match="^stale build$"):
+        with pytest.raises(ArtifactConflictError, match=r"^stale build$"):
             await deploying
         assert (await service.store.get(metadata.id)) is None
         assert not list(service.settings.data_dir.glob(".upload-*"))
@@ -355,7 +355,7 @@ def test_failed_remote_upload_preserves_ready_and_retries_the_same_artifact(
         upload = remote.upload
 
         async def failed(*args: object) -> None:
-            raise BoxieUnavailable()
+            raise BoxieUnavailable
 
         monkeypatch.setattr(remote, "upload", failed)
         with pytest.raises(BoxieUnavailable):
@@ -598,7 +598,7 @@ def test_abandoned_create_and_upload_retry_without_a_backend_restart(
 
         async def lost(key: str, spec: SandboxRequest) -> SandboxView:
             await original(key, spec)
-            raise BoxieUnavailable()
+            raise BoxieUnavailable
 
         monkeypatch.setattr(remote, "create", lost)
         with pytest.raises(BoxieUnavailable):

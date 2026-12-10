@@ -65,6 +65,8 @@ def main() -> int:
                 subprocess.run(["docker", "version"], check=True)
                 stack.run("config", "--quiet")
                 print(f"Ready to start {stack.project} from {stack.root}.")
+            case _:
+                cli.error(f"unknown command {args.action}")
         return 0
     except KeyboardInterrupt:
         print("Interrupted.", file=sys.stderr)
