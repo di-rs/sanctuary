@@ -131,6 +131,14 @@ Benchmarks run on Ubuntu 24.04 and macOS 15 when a CLI's `src/**/*.rs` or
 run and no warmup. Manifest-only, shared-library-only, and PR title or body edits
 do not select benchmark suites.
 
+For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
+it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
+and Zstandard for `zstd` round-trip checks.
+Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
+GNU reference locally on macOS, pass its path explicitly, for example
+`--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report
+records the executable used for each comparison.
+
 The comment starts with completed measurement counts, warnings, and a summary
 by package and platform. Expand a package for case timings and comparison ratios;
 expand **CI time and diagnostics** for job, build, and benchmark durations.
