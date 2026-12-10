@@ -105,7 +105,9 @@ Cargo or nextest. The tool neither builds candidates nor searches `PATH` for the
 Use `compare --host-references --candidate PATH` for platform verification.
 It selects automatic cases whose resolved reference declares the current OS.
 A missing executable for that OS is a failure. The command reports an empty
-selection when the suite has no automatic references for this host.
+selection when the suite has no automatic references for this host. Add
+`--require-match` to fail that run. With `--json`, `selection` reports
+the number of selected, matched and skipped cases.
 
 ## Record, review, and apply
 
