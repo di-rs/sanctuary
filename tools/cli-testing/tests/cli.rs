@@ -104,31 +104,47 @@ fn reference_package(expected: &[u8]) -> TestResult<TempDir> {
     fs::write(dir.path().join("Cargo.toml"), "[package]\nname = 'probe'\n")?;
     fs::write(dir.path().join("tests/inputs/raw"), b"\xff\0\r\nlast")?;
     fs::write(dir.path().join("tests/expected/raw"), expected)?;
+    // Inspect the inherited descriptor directly. Concurrent macOS processes can
+    // see a different file type when stat looks up /dev/stdin by name.
+    fs::write(
+        dir.path().join("check-stdin.py"),
+        r#"import os
+import stat
+import sys
+
+expected = {"file": stat.S_ISREG, "pipe": stat.S_ISFIFO}[sys.argv[1]]
+sys.exit(not expected(os.fstat(0).st_mode))
+"#,
+    )?;
     fs::write(
         dir.path().join("tests/cases.toml"),
         format!(
             r#"
 schema = 1
 binary = "probe"
+env = {{ CLI_TESTING_PROBE = "suite" }}
 [fixtures]
 raw = "raw"
 all = "."
 [references.shell]
 program = "/bin/sh"
 platform = "{}"
+env = {{ CLI_TESTING_PROBE = "reference" }}
 [[cases]]
 name = "raw"
 args = []
 inputs = ["all"]
 stdin = {{ mode = "pipe", files = ["raw"] }}
-origin = {{ reference = "shell", args = ["-c", "cat; exit 1"], exit = 1, reason = "The controlled reference probe exits 1; the candidate cat exits 0." }}
+env = {{ CLI_TESTING_PROBE = "case" }}
+origin = {{ reference = "shell", args = ["-c", 'python3 check-stdin.py pipe && test "$CLI_TESTING_PROBE" = origin || exit 7; cat; exit 1'], env = {{ CLI_TESTING_PROBE = "origin" }}, exit = 1, reason = "The controlled reference probe checks its stdin and environment and exits 1; the candidate cat exits 0." }}
 expect = {{ exit = 0, stdout_file = "raw", stderr = "" }}
 [[cases]]
 name = "native"
 execution = "rust"
-args = []
+args = ["-c", 'python3 check-stdin.py file && test "$CLI_TESTING_PROBE" = reference || exit 8; cat']
 stdin = {{ mode = "file", path = "raw" }}
-origin = {{ reference = "shell", args = ["-c", "cat"], reason = "Controlled reference probe through regular-file stdin." }}
+env = {{ CLI_TESTING_PROBE = "case" }}
+origin = {{ reference = "shell" }}
 expect = {{ exit = 0, stdout_file = "raw", stderr = "" }}
 "#,
             std::env::consts::OS
@@ -176,6 +192,41 @@ expect = { stdout = "" }
         .code(0)
         .stdout("raw: reference and candidate agree\n")
         .stderr("");
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn required_host_comparison_rejects_an_empty_selection() -> TestResult {
+    let dir = reference_package(b"")?;
+    let path = dir.path().join("tests/cases.toml");
+    let host = format!("platform = \"{}\"", std::env::consts::OS);
+    fs::write(
+        &path,
+        fs::read_to_string(&path)?.replace(&host, "platform = \"another-os\""),
+    )?;
+    let result = fixture_command(&dir)
+        .args([
+            "--json",
+            "compare",
+            "--host-references",
+            "--require-match",
+            "--candidate",
+            "/bin/cat",
+        ])
+        .assert()
+        .code(1);
+    let response: serde_json::Value = serde_json::from_slice(&result.get_output().stdout)?;
+    assert_eq!(
+        response
+            .pointer("/error/code")
+            .and_then(serde_json::Value::as_str),
+        Some("no_host_references")
+    );
+    assert_eq!(
+        response.pointer("/data/selection"),
+        Some(&serde_json::json!({"selected":0,"matched":0,"skipped":2}))
+    );
     Ok(())
 }
 
@@ -420,6 +471,43 @@ expect = { exit = 0, stdout_file = "second", stderr = "" }
         .stderr("");
     assert_eq!(fs::read(&first)?, b"\xff\0\r\nlast");
     assert_eq!(fs::read(&blocked)?, b"second");
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn promotion_requires_reference_cases_in_catalog_order() -> TestResult {
+    let dir = reference_package(b"old")?;
+    let stage = dir.path().join("recorded");
+    fixture_command(&dir)
+        .args(["record", "--output"])
+        .arg(&stage)
+        .assert()
+        .code(0)
+        .stderr("");
+    let manifest_path = stage.join("recording.json");
+    let manifest: serde_json::Value = serde_json::from_slice(&fs::read(&manifest_path)?)?;
+    let Some([raw, native]) = manifest["cases"].as_array().map(Vec::as_slice) else {
+        return Err("expected two captured cases".into());
+    };
+    for cases in [
+        vec![raw],
+        vec![raw, native, native],
+        vec![native, raw],
+        vec![raw, raw],
+    ] {
+        let mut invalid = manifest.clone();
+        invalid["cases"] = serde_json::to_value(cases)?;
+        fs::write(&manifest_path, serde_json::to_vec(&invalid)?)?;
+        fixture_command(&dir)
+            .arg("apply")
+            .arg(&stage)
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr("incomplete recording: reference case set differs from catalog\n");
+        assert_eq!(fs::read(dir.path().join("tests/expected/raw"))?, b"old");
+    }
     Ok(())
 }
 
