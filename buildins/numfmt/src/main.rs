@@ -1,6 +1,7 @@
 use clap::{Parser, ValueEnum};
 use cli_schema::Schema;
 use std::{
+    ffi::OsString,
     io::{self, BufRead, Write},
     process::ExitCode,
 };
@@ -65,7 +66,7 @@ struct Args {
         allow_negative_numbers = true,
         help = "Numbers to convert; default reads stdin"
     )]
-    numbers: Vec<String>,
+    numbers: Vec<OsString>,
 }
 
 const fn divided(n: u128, d: u128, negative: bool, mode: Round) -> u128 {
@@ -217,25 +218,43 @@ impl Args {
     }
 }
 
+const fn field_separator(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\n')
+}
+
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
         let sep = if args.zero { 0 } else { b'\n' };
         let mut out = io::BufWriter::new(io::stdout().lock());
-        let mut record = |source: &str, terminated: bool| -> io::Result<()> {
+        let mut record = |source: &[u8], terminated: bool| -> io::Result<()> {
             let start = source
-                .find(|c| c != ' ' && c != '\t')
-                .unwrap_or(source.len());
+                .iter()
+                .take_while(|&&byte| field_separator(byte))
+                .count();
             let (_, tail) = source.split_at(start);
-            let end = tail.find([' ', '\t']).unwrap_or(tail.len());
+            let end = tail
+                .iter()
+                .position(|&byte| field_separator(byte))
+                .unwrap_or(tail.len());
             let (value, rest) = tail.split_at(end);
-            let formatted = args.convert(value)?;
+            let formatted = args.convert(std::str::from_utf8(value).map_err(io::Error::other)?)?;
             let width = if start == 0 {
                 0
             } else {
                 start.saturating_add(value.len())
             };
-            write!(out, "{formatted:>width$}{rest}")?;
+            write!(out, "{formatted:>width$}")?;
+            for run in rest.chunk_by(|a, b| field_separator(*a) == field_separator(*b)) {
+                if let Some((&first, remaining)) = run.split_first()
+                    && field_separator(first)
+                {
+                    out.write_all(b" ")?;
+                    out.write_all(remaining)?;
+                } else {
+                    out.write_all(run)?;
+                }
+            }
             if terminated {
                 out.write_all(&[sep])?;
             }
@@ -246,15 +265,12 @@ fn main() -> io::Result<ExitCode> {
             let mut buffer = Vec::new();
             while input.read_until(sep, &mut buffer)? > 0 {
                 let content = buffer.strip_suffix(&[sep]).unwrap_or(&buffer);
-                record(
-                    std::str::from_utf8(content).map_err(io::Error::other)?,
-                    content.len() != buffer.len(),
-                )?;
+                record(content, content.len() != buffer.len())?;
                 buffer.clear();
             }
         } else {
             for number in &args.numbers {
-                record(number, true)?;
+                record(number.as_encoded_bytes(), true)?;
             }
         }
         out.flush()?;
