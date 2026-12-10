@@ -1,0 +1,6 @@
+Archive:  tests/inputs/archive.zip
+Zip file size: 366 bytes, number of entries: 3
+-rw-r--r--  2.0 unx        6 b- stor 26-Dec-09 16:04 readme.txt
+-rw-r--r--  2.0 unx      512 b- defN 26-Dec-09 16:04 dir/record.bin
+drwxr-xr-x  2.0 unx        0 b- stor 26-Dec-09 16:04 dir/
+3 files, 518 bytes uncompressed, 45 bytes compressed:  91.3%

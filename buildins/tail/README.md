@@ -9,7 +9,7 @@ From the repository root:
 <!-- cli-example -->
 
 ```sh
-printf 'red\nblue\n' | cargo run -q -p tail -- -n 1 -
+printf 'red\nblue\n' | cargo run -q -p tail -- -n 1
 ```
 
 The output is `blue`.
@@ -18,7 +18,7 @@ The output is `blue`.
 
 | Argument or option | Meaning |
 | --- | --- |
-| `FILES...` | One or more required inputs; use `-` explicitly for stdin. |
+| `FILES...` | Input files. An omitted operand or `-` reads stdin. |
 | `-n, --lines N` | Last N lines; default 10. `+N` starts at one-based line N. |
 | `-c, --bytes N` | Last N bytes, or start at `+N`; conflicts with explicit `-n`. |
 | `-q, --quiet` | Suppress multi-file headers. |
@@ -28,10 +28,9 @@ The output is `blue`.
 ## Before using it
 
 Reference: [GNU tail](https://www.gnu.org/software/coreutils/manual/html_node/tail-invocation.html).
-At least one filename or `-` is required; omitting operands does not select stdin.
-Named files must support seeking. Stdin is consumed through EOF: last-N mode
-retains at most N bytes, or N lines plus the line being read, rather than buffering
-all input unconditionally. Very long lines or large counts can still require
+Regular files and redirected stdin are read backward in blocks to locate their
+final lines. A byte suffix uses a single seek. Pipes are read through EOF and
+retain at most N bytes, or N lines plus the line being read. Very long lines or large counts can still require
 substantial memory. `+N` skips the prefix and streams the remainder; `+0` starts
 at the beginning, while unsigned or negative zero produces no output. Repeated
 `-` operands share stdin, so later occurrences encounter EOF after the first.

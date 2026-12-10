@@ -91,13 +91,27 @@ pub fn capability(
             Ok(0)
         }
         Some(Value::String(bytes)) => {
+            let full = names::ALIASES.get(cap).copied().unwrap_or(cap);
             let params: Vec<_> = params
                 .iter()
-                .map(|p| {
-                    p.parse::<i32>().map_or_else(
-                        |_| Parameter::String(p.as_bytes().to_vec()),
-                        Parameter::Number,
-                    )
+                .enumerate()
+                .map(|(index, value)| {
+                    // ncurses defines the second argument of these keys as text,
+                    // and pkey_plab also accepts a third text argument.
+                    if matches!(
+                        (full, index),
+                        (
+                            "pkey_key" | "pkey_local" | "pkey_xmit" | "plab_norm" | "pkey_plab",
+                            1
+                        ) | ("pkey_plab", 2)
+                    ) {
+                        Parameter::String(value.as_bytes().to_vec())
+                    } else {
+                        value.parse::<i32>().map_or_else(
+                            |_| Parameter::String(value.as_bytes().to_vec()),
+                            Parameter::Number,
+                        )
+                    }
                 })
                 .collect();
             sequence(bytes, &params, out)?;

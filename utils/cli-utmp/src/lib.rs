@@ -25,6 +25,19 @@ pub enum Format {
     Darwin,
 }
 
+impl std::str::FromStr for Format {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "linux32" => Ok(Self::Linux32),
+            "linux64" => Ok(Self::Linux64),
+            "darwin" => Ok(Self::Darwin),
+            _ => Err("expected linux32, linux64, or darwin"),
+        }
+    }
+}
+
 impl Format {
     #[must_use]
     pub const fn native_linux() -> Self {
@@ -118,8 +131,17 @@ fn number<const N: usize>(bytes: &[u8], offset: usize) -> io::Result<[u8; N]> {
 /// # Errors
 /// Returns input and callback errors.
 pub fn read_records(
+    reader: impl BufRead,
+    length: u64,
+    consume: impl FnMut(Record<'_>) -> io::Result<()>,
+) -> io::Result<()> {
+    read_format(reader, length, None, consume)
+}
+
+fn read_format(
     mut reader: impl BufRead,
     length: u64,
+    format: Option<Format>,
     mut consume: impl FnMut(Record<'_>) -> io::Result<()>,
 ) -> io::Result<()> {
     let mut prefix = [0; 11];
@@ -128,7 +150,7 @@ pub fn read_records(
         Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
         Err(error) => return Err(error),
     }
-    let format = Format::choose(&prefix, length);
+    let format = format.unwrap_or_else(|| Format::choose(&prefix, length));
     let mut reader = prefix.as_slice().chain(reader);
     let mut record = vec![0; format.size()];
     loop {
@@ -148,6 +170,18 @@ pub fn records(
     path: Option<&Path>,
     consume: impl FnMut(Record<'_>) -> io::Result<()>,
 ) -> io::Result<()> {
+    records_with_format(path, None, consume)
+}
+
+/// Read records with an optional explicit source layout.
+///
+/// # Errors
+/// Returns open, input and callback errors.
+pub fn records_with_format(
+    path: Option<&Path>,
+    format: Option<Format>,
+    consume: impl FnMut(Record<'_>) -> io::Result<()>,
+) -> io::Result<()> {
     let default = if cfg!(target_os = "macos") {
         "/var/run/utmpx"
     } else {
@@ -158,7 +192,7 @@ pub fn records(
         result => result?,
     };
     let length = file.metadata()?.len();
-    read_records(BufReader::new(file), length, consume)
+    read_format(BufReader::new(file), length, format, consume)
 }
 
 /// Visit active user records in database order.
@@ -167,9 +201,21 @@ pub fn records(
 /// Returns input and callback errors.
 pub fn visit(
     path: Option<&Path>,
+    consume: impl FnMut(Record<'_>) -> io::Result<()>,
+) -> io::Result<()> {
+    visit_with_format(path, None, consume)
+}
+
+/// Visit active users using the supplied source layout or the normal detection rules.
+///
+/// # Errors
+/// Returns input and callback errors.
+pub fn visit_with_format(
+    path: Option<&Path>,
+    format: Option<Format>,
     mut consume: impl FnMut(Record<'_>) -> io::Result<()>,
 ) -> io::Result<()> {
-    records(path, |record| {
+    records_with_format(path, format, |record| {
         if record.kind == 7 && !record.user.is_empty() {
             consume(record)?;
         }

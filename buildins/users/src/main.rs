@@ -9,6 +9,13 @@ use std::{
 #[derive(Parser, Schema)]
 #[command(version, about)]
 struct Args {
+    #[arg(
+        long,
+        requires = "file",
+        value_name = "LAYOUT",
+        help = "Interpret FILE as linux32 (384 bytes), linux64 (400 bytes), or darwin"
+    )]
+    format: Option<cli_utmp::Format>,
     #[arg(value_name = "FILE", help = "Read login records from FILE")]
     file: Option<PathBuf>,
 }
@@ -17,7 +24,7 @@ fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
         let mut names = Vec::new();
-        cli_utmp::visit(args.file.as_deref(), |record| {
+        cli_utmp::visit_with_format(args.file.as_deref(), args.format, |record| {
             names.push(record.user.to_vec());
             Ok(())
         })?;

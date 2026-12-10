@@ -1,4 +1,4 @@
 [[cases]]
 name="inspect-range"
-args=["-n","-r","2:3"]
+args=["--paging","never","-n","-r","2:3"]
 stdin="prepare\ncompile\nvalidate\nship\n"

@@ -144,24 +144,26 @@ fn detect_type(name: &str, parent: Option<&str>, base: &Path) -> String {
         "disk".to_owned()
     }
 }
-fn mountpoints(root: &Path) -> BTreeMap<String, Vec<String>> {
+fn mountpoints(root: &Path) -> io::Result<BTreeMap<String, Vec<String>>> {
     let mut mounts: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    if let Ok(table) = fs::read_to_string(root.join("proc/self/mountinfo")) {
-        for line in table.lines() {
-            let mut cells = line.split_ascii_whitespace();
-            if let Some((dev, path)) = cells.nth(2).zip(cells.nth(1)) {
-                mounts
-                    .entry(dev.to_owned())
-                    .or_default()
-                    .push(path.replace("\\040", " ").replace("\\134", "\\"));
-            }
+    let table = match fs::File::open(root.join("proc/self/mountinfo")) {
+        Ok(file) => file,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(mounts),
+        Err(error) => return Err(error),
+    };
+    for mount in cli_mounts::read_mountinfo(io::BufReader::new(table))? {
+        if let Some(device) = mount.device_number {
+            mounts
+                .entry(device)
+                .or_default()
+                .push(mount.target.to_string_lossy().into_owned());
         }
     }
-    mounts
+    Ok(mounts)
 }
 fn inventory(args: &Args) -> io::Result<Vec<Device>> {
     let block = args.sysroot.join("sys/block");
-    let mounts = mountpoints(&args.sysroot);
+    let mounts = mountpoints(&args.sysroot)?;
     let wanted: Vec<_> = args.devices.iter().filter_map(|p| p.file_name()).collect();
     let mut seen = Vec::new();
     let mut devices = Vec::new();
@@ -291,7 +293,7 @@ fn run(args: &Args, out: &mut impl Write) -> io::Result<()> {
     }
     if args.json {
         let mut records: Vec<_> = Vec::new();
-        for row in &rows {
+        for (row, dev) in rows.iter().zip(&entries) {
             let fields = names
                 .iter()
                 .zip(row)
@@ -302,7 +304,7 @@ fn run(args: &Args, out: &mut impl Write) -> io::Result<()> {
                             v.parse::<u64>().map_or(serde_json::Value::Null, Into::into)
                         }
                         "MOUNTPOINTS" if !v.is_empty() => {
-                            serde_json::json!(v.lines().collect::<Vec<_>>())
+                            serde_json::json!(dev.mounts)
                         }
                         "MOUNTPOINTS" => serde_json::json!([null]),
                         _ if v.is_empty() => serde_json::Value::Null,

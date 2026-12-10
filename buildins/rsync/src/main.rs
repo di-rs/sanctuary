@@ -89,31 +89,53 @@ fn local(path: &Path) -> bool {
         .is_some_and(|p| p.contains(&b':'))
 }
 
-struct Transfer<'a> {
-    opts: &'a Args,
-    paths: GlobSet,
+struct Exclusions {
     names: GlobSet,
+    paths: GlobSet,
 }
 
-impl<'a> Transfer<'a> {
-    fn new(opts: &'a Args) -> io::Result<Self> {
+impl Exclusions {
+    fn compile<'a>(patterns: impl Iterator<Item = &'a String>) -> io::Result<Self> {
         let mut paths = GlobSetBuilder::new();
         let mut names = GlobSetBuilder::new();
-        for pattern in &opts.exclude {
-            let glob = GlobBuilder::new(pattern.trim_start_matches('/'))
+        for pattern in patterns {
+            let rule = pattern.trim_end_matches('/');
+            let glob = GlobBuilder::new(rule.trim_start_matches('/'))
                 .literal_separator(true)
                 .build()
                 .map_err(io::Error::other)?;
-            if pattern.contains('/') {
+            if rule.contains('/') {
                 paths.add(glob);
             } else {
                 names.add(glob);
             }
         }
         Ok(Self {
-            opts,
             paths: paths.build().map_err(io::Error::other)?,
             names: names.build().map_err(io::Error::other)?,
+        })
+    }
+
+    fn matches(&self, path: &Path) -> bool {
+        self.paths.is_match(path)
+            || path
+                .file_name()
+                .is_some_and(|name| self.names.is_match(name))
+    }
+}
+
+struct Transfer<'a> {
+    opts: &'a Args,
+    exclude: Exclusions,
+    exclude_dirs: Exclusions,
+}
+
+impl<'a> Transfer<'a> {
+    fn new(opts: &'a Args) -> io::Result<Self> {
+        Ok(Self {
+            opts,
+            exclude: Exclusions::compile(opts.exclude.iter().filter(|s| !s.ends_with('/')))?,
+            exclude_dirs: Exclusions::compile(opts.exclude.iter().filter(|s| s.ends_with('/')))?,
         })
     }
 
@@ -256,7 +278,9 @@ impl<'a> Transfer<'a> {
             let child = child?;
             let name = child.file_name();
             let path = relative.join(&name);
-            if !self.paths.is_match(&path) && !self.names.is_match(&name) {
+            if !(self.exclude.matches(&path)
+                || self.exclude_dirs.matches(&path) && child.file_type()?.is_dir())
+            {
                 self.visit(&child.path(), &dest.join(&name), &path)?;
             }
         }

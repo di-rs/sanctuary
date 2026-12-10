@@ -2,7 +2,7 @@
 
 use std::{
     collections::VecDeque,
-    io::{BufRead, BufReader, Read, Seek, SeekFrom, Write},
+    io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write},
     str::FromStr,
 };
 
@@ -10,6 +10,23 @@ use std::{
 pub enum TakeValue {
     PlusZero,
     TakeNum(i64),
+}
+
+enum Selection {
+    Empty,
+    FromStart(u64),
+    FromEnd(u64),
+}
+
+impl TakeValue {
+    const fn selection(self) -> Selection {
+        match self {
+            Self::PlusZero => Selection::FromStart(0),
+            Self::TakeNum(0) => Selection::Empty,
+            Self::TakeNum(n) if n > 0 => Selection::FromStart(n.unsigned_abs().saturating_sub(1)),
+            Self::TakeNum(n) => Selection::FromEnd(n.unsigned_abs()),
+        }
+    }
 }
 
 impl FromStr for TakeValue {
@@ -21,7 +38,6 @@ impl FromStr for TakeValue {
         } else {
             let mut parsed = i64::from_str(s)?;
 
-            // if number without sign -> we should add `-`
             if !s.starts_with(['-', '+']) {
                 parsed *= -1;
             }
@@ -32,53 +48,78 @@ impl FromStr for TakeValue {
 }
 
 /// # Errors
-/// Throws error when couldn't read the line
-pub fn get_total_lines(reader: impl Read) -> Result<u64, std::io::Error> {
-    let mut reader = BufReader::new(reader);
-    let mut lines: u64 = 0;
-    let mut buf = Vec::new();
-    while let bytes_read = reader.read_until(b'\n', &mut buf)?
-        && bytes_read != 0
-    {
-        lines = lines.saturating_add(1);
-        buf.clear();
-    }
-    Ok(lines)
-}
-
-/// # Errors
-/// Throws error when couldn't read the line or write to writer
-pub fn print_lines<R: BufRead + Seek>(
-    mut reader: R,
+/// Returns input, seek or output errors.
+pub fn print_file_lines(
+    mut reader: impl Read + Seek,
     mut writer: impl Write,
-    num_lines: TakeValue,
-    total_lines: u64,
-) -> Result<(), std::io::Error> {
-    if let Some(start) = get_start_index(num_lines, total_lines) {
-        let mut buf = Vec::new();
-        for _ in 0..start {
-            if reader.read_until(b'\n', &mut buf)? == 0 {
-                return Ok(());
-            }
-            buf.clear();
-        }
-        std::io::copy(&mut reader, &mut writer)?;
+    count: TakeValue,
+    end: u64,
+) -> io::Result<()> {
+    let start = reader.stream_position()?;
+    if start >= end {
+        return Ok(());
     }
+    let offset = match count.selection() {
+        Selection::Empty => end,
+        Selection::FromStart(_) => {
+            return print_stream_lines(BufReader::new(reader), writer, count);
+        }
+        Selection::FromEnd(keep) => suffix_start(&mut reader, start, end, keep)?,
+    };
+    reader.seek(SeekFrom::Start(offset))?;
+    io::copy(&mut reader, &mut writer)?;
     Ok(())
 }
 
-/// # Errors
-/// Throws error when couldn't read the line or write to writer
-pub fn print_bytes<R: Read + Seek>(
-    mut reader: R,
-    mut writer: impl Write,
-    num_bytes: TakeValue,
-    total_bytes: u64,
-) -> Result<(), std::io::Error> {
-    if let Some(start) = get_start_index(num_bytes, total_bytes) {
-        reader.seek(SeekFrom::Start(start))?;
-        std::io::copy(&mut reader, &mut writer)?;
+fn suffix_start(
+    reader: &mut (impl Read + Seek),
+    start: u64,
+    end: u64,
+    mut keep: u64,
+) -> io::Result<u64> {
+    let mut block = [0u8; 8192];
+    let mut offset = end;
+    while offset > start {
+        let span = offset.saturating_sub(start).min(8192);
+        let size = usize::try_from(span).unwrap_or(block.len());
+        offset = offset.saturating_sub(span);
+        reader.seek(SeekFrom::Start(offset))?;
+        let (bytes, _) = block.split_at_mut(size);
+        reader.read_exact(bytes)?;
+        for (index, &byte) in bytes.iter().enumerate().rev() {
+            let next = offset
+                .saturating_add(u64::try_from(index).unwrap_or(span))
+                .saturating_add(1);
+            if byte == b'\n' && next < end {
+                keep = keep.saturating_sub(1);
+                if keep == 0 {
+                    return Ok(next);
+                }
+            }
+        }
     }
+    Ok(start)
+}
+
+/// # Errors
+/// Returns input, seek or output errors.
+pub fn print_bytes(
+    mut reader: impl Read + Seek,
+    mut writer: impl Write,
+    count: TakeValue,
+    end: u64,
+) -> io::Result<()> {
+    let start = reader.stream_position()?;
+    if start >= end {
+        return Ok(());
+    }
+    let offset = match count.selection() {
+        Selection::Empty => end,
+        Selection::FromStart(skip) => start.saturating_add(skip).min(end),
+        Selection::FromEnd(keep) => end.saturating_sub(keep).max(start),
+    };
+    reader.seek(SeekFrom::Start(offset))?;
+    io::copy(&mut reader, &mut writer)?;
     Ok(())
 }
 
@@ -87,45 +128,11 @@ pub fn print_bytes<R: Read + Seek>(
 /// # Errors
 /// Returns input read or output write errors.
 pub fn print_stream_bytes(
-    mut reader: impl BufRead,
-    mut writer: impl Write,
+    reader: impl BufRead,
+    writer: impl Write,
     count: TakeValue,
 ) -> Result<(), std::io::Error> {
-    match count {
-        TakeValue::PlusZero => {
-            std::io::copy(&mut reader, &mut writer)?;
-        }
-        TakeValue::TakeNum(n) if n > 0 => {
-            std::io::copy(
-                &mut reader.by_ref().take(n.unsigned_abs().saturating_sub(1)),
-                &mut std::io::sink(),
-            )?;
-            std::io::copy(&mut reader, &mut writer)?;
-        }
-        TakeValue::TakeNum(0) => {
-            std::io::copy(&mut reader, &mut std::io::sink())?;
-        }
-        TakeValue::TakeNum(n) => {
-            let limit = usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX);
-            let mut tail = VecDeque::new();
-            loop {
-                let chunk = reader.fill_buf()?;
-                if chunk.is_empty() {
-                    break;
-                }
-                let len = chunk.len();
-                let keep = len.min(limit);
-                let discard = tail.len().saturating_sub(limit.saturating_sub(keep));
-                tail.drain(..discard);
-                tail.extend(chunk.iter().skip(len.saturating_sub(keep)).copied());
-                reader.consume(len);
-            }
-            let (first, second) = tail.as_slices();
-            writer.write_all(first)?;
-            writer.write_all(second)?;
-        }
-    }
-    Ok(())
+    print_stream(reader, writer, count, StreamUnit::Bytes)
 }
 
 /// Print selected raw lines from a non-seekable input.
@@ -133,57 +140,96 @@ pub fn print_stream_bytes(
 /// # Errors
 /// Returns input read or output write errors.
 pub fn print_stream_lines(
+    reader: impl BufRead,
+    writer: impl Write,
+    count: TakeValue,
+) -> Result<(), std::io::Error> {
+    print_stream(reader, writer, count, StreamUnit::Lines)
+}
+
+#[derive(Clone, Copy)]
+enum StreamUnit {
+    Bytes,
+    Lines,
+}
+
+fn print_stream(
     mut reader: impl BufRead,
     mut writer: impl Write,
     count: TakeValue,
-) -> Result<(), std::io::Error> {
-    match count {
-        TakeValue::PlusZero => {
-            std::io::copy(&mut reader, &mut writer)?;
+    unit: StreamUnit,
+) -> io::Result<()> {
+    let skip = match count.selection() {
+        Selection::Empty => {
+            io::copy(&mut reader, &mut io::sink())?;
+            return Ok(());
         }
-        TakeValue::TakeNum(n) if n > 0 => {
-            for _ in 1..n {
+        Selection::FromStart(skip) => skip,
+        Selection::FromEnd(keep) => {
+            let limit = usize::try_from(keep).unwrap_or(usize::MAX);
+            return match unit {
+                StreamUnit::Bytes => print_last_bytes(reader, writer, limit),
+                StreamUnit::Lines => print_last_lines(reader, writer, limit),
+            };
+        }
+    };
+    match unit {
+        StreamUnit::Bytes => {
+            io::copy(&mut reader.by_ref().take(skip), &mut io::sink())?;
+        }
+        StreamUnit::Lines => {
+            for _ in 0..skip {
                 if reader.skip_until(b'\n')? == 0 {
                     return Ok(());
                 }
             }
-            std::io::copy(&mut reader, &mut writer)?;
-        }
-        TakeValue::TakeNum(0) => {
-            std::io::copy(&mut reader, &mut std::io::sink())?;
-        }
-        TakeValue::TakeNum(n) => {
-            let limit = usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX);
-            let mut tail = VecDeque::new();
-            loop {
-                let mut line = Vec::new();
-                if reader.read_until(b'\n', &mut line)? == 0 {
-                    break;
-                }
-                if tail.len() == limit {
-                    tail.pop_front();
-                }
-                tail.push_back(line);
-            }
-            for line in tail {
-                writer.write_all(&line)?;
-            }
         }
     }
+    io::copy(&mut reader, &mut writer)?;
     Ok(())
 }
 
-fn get_start_index(take_val: TakeValue, total: u64) -> Option<u64> {
-    if total == 0 {
-        return None;
-    }
-    match take_val {
-        TakeValue::PlusZero => Some(0),
-        TakeValue::TakeNum(0) => None,
-        TakeValue::TakeNum(num) if num > 0 => {
-            let num = num.saturating_sub(1).unsigned_abs();
-            (num < total).then_some(num)
+fn print_last_bytes(
+    mut reader: impl BufRead,
+    mut writer: impl Write,
+    limit: usize,
+) -> io::Result<()> {
+    let mut tail = VecDeque::new();
+    loop {
+        let chunk = reader.fill_buf()?;
+        if chunk.is_empty() {
+            break;
         }
-        TakeValue::TakeNum(num) => Some(total.saturating_sub(num.unsigned_abs())),
+        let len = chunk.len();
+        let keep = len.min(limit);
+        let discard = tail.len().saturating_sub(limit.saturating_sub(keep));
+        tail.drain(..discard);
+        tail.extend(chunk.iter().skip(len.saturating_sub(keep)).copied());
+        reader.consume(len);
     }
+    let (first, second) = tail.as_slices();
+    writer.write_all(first)?;
+    writer.write_all(second)
+}
+
+fn print_last_lines(
+    mut reader: impl BufRead,
+    mut writer: impl Write,
+    limit: usize,
+) -> io::Result<()> {
+    let mut tail = VecDeque::new();
+    loop {
+        let mut line = Vec::new();
+        if reader.read_until(b'\n', &mut line)? == 0 {
+            break;
+        }
+        if tail.len() == limit {
+            tail.pop_front();
+        }
+        tail.push_back(line);
+    }
+    for line in tail {
+        writer.write_all(&line)?;
+    }
+    Ok(())
 }
