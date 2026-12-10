@@ -103,6 +103,12 @@ fn convert_file(
     }
     let file = File::open(path)?;
     let metadata = file.metadata()?;
+    let remove_source = options.rm || (!keep_by_default && !options.keep);
+    if !keep_by_default && remove_source && !options.force && metadata.nlink() > 1 {
+        return Err(io::Error::other(
+            "input has multiple hard links; use --force to replace it",
+        ));
+    }
     let dest = destination(path, suffix, options.decompress)?;
     if !options.force && fs::symlink_metadata(&dest).is_ok() {
         return Err(io::Error::new(
@@ -130,7 +136,7 @@ fn convert_file(
     } else {
         output.persist_noclobber(&dest)?;
     }
-    if options.rm || (!keep_by_default && !options.keep) {
+    if remove_source {
         let current = fs::symlink_metadata(path)?;
         if (current.dev(), current.ino()) != (metadata.dev(), metadata.ino()) {
             return Err(io::Error::other("input changed during conversion"));

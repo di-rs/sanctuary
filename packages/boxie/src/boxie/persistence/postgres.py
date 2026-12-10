@@ -48,6 +48,7 @@ from boxie.persistence.models import (
     Sandbox,
     SandboxArtifactRef,
     SupervisorObservationRecord,
+    select_owned_sandbox_for_update,
 )
 
 
@@ -237,11 +238,22 @@ class PostgresLifecycle:
                     await self._check_output_budget(
                         session, principal, snapshot.limits.output_bytes
                     )
+                available = select(CapacitySlot).where(col(CapacitySlot.sandbox_id).is_(None))
+                if principal.consumer_id not in self.job_policy.priority_consumers:
+                    available = available.where(CapacitySlot.slot > self.job_policy.reserved_slots)
+                    if self.job_policy.per_consumer_slots < 8:
+                        await keyed_lock(session, json.dumps(["slot-quota", principal.consumer_id]))
+                        used = await session.scalar(
+                            select(func.count())
+                            .select_from(CapacitySlot)
+                            .join(Sandbox, col(Sandbox.id) == col(CapacitySlot.sandbox_id))
+                            .where(Sandbox.consumer_id == principal.consumer_id)
+                        )
+                        if used is not None and used >= self.job_policy.per_consumer_slots:
+                            raise BoxieError(429, "consumer sandbox capacity reached")
                 slot = (
                     await session.exec(
-                        select(CapacitySlot)
-                        .where(col(CapacitySlot.sandbox_id).is_(None))
-                        .order_by(col(CapacitySlot.slot))
+                        available.order_by(col(CapacitySlot.slot))
                         .with_for_update(skip_locked=True)
                         .limit(1)
                     )
@@ -441,17 +453,12 @@ class PostgresLifecycle:
         async with self.sessions() as session, session.begin():
             row = (
                 await session.exec(
-                    select(Sandbox)
-                    .where(
-                        Sandbox.id == sandbox_id,
-                        Sandbox.consumer_id == principal.consumer_id,
-                        Sandbox.installation_id == identity.installation_id,
-                        Sandbox.host_id == identity.host_id,
-                        Sandbox.generation == generation,
+                    select_owned_sandbox_for_update(
+                        sandbox_id, principal, identity, generation
+                    ).where(
                         col(Sandbox.supervisor_boot_id).is_not_distinct_from(expected_boot),
                         col(Sandbox.cleaned_at).is_(None),
                     )
-                    .with_for_update()
                 )
             ).one_or_none()
             if row is None:
@@ -483,16 +490,9 @@ class PostgresLifecycle:
         async with self.sessions() as session, session.begin():
             row = (
                 await session.exec(
-                    select(Sandbox)
-                    .where(
-                        Sandbox.id == item.sandbox_id,
-                        Sandbox.consumer_id == item.principal.consumer_id,
-                        Sandbox.installation_id == item.identity.installation_id,
-                        Sandbox.host_id == item.identity.host_id,
-                        Sandbox.generation == item.generation,
-                        Sandbox.supervisor_boot_id == item.boot_id,
-                    )
-                    .with_for_update()
+                    select_owned_sandbox_for_update(
+                        item.sandbox_id, item.principal, item.identity, item.generation
+                    ).where(Sandbox.supervisor_boot_id == item.boot_id)
                 )
             ).one_or_none()
             if row is None or row.cleaned_at is not None:

@@ -1,8 +1,8 @@
 //! Independent reference execution; normal catalog tests never call this module.
 use crate::{
     Error, Result,
-    catalog::{Case, Input, Suite},
-    context::{capture, check_bytes, check_status},
+    catalog::{Case, Reference, Suite},
+    context::{PreparedInput, capture, check_bytes, check_status},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -18,6 +18,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Identity {
     pub program: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub argv0: Option<PathBuf>,
     pub sha256: String,
     pub platform: String,
     pub os_release: String,
@@ -62,7 +64,11 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
         )
     })?;
     let workspace_build = suite.package_dir().ancestors().any(|directory| {
-        directory.join("Cargo.toml").is_file() && program.starts_with(directory.join("target"))
+        directory.join("Cargo.toml").is_file()
+            && directory
+                .join("target")
+                .canonicalize()
+                .is_ok_and(|target| program.starts_with(target))
     });
     let custom_build = std::env::var_os("CARGO_TARGET_DIR")
         .and_then(|path| fs::canonicalize(path).ok())
@@ -73,34 +79,14 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
         ));
     }
     let identity = identity(&reference.program, &reference.version_args)?;
-    let args = case
-        .origin
-        .args
-        .clone()
-        .unwrap_or_else(|| case.args.clone());
-    let mut env = crate::default_environment();
-    env.extend(suite.env.clone());
-    env.extend(case.env.clone());
-    env.extend(reference.env.clone());
-    env.extend(case.origin.env.clone());
+    let (args, env) = invocation(suite, case, reference);
     let mut command = reference_command(&reference.program, suite.package_dir());
     let directory = suite.case_directory(case)?;
     if let Some(directory) = &directory {
         command.current_dir(directory.path());
     }
-    command.args(&args).envs(&env);
-    let input = match &case.stdin {
-        Some(Input::File { path }) => {
-            command.stdin(fs::File::open(suite.fixture_path(path)?)?);
-            None
-        }
-        Some(input @ Input::Pipe { .. }) => Some(input.bytes(suite)?),
-        None => {
-            command.stdin(Stdio::null());
-            None
-        }
-    };
-    let output = capture(command, input)?;
+    command.args(args).envs(&env);
+    let output = PreparedInput::load(suite, case.stdin.as_ref())?.capture(command)?;
     check_status(
         &case.name,
         &output,
@@ -115,10 +101,24 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
     check_bytes(&case.name, "reference stderr", &output.stderr, &stderr)?;
     Ok(Capture {
         identity,
-        args,
+        args: args.to_vec(),
         env,
         output,
     })
+}
+
+pub(crate) fn invocation<'a>(
+    suite: &Suite,
+    case: &'a Case,
+    reference: &Reference,
+) -> (&'a [String], BTreeMap<String, String>) {
+    let args = case.origin.args.as_deref().unwrap_or(&case.args);
+    let mut env = crate::default_environment();
+    env.extend(suite.env.clone());
+    env.extend(case.env.clone());
+    env.extend(reference.env.clone());
+    env.extend(case.origin.env.clone());
+    (args, env)
 }
 
 pub(crate) fn hash(bytes: &[u8]) -> String {
@@ -206,6 +206,11 @@ pub(crate) fn identity(program: &std::path::Path, version_args: &[String]) -> Re
     };
     Ok(Identity {
         program: program.canonicalize()?,
+        argv0: if cfg!(unix) {
+            program.file_name().map(PathBuf::from)
+        } else {
+            Some(program.to_owned())
+        },
         sha256: hash(&fs::read(program)?),
         platform: std::env::consts::OS.to_owned(),
         os_release: String::from_utf8(release.stdout)

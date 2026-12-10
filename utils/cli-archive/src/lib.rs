@@ -5,9 +5,22 @@ use rustix::{
 use std::{
     fs::File,
     io::{self, Seek, Write},
-    os::unix::fs::PermissionsExt,
+    os::{
+        fd::AsFd,
+        unix::fs::{MetadataExt, PermissionsExt},
+    },
     path::{Component, Path},
 };
+
+/// Identify an archive written through a shell redirect so writers can skip it.
+///
+/// # Errors
+/// Returns an error when the stdout descriptor cannot be inspected.
+pub fn redirected_stdout_identity() -> io::Result<Option<(u64, u64)>> {
+    let file = File::from(io::stdout().as_fd().try_clone_to_owned()?);
+    let meta = file.metadata()?;
+    Ok(meta.is_file().then(|| (meta.dev(), meta.ino())))
+}
 
 fn directory(parent: &File, name: &std::ffi::OsStr, create: bool) -> io::Result<File> {
     if create {
