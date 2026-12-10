@@ -20,11 +20,14 @@ FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 ARG TARGETARCH
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
-        dos2unix fd-find file findutils gettext-base grep gzip \
-        hostname jq moreutils patch pkg-config procps psmisc \
-        python3 ripgrep sed tar tree unzip util-linux \
-        xxd xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+        acl attr bat binutils brotli bsdextrautils bzip2 \
+        coreutils cpio debianutils diffutils dos2unix e2fsprogs fd-find \
+        file findutils gettext-base grep gzip hostname jq \
+        llvm lz4 mawk miller moreutils ncal ncurses-bin \
+        parallel patch patchelf pciutils pkg-config plocate procps \
+        psmisc pv python3 ripgrep rsync sd sed \
+        tar time tree unzip usbutils util-linux xxd \
+        xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
     useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
