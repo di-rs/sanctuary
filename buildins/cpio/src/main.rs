@@ -170,7 +170,8 @@ fn process(args: &Args) -> io::Result<()> {
             output.persist(path)?;
             blocks
         } else {
-            create(io::stdout().lock(), args, &[])?
+            let output = cli_archive::redirected_stdout_identity()?;
+            create(io::stdout().lock(), args, output.as_slice())?
         }
     } else if let Some(path) = &args.file {
         read(File::open(path)?, args)?
