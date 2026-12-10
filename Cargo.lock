@@ -1030,6 +1030,7 @@ dependencies = [
  "cli-archive",
  "cli-schema",
  "cli-testing",
+ "rustix",
  "tempfile",
 ]
 
@@ -4345,11 +4346,13 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-archive",
+ "cli-mode",
  "cli-schema",
  "cli-testing",
  "flate2",
  "tar 0.4.46",
  "tempfile",
+ "uzers",
 ]
 
 [[package]]

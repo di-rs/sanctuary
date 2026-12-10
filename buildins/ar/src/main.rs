@@ -73,43 +73,44 @@ fn append_path<W: Write>(output: &mut W, path: &Path) -> io::Result<()> {
 
 fn read(args: &Args, operation: u8) -> io::Result<()> {
     let mut archive = Archive::read(File::open(&args.archive)?)?;
-    let root = File::open(".")?;
-    let mut selected = vec![false; args.members.len()];
-    let mut output = BufWriter::new(io::stdout().lock());
-    for entry in &archive.entries {
-        let mut matched = args.members.is_empty();
-        for (operand, found) in args.members.iter().zip(&mut selected) {
-            if basename(operand)? == entry.name {
-                *found = true;
-                matched = true;
-            }
-        }
-        if matched {
-            match operation {
-                b't' => {
-                    output.write_all(entry.name.as_os_str().as_encoded_bytes())?;
-                    output.write_all(b"\n")?;
+    // ar members have plain basenames and never create parent directories.
+    cli_archive::extract_to(File::open(".")?, 0, 0, |extractor| {
+        let mut selected = vec![false; args.members.len()];
+        let mut output = BufWriter::new(io::stdout().lock());
+        for entry in &archive.entries {
+            let mut matched = args.members.is_empty();
+            for (operand, found) in args.members.iter().zip(&mut selected) {
+                if basename(operand)? == entry.name {
+                    *found = true;
+                    matched = true;
                 }
-                b'p' => format::contents(&mut archive.file, entry, &mut output)?,
-                _ => {
-                    if entry.name.file_name() != Some(entry.name.as_os_str()) {
-                        return Err(io::Error::other(
-                            "ar extraction requires a plain member name",
-                        ));
+            }
+            if matched {
+                match operation {
+                    b't' => {
+                        output.write_all(entry.name.as_os_str().as_encoded_bytes())?;
+                        output.write_all(b"\n")?;
                     }
-                    cli_archive::extract(
-                        &root,
-                        &entry.name,
-                        cli_archive::Member::File(entry.mode),
-                        false,
-                        |out| format::contents(&mut archive.file, entry, out),
-                    )?;
+                    b'p' => format::contents(&mut archive.file, entry, &mut output)?,
+                    _ => {
+                        if entry.name.file_name() != Some(entry.name.as_os_str()) {
+                            return Err(io::Error::other(
+                                "ar extraction requires a plain member name",
+                            ));
+                        }
+                        extractor.extract(
+                            &entry.name,
+                            cli_archive::Member::File(entry.mode),
+                            false,
+                            |out| format::contents(&mut archive.file, entry, out),
+                        )?;
+                    }
                 }
             }
         }
-    }
-    output.flush()?;
-    check_requested(&args.members, &selected)
+        output.flush()?;
+        check_requested(&args.members, &selected)
+    })
 }
 
 fn check_requested(names: &[PathBuf], found: &[bool]) -> io::Result<()> {

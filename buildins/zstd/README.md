@@ -17,4 +17,6 @@ The command writes `log.txt.zst` and keeps `log.txt`. Use `-dc log.txt.zst` to r
 
 With no files or with a `-` operand, the command reads stdin. `-c` selects stdout. Without `-c`, named files are written beside the input. An existing destination requires `-f`. Corrupt input fails validation and leaves any existing destination intact. Successful file conversion retains the source by default. `--rm` removes it. Multiple operands are processed in order. The encoder uses its default compression level and the decoder supports concatenated streams. The encoder writes frames with content checksums. Dictionary and training modes are outside this interface.
 
+Named outputs inherit the input’s modification time and ordinary permissions. The command preserves its owner and group when the caller can assign them.
+
 [Command index](../../README.md)
