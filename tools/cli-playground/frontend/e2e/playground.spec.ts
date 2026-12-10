@@ -50,7 +50,8 @@ async function mockTerminal(
   names = ["catr"],
 ): Promise<Session[]> {
   await page.route(`**/api/environments/${identifier}/revisions/*/catalog`, (route) => {
-    const revision = route.request().url().split("/").at(-2)!;
+    const revision = route.request().url().split("/").at(-2);
+    if (!revision) throw new Error("Missing test revision");
     return route.fulfill({ json: catalog(revision.split("-")[0], names) });
   });
   const sessions: Session[] = [];
@@ -145,7 +146,9 @@ function output(session: Session, data: Buffer) {
 
 function inputs(session: Session): string[] {
   return session.messages.flatMap((message) =>
-    message.type === "input" && message.data !== "\x1b[99~" ? [message.data!] : [],
+    message.type === "input" && message.data !== undefined && message.data !== "\x1b[99~"
+      ? [message.data]
+      : [],
   );
 }
 
@@ -255,7 +258,7 @@ test("the explorer restores keyboard focus and keeps the terminal across its des
   await page.setViewportSize({ width: 799, height: 700 });
   await expect(explorer).toHaveJSProperty("inert", true);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  expect(await terminal!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await terminal?.evaluate((node) => node.isConnected)).toBe(true);
   expect(sessions).toHaveLength(1);
 });
 
@@ -269,7 +272,7 @@ for (const count of [3, 5, 10]) {
     await page.goto(previewPath);
     await expect(page.locator("#connection-status")).toHaveText("Connected");
     const terminal = await page.locator("#terminal").elementHandle();
-    for (const name of [clis.at(-1)!, "catr"]) {
+    for (const name of [clis[clis.length - 1], "catr"]) {
       await openExplorer(page);
       await expect(
         page.getByRole("group", { name: "CLIs", exact: true }).getByRole("button"),
@@ -280,7 +283,7 @@ for (const count of [3, 5, 10]) {
       await expect(page).toHaveTitle(`${name} / cli-playground`);
       await page.getByRole("button", { name: "All CLIs", exact: true }).click();
     }
-    expect(await terminal!.evaluate((node) => node.isConnected)).toBe(true);
+    expect(await terminal?.evaluate((node) => node.isConnected)).toBe(true);
     expect(sessions).toHaveLength(1);
     expect(sessions[0].closed).toBe(false);
     expect(inputs(sessions[0]).join("")).not.toContain("\r");
@@ -665,7 +668,7 @@ test("typing filters and highlights commands, completion edits rather than dupli
   await expect.poll(() => inputs(sessions[0]).at(-1)).toBe("catr text --help ");
   expect(inputs(sessions[0]).join("")).not.toContain("/opt/artifact/");
   expect(inputs(sessions[0]).join("")).not.toContain("\r");
-  expect(await terminal!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await terminal?.evaluate((node) => node.isConnected)).toBe(true);
   expect(sessions).toHaveLength(1);
 });
 
@@ -745,7 +748,7 @@ test("a quickly submitted command keeps the same CLI grid across terminal frames
   }
   await page.clock.runFor(250);
   await expect(page.getByRole("button", { name: "Insert catr", exact: true })).toBeEnabled();
-  expect(await grid!.evaluate((node) => node.isConnected)).toBe(true);
+  expect(await grid?.evaluate((node) => node.isConnected)).toBe(true);
 });
 
 test("catalog stays pinned through build polling and metadata renders as text", async ({

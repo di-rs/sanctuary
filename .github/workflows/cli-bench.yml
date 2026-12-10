@@ -111,6 +111,19 @@ jobs:
         with:
           tool: hyperfine@2.0.0
           fallback: none
+      - name: Install the independent sponge reference
+        if: contains(fromJSON(needs.select.outputs.packages), 'sponge')
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            test -x "$(brew --prefix moreutils)/bin/sponge" || brew install --skip-link moreutils
+            mkdir -p "$RUNNER_TEMP/benchmark-references"
+            ln -s "$(brew --prefix moreutils)/bin/sponge" "$RUNNER_TEMP/benchmark-references/sponge"
+            echo "$RUNNER_TEMP/benchmark-references" >> "$GITHUB_PATH"
+          else
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends moreutils
+          fi
       - name: 🏗️ Build selected CLI executables
         shell: bash
         env:
