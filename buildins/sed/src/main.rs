@@ -111,6 +111,52 @@ fn backup(path: &Path, suffix: &OsString) -> PathBuf {
     PathBuf::from(name)
 }
 
+fn copy_file_metadata(output: &fs::File, source: &fs::Metadata) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt, fchown};
+        if let Err(owner_error) = fchown(output, Some(source.uid()), Some(source.gid())) {
+            if owner_error.kind() != io::ErrorKind::PermissionDenied {
+                return Err(owner_error);
+            }
+            if let Err(group_error) = fchown(output, None, Some(source.gid()))
+                && group_error.kind() != io::ErrorKind::PermissionDenied
+            {
+                return Err(group_error);
+            }
+            let actual = output.metadata()?;
+            if actual.uid() != source.uid() || actual.gid() != source.gid() {
+                return output.set_permissions(fs::Permissions::from_mode(source.mode() & !0o6000));
+            }
+        }
+    }
+    output.set_permissions(source.permissions())
+}
+
+fn replace_with_backup(
+    output: tempfile::NamedTempFile,
+    file: &Path,
+    backup_path: &Path,
+) -> io::Result<()> {
+    let mut original = tempfile::TempPath::try_from_path(backup_path)?;
+    original.disable_cleanup(true);
+    fs::rename(file, backup_path)?;
+    if let Err(error) = output.persist(file) {
+        if let Err(restore) = original.persist_noclobber(file)
+            && restore.error.kind() != io::ErrorKind::AlreadyExists
+        {
+            return Err(io::Error::other(format!(
+                "{}; original retained at {}: {}",
+                error.error,
+                backup_path.display(),
+                restore.error
+            )));
+        }
+        return Err(error.error);
+    }
+    Ok(())
+}
+
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let matches = Args::command().get_matches();
@@ -165,17 +211,12 @@ fn main() -> io::Result<ExitCode> {
                     process([Ok(reader)], &mut program, args.quiet, &mut out)?;
                     out.flush()?;
                 }
-                temp.as_file().set_permissions(metadata.permissions())?;
-                if !suffix.is_empty() {
-                    let backup_path = backup(&file, &suffix);
-                    let mut saved = tempfile::NamedTempFile::new_in(
-                        backup_path.parent().unwrap_or_else(|| Path::new(".")),
-                    )?;
-                    io::copy(&mut fs::File::open(&file)?, saved.as_file_mut())?;
-                    saved.as_file().set_permissions(metadata.permissions())?;
-                    saved.persist(backup_path).map_err(|e| e.error)?;
+                copy_file_metadata(temp.as_file(), &metadata)?;
+                if suffix.is_empty() {
+                    temp.persist(&file).map_err(|e| e.error)?;
+                } else {
+                    replace_with_backup(temp, &file, &backup(&file, &suffix))?;
                 }
-                temp.persist(&file).map_err(|e| e.error)?;
             }
         } else {
             let mut out = io::BufWriter::new(io::stdout().lock());
@@ -189,4 +230,29 @@ fn main() -> io::Result<ExitCode> {
         }
         Ok(ExitCode::SUCCESS)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn failed_replacement_restores_the_original_name() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("input");
+        let backup = dir.path().join("input.bak");
+        fs::write(&path, "original")?;
+        let output = tempfile::NamedTempFile::new_in(&dir)?;
+        fs::remove_file(output.path())?;
+        let result = replace_with_backup(output, &path, &backup);
+        if !result.is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
+            || fs::read(path)? != b"original"
+            || backup.try_exists()?
+        {
+            return Err(io::Error::other(
+                "failed replacement did not restore the original",
+            ));
+        }
+        Ok(())
+    }
 }
