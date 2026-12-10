@@ -39,3 +39,16 @@ mkdir -p promotion/tests/expected && \
   chmod a-w promotion/tests/expected/second.out"""
 args = ["--suite", "promotion/tests/cases.toml", "apply", "promotion/capture"]
 after = "head -n 1 promotion/tests/expected/*.out"
+
+[[cases]]
+name = "legacy-invocation"
+setup = """\
+mkdir -p demo/tests/expected && \
+  printf '%s\\n' '[package]' 'name = "demo"' > demo/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "demo"' 'reference = "echo"' \
+    '[references.echo]' 'program = "/bin/echo"' 'platform = "linux"' \
+    '[[cases]]' 'name = "hello"' 'args = ["hello"]' > demo/tests/cases.toml && \
+  printf 'hello\\n' > demo/tests/expected/hello.out && \
+  cli-testing --suite demo/tests/cases.toml record --output capture && \
+  sed -i '/"argv0":/d' capture/recording.json"""
+args = ["--suite", "demo/tests/cases.toml", "apply", "--dry-run", "capture"]

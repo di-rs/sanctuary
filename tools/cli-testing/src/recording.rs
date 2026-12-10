@@ -313,6 +313,12 @@ fn verify_identity(suite: &Suite, recorded: &RecordedCase) -> Result {
     env.extend(reference.env.clone());
     env.extend(case.origin.env.clone());
     let args = case.origin.args.as_ref().unwrap_or(&case.args);
+    if recorded.identity.argv0.is_none() {
+        return Err(Error::new(format!(
+            "reference invocation name is missing for {:?}; record a fresh capture",
+            case.name
+        )));
+    }
     if identity != recorded.identity || args != &recorded.args || env != recorded.env {
         return Err(Error::new(format!(
             "stale reference identity or invocation for {:?}",
