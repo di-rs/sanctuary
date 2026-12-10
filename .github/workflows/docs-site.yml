@@ -9,6 +9,8 @@ on:
       - packages/*/README.md
       - tools/cli-testing/README.md
       - docs/cli-roadmap.md
+      - docs/cli-measurements.md
+      - docs/measurements/*.csv
       - tools/docs-site/**
       - tools/cli-playground/frontend/biome.json
       - .github/workflows/docs-site.yml
