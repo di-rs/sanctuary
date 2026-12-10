@@ -1,5 +1,6 @@
-# Fixed-width output is not portable across system wc implementations.
 binary = "wc"
+reference = { darwin = "/usr/bin/wc" }
+env = { LC_ALL = "C.UTF-8" }
 generate = [
   ["text", "--seed", "42", "--lines", "100000", "ascii.txt"],
   ["text", "--seed", "42", "--lines", "20000", "--alphabet-chars", "猫犬鳥長", "--length-unit", "scalars", "--words-per-line", "6", "--word-length", "6", "unicode.txt"],

@@ -7,6 +7,10 @@ reference = "gnu"
 program = "/usr/bin/test"
 platform = "linux"
 
+[references.shell]
+program = "/bin/sh"
+platform = "linux"
+
 [[cases]]
 name = "empty"
 args = []
@@ -50,6 +54,7 @@ expect = { exit = 1, stdout = "" }
 [[cases]]
 name = "string_compare"
 args = ["<", "<", "z"]
+origin = { reference = "shell", reason = "The system shell supports string ordering on hosts where older GNU test releases reject this operator.", args = ["-c", 'test "$1" "$2" "$3"', "sh", "<", "<", "z"] }
 expect = { exit = 0, stdout = "" }
 
 [[cases]]

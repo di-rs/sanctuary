@@ -91,3 +91,38 @@ Operational errors return `{"ok":false,"error":{"kind":"operation","message":"..
 argument errors use kind `arguments` and exit 2. All JSON goes to stdout;
 stderr stays available for diagnostics. Help/version remain text. Text mode
 retains the existing success and diagnostic formatting.
+
+## Run CLI catalogs in a local ARM64 Linux VM
+
+On an Apple Silicon Mac, `make verify-linux-vm` builds the workspace's release
+commands for `aarch64-unknown-linux-gnu` and runs their automatic fixture
+cases under Linux. The guest boots Docker Desktop's installed kernel and a
+read-only copy of its factory filesystem. It runs without a Docker daemon,
+network interface, or host directory mount. Each command runs as UID 65532.
+
+Install QEMU, libarchive (`bsdtar`), GNU coreutils (`gtimeout`), the Rust target,
+and a matching ARM64 GNU/Linux linker and C compiler for Cargo and native dependencies. Cargo uses
+the workspace toolchain, target configuration, cache and lockfile. Run this from
+the repository root after configuring the cross compiler:
+
+```sh
+rustup target add aarch64-unknown-linux-gnu
+make verify-linux-vm
+```
+
+Set `LINUX_VM_TARGET=aarch64-unknown-linux-musl` to test a statically linked
+release with a musl toolchain. The default GNU target matches the reference
+userland when libc exposes different limits such as `getconf ARG_MAX`.
+
+The final `SANCTUARY_VM_PASS` line confirms that every discovered catalog and the GNU smoke checks passed.
+The smoke checks compare bytes, statuses, links and file effects against
+the guest’s installed coreutils, grep and findutils.
+Set `LINUX_VM_REFERENCES=1` to also compare against the guest's installed
+reference programs. A missing executable or a byte difference fails that check.
+Use `LINUX_VM_KERNEL` and `LINUX_VM_ROOTFS` to select another compatible ARM64
+kernel and EROFS image with util-linux, a shell and SysRq power-off enabled.
+`LINUX_VM_TIMEOUT` defaults to 300 seconds. The guest uses temporary storage.
+
+This target covers automatic catalog cases. Native Rust integration tests,
+Boxie session lifecycle checks and production container builds have their own
+verification paths. Timings under CPU emulation are unsuitable for benchmark claims.
