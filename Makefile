@@ -20,10 +20,6 @@ install-python:
 	UV_TOOL_BIN_DIR="$(PREFIX)/bin" uv tool install --python 3.15 --force "$(CURDIR)/tools/local-dev"
 	UV_TOOL_BIN_DIR="$(PREFIX)/bin" uv tool install --python 3.15 --force --with "$(CURDIR)/tools/cli-check" --with "$(CURDIR)/tools/local-dev" "$(CURDIR)/tools/cli-record"
 
-.PHONY: verify-linux-vm
-verify-linux-vm:
-	bash tools/cli-check/linux-vm/verify.sh $(LINUX_CARGO_ARGS)
-
 LINUX_PLATFORM ?= $(DOCKER_DEFAULT_PLATFORM)
 
 .PHONY: verify-linux verify-local-docker verify-boxie
@@ -41,3 +37,7 @@ verify-linux: verify-local-docker
 
 verify-boxie:
 	bash tools/cli-check/verify-boxie.sh
+
+.PHONY: verify-linux-vm
+verify-linux-vm:
+	bash tools/cli-check/linux-vm/verify.sh $(LINUX_CARGO_ARGS)
