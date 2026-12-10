@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
+cli-fileattrs = { path = "../../utils/cli-fileattrs" }
 uzers = { version = "0.12", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]

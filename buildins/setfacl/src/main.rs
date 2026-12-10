@@ -157,23 +157,10 @@ mod linux {
             Err(e) if e.kind() == io::ErrorKind::Unsupported => return Ok(None),
             Err(e) => return Err(e),
         };
-        let records = bytes
-            .strip_prefix(&2u32.to_le_bytes())
-            .ok_or_else(|| invalid("invalid ACL version"))?;
-        let mut acl = Acl::new();
-        let mut chunks = records.chunks_exact(8);
-        for record in &mut chunks {
-            let &[a, b, c, d, e, f, g, h] = record else {
-                return Err(invalid("invalid ACL length"));
-            };
-            acl.insert(
-                (u16::from_le_bytes([a, b]), u32::from_le_bytes([e, f, g, h])),
-                u16::from_le_bytes([c, d]),
-            );
-        }
-        if !chunks.remainder().is_empty() {
-            return Err(invalid("invalid ACL length"));
-        }
+        let acl = cli_fileattrs::acl::decode(&bytes)?
+            .into_iter()
+            .map(|e| ((e.tag, e.id), e.perm))
+            .collect();
         Ok(Some(acl))
     }
     pub(super) fn save(path: &Path, name: &str, acl: &Acl) -> io::Result<()> {

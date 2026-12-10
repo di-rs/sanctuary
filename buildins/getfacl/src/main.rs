@@ -46,39 +46,7 @@ fn identity(id: u32, user: bool, numeric: bool) -> Vec<u8> {
     };
     name.unwrap_or_else(|| id.to_string().into_bytes())
 }
-#[derive(Clone, Copy)]
-struct Entry {
-    tag: u16,
-    perm: u16,
-    id: u32,
-}
-
-#[cfg(target_os = "linux")]
-fn entries(raw: &[u8]) -> io::Result<Vec<Entry>> {
-    let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid Linux POSIX ACL");
-    let data = raw.strip_prefix(&2_u32.to_le_bytes()).ok_or_else(invalid)?;
-    let mut blocks = data.chunks_exact(8);
-    let mut result = Vec::new();
-    for block in &mut blocks {
-        let &[a, b, c, d, e, f, g, h] = block else {
-            return Err(invalid());
-        };
-        let tag = u16::from_le_bytes([a, b]);
-        let perm = u16::from_le_bytes([c, d]);
-        if !matches!(tag, 1 | 2 | 4 | 8 | 16 | 32) || perm > 7 {
-            return Err(invalid());
-        }
-        result.push(Entry {
-            tag,
-            perm,
-            id: u32::from_le_bytes([e, f, g, h]),
-        });
-    }
-    if !blocks.remainder().is_empty() {
-        return Err(invalid());
-    }
-    Ok(result)
-}
+use cli_fileattrs::acl::Entry;
 
 fn write_entries(
     entries: &[Entry],
@@ -117,7 +85,7 @@ fn write_entries(
 #[cfg(target_os = "linux")]
 fn acl(path: &Path, name: &str) -> io::Result<Option<Vec<Entry>>> {
     match xattr::get_deref(path, name) {
-        Ok(Some(data)) => entries(&data).map(Some),
+        Ok(Some(data)) => cli_fileattrs::acl::decode(&data).map(Some),
         Ok(None) => Ok(None),
         Err(e) if e.kind() == io::ErrorKind::Unsupported => Ok(None),
         Err(e) => Err(e),

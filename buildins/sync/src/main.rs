@@ -27,10 +27,17 @@ struct Args {
 
 impl Args {
     fn sync_file(&self, path: &Path) -> io::Result<()> {
-        let file = OpenOptions::new()
-            .read(true)
-            .custom_flags(nix::libc::O_NONBLOCK)
-            .open(path)?;
+        let open = |write: bool| {
+            OpenOptions::new()
+                .read(!write)
+                .write(write)
+                .custom_flags(nix::libc::O_NONBLOCK)
+                .open(path)
+        };
+        let file = match open(false) {
+            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => open(true)?,
+            result => result?,
+        };
         #[cfg(target_os = "linux")]
         if self.filesystem {
             return Ok(nix::unistd::syncfs(file)?);

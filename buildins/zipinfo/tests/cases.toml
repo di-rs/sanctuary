@@ -40,3 +40,8 @@ expect = { exit = 0, stdout = "-rw-r--r--  2.0 unx        6 b- stor 26-Dec-09 16
 name = "missing-selection"
 args = ["-1", { fixture = "archive" }, "absent"]
 expect = { exit = 11, stdout = "", stderr = "caution: filename not matched:  absent\n" }
+
+[[cases]]
+name = "default_listing"
+args = [{ fixture = "archive" }]
+expect = { exit = 0 }

@@ -74,6 +74,39 @@ fn insensitive_stdin_matches_common_column(cx: &TestContext) {
         .stderr("");
 }
 
+#[cfg(unix)]
+#[cli_test]
+fn terminal_receives_a_common_line_before_stdin_closes(cx: &TestContext) -> Result<()> {
+    let candidate = cx.std_command();
+    let status = std::process::Command::new("python3")
+        .args(["-c", r"
+import os, pty, select, subprocess, sys
+master, slave = pty.openpty()
+try:
+    with subprocess.Popen([sys.argv[1], '-', sys.argv[2]], stdin=subprocess.PIPE, stdout=slave) as child:
+        try:
+            child.stdin.write(b'a\n')
+            child.stdin.flush()
+            if not select.select([master], [], [], 5)[0]:
+                raise RuntimeError('timed out waiting for a terminal line with stdin still open')
+            if os.read(master, 64).replace(b'\r\n', b'\n') != b'\t\ta\n':
+                raise RuntimeError('unexpected terminal output')
+        finally:
+            child.stdin.close()
+            child.wait(timeout=5)
+finally:
+    os.close(master)
+    os.close(slave)
+"])
+        .arg(candidate.get_program())
+        .arg(FILE1)
+        .status()?;
+    if !status.success() {
+        return Err("terminal comparison failed".into());
+    }
+    Ok(())
+}
+
 // insensitive
 
 #[cli_test]

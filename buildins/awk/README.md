@@ -13,6 +13,7 @@ printf 'api ready\nworker idle\n' | cargo run -q -p awk -- '$2 == "ready" {print
 ```
 
 Use `-F ':'` for a literal separator or `-F '[,:]'` for a regular expression.
+An explicit `-F` takes precedence over `-v FS=...` in either order, matching macOS awk.
 Set the output separator with `-v OFS=,`. Read multiple files in order or use
 `-` for standard input. `NR` counts records across files, `FNR` counts within
 one file and `NF` is the number of fields.
