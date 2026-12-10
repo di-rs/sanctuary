@@ -200,6 +200,7 @@ jobs:
               "namei": ("util-linux", "/usr/bin/namei"),
               "objcopy": ("binutils", "/usr/bin/objcopy"),
               "objdump": ("llvm", "/usr/bin/llvm-objdump"),
+              "patch": ("patch", "/usr/bin/patch"),
               "patchelf": ("patchelf", "/usr/bin/patchelf"),
               "pgrep": ("procps", "/usr/bin/pgrep"),
               "pidof": ("sysvinit-utils", "/usr/bin/pidof"),
