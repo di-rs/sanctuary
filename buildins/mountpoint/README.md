@@ -17,6 +17,7 @@ mount boundary, and 1 indicates a lookup error.
 Use `-d` to print the mount’s major and minor device numbers. Use `-x` with a
 block device to inspect its device numbers directly. By default the final symbolic
 link is followed. `--nofollow` tests the link itself. Linux reads mountinfo so
-bind mounts can be identified even when they share a device number.
+bind mounts can be identified even when they share a device number. An unreadable
+mount table produces status 1.
 
 [Command index](../../README.md)

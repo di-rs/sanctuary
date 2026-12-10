@@ -51,13 +51,22 @@ impl Args {
         mut reader: impl BufRead,
         name: &Path,
         output: &mut impl Write,
-    ) -> io::Result<()> {
+    ) -> io::Result<bool> {
         let mut prefix = Vec::new();
         let mut emitting = false;
         let mut offset = 0_u64;
         let mut start = 0_u64;
         loop {
-            let bytes = reader.fill_buf()?;
+            let bytes = match reader.fill_buf() {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    if emitting {
+                        output.write_all(b"\n")?;
+                    }
+                    eprintln!("strings: {}: {error}", name.display());
+                    return Ok(false);
+                }
+            };
             let size = bytes.len();
             if size == 0 {
                 break;
@@ -104,7 +113,7 @@ impl Args {
         if emitting {
             output.write_all(b"\n")?;
         }
-        Ok(())
+        Ok(true)
     }
 }
 
@@ -122,7 +131,11 @@ fn main() -> io::Result<ExitCode> {
         for (name, reader) in cli_input::named_inputs(&args.files) {
             let path = name.unwrap_or_else(|| Path::new("{standard input}"));
             match reader {
-                Ok(input) => args.scan(input, path, &mut output)?,
+                Ok(input) => {
+                    if !args.scan(input, path, &mut output)? {
+                        status = ExitCode::FAILURE;
+                    }
+                }
                 Err(error) => {
                     eprintln!("strings: {}: {error}", path.display());
                     status = ExitCode::FAILURE;
