@@ -136,7 +136,7 @@ describe("environment metadata", () => {
 
   it("loads fresh metadata with the cancellation signal", async () => {
     const signal = new AbortController().signal;
-    let request: { url: string; options?: RequestInit } | undefined;
+    let request: { url: string; options: RequestInit | undefined } | undefined;
     const fetcher = async (url: string, options?: RequestInit) => {
       request = { url, options };
       return Response.json({ ...metadata, expires_at: "2099-01-01T00:00:00Z" });
