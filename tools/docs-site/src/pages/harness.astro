@@ -21,5 +21,11 @@ import { repositoryFile } from "../lib/repository"
     <p><a href={repositoryFile("buildins/echor/benches/cli-bench.toml")}>Echo benchmark suite</a> · <a href={repositoryFile("tools/cli-bench/README.md")}>Runner prerequisites</a> · <a href={repositoryFile(".github/workflows/cli-size.yml")}>Binary size workflow</a></p>
     <h2>Review a change</h2>
     <p>The contributor documents supported flags and deliberate differences. Package-owned browser cases give reviewers a reproducible demonstration of a visible change. The <a href={repositoryFile("docs/cli-development.md")}>CLI development guide</a> covers creating a crate, recording its first demo and running the independent checks.</p>
+    <h2>A review that changed <code>tail</code></h2>
+    <p>A Linux check redirected a file into <code>tail -n 1</code>. GNU tail printed its last line. Sanctuary’s argument parser required a filename and exited before reading stdin. The release binaries had already passed their catalog tests. The live comparison exposed a missing case.</p>
+    <CommandExample title="Reproduce the redirected-input case" value={`input=$(mktemp)\nprintf 'first\\nlast\\n' > "$input"\ncargo run --locked -q -p tail -- -n 1 < "$input"\nrm "$input"`} client:idle />
+    <p>The verification agent reported the failing invocation. The implementation agent changed the public parser and the way tail reads regular files from the end. Review covered pipes, files already positioned partway through, binary input and newline boundaries. The patch passed 432 comparisons against GNU coreutils on the Mac, followed by a replay against Debian’s GNU tail in a local ARM64 Linux guest.</p>
+    <p>For the measured named-file workload, median time on macOS fell from 11.249 ms to 4.859 ms. The GNU implementation remained faster. The self-contained Linux release was about nine times the size of Debian’s dynamically linked executable. Those results stay alongside the change so reviewers can judge which trade-offs are worth pursuing.</p>
+    <p><a href="https://github.com/di-rs/sanctuary/pull/498">Review the implementation and regression coverage ↗</a> · <a href="/measurements/linux-tail/">Inspect the Linux inputs and timings</a></p>
   </article>
 </Layout>
