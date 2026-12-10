@@ -7,8 +7,8 @@ from githubkit import GitHub, TokenAuthStrategy
 
 # The standalone collector imports this module when writing its job summary.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from github_transport import github_pages  # noqa: E402
-from report import (  # noqa: E402
+from github_transport import github_pages
+from report import (
     ARTIFACT_DATA_ERRORS,
     artifact_matches_attempt,
     download_artifact,
@@ -16,7 +16,7 @@ from report import (  # noqa: E402
     latest_artifact,
     read_zip,
 )
-from size_data import BinarySize, BinarySizeStatus, SizeReport  # noqa: E402
+from size_data import BinarySize, BinarySizeStatus, SizeReport
 
 JOB = "📦 Measure Linux binary sizes"
 
@@ -53,8 +53,11 @@ def render_size(repo: str, run: dict[str, object], report: SizeReport | None) ->
     ]
     if report is None:
         return "\n".join(
-            lines
-            + ["> **Incomplete:** size artifact unavailable or invalid. Inspect the run logs.", ""]
+            [
+                *lines,
+                "> **Incomplete:** size artifact unavailable or invalid. Inspect the run logs.",
+                "",
+            ]
         )
     lines += [
         f"[Merge base `{report.base_sha[:12]}`](https://github.com/{repo}/commit/{report.base_sha}) → "

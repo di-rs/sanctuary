@@ -147,7 +147,7 @@ def test_stop_failure_survives_preview_removal_and_restart_without_touching_othe
     original = client.terminate
 
     async def unavailable(identifier: UUID, previous: SandboxView | None = None) -> SandboxView:
-        raise BoxieUnavailable()
+        raise BoxieUnavailable
 
     monkeypatch.setattr(client, "terminate", unavailable)
     if expiry:
