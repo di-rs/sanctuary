@@ -27,6 +27,11 @@ provision consumer identities and credentials today and explicitly grant the
 job profiles each consumer can use. Self-service registration, integration
 grants and environment setup are future platform work.
 
+A self-hosted n8n team could run its invoice checker in Boxie. A support
+engineer whose export must stay on their computer could try a Sanctuary
+command in the browser. For the alternatives and criteria for choosing a
+trial, see [Choosing a Sanctuary pilot](ideas/README.md).
+
 ## Where the implementation stands
 
 Today, Boxie exposes a private consumer API for bounded Bash terminals and
