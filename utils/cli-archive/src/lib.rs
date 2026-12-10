@@ -48,7 +48,7 @@ struct DirectoryMode {
 
 pub struct Extractor {
     root: File,
-    directory_mask: u32,
+    explicit_mask: u32,
     implicit_mode: u32,
     directories: BTreeMap<PathBuf, DirectoryMode>,
 }
@@ -59,13 +59,13 @@ pub struct Extractor {
 /// Returns extraction or directory finalization errors.
 pub fn extract_to<T>(
     root: File,
-    directory_mask: u32,
+    explicit_mask: u32,
     implicit_mode: u32,
     read_entries: impl FnOnce(&mut Extractor) -> io::Result<T>,
 ) -> io::Result<T> {
     let mut extractor = Extractor {
         root,
-        directory_mask,
+        explicit_mask,
         implicit_mode,
         directories: BTreeMap::new(),
     };
@@ -130,7 +130,7 @@ impl Extractor {
                 return Err(io::Error::other("extraction directory changed"));
             }
             if let Some(mode) = mode {
-                saved.mode = mode & 0o777 & !self.directory_mask;
+                saved.mode = mode & 0o777 & !self.explicit_mask;
                 saved.explicit = true;
             }
             let preserved_access = if saved.created_here {
@@ -204,7 +204,11 @@ impl Extractor {
         )?);
         let result = io::copy(&mut spool, &mut output)
             .and_then(|_| output.flush())
-            .and_then(|()| output.set_permissions(std::fs::Permissions::from_mode(mode & 0o777)));
+            .and_then(|()| {
+                output.set_permissions(std::fs::Permissions::from_mode(
+                    mode & 0o777 & !self.explicit_mask,
+                ))
+            });
         if result.is_err() {
             let _ = unlinkat(&parent, *leaf, AtFlags::empty());
         }

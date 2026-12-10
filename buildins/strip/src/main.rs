@@ -7,7 +7,7 @@ use object::{
     read::elf::{ElfFile, FileHeader, SectionHeader},
 };
 use std::{
-    fs, io,
+    io::{self, Read},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -159,13 +159,12 @@ fn rewrite(data: &mut [u8], all: bool) -> io::Result<Vec<u8>> {
 }
 
 fn strip(input: &Path, dest: &Path, all: bool) -> io::Result<()> {
-    let before = fs::symlink_metadata(input)?;
-    if !before.is_file() {
-        return Err(io::Error::other("expected a regular input file"));
-    }
-    let mut data = fs::read(input)?;
+    let mut source = cli_file_replace::open_regular(input)?;
+    let before = source.metadata()?;
+    let mut data = Vec::new();
+    source.read_to_end(&mut data)?;
     let output = rewrite(&mut data, all)?;
-    cli_file_replace::replace(input, dest, &before, &output)
+    cli_file_replace::replace(input, dest, &source, &before, &output)
 }
 
 fn run(args: &Args) -> bool {

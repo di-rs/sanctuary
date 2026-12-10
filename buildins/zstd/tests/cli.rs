@@ -23,3 +23,9 @@ fn upstream_interoperability(cx: &TestContext) -> Result<(), Box<dyn std::error:
 fn file_replacement_and_corruption(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
     support::files(cx, ".zst", true, UPSTREAM)
 }
+
+#[cfg(target_os = "linux")]
+#[cli_test]
+fn named_outputs_preserve_access_acls(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
+    support::access_acls(cx, ".zst")
+}

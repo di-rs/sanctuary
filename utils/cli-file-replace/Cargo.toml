@@ -6,7 +6,11 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+rustix = { version = "1", features = ["fs"] }
 tempfile = "3.27"
 
 [lints]
 workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+xattr = "1.6.1"

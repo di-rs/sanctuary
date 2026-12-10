@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
+nix = { version = "0.31", features = ["feature"] }
 
 [dev-dependencies]
 cli-testing.workspace = true

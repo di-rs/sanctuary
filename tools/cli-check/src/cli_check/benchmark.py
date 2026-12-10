@@ -15,6 +15,7 @@ class Case(TypedDict):
     args: list[str]
     reference: NotRequired[str | None]
     reference_args: NotRequired[list[str]]
+    append_fixture_pid: NotRequired[bool]
     stdin: NotRequired[str]
     stdout_prefix_bytes: NotRequired[int]
     prepare: NotRequired[str]
@@ -118,6 +119,7 @@ def load_suite(path: Path) -> Suite:
                 "args",
                 "reference",
                 "reference_args",
+                "append_fixture_pid",
                 "stdin",
                 "stdout_prefix_bytes",
                 "prepare",
@@ -137,6 +139,10 @@ def load_suite(path: Path) -> Suite:
         require(argv(case.get("args")), f"{name}: args must be an array of strings")
         if "reference" in case:
             case["reference"] = resolve_reference(case["reference"])
+        require(
+            isinstance(case.get("append_fixture_pid", False), bool),
+            f"{name}: append_fixture_pid must be a boolean",
+        )
         if "reference_args" in case:
             require(
                 argv(case["reference_args"]), f"{name}: reference_args must be an array of strings"
