@@ -1,6 +1,6 @@
 # Builtin measurements on macOS
 
-On December 9, 2026 (UTC), an Apple M5 Max ran 116 Sanctuary commands. Across 135 paired measurements, Sanctuary had a lower median time in 75. The paired size comparisons show a smaller Sanctuary executable for `jq`, `rg`. These results cover the specific macOS workloads below. Linux and the December dependency set still need separate measurements.
+On December 9, 2026 (UTC), an Apple M5 Max ran 116 Sanctuary commands in the first two development-build series. Across 135 paired measurements in those series, Sanctuary had a lower median time in 75. In those two series, the smaller Sanctuary executables were `jq` and `rg`. Later sections report the locked-build and platform-specific follow-ups separately.
 
 ## Source revisions
 

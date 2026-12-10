@@ -18,3 +18,25 @@ test("the measurement report serves every CSV with the original bytes", async ()
     assert.equal(await response.text(), read(`docs/measurements/${page.props.file}`))
   }
 })
+
+test("the size summary matches the two development-build series", () => {
+  const smaller = new Set<string>()
+  for (const series of ["macos-arm64", "macos-arm64-additional"]) {
+    const pairs = new Map<string, { candidate?: number, reference?: number }>()
+    const [header, ...records] = read(`docs/measurements/2026-12-09-${series}.csv`).trim().split("\n")
+    assert.equal(header.split(",").slice(0, 6).join(","), "command,workload,comparison,role,executable,bytes")
+    for (const record of records) {
+      const [command, workload, comparison, role, , size] = record.split(",", 6)
+      assert.ok(role === "candidate" || role === "reference")
+      const key = [command, workload, comparison].join(",")
+      const pair = pairs.get(key) ?? {}
+      pair[role] = Number(size)
+      pairs.set(key, pair)
+      if (pair.candidate !== undefined && pair.reference !== undefined && pair.candidate < pair.reference) {
+        smaller.add(command)
+      }
+    }
+  }
+  const names = [...smaller].sort().map((name) => `\`${name}\``).join(" and ")
+  assert.ok(read("docs/cli-measurements.md").includes(`In those two series, the smaller Sanctuary executables were ${names}.`))
+})
