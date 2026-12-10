@@ -9,3 +9,9 @@ name = "file-owner-and-mode"
 setup = "printf 'service record\\n' > record && chmod 600 record"
 args = ["-k", "record"]
 after = "stat -c '%u:%g %a %n' record record.zst"
+
+[[cases]]
+name = "source-access-acl"
+setup = "printf 'service record\\n' > record && chmod 640 record && python3 -c \"import base64, os; acl = base64.b64decode('AgAAAAEABgD/////AgAGADswAAAEAAAA/////xAABAD/////IAAAAP////8='); os.setxattr('.', 'system.posix_acl_default', acl)\""
+args = ["-k", "record"]
+after = "python3 -c \"import os; acl = 'system.posix_acl_access'; print('Source has named ACL:', acl in os.listxattr('record')); print('Output has named ACL:', acl in os.listxattr('record.zst'))\""
