@@ -2,3 +2,8 @@
 name = "rename-state"
 args = ["s/waiting/ready/"]
 stdin = "job: waiting\njob: done\n"
+
+[[cases]]
+name = "collating-members"
+args = ["-n", "s/^[[=a=][.b.]]$/match/p"]
+stdin = "other\na\nb\nc\n"
