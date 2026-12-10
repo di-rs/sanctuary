@@ -138,6 +138,22 @@ where
     Ok(time.format_with_items(items).to_string())
 }
 
+fn local_zone_is_utc() -> bool {
+    let name = std::env::var("TZ")
+        .ok()
+        .or_else(|| iana_time_zone::get_timezone().ok());
+    name.is_some_and(|name| {
+        let zone = name.strip_prefix(':').unwrap_or(&name);
+        let zone = zone
+            .rsplit_once("/zoneinfo/")
+            .map_or(zone, |(_, relative)| relative);
+        matches!(
+            zone.strip_prefix("Etc/").unwrap_or(zone),
+            "UTC" | "UTC0" | "UCT" | "Universal" | "Zulu"
+        )
+    })
+}
+
 fn run(args: &Args) -> io::Result<()> {
     let time = if let Some(path) = &args.reference {
         DateTime::<Utc>::from(fs::metadata(path)?.modified()?)
@@ -168,9 +184,7 @@ fn run(args: &Args) -> io::Result<()> {
         format_date(&time, template, true)?
     } else {
         let local = time.with_timezone(&Local);
-        let utc =
-            std::env::var("TZ").is_ok_and(|tz| matches!(tz.as_str(), "UTC" | "UTC0" | "Etc/UTC"));
-        format_date(&local, template, utc)?
+        format_date(&local, template, local_zone_is_utc())?
     };
     writeln!(io::stdout().lock(), "{output}")
 }

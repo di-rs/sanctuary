@@ -59,11 +59,23 @@ fn restores_large_unwrapped_input(cx: &TestContext) {
 }
 
 #[cli_test]
-fn rejects_an_invalid_column_count(cx: &TestContext) {
-    cx.cmd()
-        .arg("-c257")
-        .write_stdin("A")
-        .assert()
-        .code(1)
-        .stdout("");
+fn rejects_invalid_layout_before_overwriting_output(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let path = dir.path().join("existing");
+    fs::write(&path, b"preserve me")?;
+    for options in [vec!["-c257"], vec!["-e", "-g3"]] {
+        dir.cmd()
+            .args(options)
+            .args(["-", "existing"])
+            .write_stdin("A")
+            .assert()
+            .code(1)
+            .stdout("");
+        if fs::read(&path)? != b"preserve me" {
+            return Err("invalid layout truncated an existing output".into());
+        }
+    }
+    Ok(())
 }

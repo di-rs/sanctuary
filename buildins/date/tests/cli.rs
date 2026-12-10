@@ -32,3 +32,21 @@ fn invalid_date_is_reported(cx: &TestContext) {
         .stdout("")
         .stderr("date: invalid date: 2024-02-30\n");
 }
+
+#[cli_test]
+fn local_zone_labels(cx: &TestContext) {
+    for (zone, expected) in [
+        (":UTC", "UTC +00:00\n"),
+        ("Etc/UCT", "UTC +00:00\n"),
+        ("Asia/Kolkata", "+05:30 +05:30\n"),
+        ("Europe/London", "+00:00 +00:00\n"),
+    ] {
+        cx.cmd()
+            .env("TZ", zone)
+            .args(["-d", "@1704067200", "+%Z %:z"])
+            .assert()
+            .code(0)
+            .stdout(expected)
+            .stderr("");
+    }
+}
