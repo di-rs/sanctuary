@@ -150,3 +150,8 @@ Its structure follows [OpenAI's threat-model guidance](https://learn.chatgpt.com
 
 Production setup and releases stream locally built Sanctuary images from the runner
 to the pinned SSH host. The host verifies the archive checksum before activation.
+
+The optional ARM64 CLI verification VM boots a trusted local kernel and read-only
+factory image. Its second read-only disk contains only the built commands and
+package fixtures. The guest has no network interface or host directory mount.
+An unprivileged user runs the commands with temporary guest storage.

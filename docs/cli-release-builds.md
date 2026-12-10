@@ -22,3 +22,44 @@ Two clean build directories used the same source at `7b149fb3`, the branch’s l
 The harness checked outputs before running Hyperfine with three warm-ups and twenty samples per build. The nine workload medians on this machine ranged from 0.79 to 0.99 times the previous build’s median. These ratios compare two builds of Sanctuary. Use a separate run against an independent system executable to assess parity with the original utility.
 
 [Release profile samples](measurements/2026-12-09-release-profile.csv) · [Benchmark runner](../tools/cli-bench/README.md)
+
+
+## Distribution profile
+
+The playground image builds its Rust binaries with `--profile cli-dist`. Use
+`cargo build --locked --profile cli-dist -p cat` for the same profile on the
+host. The executable lives in `target/cli-dist/cat`. Pass the Docker build
+argument `CLI_PROFILE=dev` for a faster edit-and-rebuild cycle.
+
+This profile uses size-oriented compiler optimization, fat link-time optimization,
+one compilation unit and symbol stripping. A controlled comparison used the same
+source at `29838e76`, toolchain, Mac and locked dependencies. Across ten commands
+with timing workloads, executables shrank by 29–34% relative to the already
+stripped thin-LTO release. Each workload used three warm-ups and twenty measured
+runs per executable after the harness checked output equality.
+
+| Command | Workload | Distribution median / release median |
+| --- | --- | ---: |
+| `basename` | strip-suffix | 0.70× |
+| `basename` | multiple-names | 1.05× |
+| `cat` | copy-text | 0.98× |
+| `cat` | number-and-squeeze | 1.08× |
+| `false` | failure | 0.79× |
+| `fmt` | normalize-paragraphs | 1.06× |
+| `grep` | matching-lines | 0.97× |
+| `grep` | count-alternation | 1.04× |
+| `jq` | filter-records | 0.96× |
+| `rg` | matching-lines | 1.00× |
+| `tail` | file-lines | 0.80× |
+| `tail` | last-bytes-file | 0.97× |
+| `tail` | last-lines-stdin | 0.99× |
+| `true` | success | 0.80× |
+| `xargs` | batch-arguments | 1.39× |
+
+Ratios below one favor the distribution profile. The largest slowdown in this
+sample was `xargs` batching child processes. The ordinary release profile is
+also available for that workload. macOS executable sizes measure the individual
+files on disk. They exclude operating-system libraries and are not Linux image
+layer sizes.
+
+[Raw timing samples, executable sizes and SHA-256 digests](measurements/2026-12-10-cli-distribution-profile.csv)

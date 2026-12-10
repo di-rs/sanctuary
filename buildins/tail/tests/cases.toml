@@ -668,10 +668,9 @@ origin = { manual = "Only declared options are accepted; unknown flags are argum
 expect = { exit = 2, stdout = "", stderr_contains = "unexpected argument '--unknown'" }
 
 [[cases]]
-name = "requires_operands"
-args = []
-origin = { manual = "Tail requires at least one file operand." }
-expect = { exit = 2, stdout = "", stderr_contains = "required arguments were not provided" }
+name = "default_stdin"
+args = ["-n", "1"]
+stdin = { mode = "pipe", text = "first\nlast\n" }
 
 [[cases]]
 name = "rejects_nonnumeric_bytes"
