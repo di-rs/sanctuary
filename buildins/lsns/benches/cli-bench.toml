@@ -1,0 +1,6 @@
+binary = "lsns"
+reference = "/usr/bin/lsns"
+
+[[cases]]
+name = "pid-namespaces"
+args = ["-rn", "-t", "pid", "-o", "NS,TYPE"]

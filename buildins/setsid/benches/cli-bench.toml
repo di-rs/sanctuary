@@ -1,0 +1,6 @@
+binary = "setsid"
+reference = "setsid"
+
+[[cases]]
+name = "start-session"
+args = ["-w", "/usr/bin/printf", "%s", "complete"]

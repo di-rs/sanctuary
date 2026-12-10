@@ -1,0 +1,4 @@
+[[cases]]
+name = "inspect-search-path"
+setup = "test -f library.elf || (printf 'int version = 17;\\n' > data.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -fPIC -c data.c -o data.o && DYLD_LIBRARY_PATH=\"$(rustc --print sysroot)/lib\" \"$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | sed -n 's/^host: //p')/bin/rust-lld\" -flavor gnu -shared -soname libfixture.so.1 -rpath /opt/build/lib data.o -o library.elf; else cc -shared -fPIC -Wl,-rpath,/opt/build/lib -Wl,-soname,libfixture.so.1 data.c -o library.elf; fi)"
+args = ["--print-rpath","library.elf"]

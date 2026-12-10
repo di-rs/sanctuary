@@ -1,0 +1,5 @@
+binary="getent"
+reference="getent"
+[[cases]]
+name="protocol-query"
+args=["protocols","tcp","udp"]

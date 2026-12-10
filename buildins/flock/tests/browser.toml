@@ -1,0 +1,3 @@
+[[cases]]
+name = "lock-job"
+args = ["guard", "/usr/bin/printf", "%s", "ready"]

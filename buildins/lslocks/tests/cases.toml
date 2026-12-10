@@ -1,0 +1,44 @@
+schema = 1
+binary = "lslocks"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "locks"
+args = ["-rn", "-o", "PID,TYPE,M,MODE,START,END"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "heading"
+args = ["-r", "-o", "PID,TYPE,M,MODE,START,END"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "owner"
+args = ["-p", "1", "-n", "-o", "TYPE,MODE,END"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "inodes"
+args = ["-rn", "-o", "INODE,MAJ:MIN"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "no_match"
+args = ["-r", "-p", "99999", "-o", "PID"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }

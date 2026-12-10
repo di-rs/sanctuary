@@ -1,0 +1,31 @@
+schema = 1
+binary = "lsns"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "pid"
+args = ["-r", "-n", "-t", "pid", "-p", "88", "-o", "NS,TYPE,UID,USER"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+
+[[cases]]
+name = "headings"
+args = ["-r", "-p", "88", "-t", "mnt", "-o", "TYPE,NS"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "net"
+args = ["-r", "-n", "-p", "88", "-t", "net", "-o", "TYPE"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian util-linux 2.38.1 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }

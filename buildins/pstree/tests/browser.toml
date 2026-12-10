@@ -1,0 +1,3 @@
+[[cases]]
+name = "kernel-threads"
+args = ["-A", "2"]

@@ -1,0 +1,40 @@
+schema = 1
+binary = "setsid"
+checks = ["help", "schema"]
+reference = "util_linux"
+
+[references.util_linux]
+program = "/usr/bin/setsid"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "exec"
+args = ["/usr/bin/printf", "%s", "ready"]
+
+[[cases]]
+name = "wait"
+args = ["-w", "/usr/bin/printf", "%s", "complete"]
+
+[[cases]]
+name = "forced"
+args = ["-f", "-w", "/usr/bin/printf", "session"]
+
+[[cases]]
+name = "forward_args"
+args = ["/usr/bin/printf", "%s|%s", "-w", "two words"]
+
+[[cases]]
+name = "exit_status"
+args = ["/bin/sh", "-c", "exit 23"]
+expect = { exit = 23 }
+
+[[cases]]
+name = "fork_status"
+args = ["-fw", "/bin/sh", "-c", "exit 31"]
+expect = { exit = 31 }
+
+[[cases]]
+name = "shell_input"
+args = ["/bin/sh", "-c", "read -r text; printf \"%s\" \"$text\""]
+stdin = { mode = "pipe", text = "done here\n" }

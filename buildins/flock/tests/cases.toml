@@ -1,0 +1,43 @@
+schema = 1
+isolated = true
+binary = "flock"
+checks = ["help", "schema"]
+reference = "util_linux"
+
+[references.util_linux]
+program = "/usr/bin/flock"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "exclusive"
+args = ["guard", "/usr/bin/printf", "%s", "ready"]
+
+[[cases]]
+name = "shared"
+args = ["-s", "guard", "/usr/bin/printf", "%s", "reader"]
+
+[[cases]]
+name = "nonblocking"
+args = ["-n", "guard", "/usr/bin/printf", "%s", "done"]
+
+[[cases]]
+name = "shell_string"
+args = ["guard", "-c", "printf 'one:%s' 'two words'"]
+
+[[cases]]
+name = "timeout"
+args = ["-w", "0.05", "guard", "/usr/bin/printf", "clock"]
+
+[[cases]]
+name = "close_descriptor"
+args = ["-o", "guard", "/usr/bin/printf", "child"]
+
+[[cases]]
+name = "directory"
+args = ["-n", ".", "/usr/bin/printf", "directory"]
+
+[[cases]]
+name = "exit_status"
+args = ["guard", "/bin/sh", "-c", "exit 23"]
+expect = { exit = 23 }

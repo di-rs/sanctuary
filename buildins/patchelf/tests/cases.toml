@@ -1,0 +1,39 @@
+schema = 1
+binary = "patchelf"
+checks = ["help","schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/patchelf"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+app = "app.elf"
+library = "library.elf"
+clean = "upstream-clean.elf"
+
+[[cases]]
+name = "needed"
+args = ["--print-needed", { fixture = "app" }]
+expect = { stdout = "libfixture.so.1\n" }
+
+[[cases]]
+name = "rpath"
+args = ["--print-rpath", { fixture = "app" }]
+expect = { stdout = "/opt/build/lib\n" }
+
+[[cases]]
+name = "soname"
+args = ["--print-soname", { fixture = "library" }]
+expect = { stdout = "libfixture.so.1\n" }
+
+[[cases]]
+name = "interpreter"
+args = ["--print-interpreter", { fixture = "app" }]
+expect = { stdout = "/lib64/ld-linux-x86-64.so.2\n" }
+
+[[cases]]
+name = "clean"
+args = ["--print-rpath", { fixture = "clean" }]
+expect = { stdout = "\n" }

@@ -1,0 +1,3 @@
+init-+-agent-+-loader
+     |       `-shell---child
+     `-2*[worker]

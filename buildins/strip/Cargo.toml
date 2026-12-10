@@ -1,0 +1,24 @@
+[package]
+name = "strip"
+version = "0.1.0"
+description = "Remove debug metadata and static symbols from ELF build outputs."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+object = { version = "0.37", default-features = false, features = ["build", "read_core", "std", "unaligned"] }
+
+tempfile = "3.27"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

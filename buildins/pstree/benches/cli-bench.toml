@@ -1,0 +1,6 @@
+binary = "pstree"
+reference = "/usr/bin/pstree"
+
+[[cases]]
+name = "kernel-threads"
+args = ["-A", "2"]

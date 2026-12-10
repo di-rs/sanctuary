@@ -1,0 +1,8 @@
+binary = "strip"
+reference = "/usr/bin/llvm-strip"
+
+[[cases]]
+name = "strip-debug-info"
+prepare = "test -f data.o || (awk 'BEGIN {for(i=0;i<5000;i++) print \"int item_\" i \"=1;\"}' > data.c && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -g -c data.c -o data.o; else cc -g -c data.c -o data.o; fi)"
+args = ["-g","-o","out.o","data.o"]
+check = "/usr/bin/nm -g data.o > expected && /usr/bin/nm -g out.o > actual && cmp expected actual"

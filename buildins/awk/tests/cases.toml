@@ -1,0 +1,86 @@
+schema = 1
+binary = "awk"
+checks = ["help", "schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/awk"
+platform = "linux"
+
+[references.bsd]
+program = "/usr/bin/awk"
+platform = "macos"
+
+[[cases]]
+name = "field"
+args = ["{print $1}"]
+stdin = { mode = "pipe", text = "  one   two\n\tthree four\n" }
+
+[[cases]]
+name = "selected"
+args = ["$2 == \"ready\" {print $1}"]
+stdin = { mode = "pipe", text = "api ready\nworker idle\n\n" }
+
+[[cases]]
+name = "regex"
+args = ["/ERR/"]
+stdin = { mode = "pipe", text = " x \n  ERR=3\nERR:no trailing newline" }
+origin = { reference = "bsd" }
+
+[[cases]]
+name = "missing"
+args = ["{print $5}"]
+stdin = { mode = "pipe", text = "a b\nc d" }
+
+[[cases]]
+name = "counts"
+args = ["{print NR,FNR,NF}"]
+stdin = { mode = "pipe", text = "\n  \na b\nc\n" }
+origin = { reference = "bsd" }
+
+[[cases]]
+name = "separator"
+args = ["-F:", "-v", "OFS=,", "{print $1,$NF,NF}"]
+stdin = { mode = "pipe", text = ":a:\nhost:ok\n" }
+
+[[cases]]
+name = "literal_dot"
+args = ["-F.", "{print $2}"]
+stdin = { mode = "pipe", text = "alpha.beta.gamma\nno_dot\n" }
+origin = { reference = "bsd" }
+
+[[cases]]
+name = "regex_split"
+args = ["-F", "[,:]+", "{print $2,NF}"]
+stdin = { mode = "pipe", text = "a:,b,c\n" }
+
+[[cases]]
+name = "numeric"
+args = ["$1 >= 10 {print NR,$2}"]
+stdin = { mode = "pipe", text = "9 skip\n10 take\n2 skip\n20 yes\n" }
+
+[[cases]]
+name = "bookends"
+args = ["BEGIN {print \"start\"} {print $NF} END {print NR}"]
+stdin = { mode = "pipe", text = "alpha beta\nalpha gamma" }
+origin = { reference = "bsd" }
+
+[[cases]]
+name = "preserve_record"
+args = ["NF {print $0}"]
+stdin = { mode = "pipe", text = " a  b  \n\n\t\nc\n" }
+
+[[cases]]
+name = "unicode"
+args = ["{print $2}"]
+stdin = { mode = "pipe", text = "café 世界\n" }
+
+[[cases]]
+name = "empty"
+args = ["END {print NR}"]
+stdin = { mode = "pipe", text = "" }
+
+[[cases]]
+name = "zero_field"
+args = ["{print $00,$NF}"]
+stdin = { mode = "pipe", text = "   \nrow last\n" }

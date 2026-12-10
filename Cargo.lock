@@ -221,6 +221,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "awk"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
 name = "b2sum"
 version = "0.1.0"
 dependencies = [
@@ -1715,6 +1726,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "flock"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "fluent"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1784,6 +1805,12 @@ dependencies = [
  "cli-schema",
  "cli-testing",
 ]
+
+[[package]]
+name = "foldhash"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "foldhash"
@@ -1900,6 +1927,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "getent"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "getopt"
 version = "0.1.0"
 dependencies = [
@@ -2001,13 +2038,22 @@ dependencies = [
 
 [[package]]
 name = "hashbrown"
+version = "0.15.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9229cfe53dfd69f0609a49f65461bd93001ea1ef889cd5529dd176593f5338a1"
+dependencies = [
+ "foldhash 0.1.5",
+]
+
+[[package]]
+name = "hashbrown"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2018,7 +2064,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash",
+ "foldhash 0.2.0",
 ]
 
 [[package]]
@@ -2646,6 +2692,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "lslocks"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
 name = "lsmem"
 version = "0.1.0"
 dependencies = [
@@ -2654,6 +2711,17 @@ dependencies = [
  "cli-sysfs",
  "cli-testing",
  "serde_json",
+]
+
+[[package]]
+name = "lsns"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
 ]
 
 [[package]]
@@ -2986,6 +3054,9 @@ version = "0.37.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
 dependencies = [
+ "crc32fast",
+ "hashbrown 0.15.5",
+ "indexmap",
  "memchr",
 ]
 
@@ -3115,6 +3186,17 @@ dependencies = [
  "cli-testing",
  "getrandom",
  "nix 0.31.3",
+]
+
+[[package]]
+name = "patchelf"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object",
+ "tempfile",
 ]
 
 [[package]]
@@ -3420,6 +3502,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "200b9ff220857e53e184257720a14553b2f4aa02577d2ed9842d45d4b9654810"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "pstree"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -3885,6 +3977,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "setsid"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+]
+
+[[package]]
 name = "sha2"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4172,6 +4274,17 @@ dependencies = [
  "cli-input",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "strip"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object",
+ "tempfile",
 ]
 
 [[package]]

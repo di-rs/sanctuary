@@ -1,0 +1,3 @@
+[[cases]]
+name = "pid-namespaces"
+args = ["-rn", "-t", "pid", "-o", "NS,TYPE"]
