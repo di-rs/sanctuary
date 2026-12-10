@@ -1,0 +1,7 @@
+binary = "mktemp"
+
+[[cases]]
+name = "create-private-file"
+prepare = "rm -rf generated && mkdir generated"
+args = ["generated/file.XXXXXXXXXX"]
+check = "set -- generated/file.*; test \"$#\" = 1 && test -f \"$1\""

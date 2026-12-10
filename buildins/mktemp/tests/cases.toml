@@ -1,0 +1,15 @@
+schema = 1
+binary = "mktemp"
+checks = ["help", "schema"]
+
+[[cases]]
+name = "invalid_template"
+args = ["-q", "only.XX"]
+origin = { manual = "GNU mktemp reports invalid templates even in quiet mode." }
+expect = { exit = 1, stdout = "", stderr_contains = "three consecutive Xs" }
+
+[[cases]]
+name = "suffix_cannot_contain_path"
+args = ["-q", "--suffix=../bad", "temp.XXXX"]
+origin = { manual = "A suffix cannot contain a slash." }
+expect = { exit = 1, stdout = "", stderr_contains = "suffix cannot contain a slash" }

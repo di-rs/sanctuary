@@ -1,0 +1,8 @@
+binary = "truncate"
+reference = "truncate"
+
+[[cases]]
+name = "extend-one-file"
+prepare = "printf abc > payload"
+args = ["-s", "+4K", "payload"]
+check = "test \"$(wc -c < payload)\" -eq 4099"

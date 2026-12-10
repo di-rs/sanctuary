@@ -1,0 +1,4 @@
+[[cases]]
+name = "symbolic-link"
+args = ["-s", "welcome.txt", "latest"]
+after = "readlink latest"

@@ -1,0 +1,9 @@
+schema = 1
+binary = "mv"
+checks = ["help", "schema"]
+
+[[cases]]
+name = "missing_operand"
+args = []
+origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
+expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }

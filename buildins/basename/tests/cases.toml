@@ -1,0 +1,57 @@
+schema = 1
+binary = "basename"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/basename"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "final_component"
+args = ["/work/src/main.rs"]
+
+[[cases]]
+name = "positional_suffix"
+args = ["reports/annual.tar.gz", ".gz"]
+
+[[cases]]
+name = "suffix_equals_name"
+args = ["/work/.config", ".config"]
+
+[[cases]]
+name = "different_suffix"
+args = ["report.TXT", ".txt"]
+
+[[cases]]
+name = "empty_and_root"
+args = ["-a", "", "/", "//", "///"]
+
+[[cases]]
+name = "multiple"
+args = ["--multiple", "a/b///", "../.", "./..", "name with spaces"]
+
+[[cases]]
+name = "suffix_multiple"
+args = ["--suffix=.rs", "src/main.rs", "src/lib.rs", "src/lib.py", ".rs"]
+
+[[cases]]
+name = "nul_delimited"
+args = ["-az", "a/first\nline", "b/second"]
+
+[[cases]]
+name = "end_of_options"
+args = ["--", "--help"]
+
+[[cases]]
+name = "missing_operand"
+args = []
+origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
+expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }
+
+[[cases]]
+name = "extra_operand"
+args = ["a", "b", "c"]
+origin = { manual = "GNU basename accepts at most two positional operands in its single-name form." }
+expect = { exit = 1, stdout = "", stderr_contains = "optional suffix" }

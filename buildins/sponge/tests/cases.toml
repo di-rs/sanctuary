@@ -1,0 +1,25 @@
+schema = 1
+binary = "sponge"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/sponge"
+platform = "linux"
+
+[fixtures]
+binary = "binary"
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "binary"
+args = []
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "append_to_stdout"
+args = ["-a"]
+stdin = { mode = "pipe", text = "ok" }

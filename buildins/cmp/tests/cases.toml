@@ -1,0 +1,43 @@
+schema = 1
+binary = "cmp"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/cmp"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+first = "first"
+second = "second"
+binary = "binary"
+
+[[cases]]
+name = "equal"
+args = [{ fixture = "first" }, { fixture = "first" }]
+
+[[cases]]
+name = "first_difference"
+args = [{ fixture = "first" }, { fixture = "second" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "quiet_difference"
+args = ["-s", { fixture = "first" }, { fixture = "second" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "binary_stdin"
+args = [{ fixture = "binary" }, "-"]
+stdin = { mode = "pipe", files = ["binary"] }
+
+[[cases]]
+name = "missing_is_trouble"
+args = ["-s", "missing", { fixture = "first" }]
+expect = { exit = 2 }
+
+[[cases]]
+name = "one_stdin"
+args = [{ fixture = "first" }]
+stdin = { mode = "pipe", files = ["first"] }

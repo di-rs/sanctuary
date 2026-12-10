@@ -1,0 +1,7 @@
+binary = "paste"
+reference = "/usr/bin/paste"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "pair-files"
+args = ["input.txt", "input.txt"]

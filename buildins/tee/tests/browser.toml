@@ -1,0 +1,5 @@
+[[cases]]
+name = "duplicate-output"
+args = ["tee-result"]
+stdin = "recorded line\n"
+after = "cat tee-result"

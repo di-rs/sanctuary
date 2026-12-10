@@ -1,0 +1,5 @@
+[[cases]]
+name = "share-file-contents"
+setup = "mkdir link-demo && printf 'shared bytes\n' > link-demo/source"
+args = ["link-demo/source", "link-demo/alias"]
+after = "cat link-demo/alias"
