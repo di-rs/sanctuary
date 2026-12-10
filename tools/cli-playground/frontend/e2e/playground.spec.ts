@@ -146,7 +146,9 @@ function output(session: Session, data: Buffer) {
 
 function inputs(session: Session): string[] {
   return session.messages.flatMap((message) =>
-    message.type === "input" && message.data !== "\x1b[99~" ? [message.data!] : [],
+    message.type === "input" && message.data !== undefined && message.data !== "\x1b[99~"
+      ? [message.data]
+      : [],
   );
 }
 

@@ -41,9 +41,10 @@
 </script>
 
 <div class="relative flex min-h-0 flex-1 desktop:grid desktop:grid-cols-[360px_minmax(0,1fr)]">
-  <div
+  <!-- biome-ignore lint/a11y/useAriaPropsSupportedByRole: The mobile dialog sets aria-modal only while open. The desktop aside omits it. -->
+  <aside
     id="explorer"
-    role={mobile.current ? "dialog" : "complementary"}
+    role={mobile.current ? "dialog" : undefined}
     aria-label="Command explorer"
     aria-modal={mobile.current && drawerOpen ? true : undefined}
     tabindex="-1"
@@ -63,7 +64,7 @@
       {/if}
       <Explorer {environment} connected={terminal.connected} draft={terminal.draft} {replaceLine} />
     </div>
-  </div>
+  </aside>
   <TerminalPanel {environment} {terminal} {onTerminalError} {restart}>
     <Button id="explorer-button" variant="ghost" size="sm" class="border border-neutral-700 px-2 desktop:hidden"
       aria-label="Explore" aria-controls="explorer" aria-expanded={drawerOpen}
