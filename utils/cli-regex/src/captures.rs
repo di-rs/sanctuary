@@ -58,7 +58,24 @@ impl CapturingRegex {
     /// # Errors
     /// Returns an error if the expression is malformed or cannot be compiled.
     pub fn compile(pattern: &str, extended: bool, insensitive: bool) -> io::Result<Self> {
-        let first = crate::multiline(pattern, extended, insensitive)?;
+        Self::with_groups(
+            crate::multiline(pattern, extended, insensitive)?,
+            insensitive,
+        )
+    }
+
+    /// Compile sed substitution captures with sed's bracket byte escapes.
+    ///
+    /// # Errors
+    /// Returns an error when the sed pattern cannot be translated or compiled.
+    pub fn compile_sed(pattern: &str, extended: bool, insensitive: bool) -> io::Result<Self> {
+        Self::with_groups(
+            crate::sed_multiline(pattern, extended, insensitive)?,
+            insensitive,
+        )
+    }
+
+    fn with_groups(first: Regex, insensitive: bool) -> io::Result<Self> {
         let groups = if first.as_str().contains('|') {
             let config = syntax::Config::new()
                 .unicode(false)

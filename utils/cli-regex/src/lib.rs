@@ -11,12 +11,20 @@ struct BracketMember<'a> {
     range_endpoint: bool,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Brackets {
+    Basic,
+    Extended,
+    Sed,
+}
+
 fn escaped_class_byte(source: &str) -> Option<(u8, usize)> {
     let escaped = source.strip_prefix('\\')?;
     if let Some(hex) = escaped.strip_prefix('x') {
         return u8::from_str_radix(hex.get(..2)?, 16).ok().map(|b| (b, 4));
     }
     let byte = match escaped.bytes().next()? {
+        b'\\' => b'\\',
         b'a' => 7,
         b'f' => 12,
         b'n' => b'\n',
@@ -36,13 +44,13 @@ fn range_value(text: &str) -> Option<u32> {
 
 fn bracket_member<'a>(
     chars: &mut std::str::Chars<'a>,
-    extended: bool,
+    decode_escapes: bool,
 ) -> io::Result<BracketMember<'a>> {
     let source = chars.as_str();
     let first = chars
         .next()
         .ok_or_else(|| io::Error::other("unclosed bracket expression"))?;
-    if extended && let Some((_, width)) = escaped_class_byte(source) {
+    if decode_escapes && let Some((_, width)) = escaped_class_byte(source) {
         let (text, rest) = source.split_at(width);
         *chars = rest.chars();
         return Ok(BracketMember {
@@ -92,21 +100,22 @@ fn class_text(converted: &mut String, member: &str) {
 fn bracket_expression(
     chars: &mut std::str::Chars<'_>,
     converted: &mut String,
-    extended: bool,
+    brackets: Brackets,
 ) -> io::Result<()> {
+    let decode_escapes = brackets != Brackets::Basic;
     let negated = chars.as_str().starts_with('^');
     if negated {
         chars.next();
     }
     let mut members = String::new();
     loop {
-        let first = bracket_member(chars, extended)?;
+        let first = bracket_member(chars, decode_escapes)?;
         if let Some(after_dash) = chars.as_str().strip_prefix('-')
             && !after_dash.starts_with(']')
             && !after_dash.is_empty()
         {
             chars.next();
-            let last = bracket_member(chars, extended)?;
+            let last = bracket_member(chars, decode_escapes)?;
             if !first.range_endpoint || !last.range_endpoint {
                 return Err(io::Error::other("invalid bracket range endpoint"));
             }
@@ -114,6 +123,8 @@ fn bracket_expression(
                 class_text(&mut members, first.text);
                 members.push('-');
                 class_text(&mut members, last.text);
+            } else if brackets == Brackets::Sed {
+                return Err(io::Error::other("invalid bracket range"));
             }
         } else {
             class_text(&mut members, first.text);
@@ -145,13 +156,30 @@ fn bracket_expression(
 /// # Errors
 /// Returns an error for an incomplete escape or an invalid bracket expression.
 pub fn translated(pattern: &str, extended: bool) -> io::Result<String> {
+    let brackets = if extended {
+        Brackets::Extended
+    } else {
+        Brackets::Basic
+    };
+    translate(pattern, extended, brackets)
+}
+
+/// Translate sed's basic or extended expression, including control-byte escapes in bracket members.
+///
+/// # Errors
+/// Returns an error for an incomplete escape or an invalid bracket expression.
+pub fn sed_pattern(pattern: &str, extended: bool) -> io::Result<String> {
+    translate(pattern, extended, Brackets::Sed)
+}
+
+fn translate(pattern: &str, extended: bool, brackets: Brackets) -> io::Result<String> {
     let mut converted = String::new();
     let mut chars = pattern.chars();
     let mut branch_start = true;
     let mut can_repeat = false;
     while let Some(c) = chars.next() {
         if c == '[' {
-            bracket_expression(&mut chars, &mut converted, extended)?;
+            bracket_expression(&mut chars, &mut converted, brackets)?;
             branch_start = false;
             can_repeat = true;
         } else if extended {
@@ -211,7 +239,19 @@ pub fn basic(pattern: &str) -> io::Result<Regex> {
 /// # Errors
 /// Returns an error when the POSIX pattern cannot be translated or compiled.
 pub fn multiline(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
-    RegexBuilder::new(&translated(source, extended)?)
+    compile_multiline(&translated(source, extended)?, insensitive)
+}
+
+/// Compile a sed expression with bracket byte escapes and a dot that matches newlines.
+///
+/// # Errors
+/// Returns an error when the sed pattern cannot be translated or compiled.
+pub fn sed_multiline(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
+    compile_multiline(&sed_pattern(source, extended)?, insensitive)
+}
+
+fn compile_multiline(translated: &str, insensitive: bool) -> io::Result<Regex> {
+    RegexBuilder::new(translated)
         .unicode(false)
         .dot_matches_new_line(true)
         .case_insensitive(insensitive)

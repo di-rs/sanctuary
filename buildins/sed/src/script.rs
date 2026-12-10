@@ -1,4 +1,4 @@
-use cli_regex::{CapturingRegex as Pattern, multiline as expression};
+use cli_regex::{CapturingRegex as Pattern, sed_multiline as expression};
 use regex::bytes::Regex;
 use regex_automata::{Input, util::iter::Searcher};
 use std::{io, iter::Peekable, str::Chars};
@@ -166,7 +166,7 @@ fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Act
         return Err(io::Error::other("substitution count must be positive"));
     }
     Ok(Action::Substitute {
-        pattern: Box::new(Pattern::compile(&source, extended, ignore)?),
+        pattern: Box::new(Pattern::compile_sed(&source, extended, ignore)?),
         replacement,
         occurrence,
         global,
