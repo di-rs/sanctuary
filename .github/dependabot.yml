@@ -54,7 +54,7 @@ updates:
         patterns: ['*']
         update-types: [minor, patch]
   - package-ecosystem: npm
-    directory: /tools/cli-playground/frontend
+    directories: [/tools/cli-playground/frontend, /tools/docs-site]
     labels: ["dependencies", "type:dependencies", "javascript"]
     schedule:
       interval: weekly

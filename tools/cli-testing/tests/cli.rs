@@ -164,6 +164,36 @@ fn fixture_command(dir: &TempDir) -> cli_testing::Command {
 
 #[test]
 #[cfg(unix)]
+fn recording_rejects_programs_in_a_symlinked_target() -> TestResult {
+    let dir = reference_package(b"old")?;
+    let storage = TempDir::new()?;
+    let debug = storage.path().join("debug");
+    fs::create_dir(&debug)?;
+    let probe = debug.join("probe");
+    fs::write(&probe, "#!/bin/sh\nexec /bin/sh \"$@\"\n")?;
+    fs::set_permissions(&probe, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+    let target = dir.path().join("target");
+    std::os::unix::fs::symlink(storage.path(), &target)?;
+    let catalog = dir.path().join("tests/cases.toml");
+    let program = target.join("debug/probe");
+    fs::write(
+        &catalog,
+        fs::read_to_string(&catalog)?.replace("/bin/sh", &program.to_string_lossy()),
+    )?;
+    let output = dir.path().join("capture");
+    fixture_command(&dir)
+        .env_remove("CARGO_TARGET_DIR")
+        .args(["record", "--output"])
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("inside the Cargo build directory"));
+    assert!(!output.join("recording.json").exists());
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
 fn comparison_selects_only_references_for_this_host() -> TestResult {
     let suite = reference_package(b"\xff\0\r\nlast")?;
     let path = suite.path().join("tests/cases.toml");
