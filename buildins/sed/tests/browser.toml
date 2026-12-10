@@ -18,3 +18,8 @@ name = "in-place-backup-metadata"
 setup = "printf 'status=old\\n' > state && chmod 640 state"
 args = ["--in-place=.bak", "s/old/new/", "state"]
 after = "stat -c '%u:%g %a %n' state state.bak && cat state state.bak"
+
+[[cases]]
+name = "longest-alternative"
+args = ["-E", "s/foo|foobar/[&]/g"]
+stdin = "foobar and food\n"

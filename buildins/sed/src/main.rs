@@ -1,4 +1,5 @@
 mod script;
+mod substitution;
 use clap::{CommandFactory, FromArgMatches, Parser};
 use cli_schema::Schema;
 use script::{Flow, Instruction};

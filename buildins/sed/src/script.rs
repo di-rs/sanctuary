@@ -1,4 +1,6 @@
+use crate::substitution::Pattern;
 use regex::bytes::{Regex, RegexBuilder};
+use regex_automata::{Input, util::iter::Searcher};
 use std::{io, iter::Peekable, str::Chars};
 
 enum Address {
@@ -26,7 +28,7 @@ enum Action {
     Get,
     Swap,
     Substitute {
-        pattern: Regex,
+        pattern: Box<Pattern>,
         replacement: Vec<u8>,
         occurrence: usize,
         global: bool,
@@ -180,7 +182,10 @@ fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Act
         return Err(io::Error::other("substitution count must be positive"));
     }
     Ok(Action::Substitute {
-        pattern: expression(&source, extended, ignore)?,
+        pattern: Box::new(Pattern::new(
+            expression(&source, extended, ignore)?,
+            ignore,
+        )?),
         replacement,
         occurrence,
         global,
@@ -243,19 +248,20 @@ pub fn compile(source: &str, extended: bool) -> io::Result<Vec<Instruction>> {
     }
 }
 
-fn expansion(bytes: &[u8], caps: &regex::bytes::Captures<'_>, out: &mut Vec<u8>) {
+fn expansion(bytes: &[u8], pattern: &Pattern, text: &[u8], out: &mut Vec<u8>) {
+    let group = |index| pattern.group(index).and_then(|range| text.get(range));
     let mut iter = bytes.iter();
     while let Some(&b) = iter.next() {
         match b {
             b'&' => {
-                if let Some(m) = caps.get(0) {
-                    out.extend_from_slice(m.as_bytes());
+                if let Some(m) = group(0) {
+                    out.extend_from_slice(m);
                 }
             }
             b'\\' => match iter.next() {
                 Some(digit @ b'0'..=b'9') => {
-                    if let Some(m) = caps.get(usize::from(digit.saturating_sub(b'0'))) {
-                        out.extend_from_slice(m.as_bytes());
+                    if let Some(m) = group(usize::from(digit.saturating_sub(b'0'))) {
+                        out.extend_from_slice(m);
                     }
                 }
                 Some(b'n') => out.push(b'\n'),
@@ -312,7 +318,7 @@ pub fn run(
         if !inst.selected(number, last, text) {
             continue;
         }
-        match &inst.action {
+        match &mut inst.action {
             Action::Print => emit(text, false)?,
             Action::Number => emit(number.to_string().as_bytes(), true)?,
             Action::Delete => return Ok(Flow::Delete),
@@ -330,18 +336,20 @@ pub fn run(
                 let mut result = Vec::new();
                 let mut start = 0;
                 let mut changed = false;
-                for (i, caps) in pattern.captures_iter(text).enumerate() {
-                    if i.saturating_add(1) < *occurrence {
+                let mut search = Searcher::new(Input::new(text.as_slice()));
+                let mut count = 0usize;
+                while let Some(m) = search.advance(|input| Ok(pattern.find(input))) {
+                    count = count.saturating_add(1);
+                    if count < *occurrence {
                         continue;
                     }
-                    let Some(m) = caps.get(0) else { continue };
                     if let Some(prefix) = text.get(start..m.start()) {
                         result.extend_from_slice(prefix);
                     }
-                    expansion(replacement, &caps, &mut result);
+                    expansion(replacement, pattern, text, &mut result);
                     start = m.end();
                     changed = true;
-                    if !global {
+                    if !*global {
                         break;
                     }
                 }
