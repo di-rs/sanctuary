@@ -16,3 +16,8 @@ args = ["%d:%s\\n", "12x", "after", "7", "next"]
 name = "escaped-percent"
 setup = "enable -n printf"
 args = ['\%s:%s\n', "first", "second"]
+
+[[cases]]
+name = "unicode-operands-and-escapes"
+setup = "enable -n printf; export LC_ALL=C.UTF-8"
+args = ['%d %x\n%b', "'é", '"😀', 'invalid: \u12']

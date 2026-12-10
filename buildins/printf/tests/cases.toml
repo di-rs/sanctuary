@@ -146,3 +146,42 @@ expect = { stdout = "\\%s:word" }
 name = "stop-escape-before-percent"
 args = ["\\c%s", "unused"]
 expect = { stdout = "" }
+
+[[cases]]
+name = "quoted-utf8-characters"
+args = ["%d %x", "'é", '"😀']
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "233 1f600" }
+
+[[cases]]
+name = "quoted-c-locale-byte"
+args = ["%d", "'é"]
+env = { LC_ALL = "C", LC_CTYPE = "C.UTF-8", POSIXLY_CORRECT = "1" }
+expect = { stdout = "195" }
+
+[[cases]]
+name = "quoted-utf8-with-suffix"
+args = ["%d", "'érest"]
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "233", stderr = "printf: warning: rest: character(s) following character constant have been ignored\n" }
+
+[[cases]]
+name = "short-unicode-escape"
+args = ['before\u12']
+expect = { exit = 1, stdout = "before", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "interrupted-unicode-escape"
+args = ['pre%s\u123z%s', "fix", "unused"]
+expect = { exit = 1, stdout = "prefix", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "short-unicode-operand"
+args = ["%b:%s", 'prefix\U00000e9', "unused"]
+expect = { exit = 1, stdout = "prefix", stderr = "printf: missing hexadecimal number in escape\n" }
+
+[[cases]]
+name = "complete-unicode-escapes"
+args = ['\u00e9%b', '\U0001f600']
+env = { LC_ALL = "C.UTF-8" }
+expect = { stdout = "é😀" }
