@@ -18,7 +18,7 @@ class TestTerminal implements TerminalPort {
     }
   }
   drain() {
-    while (this.callbacks.length) this.callbacks.shift()!();
+    while (this.callbacks.length) this.callbacks.shift()?.();
   }
   paste(data: string) {
     this.input?.({ data, source: "user" });
