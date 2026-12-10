@@ -20,3 +20,6 @@ workspace = true
 name = "catalog"
 path = "tests/catalog.rs"
 harness = false
+
+[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
+locale = "0.2.2"
