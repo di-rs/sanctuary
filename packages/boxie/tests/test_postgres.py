@@ -319,7 +319,7 @@ def test_retention_never_ages_out_pending_cleanup_or_undelivered_commands(
                     update(Outbox).values(created_at=func.clock_timestamp() - timedelta(days=9))
                 )
             await life.purge_retained()
-            assert await life.get(OWNER, cleaned.id)  # undelivered command holds the record
+            assert (await life.get(OWNER, cleaned.id)).id == cleaned.id
             async with sessions.begin() as session:
                 await session.exec(
                     update(Outbox)

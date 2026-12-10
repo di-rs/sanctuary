@@ -1,7 +1,7 @@
-# Preview a cutr command on a private CSV
+# Preview a cut command on a private CSV
 
 A support engineer needs the ticket summary and ID from a weekly export that
-also contains requester details. A link from the `cutr` guide could open a
+also contains requester details. A link from the `cut` guide could open a
 page where the engineer chooses a local CSV, previews the selected columns
 and copies a shell command for next week. The file would stay on the device.
 
@@ -20,18 +20,18 @@ summary,id
 "Login, mobile",41
 ```
 
-The native command for this file is `cutr -d , -f 3,1 < 'tickets.csv'`.
+The native command for this file is `cut -d , -f 3,1 < 'tickets.csv'`.
 With the same ticket in the order `id,summary,requester`, that command
 exits zero and prints `Ada,41` under `requester,id`. A Metabase user
 downgraded from 0.41.6 after emailed and downloaded CSVs lost their
 configured column order.
-[How cutr selects fields](../../buildins/cutr/README.md#before-using-it)
+[How cut selects fields](../../buildins/cut/README.md#before-using-it)
 and [the Metabase export report](https://github.com/metabase/metabase/issues/19796)
 
-For weekly reuse, Sanctuary could add selection by header name to `cutr`.
+For weekly reuse, Sanctuary could add selection by header name to `cut`.
 **Copy command** would put the selected names, in order, into the command
 that runs on the next file. A local prototype parsed the header and passed
-the matching positions and the same input bytes to today's `cutr`. It
+the matching positions and the same input bytes to today's `cut`. It
 preserved a multiline summary and a zero-padded ID after the columns moved.
 If a selected heading was missing or ambiguous, it returned a diagnostic
 and no CSV.
@@ -88,26 +88,26 @@ around the shell command while each person works on their own export.
 ## What can run in the tab
 
 Sanctuary's PR playground runs native binaries in a Boxie sandbox. The CSV
-page would load a WebAssembly module built from a reviewed `cutr` revision.
+page would load a WebAssembly module built from a reviewed `cut` revision.
 A browser worker would pass the selected file to the module as standard input
 and collect stdout and stderr in memory. A team could host the page, worker
 and module as static files on its intranet.
 [Current playground execution](../../tools/cli-playground/docs/architecture.md#from-pull-request-to-terminal)
 
 The CLI's logger uses the process ID to identify an invocation, even with
-`SANCTUARY_LOG_LEVEL=off`. The full `cutr` executable compiled for
+`SANCTUARY_LOG_LEVEL=off`. The full `cut` executable compiled for
 `wasm32-wasip1` with `nightly-2026-11-17`. In a Chromium worker it stopped
 before reading the CSV and reported `no pids on this platform`.
 [Logger initialization](../../utils/cli-log/src/lib.rs)
 
-A temporary adapter called the field extractor in the `cutr` library directly.
+A temporary adapter called the field extractor in the `cut` library directly.
 Its WebAssembly module was 156 KiB before compression. Version 0.4.2 of the
 browser WASI shim supplied its input and output streams. With the tab offline,
 the adapter matched native stdout, stderr and exit status for the example
 above, repeated fields (`3,3`) and a row with too few fields. On the short row,
 both returned status 65 with the header already on stdout. The page should
 mark that preview incomplete and show the diagnostic beside it.
-[cutr field extraction](../../buildins/cutr/src/lib.rs) and
+[cut field extraction](../../buildins/cut/src/lib.rs) and
 [browser WASI shim](https://github.com/bjorn3/browser_wasi_shim)
 
 ## Decide whether to add a second command

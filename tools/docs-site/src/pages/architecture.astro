@@ -11,7 +11,7 @@ import { repositoryFile } from "../lib/repository"
     <p>Each utility lives under <code>buildins/</code> with a Cargo manifest, a main binary, tests and a README. Larger applications live in <code>packages/</code>. Shared <code>cli-schema</code> support exposes the command interface to tools. The <a href="/commands/">command index</a> follows Cargo workspace metadata.</p>
     <h2>The development loop</h2>
     <p>The Python <code>sdev</code> launcher runs the checkout’s policy checks, fixture tools, benchmarks and recording workflow. Independent references capture the expected behavior. Tests invoke the built Rust binary to compare both output streams and the exit status.</p>
-    <p><a href="/harness/">Follow an echor case through the harness →</a></p>
+    <p><a href="/harness/">Follow an echo case through the harness →</a></p>
     <h2>Browser previews</h2>
     <p>The playground manages previews and sessions. It asks <a href="/boxie/">Boxie</a> to execute an uploaded artifact through a private API. The supervisor owns container and terminal access. The documentation site builds static HTML from the repository and can be served independently of those services.</p>
     <p><a href={repositoryFile("docs/architecture.md")}>Read the full architecture ↗</a></p>

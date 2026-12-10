@@ -31,23 +31,23 @@ second log, `next-shift.log`, an informational message also mentions `ERROR`.
 The responder could run these commands from the sandbox workspace.
 
 ```sh
-grepr '^[^ ]+ ERROR ' /opt/artifact/next-shift.log > errors.txt
+grep '^[^ ]+ ERROR ' /opt/artifact/next-shift.log > errors.txt
 check-handoff
 ```
 
 The proposed `check-handoff` script would compare the checksum of `errors.txt`
 with the runbook owner's expected SHA-256. In a local trial, both the
-`grepr` command above and `awk '$2 == "ERROR"'` produced the two expected
+`grep` command above and `awk '$2 == "ERROR"'` produced the two expected
 lines and received **Ready for handoff**. Searching for `ERROR` anywhere
 returned all three lines. Searching for `^ERROR` returned none. Both searches
 exited successfully, and the checker prompted the learner to check the
 severity after the timestamp.
-[grepr matching behavior](../../buildins/grepr/README.md#before-using-it)
+[grep matching behavior](../../buildins/grep/README.md#before-using-it)
 
 ## Deliver a drill from the runbook
 
 The runbook owner would review a ZIP containing both logs, a Linux build of
-`grepr`, the checker and its answer checksum. In a local check, the
+`grep`, the checker and its answer checksum. In a local check, the
 playground's PR bundle validator rejected the log filename. It expects Linux
 executables with an optional command catalog. Boxie's ZIP extractor accepted
 the exercise files together. A training service could upload each reviewed ZIP

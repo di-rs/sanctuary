@@ -4,12 +4,10 @@ import io
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import textwrap
 import zipfile
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
@@ -135,15 +133,15 @@ def repo(tmp_path: Path) -> Repository:
         '[workspace]\nmembers = ["packages/biggie", "buildins/*", "utils/*"]\n'
         'exclude = ["buildins/excluded"]\n',
     )
-    for name in ("biggie", "echor", "tailr", "wcr", "excluded"):
+    for name in ("biggie", "echo", "tail", "wc", "excluded"):
         directory = "packages/biggie" if name == "biggie" else f"buildins/{name}"
         repository.write(f"{directory}/Cargo.toml", f'[package]\nname = "{name}"\n')
         repository.write(f"{directory}/src/main.rs", "fn main() {}\n")
-        repository.write_suite(directory, name, generate=name == "tailr")
+        repository.write_suite(directory, name, generate=name == "tail")
     repository.write("utils/cli-log/Cargo.toml", '[package]\nname = "cli-log"\n')
     repository.write("utils/cli-log/src/lib.rs", "// logging\n")
     repository.lock(
-        {name: ["cli-log"] for name in ("biggie", "echor", "tailr", "wcr")} | {"cli-log": []}
+        {name: ["cli-log"] for name in ("biggie", "echo", "tail", "wc")} | {"cli-log": []}
     )
     repository.write("outside/benches/cli-bench.toml", 'binary = "outside"\n')
     repository.git("init", "-b", "main")
@@ -238,7 +236,7 @@ def bench(tmp_path: Path) -> Bench:
         trace=trace,
         env=os.environ | {"TRACE": str(trace)},
         candidate=fixture_executable(root, "candidate 'quoted'", "print('same')"),
-        baseline=fixture_executable(root, "baseline", "print('same')"),
+        baseline=fixture_executable(root, "baseline", "sys.stdout.write('same\\n')"),
         biggie=fixture_executable(
             root,
             "biggie",
@@ -282,23 +280,19 @@ sys.exit(1 if mode == 'failure' else 0)
 
 
 @pytest.fixture
-def hanging_process(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    pids = tmp_path / "hanging-pids.json"
+def hanging_process(tmp_path: Path) -> tuple[str, Path]:
+    lock = tmp_path / "process-group.lock"
     body = f"""
-import json, os, pathlib, signal, subprocess, sys, time
+import fcntl, signal, subprocess, sys
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
-child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)'])
-pathlib.Path({str(pids)!r}).write_text(json.dumps([os.getpid(), child.pid]))
-time.sleep(5)
-child.wait()
+with open({str(lock)!r}, "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(6)"], pass_fds=(lock.fileno(),)
+    )
+    child.wait()
 """
-    yield body, pids
-    if pids.exists():
-        for pid in json.loads(pids.read_text()):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+    return body, lock
 
 
 REPO = "di-rs/sanctuary"
@@ -329,8 +323,8 @@ def benchmark(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
 
 def suite_files(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
     return {
-        "coreutils-tailr-benches-cli-bench.toml/suite.toml": 'binary = "tailr"\n',
-        "coreutils-tailr-benches-cli-bench.toml/metadata.json": {
+        "coreutils-tail-benches-cli-bench.toml/suite.toml": 'binary = "tail"\n',
+        "coreutils-tail-benches-cli-bench.toml/metadata.json": {
             "status": "complete",
             "cases": ["last-lines"],
             "completed_cases": ["last-lines"],
@@ -338,8 +332,8 @@ def suite_files(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
             "warmup": 0,
             "executables": {"candidate": "/tmp/ignore", "baseline": "/usr/bin/tail"},
         },
-        "coreutils-tailr-benches-cli-bench.toml/last-lines.json": benchmark(mean, runs),
-        "coreutils-tailr-benches-cli-bench.toml/last-lines.md": "@everyone [ignore](evil)",
+        "coreutils-tail-benches-cli-bench.toml/last-lines.json": benchmark(mean, runs),
+        "coreutils-tail-benches-cli-bench.toml/last-lines.md": "@everyone [ignore](evil)",
     }
 
 
@@ -416,7 +410,7 @@ class FakeGitHub(GitHub[TokenAuthStrategy]):
             },
             f"{BASE}/actions/artifacts/1/zip": archive(suite_files()),
             f"{BASE}/actions/artifacts/2/zip": archive(
-                {"selection.json": {"binaries": ["tailr"], "runs": 1, "warmup": 0}}
+                {"selection.json": {"binaries": ["tail"], "runs": 1, "warmup": 0}}
             ),
         }
 

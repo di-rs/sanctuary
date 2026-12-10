@@ -24,18 +24,18 @@ export function argument(overrides: Partial<Argument> = {}): Argument {
 }
 export function command(overrides: Partial<Command> = {}): Command {
   return {
-    name: "catr",
+    name: "cat",
     aliases: [],
     about: "Read and concatenate files",
     long_about: null,
-    usage: "Usage: catr [OPTIONS] [FILE]...",
+    usage: "Usage: cat [OPTIONS] [FILE]...",
     usage_override: null,
     args: [argument()],
     subcommands: [],
     ...overrides,
   };
 }
-export function catalog(sha: string, names: string[] = ["catr"]): Catalog {
+export function catalog(sha: string, names: string[] = ["cat"]): Catalog {
   return {
     schema_version: 1,
     head_sha: sha,
