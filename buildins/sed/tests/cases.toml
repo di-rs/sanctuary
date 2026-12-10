@@ -197,3 +197,33 @@ name = "extended-escaped-byte-class"
 args = ["-E", "s/[\\t\\x41&]/Y/g"]
 stdin = { mode = "pipe", text = "A\t&x\n" }
 expect = { stdout = "YYYx\n" }
+
+[[cases]]
+name = "basic-bracket-control-escape"
+args = ['s/[\t]/X/g']
+stdin = { mode = "pipe", text = "t\t\n" }
+expect = { stdout = "tX\n" }
+
+[[cases]]
+name = "basic-bracket-escaped-range"
+args = ['s/[\x41-\x43]/_/g']
+stdin = { mode = "pipe", text = "xABC43D\n" }
+expect = { stdout = "x___43D\n" }
+
+[[cases]]
+name = "basic-address-escaped-tab"
+args = ['-n', '/^[\t]$/p']
+stdin = { mode = "pipe", text = "t\n\t\n\\\n" }
+expect = { stdout = "\t\n" }
+
+[[cases]]
+name = "basic-double-backslash-before-t"
+args = ['s/[\\t]/X/g']
+stdin = { mode = "pipe", text = "\\t\t\n" }
+expect = { stdout = "XX\t\n" }
+
+[[cases]]
+name = "basic-triple-backslash-before-t"
+args = ['s/[\\\t]/X/g']
+stdin = { mode = "pipe", text = "\\t\t\n" }
+expect = { stdout = "XtX\n" }

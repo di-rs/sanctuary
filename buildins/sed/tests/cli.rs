@@ -172,3 +172,18 @@ fn in_place_edits_retain_source_access_acls(
     }
     Ok(())
 }
+
+#[cli_test]
+fn rejects_descending_byte_ranges(cx: &TestContext) {
+    for flags in [vec![], vec!["-E"]] {
+        for script in [r"s/[\xff-\x80]/X/g", "s/[z-a]/X/g"] {
+            cx.cmd()
+                .args(&flags)
+                .arg(script)
+                .write_stdin("record\n")
+                .assert()
+                .code(1)
+                .stdout("");
+        }
+    }
+}

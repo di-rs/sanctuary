@@ -50,7 +50,7 @@ pub struct Instruction {
 }
 
 fn expression(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
-    RegexBuilder::new(&cli_regex::translated(source, extended)?)
+    RegexBuilder::new(&cli_regex::sed_pattern(source, extended)?)
         .unicode(false)
         .dot_matches_new_line(true)
         .case_insensitive(insensitive)
