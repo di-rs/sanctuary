@@ -1,5 +1,5 @@
 binary = "size"
-reference = "/usr/bin/size"
+reference = { darwin = "gsize", linux = "/usr/bin/size" }
 
 [[cases]]
 name = "inspect-object"

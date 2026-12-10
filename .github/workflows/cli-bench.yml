@@ -123,16 +123,24 @@ jobs:
           from pathlib import Path
 
           packages = set(json.loads(os.environ["PACKAGES"]))
-          providers = {"dos2unix": "dos2unix", "envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
+          providers = {"dos2unix": "dos2unix", "envsubst": "gettext", "fd": "fd", "getopt": "gnu-getopt", "rg": "ripgrep", "sponge": "moreutils",
                        "tree": "tree", "unix2dos": "dos2unix", "xz": "xz", "zstd": "zstd"}
           formulas = [("coreutils", "libexec/gnubin", "nproc")]
           formulas.extend((formula, "bin", name) for name, formula in providers.items() if name in packages)
+          if "size" in packages:
+              formulas.append(("binutils", "bin", "gsize"))
           directories = []
           for formula, subdir, binary in formulas:
               prefix = subprocess.check_output(["brew", "--prefix", formula], text=True).strip()
               directory = Path(prefix) / subdir
               if not (directory / binary).is_file():
                   subprocess.run(["brew", "install", "--skip-link", formula], check=True)
+              if formula == "binutils":
+                  # Only expose GNU size; other suites select their own binutils or LLVM tools.
+                  aliases = Path(os.environ["RUNNER_TEMP"]) / "sanctuary-size-reference"
+                  aliases.mkdir(exist_ok=True)
+                  (aliases / binary).symlink_to(directory / binary)
+                  directory = aliases
               directories.append(str(directory))
           with open(os.environ["GITHUB_ENV"], "a") as env:
               print("BENCHMARK_REFERENCE_DIRS=" + os.pathsep.join(directories), file=env)
