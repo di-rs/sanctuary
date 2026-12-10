@@ -21,3 +21,8 @@ after = "echo timeout status $?"
 name = "forward-selected-signal"
 args = ["-s", "USR1", "0", "/bin/sh", "-c", "trap 'echo received USR1; exit 37' USR1; kill -USR1 \"$PPID\"; sleep 0.1; exit 42"]
 after = "echo timeout status $?"
+
+[[cases]]
+name = "external-alarm"
+args = ["-s", "USR1", "0", "python3", "-c", "import os, signal, sys, time; signal.signal(signal.SIGUSR1, lambda *_: sys.exit(37)); os.kill(os.getppid(), signal.SIGALRM); time.sleep(0.5)"]
+after = "echo timeout status $?"
