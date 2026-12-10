@@ -54,15 +54,34 @@ struct Args {
 }
 
 fn read_archive<R: Read>(input: R, args: &Args) -> io::Result<()> {
+    if args.extract {
+        // GNU tar's default preserves the archived mode for root and applies the umask otherwise.
+        let mask = cli_mode::process_mask();
+        let explicit_mask = if uzers::get_effective_uid() == 0 {
+            0
+        } else {
+            mask
+        };
+        cli_archive::extract_to(
+            File::open(&args.directory)?,
+            explicit_mask,
+            0o777 & !mask,
+            |extractor| read_entries(input, args, Some(extractor)),
+        )
+    } else {
+        read_entries(input, args, None)
+    }
+}
+
+fn read_entries<R: Read>(
+    input: R,
+    args: &Args,
+    mut extraction: Option<&mut cli_archive::Extractor>,
+) -> io::Result<()> {
     let mut input = BufReader::new(input);
     if input.fill_buf()?.is_empty() {
         return Err(io::Error::other("empty archive"));
     }
-    let root = if args.extract {
-        Some(File::open(&args.directory)?)
-    } else {
-        None
-    };
     let mut archive = Archive::new(input);
     let mut matched = vec![false; args.members.len()];
     let mut output = io::stdout().lock();
@@ -77,10 +96,10 @@ fn read_archive<R: Read>(input: R, args: &Args) -> io::Result<()> {
             }
         }
         if selected {
-            if let Some(root) = &root {
+            if let Some(extractor) = extraction.as_deref_mut() {
                 let kind = entry.header().entry_type();
                 let member = if kind.is_dir() {
-                    cli_archive::Member::Directory
+                    cli_archive::Member::Directory(entry.header().mode()?)
                 } else if kind.is_file() {
                     cli_archive::Member::File(entry.header().mode()?)
                 } else {
@@ -90,7 +109,7 @@ fn read_archive<R: Read>(input: R, args: &Args) -> io::Result<()> {
                     )));
                 };
                 let expected = entry.size();
-                cli_archive::extract(root, &path, member, true, |output| {
+                extractor.extract(&path, member, true, |output| {
                     if io::copy(&mut entry, output)? == expected {
                         Ok(())
                     } else {

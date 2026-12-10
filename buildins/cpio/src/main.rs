@@ -116,8 +116,32 @@ fn create(out: impl Write, args: &Args, excluded: &[(u64, u64)]) -> io::Result<u
 }
 
 fn read(input: impl Read, args: &Args) -> io::Result<u64> {
+    if args.list {
+        read_entries(input, args, None)
+    } else {
+        let root = File::open(".")?;
+        // GNU cpio restores explicit directory permissions even under an owner-restrictive umask.
+        // This single-threaded extraction creates file data and staging directories owner-only.
+        let mask = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+        #[cfg_attr(
+            target_os = "linux",
+            allow(clippy::useless_conversion, reason = "mode_t is narrower on macOS")
+        )]
+        let implicit_mode = u32::from(0o777 & !mask.as_raw_mode());
+        let result = cli_archive::extract_to(root, 0, implicit_mode, |extractor| {
+            read_entries(input, args, Some(extractor))
+        });
+        rustix::process::umask(mask);
+        result
+    }
+}
+
+fn read_entries(
+    input: impl Read,
+    args: &Args,
+    mut extraction: Option<&mut cli_archive::Extractor>,
+) -> io::Result<u64> {
     let mut input = BufReader::new(input);
-    let root = File::open(".")?;
     let mut output = io::BufWriter::new(io::stdout().lock());
     let mut total = 0_u64;
     loop {
@@ -130,13 +154,9 @@ fn read(input: impl Read, args: &Args) -> io::Result<u64> {
             output.flush()?;
             return Ok(total.div_ceil(512));
         }
-        if args.list {
-            newc::copy_data(&mut input, &mut io::sink(), entry.size, entry.checksum)?;
-            output.write_all(entry.path.as_os_str().as_encoded_bytes())?;
-            output.write_all(b"\n")?;
-        } else {
+        if let Some(extractor) = extraction.as_deref_mut() {
             let kind = match entry.mode & 0o170_000 {
-                0o040_000 if entry.size == 0 => cli_archive::Member::Directory,
+                0o040_000 if entry.size == 0 => cli_archive::Member::Directory(entry.mode),
                 0o100_000 if entry.links == 1 => cli_archive::Member::File(entry.mode),
                 _ => {
                     return Err(io::Error::other(format!(
@@ -145,9 +165,13 @@ fn read(input: impl Read, args: &Args) -> io::Result<u64> {
                     )));
                 }
             };
-            cli_archive::extract(&root, &entry.path, kind, args.make_directories, |out| {
+            extractor.extract(&entry.path, kind, args.make_directories, |out| {
                 newc::copy_data(&mut input, out, entry.size, entry.checksum)
             })?;
+        } else {
+            newc::copy_data(&mut input, &mut io::sink(), entry.size, entry.checksum)?;
+            output.write_all(entry.path.as_os_str().as_encoded_bytes())?;
+            output.write_all(b"\n")?;
         }
         newc::skip(&mut input, u64::from(entry.size).wrapping_neg() & 3)?;
     }

@@ -101,3 +101,63 @@ name = "delimiter-in-negated-bracket"
 args = ["s&[^]&]&Y&g"]
 stdin = { mode = "pipe", text = "]&a\n" }
 expect = { stdout = "]&Y\n" }
+
+[[cases]]
+name = "longest-alternative"
+args = ["-E", "s/foo|foobar/[&]/g"]
+stdin = { mode = "pipe", text = "fox foobar food\nfoofoobar\n" }
+expect = { stdout = "fox [foobar] [foo]d\n[foo][foobar]\n" }
+
+[[cases]]
+name = "basic-longest-alternative"
+args = ["s/\\(a\\|ab\\)/<\\1>/2g"]
+stdin = { mode = "pipe", text = "a ab aab\n" }
+expect = { stdout = "a <ab> <a><ab>\n" }
+
+[[cases]]
+name = "longest-captures"
+args = ["-E", "s/(car|cart+)(c*)/[\\1][\\2]/g"]
+stdin = { mode = "pipe", text = "carttcc carccc car\n" }
+expect = { stdout = "[cartt][cc] [car][ccc] [car][]\n" }
+
+[[cases]]
+name = "earliest-alternative"
+args = ["-E", "s/lateword|e|earlier/X/"]
+stdin = { mode = "pipe", text = "earlier lateword\n" }
+expect = { stdout = "X lateword\n" }
+
+[[cases]]
+name = "empty-alternative"
+args = ["-E", "s/(^|ab|$)/[&]/g"]
+stdin = { mode = "pipe", text = "abxab\nxa\n\n" }
+expect = { stdout = "[ab]x[ab]\n[]xa[]\n[]\n" }
+
+[[cases]]
+name = "insensitive-alternative"
+args = ["-E", "s/foo|foobar/<&>/Ig"]
+stdin = { mode = "pipe", text = "xFOOBAR foo\n" }
+expect = { stdout = "x<FOOBAR> <foo>\n" }
+
+[[cases]]
+name = "empty-capture-alternative"
+args = ["-E", 's/(|a)(a*)/<\1><\2>/']
+stdin = { mode = "pipe", text = "a\naa\n" }
+expect = { stdout = "<a><>\n<a><a>\n" }
+
+[[cases]]
+name = "quit_before_last_address_and_later_input"
+args = ["-e", "1q;$p", "-", "unused-missing-input"]
+stdin = { mode = "pipe", text = "first\n" }
+expect = { stdout = "first\n" }
+
+[[cases]]
+name = "quit_after_unterminated_print"
+args = ["-n", "p;q"]
+stdin = { mode = "pipe", text = "partial" }
+expect = { stdout = "partial\n" }
+
+[[cases]]
+name = "restore_terminated_hold_on_final_record"
+args = ["1h;$g;$p"]
+stdin = { mode = "pipe", text = "first\npartial" }
+expect = { stdout = "first\nfirst\nfirst\n" }

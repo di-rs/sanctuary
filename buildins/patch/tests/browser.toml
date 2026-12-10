@@ -3,3 +3,9 @@ name = "apply-change"
 setup = "printf 'head\\nold\\ntail\\n' >job"
 args = ["-p1"]
 stdin = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n"
+
+[[cases]]
+name = "stream-patched-bytes"
+setup = "printf 'old\\n' > job && printf '%s\\n' '--- a/job' '+++ b/job' '@@ -1 +1 @@' '-old' '+payload' > edit.diff"
+args = ["-p1", "-i", "edit.diff", "-o", "-"]
+after = "patch -p1 -i edit.diff -o - > result 2> progress && cat result && cat progress"

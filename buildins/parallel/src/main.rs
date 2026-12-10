@@ -36,16 +36,121 @@ struct Args {
     words: Vec<OsString>,
 }
 
-fn quote(bytes: &[u8], result: &mut Vec<u8>) {
-    result.push(b'\'');
-    for &byte in bytes {
-        if byte == b'\'' {
-            result.extend_from_slice(br"'\''");
-        } else {
-            result.push(byte);
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ShellSyntax {
+    Bourne,
+    Csh,
+    Fish,
+}
+
+impl ShellSyntax {
+    fn for_shell(shell: &OsStr) -> Self {
+        match std::path::Path::new(shell)
+            .file_name()
+            .and_then(OsStr::to_str)
+        {
+            Some("csh" | "tcsh") => Self::Csh,
+            Some("fish") => Self::Fish,
+            _ => Self::Bourne,
         }
     }
-    result.push(b'\'');
+
+    fn bind(self, prefix: &str, bindings: &[(&str, &[u8])]) -> String {
+        let lines = (1..)
+            .zip(bindings)
+            .map(|(index, (name, _))| match self {
+                Self::Bourne => format!("{prefix}{name}=\"${index}\""),
+                Self::Csh => format!("set {prefix}{name} = $argv[{index}]:q"),
+                Self::Fish => format!("set --local --unexport {prefix}{name} \"$argv[{index}]\""),
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        match self {
+            // Preserve allexport without exporting the job's shell-local values.
+            Self::Bourne => format!(
+                "case $- in *a*) set +a\n{lines}\nset -a;;\n*)\n{lines}\n;;\nesac\nset --\n"
+            ),
+            Self::Csh => format!("{lines}\nset argv = ()\n"),
+            Self::Fish => format!("{lines}\nset --local argv\n"),
+        }
+    }
+}
+
+struct ShellWords {
+    quote: Option<u8>,
+    groups: Vec<(u8, Option<u8>)>,
+    word_start: bool,
+}
+
+impl ShellWords {
+    const fn new() -> Self {
+        Self {
+            quote: None,
+            groups: Vec::new(),
+            word_start: true,
+        }
+    }
+
+    fn control<'a>(&mut self, text: &'a [u8], syntax: ShellSyntax) -> Option<(&'a [u8], &'a [u8])> {
+        let &first = text.first()?;
+        if self.quote.is_none() && self.word_start && first == b'#' {
+            let comment = text.split_inclusive(|&byte| byte == b'\n').next()?;
+            return Some((comment, text.strip_prefix(comment)?));
+        }
+        if self.quote == Some(b'\'') {
+            return None;
+        }
+        if self.quote.is_none() && self.groups.last().is_some_and(|(end, _)| *end == first) {
+            self.quote = self.groups.pop()?.1;
+            self.word_start = false;
+            return text.split_at_checked(1);
+        }
+        let (length, end) = if text.starts_with(b"$(") {
+            (2, b')')
+        } else if (first == b'(' && self.quote.is_none())
+            || (first == b'`' && syntax != ShellSyntax::Fish)
+        {
+            (1, if first == b'(' { b')' } else { b'`' })
+        } else {
+            return None;
+        };
+        self.groups.push((end, self.quote.take()));
+        self.word_start = true;
+        text.split_at_checked(length)
+    }
+
+    fn ordinary(&mut self, byte: u8) {
+        if self.quote == Some(byte) {
+            self.quote = None;
+        } else if self.quote.is_none() && matches!(byte, b'\'' | b'"') {
+            self.quote = Some(byte);
+        }
+        self.word_start =
+            self.quote.is_none() && (byte.is_ascii_whitespace() || b";|&<>".contains(&byte));
+    }
+}
+
+fn variable_prefix(template: &[u8]) -> String {
+    let mut prefix = String::from("_sanctuary_parallel_");
+    while template
+        .windows(prefix.len())
+        .any(|part| part == prefix.as_bytes())
+        || std::env::vars_os().any(|(name, _)| name.as_bytes().starts_with(prefix.as_bytes()))
+    {
+        prefix.push('_');
+    }
+    prefix
+}
+
+fn variable(word: &mut Vec<u8>, name: &str, surrounding_quote: Option<u8>, syntax: ShellSyntax) {
+    word.extend(surrounding_quote);
+    word.extend_from_slice(b"\"$");
+    word.extend_from_slice(name.as_bytes());
+    if syntax == ShellSyntax::Csh {
+        word.extend_from_slice(b":q");
+    }
+    word.push(b'"');
+    word.extend(surrounding_quote);
 }
 
 fn stem(path: &[u8]) -> &[u8] {
@@ -56,9 +161,12 @@ fn stem(path: &[u8]) -> &[u8] {
     if suffix.contains(&b'/') { path } else { prefix }
 }
 
-fn argument(template: &[u8], value: &[u8], id: usize) -> OsString {
+fn job(shell: &OsStr, template: &[u8], prefix: &str, value: &[u8], id: usize) -> Command {
+    let mut process = Command::new(shell);
+    process.arg("-c");
     if template.is_empty() {
-        return OsString::from_vec(value.to_vec());
+        process.arg(OsStr::from_bytes(value));
+        return process;
     }
     let name = value
         .rsplit(|&byte| byte == b'/')
@@ -66,36 +174,87 @@ fn argument(template: &[u8], value: &[u8], id: usize) -> OsString {
         .unwrap_or_default();
     let directory = dirname::dirname(value);
     let number = id.to_string();
+    let syntax = ShellSyntax::for_shell(shell);
+    let item = "item";
     let substitutions = [
-        (b"{}".as_slice(), value),
-        (b"{/}", name),
-        (b"{.}", stem(value)),
-        (b"{/.}", stem(name)),
-        (b"{//}", directory),
-        (b"{#}", number.as_bytes()),
+        (b"{}".as_slice(), item, value),
+        (b"{/}", "name", name),
+        (b"{.}", "stem", stem(value)),
+        (b"{/.}", "name_stem", stem(name)),
+        (b"{//}", "dir", directory),
+        (b"{#}", "number", number.as_bytes()),
     ];
     let mut remaining = template;
     let mut result = Vec::new();
-    let mut replaced = false;
+    let mut words = ShellWords::new();
+    let mut bindings = Vec::new();
     while let Some((&first, rest)) = remaining.split_first() {
-        if first == b'{'
-            && let Some((key, replacement)) = substitutions
-                .iter()
-                .find(|(key, _)| remaining.starts_with(key))
-        {
-            quote(replacement, &mut result);
-            remaining = remaining.strip_prefix(*key).unwrap_or_default();
-            replaced = true;
-        } else {
-            result.push(first);
-            remaining = rest;
+        if let Some((control, tail)) = words.control(remaining, syntax) {
+            result.extend_from_slice(control);
+            remaining = tail;
+            continue;
         }
+        if first == b'{'
+            && let Some((tail, name, replacement)) =
+                substitutions.iter().find_map(|&(key, name, replacement)| {
+                    remaining
+                        .strip_prefix(key)
+                        .map(|tail| (tail, name, replacement))
+                })
+        {
+            variable(&mut result, &format!("{prefix}{name}"), words.quote, syntax);
+            if !bindings.iter().any(|&(suffix, _)| suffix == name) {
+                bindings.push((name, replacement));
+            }
+            remaining = tail;
+            words.word_start = false;
+            continue;
+        }
+        if first == b'\\'
+            && let Some((&next, tail)) = rest.split_first()
+        {
+            let escaped = match words.quote {
+                None => true,
+                Some(b'"') => matches!(next, b'"' | b'\\' | b'$' | b'`' | b'\n'),
+                _ => syntax == ShellSyntax::Fish && matches!(next, b'\'' | b'\\'),
+            };
+            if escaped {
+                result.extend_from_slice(&[first, next]);
+                remaining = tail;
+                words.word_start = false;
+                continue;
+            }
+            // Preserve a literal backslash when closing the quote to insert a variable.
+            if (syntax == ShellSyntax::Fish
+                || (syntax == ShellSyntax::Bourne && words.quote == Some(b'"')))
+                && substitutions
+                    .iter()
+                    .any(|(key, _, _)| rest.starts_with(key))
+            {
+                result.push(b'\\');
+            }
+        }
+        words.ordinary(first);
+        result.push(first);
+        remaining = rest;
     }
-    if !replaced {
+    if bindings.is_empty() {
         result.push(b' ');
-        quote(value, &mut result);
+        variable(&mut result, &format!("{prefix}{item}"), None, syntax);
+        bindings.push((item, value));
     }
-    OsString::from_vec(result)
+    let mut program = syntax.bind(prefix, &bindings).into_bytes();
+    program.extend(result);
+    process.arg(OsString::from_vec(program));
+    if syntax == ShellSyntax::Bourne {
+        process.arg(shell);
+    }
+    process.args(
+        bindings
+            .into_iter()
+            .map(|(_, data)| OsStr::from_bytes(data)),
+    );
+    process
 }
 
 struct Output {
@@ -105,12 +264,10 @@ struct Output {
 }
 
 impl Output {
-    fn run(shell: &OsStr, command: &OsStr) -> io::Result<Self> {
+    fn run(mut command: Command) -> io::Result<Self> {
         let stdout = tempfile::tempfile()?;
         let stderr = tempfile::tempfile()?;
-        let status = Command::new(shell)
-            .arg("-c")
-            .arg(command)
+        let status = command
             .stdin(Stdio::null())
             .stdout(stdout.try_clone()?)
             .stderr(stderr.try_clone()?)
@@ -166,6 +323,7 @@ fn execute(args: &Args) -> io::Result<u8> {
     let shell = std::env::var_os("PARALLEL_SHELL")
         .or_else(|| std::env::var_os("SHELL"))
         .unwrap_or_else(|| "/bin/sh".into());
+    let prefix = variable_prefix(&command);
     let input = Mutex::new(items.enumerate());
     let cursor = Mutex::new(0usize);
     let ready = Condvar::new();
@@ -176,7 +334,13 @@ fn execute(args: &Args) -> io::Result<u8> {
                 let next = input.lock().unwrap_or_else(PoisonError::into_inner).next();
                 let Some((index, record)) = next else { break };
                 let result = record.and_then(|value| {
-                    Output::run(&shell, &argument(&command, &value, index.saturating_add(1)))
+                    Output::run(job(
+                        &shell,
+                        &command,
+                        &prefix,
+                        &value,
+                        index.saturating_add(1),
+                    ))
                 });
                 let next_index = cursor.lock().unwrap_or_else(PoisonError::into_inner);
                 let mut next_index = ready

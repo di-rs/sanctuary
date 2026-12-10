@@ -7,3 +7,9 @@ args = ["-tf", "bundle.tar"]
 name = "redirected-archive"
 setup = "mkdir tree && touch tree/note && tar -cf - tree > tree/output.tar"
 args = ["-tf", "tree/output.tar"]
+
+[[cases]]
+name = "private-directory"
+setup = "mkdir -p source/private dest && printf record > source/private/note && chmod 700 source/private && /usr/bin/tar -cf input.tar -C source private"
+args = ["-xf", "input.tar", "-C", "dest"]
+after = "stat -c '%a %n' dest/private dest/private/note"
