@@ -86,12 +86,12 @@ def test_rust_source_includes_consumers_but_fixture_only_checks_owner(workspace:
     assert "--workspace" not in command
 
 
-def test_qualifies_workspace_package_with_external_namesake(workspace: Path) -> None:
+@pytest.mark.parametrize(
+    "source", ["", 'source = "registry+https://github.com/rust-lang/crates.io-index"']
+)
+def test_qualifies_workspace_package_with_external_namesake(workspace: Path, source: str) -> None:
     with (workspace / "Cargo.lock").open("a") as lock:
-        lock.write(
-            '[[package]]\nname = "one"\nversion = "0.1.0"\n'
-            'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
-        )
+        lock.write(f'[[package]]\nname = "one"\nversion = "0.2.0"\n{source}\n')
     path = "crates/one/tests/data"
     qualified = f"path+{(workspace / 'crates/one').as_uri()}#one"
     for hook in ("cargo-clippy", "cargo-nexttest"):
