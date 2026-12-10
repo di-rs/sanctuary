@@ -35,3 +35,26 @@ args = ["\\101\\x42\\n"]
 [[cases]]
 name = "unsigned"
 args = ["%u", "-1"]
+
+[[cases]]
+name = "integer-limits"
+args = ["%d %i %u", "9223372036854775807", "-9223372036854775808", "18446744073709551615"]
+expect = { stdout = "9223372036854775807 -9223372036854775808 18446744073709551615" }
+
+[[cases]]
+name = "signed-positive-overflow"
+args = ["%d %s", "9223372036854775808", "after"]
+origin = { manual = "GNU prints the saturated boundary and diagnoses the operand; the diagnostic prefix depends on its invocation path." }
+expect = { exit = 1, stdout = "9223372036854775807 after", stderr_contains = "9223372036854775808" }
+
+[[cases]]
+name = "signed-negative-overflow"
+args = ["%i", "-9223372036854775809"]
+origin = { manual = "GNU prints the saturated boundary and diagnoses the operand; the diagnostic prefix depends on its invocation path." }
+expect = { exit = 1, stdout = "-9223372036854775808", stderr_contains = "-9223372036854775809" }
+
+[[cases]]
+name = "signed-overflow-beyond-u64"
+args = ["%d", "999999999999999999999"]
+origin = { manual = "GNU prints the saturated boundary and diagnoses the operand; the diagnostic prefix depends on its invocation path." }
+expect = { exit = 1, stdout = "9223372036854775807", stderr_contains = "999999999999999999999" }

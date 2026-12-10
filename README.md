@@ -6,6 +6,8 @@ Sanctuary is a platform for shell sandboxes, with Rust command-line tools, share
 libraries, and Python services. Each CLI is its own Cargo package.
 Python services and repository tools share a uv workspace.
 
+Run the [documentation site](tools/docs-site/README.md) locally to browse the command manuals and follow a case through the CLI harness.
+
 ## Try a command
 
 From the repository root with the pinned Rust toolchain installed:
@@ -266,8 +268,7 @@ covers the goal of durable shell execution. Maintainers can pick up the next
 task from the [cleanup plan](docs/cleanup-plan.md). The [threat model](docs/thread-model.md)
 describes security boundaries.
 
-To inspect production dashboards and workflows from local Codex Desktop or CLI,
-see [Debug production with Codex and MCP](docs/production-mcp.md).
+Use the [operator dashboards](infra/docs/observability.md) to inspect production requests and workflows.
 
 | Directory   | Contents                                              |
 | ----------- | ----------------------------------------------------- |

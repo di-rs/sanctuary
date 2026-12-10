@@ -1,4 +1,4 @@
 [[cases]]
 name = "find-source"
-setup = "mkdir -p fd-demo && touch fd-demo/main.rs"
+setup = "mkdir -p fd-demo && touch fd-demo/main.rs fd-demo/main-generated.rs && echo main-generated.rs > fd-demo/.fdignore"
 args = ["-t", "f", "-e", "rs", "^main", "fd-demo"]
