@@ -19,7 +19,12 @@ RUN --mount=type=bind,target=/src \
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 ARG TARGETARCH
-RUN apt-get update && apt-get install -y --no-install-recommends python3 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        binutils bsdextrautils bzip2 coreutils cpio debianutils diffutils \
+        dos2unix fd-find file findutils gettext-base grep gzip \
+        hostname jq moreutils patch pkg-config procps psmisc \
+        python3 ripgrep sed tar tree unzip util-linux \
+        xxd xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
 RUN groupadd --gid 65532 verifier && \
     useradd --uid 65532 --gid verifier --home-dir /verify --create-home verifier && \
@@ -31,6 +36,8 @@ RUN --mount=type=bind,target=/src \
     echo "Verifying $TARGETPLATFORM" && \
     cargo build --locked --workspace --all-features --bins && \
     cargo test --locked --workspace --all-features && \
+    /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
+    python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug
 
