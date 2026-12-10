@@ -116,7 +116,7 @@ class PostgresLifecycle:
             )
         ).one()
         now = cast(datetime, await session.scalar(select(func.clock_timestamp())))
-        age = (now - oldest).total_seconds() if oldest else 0
+        age = (now - oldest).total_seconds() if oldest is not None else 0
         if backlog >= self.readiness.max_backlog or age > self.readiness.oldest_command_seconds:
             return False
         try:
@@ -191,7 +191,9 @@ class PostgresLifecycle:
             async with consumer_session(self.sessions) as session:
                 # The reads after an advisory lock must see a preceding holder's
                 # committed key and reservation, even on a repeatable-read database.
-                await session.connection(execution_options={"isolation_level": "READ COMMITTED"})
+                _ = await session.connection(
+                    execution_options={"isolation_level": "READ COMMITTED"}
+                )
                 await keyed_lock(session, json.dumps([principal.consumer_id, idempotency_key]))
                 receipt = (
                     await session.exec(
