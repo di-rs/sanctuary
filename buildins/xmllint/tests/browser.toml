@@ -7,3 +7,8 @@ stdin = '<report><test/><suite><test/></suite></report>'
 name = "validate-character-data"
 args = ["--noout", "-"]
 stdin = "<report>]]></report>"
+
+[[cases]]
+name = "processing-instruction-target"
+args = ["--noout", "-"]
+stdin = "<?123?><report/>"

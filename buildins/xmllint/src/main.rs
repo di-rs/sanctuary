@@ -261,6 +261,12 @@ impl Document<'_> {
                 Event::DocType(_) => {
                     return Err("document type declarations are unsupported".into());
                 }
+                Event::PI(instruction)
+                    if !valid_name(instruction.target())
+                        || instruction.target().eq_ignore_ascii_case("xml") =>
+                {
+                    return Err("invalid processing instruction target".into());
+                }
                 Event::Comment(_) | Event::PI(_) => (),
                 Event::Eof => break,
             }

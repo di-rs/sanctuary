@@ -55,3 +55,23 @@ fn accepts_escaped_delimiter_and_ordered_declaration(cx: &TestContext) {
             .stderr("");
     }
 }
+
+#[cli_test]
+fn checks_processing_instruction_targets(cx: &TestContext) {
+    for input in ["<?123?><a/>", "<a><?bad=name?></a>", "<a/><?xMl?>"] {
+        cx.cmd()
+            .args(["--noout", "-"])
+            .write_stdin(input)
+            .assert()
+            .code(1)
+            .stdout("")
+            .stderr("xmllint: -: invalid processing instruction target\n");
+    }
+    cx.cmd()
+        .args(["--xpath", "string(/a)", "-"])
+        .write_stdin("<?xml-stylesheet type='text/xsl'?><a>one<?π ok?>two</a>")
+        .assert()
+        .code(0)
+        .stdout("onetwo\n")
+        .stderr("");
+}
