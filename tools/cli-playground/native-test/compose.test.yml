@@ -10,8 +10,11 @@ services:
       CLI_PLAYGROUND_DEPLOY_TOKEN: ${CLI_PLAYGROUND_DEPLOY_TOKEN}
       CLI_PLAYGROUND_BOXIE_URL: http://api:8090
       CLI_PLAYGROUND_BOXIE_CREDENTIAL_FILE: /run/secrets/consumer
+    secrets:
+      - source: playground_database_url
+        target: CLI_PLAYGROUND_DATABASE_URL
+        mode: 0400
     volumes:
-      - ${BOXIE_TEST_ROOT}/playground-dsn:/run/secrets/CLI_PLAYGROUND_DATABASE_URL:ro
       - cli-playground:/data
       - ${BOXIE_CONSUMER_CREDENTIAL_FILE}:/run/secrets/consumer:ro
     networks: [consumer, database]
@@ -22,3 +25,6 @@ networks:
   database:
     external: true
     name: ${CLI_PLAYGROUND_DATABASE_NETWORK}
+secrets:
+  playground_database_url:
+    environment: PLAYGROUND_TEST_DATABASE_URL

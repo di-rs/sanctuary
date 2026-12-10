@@ -39,3 +39,29 @@ fn missing_and_nonexecutable_commands_have_distinct_exit_statuses(
     dir.cmd().args(["1", "./absent"]).assert().code(127);
     Ok(())
 }
+
+#[cli_test]
+fn external_termination_starts_the_kill_grace_period(cx: &TestContext) {
+    cx.cmd()
+        .args([
+            "-k",
+            "0.05",
+            "0",
+            "/bin/sh",
+            "-c",
+            "trap '' TERM; kill -TERM \"$PPID\"; exec /bin/sleep 1",
+        ])
+        .assert()
+        .code(137);
+    cx.cmd()
+        .args([
+            "-k",
+            "1",
+            "0",
+            "/bin/sh",
+            "-c",
+            "trap 'exit 7' TERM; kill -TERM \"$PPID\"; sleep 0.1; exit 42",
+        ])
+        .assert()
+        .code(7);
+}

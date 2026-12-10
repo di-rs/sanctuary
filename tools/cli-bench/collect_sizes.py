@@ -12,7 +12,7 @@ import tomllib
 from pathlib import Path
 
 from cli_check.affected import dependencies_changed, git, lock_closures, source_changed_packages
-from cli_check.workspace import Package, discover, string, strings, table
+from cli_check.workspace import Package, cargo_selectors, discover, string, strings, table
 from size_data import BinarySize, Build, SizeReport
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,6 +57,7 @@ def build_sizes(
     root: Path, members: list[Package], selected: set[str], target: Path
 ) -> dict[tuple[str, str], Build]:
     results: dict[tuple[str, str], Build] = {}
+    selectors = cargo_selectors(root, members)
     for member in members:
         if member.name not in selected or not member.binaries:
             continue
@@ -69,7 +70,7 @@ def build_sizes(
             "--release",
             "--bins",
             "-p",
-            member.name,
+            selectors[member.name],
             "--target-dir",
             str(target),
             "--message-format=json-render-diagnostics",
