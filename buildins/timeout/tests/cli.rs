@@ -65,3 +65,60 @@ fn external_termination_starts_the_kill_grace_period(cx: &TestContext) {
         .assert()
         .code(7);
 }
+
+#[cli_test]
+fn sigkill_after_timeout_returns_137(cx: &TestContext) {
+    cx.cmd()
+        .args(["0.1", "/bin/sh", "-c", "trap 'kill -KILL $$' TERM; sleep 1"])
+        .assert()
+        .code(137);
+}
+
+#[cli_test]
+fn directly_invoked_terminal_job_reads_input(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let candidate = cx.std_command();
+    let status = std::process::Command::new("python3")
+        .args([
+            "-c",
+            r#"
+import os, pty, select, shlex, signal, sys, time
+pid, terminal = pty.fork()
+if pid == 0:
+    os.environ["PS1"] = "timeout-test> "
+    os.execl("/bin/bash", "bash", "--noprofile", "--norc", "-i")
+
+def read_until(marker):
+    received = b""
+    deadline = time.monotonic() + 5
+    while marker not in received:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not select.select([terminal], [], [], remaining)[0]:
+            raise RuntimeError(f"terminal did not produce {marker!r}: {received!r}")
+        data = os.read(terminal, 4096)
+        if not data:
+            raise RuntimeError("terminal closed early")
+        received += data
+    return received
+
+try:
+    read_until(b"timeout-test> ")
+    command = shlex.quote(sys.argv[1]) + """ 2 /bin/sh -c 'read line && printf "%s:%s\\n" got "$line"'; echo exit=$?"""
+    os.write(terminal, command.encode() + b"\nready\n")
+    output = read_until(b"timeout-test> ")
+    if b"got:ready" not in output or b"exit=0" not in output:
+        raise RuntimeError(f"foreground read failed: {output!r}")
+finally:
+    os.kill(pid, signal.SIGKILL)
+    os.close(terminal)
+    os.waitpid(pid, 0)
+"#,
+        ])
+        .arg(candidate.get_program())
+        .status()?;
+    if !status.success() {
+        return Err("foreground command could not read from the controlling terminal".into());
+    }
+    Ok(())
+}

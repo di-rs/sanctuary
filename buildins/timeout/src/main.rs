@@ -2,8 +2,8 @@ use clap::Parser;
 use cli_schema::Schema;
 use nix::{
     errno::Errno,
-    sys::signal::{Signal, kill, killpg},
-    unistd::Pid,
+    sys::signal::{SigSet, SigmaskHow, Signal, kill, killpg},
+    unistd::{Pid, tcgetpgrp, tcsetpgrp},
 };
 use signal_hook::{
     consts::signal::{SIGCHLD, SIGHUP, SIGINT, SIGQUIT, SIGTERM},
@@ -11,6 +11,7 @@ use signal_hook::{
 };
 use std::{
     ffi::OsString,
+    fs::File,
     io,
     os::unix::process::{CommandExt, ExitStatusExt},
     process::{Child, Command, ExitCode},
@@ -81,6 +82,48 @@ fn deadline(limit: Duration) -> io::Result<Option<Instant>> {
         .ok_or_else(|| io::Error::other("duration exceeds the system clock range"))
 }
 
+struct ForegroundTerminal {
+    terminal: File,
+    child_group: Pid,
+}
+
+impl ForegroundTerminal {
+    fn hand_over(child_group: Pid) -> io::Result<Option<Self>> {
+        let Ok(terminal) = File::open("/dev/tty") else {
+            return Ok(None);
+        };
+        if tcgetpgrp(&terminal) != Ok(Pid::this()) {
+            return Ok(None);
+        }
+        match tcsetpgrp(&terminal, child_group) {
+            Ok(()) => {}
+            Err(Errno::ESRCH | Errno::EPERM) => return Ok(None),
+            Err(error) => return Err(error.into()),
+        }
+        let guard = Self {
+            terminal,
+            child_group,
+        };
+        match killpg(child_group, Signal::SIGCONT) {
+            Ok(()) | Err(Errno::ESRCH) => Ok(Some(guard)),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+impl Drop for ForegroundTerminal {
+    fn drop(&mut self) {
+        if tcgetpgrp(&self.terminal) == Ok(self.child_group) {
+            let mut blocked = SigSet::empty();
+            blocked.add(Signal::SIGTTOU);
+            if let Ok(previous) = blocked.thread_swap_mask(SigmaskHow::SIG_BLOCK) {
+                let _ = tcsetpgrp(&self.terminal, Pid::this());
+                let _ = previous.thread_set_mask();
+            }
+        }
+    }
+}
+
 impl Args {
     fn send(&self, pid: Pid, signal: Signal) -> io::Result<()> {
         if self.verbose {
@@ -109,6 +152,11 @@ impl Args {
         signals: &mpsc::Receiver<i32>,
         mut until: Option<Instant>,
     ) -> io::Result<u8> {
+        let _terminal = if self.foreground {
+            None
+        } else {
+            ForegroundTerminal::hand_over(pid)?
+        };
         let mut expired = false;
         let mut killed = false;
         let mut awaiting_kill = false;
@@ -119,7 +167,7 @@ impl Args {
                     .or_else(|| status.signal().map(|n| n.saturating_add(128)))
                     .and_then(|code| u8::try_from(code).ok())
                     .unwrap_or(125);
-                return Ok(if killed {
+                return Ok(if killed || status.signal() == Some(nix::libc::SIGKILL) {
                     137
                 } else if expired && !self.preserve_status {
                     124
