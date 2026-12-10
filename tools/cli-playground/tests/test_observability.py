@@ -202,7 +202,7 @@ def test_failed_upload_recovery_logs_saved_origin(
     logger = logging.getLogger("cli_playground.service")
 
     async def unavailable(identifier: UUID, digest: str, archive: Path) -> None:
-        raise BoxieUnavailable()
+        raise BoxieUnavailable
 
     monkeypatch.setattr(service.boxie, "upload", unavailable)
 
