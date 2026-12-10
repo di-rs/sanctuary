@@ -1,4 +1,5 @@
 binary = "pgrep"
+platforms = ["linux"]
 reference = "/usr/bin/pgrep"
 
 [[cases]]

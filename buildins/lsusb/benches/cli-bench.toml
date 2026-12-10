@@ -1,4 +1,5 @@
 binary="lsusb"
+platforms = ["linux"]
 reference="lsusb"
 [[cases]]
 name="enumerate-usb"

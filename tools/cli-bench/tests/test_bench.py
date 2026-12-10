@@ -33,6 +33,32 @@ def test_list_does_not_require_any_executables(bench: Bench) -> None:
     assert not bench.output.exists()
 
 
+def test_platform_bound_suite_lists_cases_but_reports_unsupported_host(bench: Bench) -> None:
+    other = "darwin" if sys.platform == "linux" else "linux"
+    bench.write_suite(top=f'platforms = ["{other}"]')
+    assert bench.run_bench("--list").returncode == 0
+    for flags in [(), ("--doctor",)]:
+        result = bench.run_bench(*flags)
+        assert result.returncode == 1
+        assert f"workload requires {other}" in result.stderr
+    assert not bench.output.exists()
+
+
+def test_check_compares_captured_stdout_with_suite_fixture(bench: Bench) -> None:
+    bench.candidate = bench.executable("candidate", "print('captured')")
+    bench.baseline = bench.executable("baseline", "print('captured')")
+    fixture = bench.suite.parent / "wanted.txt"
+    fixture.write_text("wrong\n")
+    bench.write_suite(
+        "name = 'matches-snapshot'\nargs = []\n"
+        """check = 'cmp "$CLI_BENCH_SUITE_DIR/wanted.txt" "$CLI_BENCH_STDOUT"'"""
+    )
+    assert bench.run_bench().returncode != 0
+    bench.output = bench.root / "confirmed"
+    fixture.write_text("captured\n")
+    assert bench.run_bench().returncode == 0
+
+
 def test_generation_stdin_literal_arguments_and_old_binary_comparison(bench: Bench) -> None:
     body = """
 with open(os.environ['TRACE'], 'a') as trace:

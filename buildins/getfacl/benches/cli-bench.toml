@@ -1,5 +1,5 @@
 binary = "getfacl"
-reference = "getfacl"
+reference = { linux = "/usr/bin/getfacl" }
 
 [[cases]]
 name = "file-metadata"

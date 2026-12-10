@@ -1,4 +1,5 @@
 binary = "lsattr"
+platforms = ["linux"]
 reference = "lsattr"
 
 [[cases]]

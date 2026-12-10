@@ -24,6 +24,7 @@ class Case(TypedDict):
 
 class Suite(TypedDict):
     binary: str
+    platforms: NotRequired[list[str]]
     cases: list[Case]
     reference: NotRequired[str]
     generate: NotRequired[list[list[str]]]
@@ -74,7 +75,16 @@ def resolve_reference(value: object) -> str | None:
 def load_suite(path: Path) -> Suite:
     with path.open("rb") as source:
         suite: dict[str, object] = tomllib.load(source)
-    fields(suite, {"binary", "reference", "generate", "env", "cases"}, "suite")
+    fields(suite, {"binary", "platforms", "reference", "generate", "env", "cases"}, "suite")
+    if "platforms" in suite:
+        platforms = suite["platforms"]
+        require(
+            argv(platforms)
+            and platforms
+            and all(name in {"darwin", "linux"} for name in platforms)
+            and len(platforms) == len(set(platforms)),
+            "platforms must list distinct supported systems: darwin or linux",
+        )
     binary = suite.get("binary")
     require(string(binary) and NAME.fullmatch(binary), "binary must be a plain executable name")
     if "reference" in suite:
