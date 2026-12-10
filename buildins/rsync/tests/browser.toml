@@ -9,3 +9,9 @@ name = "exclude-directories"
 args = ["-r", "--exclude", "cache/", "src/", "out"]
 setup = "mkdir -p src/nested/cache && touch src/cache src/nested/cache/ignored"
 after = "find out -type f | sort"
+
+[[cases]]
+name = "private-directory"
+setup = "umask 022 && mkdir -p src/private && chmod 700 src/private && touch src/private/file"
+args = ["-r", "src/", "out"]
+after = "stat -c '%a %n' out/private out/private/file"

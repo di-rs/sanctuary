@@ -53,3 +53,21 @@ args = ["-s", "-o", "-", "-i", { fixture = "patch" }, { fixture = "original" }]
 name = "dry_run"
 args = ["-s", "--dry-run", { fixture = "original" }]
 stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n" }
+
+[[cases]]
+name = "stream_result_with_progress"
+args = ["-p1", "-o", "-"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "payload\n", stderr = "patching file - (read from job)\n" }
+
+[[cases]]
+name = "stream_dry_run"
+args = ["--dry-run", "-p1", "-o", "-"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "payload\n", stderr = "checking file - (read from job)\n" }
+
+[[cases]]
+name = "named_result_with_progress"
+args = ["-p1", "-o", "result"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "patching file result (read from job)\n" }

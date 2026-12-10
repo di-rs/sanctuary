@@ -177,32 +177,37 @@ fn execute(args: &Args) -> io::Result<()> {
     let mask = cli_mode::process_mask();
     let mut out = io::stdout().lock();
     for edit in edits {
+        let stream = args.output.as_deref() == Some(Path::new("-"));
         if !args.quiet {
-            writeln!(
-                out,
-                "{} file {}",
-                if args.dry_run { "checking" } else { "patching" },
-                edit.path.display()
-            )?;
-        }
-        if args.dry_run {
-            continue;
-        }
-        if let Some(dest) = &args.output {
-            let data = edit.data.as_deref().unwrap_or_default();
-            if dest == Path::new("-") {
-                out.write_all(data)?;
+            let action = if args.dry_run { "checking" } else { "patching" };
+            let mut err = io::stderr().lock();
+            let progress: &mut dyn Write = if stream { &mut err } else { &mut out };
+            if let Some(dest) = args.output.as_ref().filter(|dest| **dest != edit.path) {
+                writeln!(
+                    progress,
+                    "{action} file {} (read from {})",
+                    dest.display(),
+                    edit.path.display()
+                )?;
             } else {
+                writeln!(progress, "{action} file {}", edit.path.display())?;
+            }
+        }
+        if stream {
+            out.write_all(edit.data.as_deref().unwrap_or_default())?;
+        } else if !args.dry_run {
+            if let Some(dest) = &args.output {
+                let data = edit.data.as_deref().unwrap_or_default();
                 let existing = files::read(dest)?;
                 files::publish(dest, Some(data), existing.as_ref(), mask)?;
+            } else {
+                files::publish(
+                    &edit.path,
+                    edit.data.as_deref(),
+                    edit.original.as_ref(),
+                    mask,
+                )?;
             }
-        } else {
-            files::publish(
-                &edit.path,
-                edit.data.as_deref(),
-                edit.original.as_ref(),
-                mask,
-            )?;
         }
     }
     out.flush()

@@ -148,9 +148,9 @@ fn base_mode(acl: &Acl, mode: u32) -> u32 {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::{Acl, BASE, Path, invalid, io};
-    pub(super) const ACCESS: &str = "system.posix_acl_access";
-    pub(super) const DEFAULT: &str = "system.posix_acl_default";
-    pub(super) fn read(path: &Path, name: &str) -> io::Result<Option<Acl>> {
+    pub const ACCESS: &str = "system.posix_acl_access";
+    pub const DEFAULT: &str = "system.posix_acl_default";
+    pub fn read(path: &Path, name: &str) -> io::Result<Option<Acl>> {
         let bytes = match xattr::get_deref(path, name) {
             Ok(Some(bytes)) => bytes,
             Ok(None) => return Ok(None),
@@ -163,7 +163,7 @@ mod linux {
             .collect();
         Ok(Some(acl))
     }
-    pub(super) fn save(path: &Path, name: &str, acl: &Acl) -> io::Result<()> {
+    pub fn save(path: &Path, name: &str, acl: &Acl) -> io::Result<()> {
         if acl.keys().any(|k| matches!(k.0, 2 | 8)) && !acl.contains_key(&(16, BASE)) {
             return Err(invalid("extended ACL requires a mask"));
         }
@@ -175,7 +175,7 @@ mod linux {
         }
         xattr::set_deref(path, name, &bytes)
     }
-    pub(super) fn clear(path: &Path, name: &str) -> io::Result<()> {
+    pub fn clear(path: &Path, name: &str) -> io::Result<()> {
         if read(path, name)?.is_some() {
             xattr::remove_deref(path, name)?;
         }
