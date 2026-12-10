@@ -62,7 +62,11 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
         )
     })?;
     let workspace_build = suite.package_dir().ancestors().any(|directory| {
-        directory.join("Cargo.toml").is_file() && program.starts_with(directory.join("target"))
+        directory.join("Cargo.toml").is_file()
+            && directory
+                .join("target")
+                .canonicalize()
+                .is_ok_and(|target| program.starts_with(target))
     });
     let custom_build = std::env::var_os("CARGO_TARGET_DIR")
         .and_then(|path| fs::canonicalize(path).ok())
