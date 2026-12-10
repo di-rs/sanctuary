@@ -37,7 +37,7 @@ and [pdfgrep page numbers and search options](https://pdfgrep.org/manpages/manpa
 
 ## What goes in the repair ticket
 
-Sanctuary's `grepr` searches lines of UTF-8 text. A separate CLI could
+Sanctuary's `grep` searches lines of UTF-8 text. A separate CLI could
 use OCRmyPDF to make a local searchable copy and pdfgrep to find the pages.
 The technician could inspect each match in the original and attach the
 confirmed reference to the ticket as **PR-274 · feeder.pdf · PDF page 2**.
@@ -45,7 +45,7 @@ The ticket would store the original PDF's SHA-256 alongside that reference.
 When a colleague opens it, the ticket app would check the fingerprint and
 ask for the cited edition if the supplier had replaced the file. An unreadable
 page or a search with no exact hit would prompt a manual lookup.
-[Sanctuary's text search](../../buildins/grepr/README.md)
+[Sanctuary's text search](../../buildins/grep/README.md)
 
 ## Try it at a parts desk
 

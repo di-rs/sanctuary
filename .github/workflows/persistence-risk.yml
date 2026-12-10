@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
-          version: '0.13.0'
+          version: '0.13.13'
       - name: Check the contributor's assessment against the changed files
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}

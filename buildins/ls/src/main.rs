@@ -1,0 +1,52 @@
+use std::io::{BufWriter, Write};
+
+mod cli;
+use crate::cli::{Cli, CliError};
+use ls::{find_files, find_long_files, get_formatted_output};
+
+fn main() -> std::process::ExitCode {
+    cli_log::run("ls", |cli| match run(&cli) {
+        Ok(failed) => i32::from(failed),
+        Err(e) => {
+            cli_log::diagnostic!("Error: {e}");
+            exitcode::DATAERR
+        }
+    })
+}
+
+fn run(cli: &Cli) -> Result<bool, CliError> {
+    let mut writer = get_writer();
+
+    let mut failed = false;
+    let mut paths = Vec::new();
+    let find = if cli.long {
+        find_long_files
+    } else {
+        find_files
+    };
+    for path in &cli.paths {
+        match find(std::slice::from_ref(path), cli.show_hidden) {
+            Ok(found) => paths.extend(found),
+            Err(error) => {
+                cli_log::diagnostic!("{}: {error}", path.display());
+                failed = true;
+            }
+        }
+    }
+    if cli.long {
+        let output = get_formatted_output(&paths)?;
+        writeln!(writer, "{output}")?;
+    } else {
+        for path in paths {
+            writeln!(writer, "{}", path.display())?;
+        }
+    }
+
+    writer.flush()?;
+    Ok(failed)
+}
+
+fn get_writer() -> impl Write {
+    let stdout = std::io::stdout();
+    BufWriter::new(stdout.lock())
+}
