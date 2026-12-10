@@ -4,3 +4,4 @@
 !packages/boxie/sandbox/
 !packages/boxie/sandbox/fixtures/**
 !packages/boxie/sandbox/shell.sh
+!packages/boxie/sandbox/artifact-builtins.bash

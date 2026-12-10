@@ -1,14 +1,7 @@
 use cli_testing::{TestContext, cli_test};
-use std::{io, process::Command};
+use std::path::Path;
 
-fn reference(args: &[&str]) -> io::Result<Vec<u8>> {
-    let output = Command::new("/usr/bin/whoami").args(args).output()?;
-    if output.status.success() {
-        Ok(output.stdout)
-    } else {
-        Err(io::Error::other(String::from_utf8_lossy(&output.stderr)))
-    }
-}
+const REFERENCE: &str = "/usr/bin/whoami";
 
 #[cli_test]
 fn readme_example(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
@@ -17,7 +10,7 @@ fn readme_example(cx: &TestContext) -> Result<(), Box<dyn std::error::Error>> {
         .readme_cmd()?
         .assert()
         .success()
-        .stdout(reference(&[])?)
+        .stdout(cx.reference_stdout(Path::new(REFERENCE), &[])?)
         .stderr("");
     Ok(())
 }
@@ -29,7 +22,8 @@ fn ignores_spoofed_login_names(cx: &TestContext) -> std::io::Result<()> {
         .env("LOGNAME", "untrusted")
         .assert()
         .success()
-        .stdout(reference(&[])?);
+        .stdout(cx.reference_stdout(Path::new(REFERENCE), &[])?)
+        .stderr("");
     cx.cmd().arg("extra").assert().code(2).stdout("");
     Ok(())
 }

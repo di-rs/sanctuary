@@ -12,7 +12,7 @@ mkdir -p platform/tests && \
     '[[cases]]' 'name = "greeting"' 'args = ["hello"]' \
     'origin = { reference = "echo", args = ["-n", "hello"], reason = "printf writes the text without a newline." }' \
     'expect = { stdout = "hello" }' > platform/tests/cases.toml"""
-args = ["--suite", "platform/tests/cases.toml", "compare", "--host-references", "--candidate", "/usr/bin/printf"]
+args = ["--suite", "platform/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/usr/bin/printf"]
 
 [[cases]]
 name = "list"

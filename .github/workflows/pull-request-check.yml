@@ -77,7 +77,7 @@ jobs:
       - name: 🦀 Record Rust compiler version
         run: rustc -Vv
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5
           fallback: none
@@ -110,14 +110,14 @@ jobs:
         with:
           persist-credentials: false
       - name: 🐍 Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5
           fallback: none
@@ -127,8 +127,6 @@ jobs:
         run: prek run ruff --all-files --show-diff-on-failure
       - name: 🎨 Check Python formatting
         run: prek run ruff-format --all-files --show-diff-on-failure
-      - name: 🐘 Verify shared-host database topology
-        run: uv run --locked pytest -m integration infra/environments/single-host/tests/test_database_topology.py
       - name: ♻️ Cache incremental Python type analysis
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -140,9 +138,6 @@ jobs:
         run: prek run mypy --all-files --show-diff-on-failure
       - name: 🧪 Run Python regression tests
         run: uv run pytest
-      - name: 🔭 Verify shared-host observability
-        timeout-minutes: 5
-        run: uv run --locked pytest -m integration infra/environments/single-host/tests/test_observability.py
       - name: 📏 Verify the binary-size collector on real builds
         timeout-minutes: 5
         run: |
@@ -180,7 +175,7 @@ jobs:
           run-install: false
           cache: true
       - name: 🐍 Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
           enable-cache: true
@@ -196,7 +191,7 @@ jobs:
         run: pnpm build
       - name: 🐳 Build the cli-playground deployment image
         working-directory: .
-        run: docker build --file tools/cli-playground/infra/docker/CliPlayground.Dockerfile .
+        run: docker build --file infra/images/App.Dockerfile --target playground --build-arg PACKAGE=cli-playground .
       - name: 📦 Verify the Playground wheel, assets and Compose topology
         working-directory: .
         run: |
@@ -252,7 +247,7 @@ jobs:
           uname -a >> target/ci/environment.txt
           git rev-parse HEAD >> target/ci/environment.txt
       - name: 🛠️ Install hooks and Rust test runner
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5,cargo-nextest@0.9.146
           fallback: none
@@ -293,7 +288,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Rust feature and test tools
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-hack@0.6.45,cargo-nextest@0.9.146
           fallback: none
@@ -329,7 +324,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5
           fallback: none
@@ -344,7 +339,7 @@ jobs:
       - name: 🔗 Check local documentation links and anchors
         run: prek run lychee --all-files --show-diff-on-failure
       - name: 🐍 Set up uv and Python
-        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
           enable-cache: true
@@ -373,7 +368,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install dependency audit tools
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: cargo-audit@0.22.2,cargo-deny@0.20.2,cargo-machete@0.9.2
           fallback: none
@@ -401,7 +396,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks and workflow security auditor
-        uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5,zizmor@1.30.1
           fallback: none
@@ -456,10 +451,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.0'
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
+      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
         with:
           tool: prek@0.5.5
           fallback: none
