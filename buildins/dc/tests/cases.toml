@@ -105,3 +105,13 @@ expect={stdout=".06250\n"}
 name="comment"
 args=["-e","# comment\n15p"]
 expect={stdout="15\n"}
+
+[[cases]]
+name="fraction_digits"
+args=["-e",".000500Zp"]
+expect={stdout="3\n"}
+
+[[cases]]
+name="zero_digits"
+args=["-e","0.0000Zp"]
+expect={stdout="4\n"}
