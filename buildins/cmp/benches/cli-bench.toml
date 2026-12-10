@@ -1,0 +1,8 @@
+binary = "cmp"
+reference = "/usr/bin/cmp"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "equal-files"
+args = ["input.txt", "copy.txt"]
+prepare = "cp input.txt copy.txt"

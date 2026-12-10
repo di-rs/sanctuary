@@ -1,0 +1,5 @@
+[[cases]]
+name = "write-after-eof"
+args = ["sponge-result"]
+stdin = "complete\n"
+after = "cat sponge-result"

@@ -1,0 +1,8 @@
+binary = "unlink"
+reference = "/bin/unlink"
+
+[[cases]]
+name = "remove-entry"
+args = ["entry"]
+prepare = "printf 'temporary' > entry"
+check = "test ! -e entry"

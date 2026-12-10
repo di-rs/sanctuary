@@ -1,0 +1,4 @@
+[[cases]]
+name = "reverse-lines"
+args = []
+stdin = "Sanctuary\nutilities\n"

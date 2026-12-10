@@ -1,0 +1,5 @@
+[[cases]]
+name = "remove-parents"
+setup = "mkdir -p rmdir-demo/nested"
+args = ["-p", "rmdir-demo/nested"]
+after = "test ! -d rmdir-demo && echo removed"

@@ -1,0 +1,4 @@
+[[cases]]
+name = "pair-rows"
+args = ["-d", ",", "-", "-"]
+stdin = "one\ntwo\nthree\n"
