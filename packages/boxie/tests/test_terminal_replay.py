@@ -36,7 +36,7 @@ def test_reattach_fences_stale_controls_and_terminal_replies_do_not_renew_idle(
     tmp_path: Path,
 ) -> None:
     async def exercise() -> None:
-        supervisor, request, daemon, clock, _ = await setup(tmp_path)
+        supervisor, request, _, clock, _ = await setup(tmp_path)
         try:
             await settled(supervisor, request.ref, SandboxState.READY)
             epoch = await supervisor.attach(request.ref, attachment_order=1)
@@ -438,6 +438,7 @@ def test_attachment_order_requires_json_integer_without_changing_epoch_or_grace(
                     + f"/v1/sandboxes/{identifier}/terminal?consumer_id=one"
                 )
                 headers = {"Authorization": "Bearer supervisor-test-secret"}
+            current = None
             if healthy:
                 current = await connections.enter_async_context(
                     connect(url, additional_headers=headers)
@@ -463,7 +464,7 @@ def test_attachment_order_requires_json_integer_without_changing_epoch_or_grace(
                         await asyncio.wait_for(rejected.recv(), 1)
                 assert record.model_dump() == before
                 assert vars(net.supervisor.executions[record.id].timers) == grace
-            if healthy:
+            if current is not None:
                 assert current.close_code is None
                 await current.send(
                     json.dumps(

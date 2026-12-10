@@ -46,6 +46,7 @@ async def setup(
 async def settled(
     supervisor: Supervisor, ref: SandboxRef, state: SandboxState
 ) -> SupervisorObservation:
+    observation = None
     for _ in range(200):
         observation = await supervisor.inspect(ref)
         if observation.state == state:
