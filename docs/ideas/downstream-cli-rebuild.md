@@ -70,8 +70,10 @@ Ask two teams that distribute CLIs to bring a past break reported by a
 script owner. Give two reviewers on each team the same deployed binary and
 two rebuilds. One rebuild introduces the break. The other preserves the
 script's output. Include a stale expectation that fails on all three.
+Then give each reviewer a copy without execute permission. Record whether
+they identify which checks ran and distinguish the launch error from an output change.
 One reviewer uses Scrut and can reuse the deployed result. The other uses
 the proposed report. Count time to prepare the cases and to decide which
-rebuild to hold. Try a CI integration if both teams identify the new and
-pre-existing failures correctly, spend less total time with Sanctuary and
+rebuild to hold. Try a CI integration if both teams identify the new failure, the
+pre-existing failure and the launch error correctly, spend less total time with Sanctuary and
 keep a case for their next release.
