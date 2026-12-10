@@ -1,6 +1,13 @@
 binary = "lsns"
-reference = "/usr/bin/lsns"
+env = { SANCTUARY_SYSROOT = "snapshot" }
 
 [[cases]]
-name = "pid-namespaces"
-args = ["-rn", "-t", "pid", "-o", "NS,TYPE"]
+name = "captured-pid"
+prepare = 'test -d snapshot || cp -RP "$CLI_BENCH_SUITE_DIR/../tests/inputs/snapshot" snapshot'
+args = ["-r", "-n", "-t", "pid", "-p", "88", "-o", "NS,TYPE,UID,USER"]
+check = 'cmp "$CLI_BENCH_SUITE_DIR/../tests/expected/pid.out" "$CLI_BENCH_STDOUT"'
+
+[[cases]]
+name = "missing-process"
+reference = { linux = "/usr/bin/lsns" }
+args = ["-r", "-n", "-t", "pid", "-p", "2147483647", "-o", "NS,TYPE"]

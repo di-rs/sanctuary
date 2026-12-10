@@ -186,7 +186,14 @@ def preflight(
                 f"{case['name']}: incomplete stdout prefix",
             )
         if "check" in case:
-            execute(case["check"], shell=True, cwd=work, env=env, timeout=timeout, stdout=progress)
+            execute(
+                case["check"],
+                shell=True,
+                cwd=work,
+                env=env | {"CLI_BENCH_STDOUT": str(output)},
+                timeout=timeout,
+                stdout=progress,
+            )
         outputs.append(output)
     if len(outputs) == 2:
         require(
@@ -334,7 +341,9 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         hyperfine_version = version(hyperfine, args.timeout)
         metadata["hyperfine_version"] = hyperfine_version
         require_hyperfine_2(hyperfine_version)
-        env = os.environ | metadata["env"]
+        env = (
+            os.environ | metadata["env"] | {"CLI_BENCH_SUITE_DIR": str(args.suite.resolve().parent)}
+        )
         with tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name:
             temporary = Path(temporary_name).resolve()
             work, staging, captures = [
@@ -515,6 +524,12 @@ def main() -> int:
         if args.suite == Path("doctor"):
             return doctor(args, None)
         suite = load_suite(args.suite)
+        if "platforms" in suite and not args.list:
+            supported = suite["platforms"]
+            require(
+                sys.platform in supported,
+                f"{suite['binary']} workload requires {' or '.join(supported)}",
+            )
         if args.doctor:
             return doctor(args, suite)
         names = {case["name"] for case in suite["cases"]}

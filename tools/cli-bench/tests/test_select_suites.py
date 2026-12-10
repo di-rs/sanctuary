@@ -32,6 +32,28 @@ def test_whole_pr_uses_merge_base_and_includes_earlier_commits(repo: Repository)
     assert "tail" in summary and "1" in summary
 
 
+def test_runner_matrix_respects_explicit_platforms(repo: Repository) -> None:
+    path = repo.root / "buildins/tail/benches/cli-bench.toml"
+    path.write_text('platforms = ["linux"]\n' + path.read_text())
+    repo.write("buildins/echo/src/main.rs", "// changed echo\n")
+    repo.write("buildins/tail/src/main.rs", "// changed tail\n")
+    repo.commit()
+    linux, macos = repo.selection()["runners"]
+    assert linux["os"] == "ubuntu-24.04"
+    assert linux["packages"] == ["biggie", "echo", "tail"]
+    assert linux["binaries"] == ["echo", "tail"]
+    assert macos == {
+        "os": "macos-15",
+        "binaries": ["echo"],
+        "packages": ["echo"],
+        "suites": ["buildins/echo/benches/cli-bench.toml"],
+    }
+
+
+def test_empty_selection_has_no_runners(repo: Repository) -> None:
+    assert repo.selection()["runners"] == []
+
+
 def test_deleted_source_still_selects_owner(repo: Repository) -> None:
     repo.write("buildins/echo/src/module.rs", "// module\n")
     repo.base = repo.commit()
