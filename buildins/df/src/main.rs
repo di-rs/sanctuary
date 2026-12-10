@@ -285,14 +285,14 @@ mod tests {
     fn enumeration_continues_after_an_unavailable_mount() -> io::Result<()> {
         let healthy = std::env::current_dir()?;
         let missing = std::env::current_exe()?.join("missing-mount");
-        let mounts =
-            [("first", &healthy), ("gone", &missing), ("last", &healthy)].map(|(name, target)| {
-                Mount {
-                    source: name.to_owned(),
-                    kind: String::new(),
-                    target: target.clone(),
-                }
-            });
+        let table = mounts::list()?;
+        let mut mounts = Vec::new();
+        for (name, target) in [("first", &healthy), ("gone", &missing), ("last", &healthy)] {
+            let mut mount = mounts::containing(&healthy, &table)?;
+            name.clone_into(&mut mount.source);
+            mount.target.clone_from(target);
+            mounts.push(mount);
+        }
         let args = Args::parse_from(["df", "--all", "--output=source"]);
         let (mut output, mut errors) = (Vec::new(), Vec::new());
         let status = report(&args, &mounts, &mut output, &mut errors)?;
