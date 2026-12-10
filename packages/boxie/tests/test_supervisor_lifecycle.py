@@ -268,7 +268,7 @@ def test_absolute_expiry_and_stop_cannot_be_deferred_by_blocked_terminal_write(
     tmp_path: Path,
 ) -> None:
     async def exercise() -> None:
-        supervisor, request, daemon, clock, _ = await setup(tmp_path, docker_timeout=0.02)
+        supervisor, request, daemon, _, _ = await setup(tmp_path, docker_timeout=0.02)
         ready = await settled(supervisor, request.ref, SandboxState.READY)
         epoch = await supervisor.attach(request.ref, attachment_order=1)
         entered = asyncio.Event()

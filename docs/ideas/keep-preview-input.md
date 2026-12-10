@@ -19,20 +19,20 @@ and [Cloud Shell file transfers](https://docs.cloud.google.com/shell/docs/upload
 
 ## When copying three lines changes the result
 
-Try this in a fresh playground terminal for a build that includes `uniqr`.
+Try this in a fresh playground terminal for a build that includes `uniq`.
 
 ```sh
 printf 'ok\r\nok\nok\r\n' > case.txt
-uniqr -c case.txt
+uniq -c case.txt
 ```
 
 All three lines say `ok`. The first and third end in a carriage return and a
-line feed (CRLF). The middle one ends in a line feed alone. `uniqr` keeps the
+line feed (CRLF). The middle one ends in a line feed alone. `uniq` keeps the
 carriage return when comparing adjacent lines. The playground's terminal
 renderer, xterm, displayed both 11-byte files identically in Chrome. The
-counts below come from running the same macOS build of `uniqr` on each
+counts below come from running the same macOS build of `uniq` on each
 file and on the text selected from the screen.
-[How uniqr compares lines](../../buildins/uniqr/README.md#before-using-it)
+[How uniq compares lines](../../buildins/uniq/README.md#before-using-it)
 
 | Input | Bytes | Consecutive run counts |
 | --- | ---: | --- |
@@ -46,7 +46,7 @@ decode it in the new workspace to reproduce the original counts.
 
 ```sh
 printf '%s' 'b2sNCm9rCm9rDQo=' | base64 -d > case.txt
-uniqr -c case.txt
+uniq -c case.txt
 ```
 
 ## Carry the bytes through the switch

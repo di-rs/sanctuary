@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import GithubSlugger from "github-slugger"
 import MarkdownIt from "markdown-it"
@@ -15,7 +15,7 @@ export const repositoryFile = (file: string) => new URL(file, source).href
 export const read = (file: string) => readFileSync(resolve(root, file), "utf8")
 
 export function homeExample() {
-  const file = "buildins/echor/tests/cases.toml"
+  const file = "buildins/echo/tests/cases.toml"
   const suite = parse(read(file))
   const cases = suite["cases"]
   const row = Array.isArray(cases) && cases.find((entry) => typeof entry === "object" && entry !== null && "name" in entry && entry["name"] === "hello1")
@@ -33,7 +33,7 @@ export function homeExample() {
   const quote = (arg: string) => `'${arg.replaceAll("'", "'\"'\"'")}'`
   return {
     command: ["cargo run -q -p", quote(binary), "--", ...args.map(quote)].join(" "),
-    stdout: exact ?? read(`buildins/echor/tests/expected/${filename}`),
+    stdout: exact ?? read(`buildins/echo/tests/expected/${filename}`),
     file,
   }
 }
@@ -65,6 +65,10 @@ function commandIndex(): Command[] {
 export const commands = commandIndex()
 const routes = new Map(commands.map(({ file, name }) => [file, `/commands/${name}/`]))
 routes.set("docs/cli-roadmap.md", "/roadmap/")
+routes.set("docs/cli-measurements.md", "/measurements/")
+routes.set("docs/linux-tail-method.md", "/measurements/linux-tail/")
+export const measurementFiles = readdirSync(resolve(root, "docs/measurements")).filter((name) => name.endsWith(".csv")).sort()
+for (const name of measurementFiles) routes.set(`docs/measurements/${name}`, `/measurements/${name}`)
 
 function destination(href: string, file: string): string {
   if (href.startsWith("#")) return href
@@ -85,7 +89,11 @@ export function renderPage(file: string): string {
       token.attrSet("id", slugger.slug(title))
     }
     for (const child of token.children || []) {
-      if (child.type === "link_open") child.attrSet("href", destination(String(child.attrGet("href") ?? ""), file))
+      if (child.type === "link_open") {
+        const href = destination(String(child.attrGet("href") ?? ""), file)
+        child.attrSet("href", href)
+        if (href.startsWith("/measurements/") && href.endsWith(".csv")) child.attrSet("download", "")
+      }
       if (child.type === "image") {
         const image = child.attrGet("src")
         if (typeof image === "string" && image) child.attrSet("src", new URL(image, new URL(file, rawSource)).href)

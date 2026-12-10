@@ -118,11 +118,11 @@ def test_package_selection_ignores_unselected_violations_and_rejects_unknown(
     write(tmp_path, "buildins/broken/src/main.rs", "fn main() {}")
     command = [sys.executable, "-m", "cli_check", "tests", "--root", str(tmp_path), "-p"]
     result = subprocess.run(
-        command + ["echo"], capture_output=True, text=True, check=False, timeout=60
+        [*command, "echo"], capture_output=True, text=True, check=False, timeout=60
     )
     assert result.returncode == 0, result.stderr
     result = subprocess.run(
-        command + ["missing"], capture_output=True, text=True, check=False, timeout=60
+        [*command, "missing"], capture_output=True, text=True, check=False, timeout=60
     )
     assert result.returncode == 1
     assert "Unknown packages: missing" in result.stderr

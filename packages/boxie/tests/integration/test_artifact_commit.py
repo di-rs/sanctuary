@@ -112,10 +112,12 @@ def test_committed_metadata_survives_lost_ack_and_competing_collection(
                 finally:
                     (faults.root / "hold_commit").unlink(missing_ok=True)
                     upload.cancel()
-                    if collection:
+                    if collection is not None:
                         collection.cancel()
                     await asyncio.gather(
-                        upload, *([collection] if collection else []), return_exceptions=True
+                        upload,
+                        *([collection] if collection is not None else []),
+                        return_exceptions=True,
                     )
 
     asyncio.run(exercise())

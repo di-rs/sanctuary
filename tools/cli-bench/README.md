@@ -15,8 +15,8 @@ that workspace; if none is found, defaults are relative to the caller's director
 Explicit relative paths are always resolved from the caller's directory.
 
 ```sh
-cargo build --release -p tailr -p biggie
-uv run cli-bench buildins/tailr/benches/cli-bench.toml
+cargo build --release -p tail -p biggie
+uv run cli-bench buildins/tail/benches/cli-bench.toml
 ```
 
 The runner prints progress and the report directory. Use `--list` to inspect
@@ -48,13 +48,19 @@ the suite's cases without running the benchmark.
 suite's reference and uses `args`; a reference uses `reference_args` when supplied.
 Without either a reference or baseline, only the candidate is measured.
 
+Use a platform table when the contract or executable differs between systems.
+For example, `reference = { linux = "/usr/bin/namei" }` compares with util-linux
+on Linux and measures only the candidate on macOS. Explicit `--reference` and
+`--baseline` still take precedence. The runner reports a missing executable
+when the suite declares a reference for the current host.
+
 ## Suite format
 
 Keep suites in the CLI's `benches/` directory, with `binary` matching its package
 and executable name. For example:
 
 ```toml
-binary = "tailr"
+binary = "tail"
 reference = "tail"
 generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
 
@@ -66,7 +72,7 @@ args = ["-n", "1000", "input.txt"]
 | Suite field | Meaning |
 | --- | --- |
 | `binary` | Required executable name, without a directory path |
-| `reference` | Optional comparison executable name or path |
+| `reference` | Optional executable name or path, or a table of native `darwin` and `linux` references |
 | `generate` | Biggie argument arrays, run once before the cases |
 | `env` | Environment variable names and string values |
 | `cases` | Required, nonempty list of cases |
@@ -103,7 +109,14 @@ again in the hyperfine report.
 
 Each completed case produces `<name>.json` and `<name>.md`. The output directory
 also contains `suite.toml` and `metadata.json`, which records settings, executable
-paths, completed cases, and overall status. If a run fails, inspect its error and
+paths, completed cases, and overall status. The `binary_bytes` field gives
+the candidate and comparison executable sizes on that host. Symlinks count the
+target's full file size, including a complete multicall binary. Shared libraries,
+debug sidecars and other installed files need separate accounting for a deployment
+size comparison. The runner preserves each invocation name and rejects references
+that point to the candidate through a symlink or hard link. It also checks
+independent references for identical file contents. A previous-build baseline
+may have identical contents at a separate path. If a run fails, inspect its error and
 metadata, then rerun with a new output directory. Temporary inputs are removed.
 
 Progress and the results path go to stdout; runner errors go to stderr. Exit
@@ -123,6 +136,15 @@ Benchmarks run on Ubuntu 24.04 and macOS 15 when a CLI's `src/**/*.rs` or
 `build.rs` changes relative to the merge base. Each command receives one measured
 run and no warmup. Manifest-only, shared-library-only, and PR title or body edits
 do not select benchmark suites.
+
+For suites that declare a reference, macOS CI uses Homebrew GNU coreutils when
+it supplies that executable, gettext for `envsubst`, moreutils for `sponge`,
+ripgrep for `rg`, and the XZ and Zstandard decoders for compression checks.
+A platform-qualified reference uses its declared executable.
+Other macOS references come from the host. Ubuntu CI uses its packaged executables. To reproduce a
+GNU reference locally on macOS, pass its path explicitly, for example
+`--reference "$(brew --prefix coreutils)/libexec/gnubin/base64"`. The report
+records the executable used for each comparison.
 
 The comment starts with completed measurement counts, warnings, and a summary
 by package and platform. Expand a package for case timings and comparison ratios;
@@ -226,7 +248,7 @@ The separate GitHub reporting script still uses `GH_TOKEN`/`GITHUB_TOKEN` and
 requires explicit `--post` to update a comment.
 
 JSON uses CLI envelopes, not external API pass-through. Listings return
-`{"ok":true,"data":{"binary":"tailr","cases":[...]}}`. Doctor returns
+`{"ok":true,"data":{"binary":"tail","cases":[...]}}`. Doctor returns
 `{"ok":true,"data":{"version":"0.1.0","mode":"local","auth":"not_required","root":"...","checks":[...]}}`;
 each check includes `name`, `ok`, and either `path` or `message`. Failed checks
 set the outer `ok` to false. Successful runs return

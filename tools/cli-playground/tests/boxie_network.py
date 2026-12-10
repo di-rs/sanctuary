@@ -102,7 +102,7 @@ async def publish(product: Product, sha: str, pr: int = 123) -> httpx.Response:
         "/api/environments",
         params={"sha": sha, "pr": pr},
         headers={"Authorization": "Bearer test-deployment-token"},
-        content=binary_bundle({"echor": elf_binary(sha.encode())}),
+        content=binary_bundle({"echo": elf_binary(sha.encode())}),
     )
 
 

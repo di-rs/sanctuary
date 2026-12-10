@@ -4,6 +4,44 @@ Run the playground, PostgreSQL, all workspace CLIs, and real Bash terminal sessi
 with `sdev local`, which runs the standalone `local-dev` tool. Each worktree gets its own Compose project and
 Docker-assigned loopback port, so several checkouts can run concurrently.
 
+## Verify Linux commands locally
+
+Run `make verify-linux` from the repository root with a local Docker engine and
+BuildKit. The first run downloads the pinned Debian Rust image, the toolchain in
+`rust-toolchain.toml`, and the locked Cargo dependencies. Docker builds every
+workspace binary and runs the Rust workspace tests and doctests as an unprivileged
+user. The final step compares the candidate executables with Debian's system
+commands on the same input, including return status, stdout, stderr and selected
+filesystem effects.
+
+The GNU smoke cases cover streams, text processing, path lookup, exit status,
+directory and file creation. They use a small
+shared command surface. For example, the tail case supplies a filename. The
+grep case checks a matching line. The original grep implementation returns
+success on an empty match set, which differs from GNU grep. The package tests
+cover documented behavior and fixtures for each command.
+
+Docker uses its native Linux architecture unless you set `DOCKER_DEFAULT_PLATFORM`
+or `LINUX_PLATFORM`. On Apple Silicon, run
+`make verify-linux LINUX_PLATFORM=linux/amd64` to check the architecture Boxie
+accepts for published CLI executables. The second architecture gets a separate
+Rust build cache.
+
+## Verify the Boxie runtime
+
+Run `make verify-boxie` on a disposable Linux x86-64 machine with a local Docker
+Engine, Compose, gVisor registered as `runsc`, rustup, uv, pnpm, Node and the
+Chromium system libraries. The target builds the sandbox, Boxie, playground,
+and release echo executable from the checkout. It runs the native lifecycle and
+browser scenarios with PostgreSQL, Temporal, and the sandbox supervisor.
+
+On macOS, `BOXIE_VM=sanctuary-test make verify-boxie` copies the current
+working tree, including untracked files outside Git's ignore rules, into a
+temporary directory in the named local Lima guest. Configure the guest with the
+Linux prerequisites above. The test removes its temporary source copy on exit.
+Use a guest containing disposable development resources and run one Boxie check
+at a time, since the integration fixtures share local image tags.
+
 ## Start the stack
 
 Install uv (version required by the root pyproject), and start a local Docker
@@ -122,8 +160,8 @@ matching [package.json](../tools/cli-playground/frontend/package.json).
 Examples from the repository root:
 
 ```sh
-cargo run -p echor -- hello
-cargo test -p echor
+cargo run -p echo -- hello
+cargo test -p echo
 uv sync --all-packages
 pnpm --dir tools/cli-playground/frontend install --frozen-lockfile
 pnpm --dir tools/cli-playground/frontend check
