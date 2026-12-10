@@ -12,6 +12,7 @@ class Case(TypedDict):
     name: str
     args: list[str]
     reference_args: NotRequired[list[str]]
+    append_fixture_pid: NotRequired[bool]
     stdin: NotRequired[str]
     prepare: NotRequired[str]
     check: NotRequired[str]
@@ -79,7 +80,16 @@ def load_suite(path: Path) -> Suite:
     for raw_case in cast(list[object], cases):
         case = fields(
             raw_case,
-            {"name", "args", "reference_args", "stdin", "prepare", "check", "expected_exit"},
+            {
+                "name",
+                "args",
+                "reference_args",
+                "append_fixture_pid",
+                "stdin",
+                "prepare",
+                "check",
+                "expected_exit",
+            },
             "case",
         )
         name = case.get("name")
@@ -91,6 +101,10 @@ def load_suite(path: Path) -> Suite:
         require(name.casefold() not in names, f"duplicate case name: {name}")
         names.add(name.casefold())
         require(argv(case.get("args")), f"{name}: args must be an array of strings")
+        require(
+            isinstance(case.get("append_fixture_pid", False), bool),
+            f"{name}: append_fixture_pid must be a boolean",
+        )
         if "reference_args" in case:
             require(
                 argv(case["reference_args"]), f"{name}: reference_args must be an array of strings"

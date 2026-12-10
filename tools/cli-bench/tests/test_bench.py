@@ -2,6 +2,7 @@
 
 import fcntl
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import time
 from pathlib import Path
 
 import pytest
+from cli_bench.command import fixture_process
 from conftest import RUNNER, Bench
 
 
@@ -190,6 +192,7 @@ def test_nonzero_expected_exit_must_match_measured_exit(bench: Bench) -> None:
     [
         pytest.param('name = "sample"\nargs = []\nargz = []', id="unknown-field"),
         pytest.param('name = "sample"\nargs = []\nexpected_exit = true', id="boolean-exit"),
+        pytest.param('name = "sample"\nargs = []\nappend_fixture_pid = 1', id="nonboolean-fixture"),
         pytest.param('name = "../escape"\nargs = []', id="escaping-name"),
         pytest.param('name = "sample"\nargs = []\nstdin = "../escape"', id="escaping-stdin"),
         pytest.param(
@@ -212,6 +215,61 @@ def test_unknown_selection_fails_without_running_tools(bench: Bench) -> None:
     assert bench.run_bench("--case", "unknown").returncode != 0
     assert not bench.output.exists()
     assert not bench.events()
+
+
+def test_live_fixture_pid_is_shared_by_the_reference_candidate_and_timer(bench: Bench) -> None:
+    body = """
+if sys.argv[1] != 'plain':
+    os.kill(int(sys.argv[-1]), 0)
+with open(os.environ['TRACE'], 'a') as trace:
+    trace.write(json.dumps({'argv': sys.argv[1:]}) + '\\n')
+print('same')
+"""
+    bench.candidate = bench.executable("candidate", body)
+    bench.baseline = bench.executable("reference", body + "\n# Independent test double")
+    bench.hyperfine = bench.executable(
+        "timer",
+        f"""import shlex, subprocess
+for serialized in sys.argv[sys.argv.index('--') + 1:]:
+    subprocess.run(shlex.split(serialized), check=True, stdout=subprocess.DEVNULL)
+os.execv({str(bench.hyperfine)!r}, [{str(bench.hyperfine)!r}, *sys.argv[1:]])""",
+        version="hyperfine 2.0.0",
+    )
+    bench.write_suite(
+        'name = "first"\nargs = ["candidate flags"]\nreference_args = ["reference flags"]\n'
+        'append_fixture_pid = true\n[[cases]]\nname = "second"\nargs = ["again"]\n'
+        'append_fixture_pid = true\n[[cases]]\nname = "normal"\nargs = ["plain"]'
+    )
+    result = bench.run_bench("--reference", str(bench.baseline), compare=False)
+    assert result.returncode == 0, result.stderr
+    args = [event["argv"] for event in bench.events() if "argv" in event]
+    pid = int(args[0][-1])
+    assert (
+        args
+        == [
+            ["reference flags", str(pid)],
+            ["candidate flags", str(pid)],
+        ]
+        * 2
+        + [["again", str(pid)]] * 4
+        + [["plain"]] * 4
+    )
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
+
+
+@pytest.mark.parametrize("error", [KeyboardInterrupt, ValueError])
+def test_fixture_process_reaps_the_child_when_the_run_aborts(error: type[BaseException]) -> None:
+    with (
+        pytest.raises(error),
+        fixture_process([{"name": "probe", "args": [], "append_fixture_pid": True}]) as pid,
+    ):
+        assert pid is not None
+        os.kill(pid, 0)
+        raise error
+    assert pid is not None
+    with pytest.raises(ProcessLookupError):
+        os.kill(pid, 0)
 
 
 def test_existing_output_is_not_overwritten(bench: Bench) -> None:
