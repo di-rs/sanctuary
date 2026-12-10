@@ -124,16 +124,21 @@ jobs:
 
           packages = set(json.loads(os.environ["PACKAGES"]))
           providers = {
+              "bat": ("bat", "bat"),
               "dos2unix": ("dos2unix", "dos2unix"),
               "envsubst": ("gettext", "envsubst"),
               "fd": ("fd", "fd"),
+              "lz4": ("lz4", "lz4"),
               "objcopy": ("llvm", "llvm-objcopy"),
               "objdump": ("llvm", "llvm-objdump"),
+              "parallel": ("parallel", "parallel"),
               "patchelf": ("patchelf", "patchelf"),
               "pkg-config": ("pkgconf", "pkg-config"),
+              "pv": ("pv", "pv"),
               "ranlib": ("llvm", "llvm-ranlib"),
               "readelf": ("llvm", "llvm-readelf"),
               "rg": ("ripgrep", "rg"),
+              "sd": ("sd", "sd"),
               "sponge": ("moreutils", "sponge"),
               "strip": ("llvm", "llvm-strip"),
               "tree": ("tree", "tree"),
@@ -175,8 +180,10 @@ jobs:
 
           providers = {
               "addr2line": ("binutils", "/usr/bin/addr2line"),
+              "bat": ("bat", "/usr/bin/batcat"),
               "bzip2": ("bzip2", "/usr/bin/bzip2"),
               "chattr": ("e2fsprogs", "/usr/bin/chattr"),
+              "chrt": ("util-linux", "/usr/bin/chrt"),
               "dos2unix": ("dos2unix", "/usr/bin/dos2unix"),
               "envsubst": ("gettext-base", "/usr/bin/envsubst"),
               "fd": ("fd-find", "/usr/bin/fdfind"),
@@ -187,6 +194,7 @@ jobs:
               "getfattr": ("attr", "/usr/bin/getfattr"),
               "hexdump": ("bsdextrautils", "/usr/bin/hexdump"),
               "last": ("util-linux", "/usr/bin/last"),
+              "locate": ("plocate", "/usr/bin/locate"),
               "look": ("bsdextrautils", "/usr/bin/look"),
               "lsattr": ("e2fsprogs", "/usr/bin/lsattr"),
               "lsblk": ("util-linux", "/usr/bin/lsblk"),
@@ -196,24 +204,34 @@ jobs:
               "lsns": ("util-linux", "/usr/bin/lsns"),
               "lspci": ("pciutils", "/usr/bin/lspci"),
               "lsusb": ("usbutils", "/usr/bin/lsusb"),
+              "lz4": ("lz4", "/usr/bin/lz4"),
               "mountpoint": ("util-linux", "/usr/bin/mountpoint"),
               "namei": ("util-linux", "/usr/bin/namei"),
               "objcopy": ("binutils", "/usr/bin/objcopy"),
               "objdump": ("llvm", "/usr/bin/llvm-objdump"),
+              "parallel": ("parallel", "/usr/bin/parallel"),
               "patch": ("patch", "/usr/bin/patch"),
               "patchelf": ("patchelf", "/usr/bin/patchelf"),
               "pgrep": ("procps", "/usr/bin/pgrep"),
               "pidof": ("sysvinit-utils", "/usr/bin/pidof"),
               "pkg-config": ("pkg-config", "/usr/bin/pkg-config"),
+              "pmap": ("procps", "/usr/bin/pmap"),
+              "prlimit": ("util-linux", "/usr/bin/prlimit"),
               "ps": ("procps", "/usr/bin/ps"),
               "pstree": ("psmisc", "/usr/bin/pstree"),
+              "pv": ("pv", "/usr/bin/pv"),
+              "pwdx": ("procps", "/usr/bin/pwdx"),
               "ranlib": ("llvm", "/usr/bin/llvm-ranlib"),
               "readelf": ("llvm", "/usr/bin/llvm-readelf"),
               "rg": ("ripgrep", "/usr/bin/rg"),
+              "rsync": ("rsync", "/usr/bin/rsync"),
+              "sd": ("sd", "/usr/bin/sd"),
+              "setfacl": ("acl", "/usr/bin/setfacl"),
               "setfattr": ("attr", "/usr/bin/setfattr"),
               "setsid": ("util-linux", "/usr/bin/setsid"),
               "sponge": ("moreutils", "/usr/bin/sponge"),
               "strip": ("llvm", "/usr/bin/llvm-strip"),
+              "taskset": ("util-linux", "/usr/bin/taskset"),
               "time": ("time", "/usr/bin/time"),
               "tree": ("tree", "/usr/bin/tree"),
               "ts": ("moreutils", "/usr/bin/ts"),
@@ -227,6 +245,8 @@ jobs:
           }
           selected = set(json.loads(os.environ["PACKAGES"]))
           required = [provider for name, provider in providers.items() if name in selected]
+          if "locate" in selected:
+              required.append(("plocate", "/usr/sbin/plocate-build"))
           missing = sorted({package for package, path in required if not os.access(path, os.X_OK)})
           if missing:
               subprocess.run(["sudo", "apt-get", "update"], check=True)
