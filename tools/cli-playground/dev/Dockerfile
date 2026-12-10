@@ -50,7 +50,7 @@ ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
         acl attr bc binutils brotli bsdextrautils bzip2 \
         coreutils cpio dc debianutils diffutils dos2unix e2fsprogs fd-find \
-        file findutils gettext-base grep gzip hostname jq \
+        file findutils gettext-base grep gzip hostname jq libxml2-utils \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
         parallel patch patchelf pciutils pkg-config plocate procps \
         psmisc pv python3 ripgrep rsync sed \

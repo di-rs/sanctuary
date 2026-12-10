@@ -1,0 +1,6 @@
+binary = "xmllint"
+reference = "/usr/bin/xmllint"
+[[cases]]
+name = "count-jobs"
+args = ["--xpath", "count(//job)", "report.xml"]
+prepare = "printf '<report>' > report.xml; awk 'BEGIN { for(i=0;i<10000;i++) print \"<job id=\\\"build\\\"/>\" }' >> report.xml; printf '</report>' >> report.xml"

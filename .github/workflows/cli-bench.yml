@@ -240,6 +240,7 @@ jobs:
               "unix2dos": ("dos2unix", "/usr/bin/unix2dos"),
               "uptime": ("procps", "/usr/bin/uptime"),
               "utmpdump": ("util-linux", "/usr/bin/utmpdump"),
+              "xmllint": ("libxml2-utils", "/usr/bin/xmllint"),
               "xxd": ("xxd", "/usr/bin/xxd"),
               "xz": ("xz-utils", "/usr/bin/xz"),
               "zipinfo": ("unzip", "/usr/bin/zipinfo"),
