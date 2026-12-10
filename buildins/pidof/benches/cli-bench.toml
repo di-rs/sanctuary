@@ -1,0 +1,6 @@
+binary = "pidof"
+reference = "/usr/bin/pidof"
+
+[[cases]]
+name = "init-pid"
+args = ["-s", "init"]

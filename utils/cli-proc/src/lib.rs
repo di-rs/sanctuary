@@ -1,0 +1,78 @@
+#![doc = include_str!("../README.md")]
+
+use std::{
+    env,
+    ffi::OsString,
+    fs, io,
+    os::unix::ffi::OsStringExt,
+    path::{Path, PathBuf},
+};
+
+#[must_use]
+pub fn root() -> PathBuf {
+    env::var_os("SANCTUARY_SYSROOT").map_or_else(|| PathBuf::from("/"), PathBuf::from)
+}
+
+/// # Errors
+/// Returns an I/O error for a missing or unreadable procfs file.
+pub fn read(root: &Path, name: &str) -> io::Result<String> {
+    let path = root.join("proc").join(name);
+    fs::read_to_string(&path)
+        .map_err(|e| io::Error::new(e.kind(), format!("{}: {e}", path.display())))
+}
+
+pub struct Process {
+    pub pid: u32,
+    pub parent: u32,
+    pub name: OsString,
+    pub arguments: Vec<OsString>,
+    pub executable: Option<PathBuf>,
+    pub state: u8,
+}
+
+fn process(dir: &Path, pid: u32) -> Option<Process> {
+    let record = fs::read(dir.join("stat")).ok()?;
+    let start = record.iter().position(|b| *b == b'(')?.checked_add(1)?;
+    let end = record.iter().rposition(|b| *b == b')')?;
+    let name = OsString::from_vec(record.get(start..end)?.to_vec());
+    let mut tail = std::str::from_utf8(record.get(end.checked_add(1)?..)?)
+        .ok()?
+        .split_ascii_whitespace();
+    let state = *tail.next()?.as_bytes().first()?;
+    let parent = tail.next()?.parse().ok()?;
+    let bytes = fs::read(dir.join("cmdline")).unwrap_or_default();
+    let arguments = if bytes.is_empty() {
+        Vec::new()
+    } else {
+        bytes
+            .strip_suffix(b"\0")
+            .unwrap_or(&bytes)
+            .split(|b| *b == 0)
+            .map(|s| OsString::from_vec(s.to_vec()))
+            .collect()
+    };
+    Some(Process {
+        pid,
+        parent,
+        name,
+        arguments,
+        executable: fs::read_link(dir.join("exe")).ok(),
+        state,
+    })
+}
+
+/// # Errors
+/// Returns an error when the procfs root cannot be enumerated.
+pub fn processes(root: &Path) -> io::Result<Vec<Process>> {
+    let mut table = Vec::new();
+    for entry in fs::read_dir(root.join("proc"))? {
+        let entry = entry?;
+        if let Some(pid) = entry.file_name().to_str().and_then(|s| s.parse().ok())
+            && let Some(p) = process(&entry.path(), pid)
+        {
+            table.push(p);
+        }
+    }
+    table.sort_unstable_by_key(|p| p.pid);
+    Ok(table)
+}

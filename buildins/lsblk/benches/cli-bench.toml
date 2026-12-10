@@ -1,0 +1,7 @@
+binary = "lsblk"
+reference = "lsblk"
+
+[[cases]]
+name = "snapshot"
+args = ["--sysroot", "snapshot", "-b", "-r", "-n", "-o", "NAME,SIZE,TYPE"]
+prepare = "mkdir -p snapshot/sys/block/disk0 && printf '8:0\\n' > snapshot/sys/block/disk0/dev && printf '2048\\n' > snapshot/sys/block/disk0/size && mkdir -p snapshot/sys/dev/block snapshot/sys/class/block snapshot/dev && ln -sfn ../../block/disk0 snapshot/sys/dev/block/8:0 && ln -sfn ../../block/disk0 snapshot/sys/class/block/disk0 && printf 'DEVNAME=/dev/disk0\\n' > snapshot/dev/disk0"

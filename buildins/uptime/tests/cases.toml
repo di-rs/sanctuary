@@ -1,0 +1,17 @@
+schema = 1
+binary = "uptime"
+checks = ["help","schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+TZ = "UTC"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "pretty"
+args = ["-p"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian uptime -p in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }

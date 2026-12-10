@@ -1,0 +1,7 @@
+binary = "lsmem"
+reference = "lsmem"
+
+[[cases]]
+name = "snapshot"
+args = ["--sysroot", "snapshot", "-b", "-r", "-n", "-o", "BLOCK,SIZE,STATE"]
+prepare = "mkdir -p snapshot/sys/devices/system/memory/memory0 && printf '100000\\n' > snapshot/sys/devices/system/memory/block_size_bytes && printf 'online\\n' > snapshot/sys/devices/system/memory/memory0/state"

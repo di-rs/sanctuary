@@ -1,0 +1,7 @@
+binary = "lscpu"
+reference = "lscpu"
+
+[[cases]]
+name = "snapshot"
+args = ["--sysroot", "snapshot", "-e=CPU,ONLINE"]
+prepare = "mkdir -p snapshot/sys/devices/system/cpu/cpu0 && printf '0\\n' > snapshot/sys/devices/system/cpu/online && cp snapshot/sys/devices/system/cpu/online snapshot/sys/devices/system/cpu/present && cp snapshot/sys/devices/system/cpu/online snapshot/sys/devices/system/cpu/possible && mkdir -p snapshot/proc && printf 'processor : 0\\n' > snapshot/proc/cpuinfo && mkdir -p snapshot/sys/devices/system/cpu/cpu0/topology && printf '0\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/core_id && printf '0\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/physical_package_id && printf '1\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/core_siblings && printf '1\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/thread_siblings && printf '0\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/core_siblings_list && printf '0\\n' > snapshot/sys/devices/system/cpu/cpu0/topology/thread_siblings_list && printf 'processor\\t: 0\\nmodel name\\t: Snapshot CPU\\nvendor_id\\t: GenuineIntel\\nflags\\t\\t: fpu lm\\n' > snapshot/proc/cpuinfo"

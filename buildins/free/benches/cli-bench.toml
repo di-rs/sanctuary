@@ -1,0 +1,6 @@
+binary = "free"
+reference = "/usr/bin/free"
+
+[[cases]]
+name = "memory-gibibytes"
+args = ["-g"]

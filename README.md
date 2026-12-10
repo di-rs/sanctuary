@@ -95,6 +95,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [findmnt](buildins/findmnt/README.md) | Find mounted filesystems by path, source or filesystem type. |
 | [fmt](buildins/fmt/README.md) | Join paragraphs and wrap text at word boundaries. |
 | [fold](buildins/fold/README.md) | Wrap lines to a fixed width. |
+| [free](buildins/free/README.md) | Display physical memory and swap usage from Linux procfs. |
 | [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
 | [getopt](buildins/getopt/README.md) | Normalize short and long options for shell scripts. |
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
@@ -113,6 +114,9 @@ service API. The [command index](#commands) includes the Rust applications.
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
 | [look](buildins/look/README.md) | Find records beginning with a prefix in a sorted dictionary. |
 | [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
+| [lsblk](buildins/lsblk/README.md) | List Linux block devices and their partition sizes. |
+| [lscpu](buildins/lscpu/README.md) | Report Linux CPU topology from sysfs and procfs. |
+| [lsmem](buildins/lsmem/README.md) | Summarize online and offline Linux memory blocks. |
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mkfifo](buildins/mkfifo/README.md) | Create named pipes with Unix permission modes. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
@@ -129,6 +133,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [patch](buildins/patch/README.md) | Apply unified diffs to text files. |
 | [pathchk](buildins/pathchk/README.md) | Check pathnames for portability and filesystem limits. |
+| [pidof](buildins/pidof/README.md) | Find Linux process IDs by executable name. |
 | [pkg-config](buildins/pkg-config/README.md) | Query compiler flags, linker flags, variables, and installed package versions. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
@@ -174,6 +179,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
 | [unix2dos](buildins/unix2dos/README.md) | Convert text to DOS line endings. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
+| [uptime](buildins/uptime/README.md) | Report Linux uptime, boot time, sessions and load averages. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
 | [whoami](buildins/whoami/README.md) | Print the account name of the effective user. |

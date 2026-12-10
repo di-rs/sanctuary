@@ -1,0 +1,4 @@
+[[cases]]
+name = "snapshot"
+args = ["--sysroot", "snapshot", "-b", "-r", "-n", "-o", "NAME,SIZE,TYPE"]
+setup = "mkdir -p snapshot/sys/block/disk0 && printf '8:0\\n' > snapshot/sys/block/disk0/dev && printf '2048\\n' > snapshot/sys/block/disk0/size"

@@ -1,0 +1,19 @@
+processor	: 0
+model name	: Snapshot CPU
+vendor_id	: GenuineIntel
+flags		: fpu lm
+
+processor	: 1
+model name	: Snapshot CPU
+vendor_id	: GenuineIntel
+flags		: fpu lm
+
+processor	: 2
+model name	: Snapshot CPU
+vendor_id	: GenuineIntel
+flags		: fpu lm
+
+processor	: 3
+model name	: Snapshot CPU
+vendor_id	: GenuineIntel
+flags		: fpu lm
