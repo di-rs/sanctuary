@@ -294,7 +294,7 @@ platform = "{}"
 tree = "directory"
 [[cases]]
 name = "edit"
-args = ["-ec", "test ! -e marker; cat \"$1/nested\"; echo changed > \"$1/nested\"; touch marker", "sh", {{ fixture = "tree" }}]
+args = ["-ec", "test ! -e marker; test \"$1/nested\" -ef \"$1/alias\"; cat \"$1/nested\"; echo changed > \"$1/nested\"; touch marker", "sh", {{ fixture = "tree" }}]
 expect = {{ stdout = "original" }}
 "#,
         std::env::consts::OS
@@ -302,6 +302,7 @@ expect = {{ stdout = "original" }}
     let source = dir.path().join("tests/inputs/directory");
     fs::create_dir_all(&source)?;
     fs::write(source.join("nested"), b"original")?;
+    fs::hard_link(source.join("nested"), source.join("alias"))?;
     let cx = TestContext::new("/bin/sh", dir.path());
     let suite = cx.suite()?;
     let case = suite.case("edit")?;

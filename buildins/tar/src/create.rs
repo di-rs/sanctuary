@@ -95,7 +95,8 @@ pub fn archive(args: &Args) -> io::Result<()> {
         return Err(io::Error::other("supply a file or directory to archive"));
     }
     if args.file == Path::new("-") {
-        return contents(io::stdout().lock(), args, &[]);
+        let output = cli_archive::redirected_stdout_identity()?;
+        return contents(io::stdout().lock(), args, output.as_slice());
     }
     let directory = args
         .file

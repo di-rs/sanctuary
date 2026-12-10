@@ -59,6 +59,7 @@ def load_configuration(path: Path) -> ApiProcessConfig:
         {
             "release": data.pop("release"),
             "consumers": consumers,
+            "consumer_key_directory": data.pop("consumer_key_directory", None),
             "job_policy": data.pop("job_policy", {}),
         },
     )
@@ -120,6 +121,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 lifecycle,
                 supervisor,
                 supervisor,
+                installation_id=config.identity.installation_id,
                 jobs=lifecycle,
                 request_completed=metrics.http_completed,
                 deliver=CommandDelivery(

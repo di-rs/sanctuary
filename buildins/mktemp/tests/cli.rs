@@ -84,19 +84,15 @@ fn no_operand_creates_file_inside_tmpdir(cx: &TestContext) -> Result {
 fn preserves_opaque_bytes_in_templates(cx: &TestContext) -> Result {
     let dir = cx.workspace()?;
     let probe = dir.path().join(OsStr::from_bytes(b"probe\xff"));
-    if let Err(error) = fs::write(&probe, b"") {
+    if fs::write(&probe, b"").is_err() {
+        fs::write(dir.path().join("probe-ascii"), b"")?;
         dir.cmd()
             .args([OsStr::new("-q"), OsStr::from_bytes(b"bad\xff.XXXX.log")])
             .assert()
             .code(1)
             .stdout("")
             .stderr("");
-        if error.kind() == std::io::ErrorKind::PermissionDenied
-            || error.kind() == std::io::ErrorKind::InvalidInput
-        {
-            return Ok(());
-        }
-        return Err(error.into());
+        return Ok(());
     }
     let result = dir
         .cmd()
