@@ -111,6 +111,7 @@ impl Args {
     ) -> io::Result<u8> {
         let mut expired = false;
         let mut killed = false;
+        let mut awaiting_kill = false;
         loop {
             if let Some(status) = child.try_wait()? {
                 let natural = status
@@ -137,9 +138,19 @@ impl Args {
             };
             match event {
                 Some(SIGCHLD) => {}
-                Some(code) => self.send(pid, Signal::try_from(code).map_err(io::Error::other)?)?,
+                Some(code) => {
+                    let signal = Signal::try_from(code).map_err(io::Error::other)?;
+                    self.send(pid, signal)?;
+                    if !awaiting_kill
+                        && let Some(grace) = self.kill_after
+                        && !grace.is_zero()
+                    {
+                        until = deadline(grace)?;
+                        awaiting_kill = true;
+                    }
+                }
                 None => {
-                    let sig = if expired {
+                    let sig = if awaiting_kill {
                         Signal::SIGKILL
                     } else {
                         self.signal
@@ -149,11 +160,12 @@ impl Args {
                         self.send(pid, Signal::SIGCONT)?;
                     }
                     killed = sig == Signal::SIGKILL;
-                    until = if expired {
+                    until = if awaiting_kill {
                         None
                     } else {
                         self.kill_after.map(deadline).transpose()?.flatten()
                     };
+                    awaiting_kill = true;
                     expired = true;
                 }
             }

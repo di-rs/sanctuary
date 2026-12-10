@@ -89,6 +89,7 @@ def test_native_application_and_browser(tmp_path: Path) -> None:
     if not binary.is_file():
         raise RuntimeError("native echo binary is required (BOXIE_NATIVE_BINARY)")
     token = secrets.token_hex(24)
+    password = secrets.token_hex(32)
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
@@ -100,6 +101,7 @@ def test_native_application_and_browser(tmp_path: Path) -> None:
     )
     stack.env.update(
         CLI_PLAYGROUND_DATABASE_NETWORK=stack.postgres + "_playground",
+        PLAYGROUND_TEST_DATABASE_URL=f"postgresql+psycopg://cli_playground:{password}@postgres/cli_playground",
         CLI_PLAYGROUND_IMAGE=os.environ.get("CLI_PLAYGROUND_IMAGE", "cli-playground:lifecycle"),
         BOXIE_TEST_PRODUCT_PORT=str(port),
         CLI_PLAYGROUND_PUBLIC_URL=origin,
@@ -112,7 +114,6 @@ def test_native_application_and_browser(tmp_path: Path) -> None:
 
         from .helpers import migrate
 
-        password = secrets.token_hex(32)
         with psycopg.connect(
             f"host=127.0.0.1 port={stack.pg_port} user=postgres dbname=postgres password={stack.env['POSTGRES_PASSWORD']}",
             autocommit=True,
@@ -129,9 +130,6 @@ def test_native_application_and_browser(tmp_path: Path) -> None:
         migrate(
             f"postgresql+psycopg://cli_playground:{password}@127.0.0.1:{stack.pg_port}/cli_playground"
         )
-        secret = stack.root / "playground-dsn"
-        secret.write_text(f"postgresql+psycopg://cli_playground:{password}@postgres/cli_playground")
-        secret.chmod(0o600)
         stack.runtime_command("up", "--detach", "cli-playground")
         with httpx.Client(base_url=origin, timeout=30, trust_env=False) as public:
             wait_for_playground(public, stack.runtime_command)
