@@ -7,3 +7,8 @@ stdin = "job: waiting\njob: done\n"
 name = "collating-members"
 args = ["-n", "s/^[[=a=][.b.]]$/match/p"]
 stdin = "other\na\nb\nc\n"
+
+[[cases]]
+name = "escaped-ampersand-delimiter"
+args = ["s&\\(a\\)&\\&\\1\\&&g"]
+stdin = "a-a\n"
