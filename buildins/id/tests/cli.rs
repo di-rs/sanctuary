@@ -33,6 +33,8 @@ fn matches_system_queries(cx: &TestContext) -> io::Result<()> {
         &["-Gn"],
         &["-u", "root"],
         &["-g", "0"],
+        &["-G", "root"],
+        &["-Gn", "root"],
     ];
     for &args in cases {
         cx.cmd()

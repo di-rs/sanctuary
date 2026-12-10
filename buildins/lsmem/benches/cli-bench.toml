@@ -1,5 +1,5 @@
 binary = "lsmem"
-reference = "lsmem"
+reference = { linux = "/usr/bin/lsmem" }
 
 [[cases]]
 name = "snapshot"

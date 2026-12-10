@@ -1,4 +1,5 @@
 binary = "lslocks"
+platforms = ["linux"]
 reference = "/usr/bin/lslocks"
 
 [[cases]]

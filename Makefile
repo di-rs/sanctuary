@@ -37,3 +37,7 @@ verify-linux: verify-local-docker
 
 verify-boxie:
 	bash tools/cli-check/verify-boxie.sh
+
+.PHONY: verify-linux-vm
+verify-linux-vm:
+	bash tools/cli-check/linux-vm/verify.sh $(LINUX_CARGO_ARGS)

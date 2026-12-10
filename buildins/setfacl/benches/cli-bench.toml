@@ -1,5 +1,5 @@
 binary = "setfacl"
-reference = "setfacl"
+reference = { linux = "/usr/bin/setfacl" }
 
 [[cases]]
 name = "change-group"

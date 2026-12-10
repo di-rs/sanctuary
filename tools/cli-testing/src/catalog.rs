@@ -232,6 +232,12 @@ impl Transform {
 }
 
 impl Suite {
+    /// Number of generated help and schema checks in this resolved catalog.
+    #[must_use]
+    pub fn metadata_check_count(&self) -> usize {
+        self.checks.iter().map(|check| check.cases().len()).sum()
+    }
+
     /// Load and validate a catalog, including its fixture references.
     ///
     /// # Errors

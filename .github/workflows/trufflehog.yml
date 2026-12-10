@@ -35,7 +35,7 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/trufflehog.jsonl" "$RUNNER_TEMP/trufflehog-errors.txt"' EXIT
           status=0
           docker run --rm --network none -v "$PWD:/repo:ro" \
-            trufflesecurity/trufflehog:3.99.4 git file:///repo \
+            trufflesecurity/trufflehog:3.100.1 git file:///repo \
             --since-commit "$base" --branch "$HEAD" --no-verification --no-update --json \
             > "$RUNNER_TEMP/trufflehog.jsonl" 2> "$RUNNER_TEMP/trufflehog-errors.txt" || status=$?
           if [ "$status" -eq 0 ]; then

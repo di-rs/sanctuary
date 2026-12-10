@@ -1,4 +1,5 @@
 binary = "chattr"
+platforms = ["linux"]
 reference = "chattr"
 
 [[cases]]

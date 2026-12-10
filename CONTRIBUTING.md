@@ -12,3 +12,11 @@ the PR description, including on Dependabot PRs. Describe the effect on the depl
 cluster, the evidence from existing data, and how an operator can recover. Reviewers
 verify that evidence before resolving upgrade warnings. See [PostgreSQL data
 preservation](packages/boxie/docs/database.md#preserve-data).
+
+## Source comments
+
+Use names, types and tests to explain what code does. Add a comment only when a
+maintainer needs a constraint they cannot infer from the code, such as an external
+protocol requirement or a required order of operations. Preserve public API
+contracts, license notices and tooling directives. Remove obsolete comments and
+commented-out code. Ruff checks Python for commented-out code with its ERA rules.

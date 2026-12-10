@@ -1,5 +1,5 @@
 binary="lspci"
-reference="lspci"
+reference = { linux = "/usr/bin/lspci" }
 [[cases]]
 name="captured-controller"
 args=["-n","-F","pci.dump"]

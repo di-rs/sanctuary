@@ -1,5 +1,5 @@
 binary="getent"
-reference="getent"
+reference = { linux = "/usr/bin/getent" }
 [[cases]]
 name="protocol-query"
 args=["protocols","tcp","udp"]

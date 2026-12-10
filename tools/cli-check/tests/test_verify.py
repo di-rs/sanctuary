@@ -29,7 +29,10 @@ def gnu_verifier(tmp_path: Path) -> tuple[Path, Path, Path, list[str]]:
     refs, candidates = tmp_path / "references", tmp_path / "candidates"
     refs.mkdir()
     candidates.mkdir()
-    names = "cat head tail uniq grep cut comm ls find pwd echo true false mkdir touch timeout stat"
+    names = (
+        "cat head tail uniq grep cut comm ls find pwd echo true false mkdir touch timeout stat "
+        "basename dirname link unlink cp ln mv rm truncate yes"
+    )
     for name in names.split():
         command = shutil.which(f"g{name}") or shutil.which(name)
         if command is None:

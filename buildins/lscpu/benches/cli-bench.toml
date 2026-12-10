@@ -1,5 +1,5 @@
 binary = "lscpu"
-reference = "lscpu"
+reference = { linux = "/usr/bin/lscpu" }
 
 [[cases]]
 name = "snapshot"
