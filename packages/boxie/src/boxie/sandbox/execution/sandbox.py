@@ -5,7 +5,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Self
 from uuid import uuid4
 
 from boxie.domain.errors import BoxieError
@@ -249,7 +249,7 @@ class TerminalSession(AbstractContextManager["TerminalSession"]):
         self.execution = execution
         self.terminal = execution.pty
 
-    def __enter__(self) -> TerminalSession:
+    def __enter__(self) -> Self:
         self.execution.sessions += 1
         return self
 

@@ -92,6 +92,7 @@ class LocalTerminal(FakeTerminal):
         os.set_blocking(self.master, False)
         self.process: subprocess.Popen[bytes] | None = None
         self.loop = asyncio.get_running_loop()
+        self.closing: asyncio.Task[None] | None = None
 
     def start(self) -> None:
         rc = self.root / ".bashrc"
@@ -101,7 +102,8 @@ class LocalTerminal(FakeTerminal):
             "export PS2='\\[\\e]133;C\\a\\]> '\n"
             "_sanctuary_clear_line() { READLINE_LINE=; READLINE_POINT=0; }\n"
             "bind -x '\"\\e[99~\":_sanctuary_clear_line'\n"
-            "enable -n true false\n"
+            "for cli in echo false pwd true; do "
+            'if [[ -x "${PATH%%:*}/$cli" ]]; then enable -n "$cli"; fi; done\n'
             "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
         )
         self.process = subprocess.Popen(
@@ -134,7 +136,8 @@ class LocalTerminal(FakeTerminal):
             self.loop.remove_reader(self.master)
         # Bound the staging queue independently of the supervisor's replay limit.
         if self.queue.qsize() >= 256:
-            asyncio.create_task(self.close())
+            self.loop.remove_reader(self.master)
+            self.closing = self.loop.create_task(self.close())
         else:
             self.queue.put_nowait(data)
 
