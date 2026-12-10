@@ -44,3 +44,22 @@ def test_compares_selected_linux_cases(tmp_path: Path, monkeypatch: pytest.Monke
     catalog.write_text(catalog.read_text().replace("/bin/sh", "/missing-linux-reference"))
     with pytest.raises(SystemExit, match="unavailable Linux reference gnu"):
         main(tmp_path, tmp_path)
+
+
+@pytest.mark.parametrize("contents", ["missing", "empty", "no-linux"])
+def test_empty_selection_fails(tmp_path: Path, contents: str) -> None:
+    root = tmp_path / "packages"
+    if contents != "missing":
+        root.mkdir()
+    if contents == "no-linux":
+        catalog = root / "demo/tests/cases.toml"
+        catalog.parent.mkdir(parents=True)
+        catalog.write_text(
+            "binary='demo'\nreference='foreign'\n"
+            "[references.foreign]\nprogram='/bin/sh'\nplatform='macos'\n"
+            "[[cases]]\nname='foreign_case'\n"
+        )
+    main = runpy.run_path(os.fspath(SCRIPT))["main"]
+    with pytest.raises(SystemExit) as failure:
+        main(tmp_path, root)
+    assert str(root) in str(failure.value)
