@@ -11,3 +11,8 @@ args = ["%d\\n", "9223372036854775808", "3"]
 name = "recover-numeric-operands"
 setup = "enable -n printf"
 args = ["%d:%s\\n", "12x", "after", "7", "next"]
+
+[[cases]]
+name = "escaped-percent"
+setup = "enable -n printf"
+args = ['\%s:%s\n', "first", "second"]

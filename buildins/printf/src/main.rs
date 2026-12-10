@@ -23,8 +23,15 @@ struct Args {
     values: Vec<OsString>,
 }
 
-fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bool> {
+fn escaped<'a>(
+    mut bytes: &'a [u8],
+    argument: bool,
+    out: &mut Vec<u8>,
+) -> io::Result<(bool, &'a [u8])> {
     while let Some((&byte, tail)) = bytes.split_first() {
+        if byte == b'%' && !argument {
+            break;
+        }
         bytes = tail;
         if byte != b'\\' {
             out.push(byte);
@@ -46,7 +53,7 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
             b'v' => 11,
             b'\\' => b'\\',
             b'"' => b'"',
-            b'c' => return Ok(true),
+            b'c' => return Ok((true, bytes)),
             _ => {
                 let (base, limit, mut number, mut any) = match value {
                     b'0' if argument => (8, 3, 0, true),
@@ -87,7 +94,7 @@ fn escaped(mut bytes: &[u8], argument: bool, out: &mut Vec<u8>) -> io::Result<bo
         };
         out.push(direct);
     }
-    Ok(false)
+    Ok((false, bytes))
 }
 
 fn integer(value: &[u8], signed: bool, status: &mut ExitCode) -> (bool, u64) {
@@ -246,7 +253,7 @@ impl Spec {
         match kind {
             b's' | b'c' | b'b' => {
                 let mut buffer = Vec::new();
-                let cancel = kind == b'b' && escaped(data, true, &mut buffer)?;
+                let cancel = kind == b'b' && escaped(data, true, &mut buffer)?.0;
                 let body = if kind == b'b' {
                     buffer.as_slice()
                 } else {
@@ -314,10 +321,8 @@ fn format(args: &Args, out: &mut impl Write) -> io::Result<ExitCode> {
         let mut used = false;
         let mut text = args.format.as_encoded_bytes();
         while !text.is_empty() {
-            let index = text.iter().position(|b| *b == b'%').unwrap_or(text.len());
-            let (literal, rest) = text.split_at(index);
             let mut bytes = Vec::new();
-            let stop = escaped(literal, false, &mut bytes)?;
+            let (stop, rest) = escaped(text, false, &mut bytes)?;
             out.write_all(&bytes)?;
             if stop {
                 return Ok(status);
