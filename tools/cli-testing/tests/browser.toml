@@ -41,19 +41,6 @@ args = ["--suite", "promotion/tests/cases.toml", "apply", "promotion/capture"]
 after = "head -n 1 promotion/tests/expected/*.out"
 
 [[cases]]
-name = "reference-flag-spacing"
-setup = """\
-mkdir -p flags/tests && \
-  printf '[package]\\nname = "flags"\\n' > flags/Cargo.toml && \
-  printf '%s\\n' 'schema = 1' 'binary = "flags"' 'reference = "printf"' \
-    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
-    '[[cases]]' 'name = "link-flags"' 'args = ["%s\\n", "-lm"]' \
-    'origin = { args = ["%s \\n", "-lm"], reason = "The older reference adds a space after the flag." }' \
-    'expect = { stdout = "-lm\\n" }' \
-    'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
-args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]
-
-[[cases]]
 name = "legacy-invocation"
 setup = """\
 mkdir -p demo/tests/expected && \
@@ -65,3 +52,41 @@ mkdir -p demo/tests/expected && \
   cli-testing --suite demo/tests/cases.toml record --output capture && \
   sed -i '/"argv0":/d' capture/recording.json"""
 args = ["--suite", "demo/tests/cases.toml", "apply", "--dry-run", "capture"]
+
+[[cases]]
+name = "isolated-output"
+setup = """
+mkdir -p example/tests/expected &&
+  printf '%s\\n' '[package]' 'name = "probe"' > example/Cargo.toml &&
+  printf '%s\\n' 'schema = 1' 'binary = "probe"' 'isolated = true' 'reference = "touch"' \
+    '[references.touch]' 'program = "/usr/bin/touch"' 'platform = "linux"' \
+    '[[cases]]' 'name = "create"' 'args = ["marker"]' 'expect = { exit = 0, stdout = "" }' \
+    > example/tests/cases.toml"""
+args = ["--suite", "example/tests/cases.toml", "record", "--output", "capture"]
+after = "test ! -e example/marker && echo 'Package directory is clean'"
+
+[[cases]]
+name = "separate-candidate-reference"
+setup = '''
+mkdir -p files/tests &&
+  printf '%s\n' '[package]' 'name = "probe"' > files/Cargo.toml &&
+  printf '%s\n' 'schema = 1' 'binary = "probe"' 'isolated = true' 'reference = "mkdir"' \
+    '[references.mkdir]' 'program = "/usr/bin/mkdir"' 'platform = "linux"' \
+    '[[cases]]' 'name = "create-marker"' 'args = ["-d", "marker"]' \
+    'origin = { reference = "mkdir", args = ["marker"], reason = "mkdir creates the same directory as install -d." }' \
+    'expect = { stdout = "", stderr = "" }' > files/tests/cases.toml
+'''
+args = ["--suite", "files/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/usr/bin/install"]
+after = "test ! -e files/marker && echo 'Both commands created marker in separate directories.'"
+[[cases]]
+name = "reference-flag-spacing"
+setup = """\
+mkdir -p flags/tests && \
+  printf '[package]\\nname = "flags"\\n' > flags/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "flags"' 'reference = "printf"' \
+    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
+    '[[cases]]' 'name = "link-flags"' 'args = ["%s\\n", "-lm"]' \
+    'origin = { args = ["%s \\n", "-lm"], reason = "The older reference adds a space after the flag." }' \
+    'expect = { stdout = "-lm\\n" }' \
+    'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
+args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]

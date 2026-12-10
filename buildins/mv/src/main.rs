@@ -34,6 +34,7 @@ struct Args {
 }
 
 fn move_path(source: &Path, dest: &Path, skip: bool) -> io::Result<()> {
+    let from = fs::symlink_metadata(source)?;
     if skip {
         if fs::symlink_metadata(dest).is_ok() {
             return Ok(());
@@ -43,7 +44,6 @@ fn move_path(source: &Path, dest: &Path, skip: bool) -> io::Result<()> {
             result => return result.map_err(io::Error::from),
         }
     }
-    let from = fs::symlink_metadata(source)?;
     if let Ok(to) = fs::symlink_metadata(dest)
         && ((from.dev(), from.ino()) == (to.dev(), to.ino())
             || (from.is_symlink()
