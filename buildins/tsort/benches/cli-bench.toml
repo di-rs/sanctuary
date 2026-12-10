@@ -1,0 +1,7 @@
+binary = "tsort"
+reference = "tsort"
+
+[[cases]]
+name = "order-chain"
+args = ["input.txt"]
+prepare = """awk 'BEGIN { for (i=0; i<20000; i++) print i, i+1 }' >input.txt"""

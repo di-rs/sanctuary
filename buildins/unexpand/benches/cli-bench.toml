@@ -1,0 +1,7 @@
+binary = "unexpand"
+reference = "/usr/bin/unexpand"
+generate = [["records", "--record", "        item    value", "--record", "    label        count", "--cycles", "20000", "columns.txt"]]
+
+[[cases]]
+name = "compress-blank-runs"
+args = ["-a", "-t", "4", "columns.txt"]

@@ -1,0 +1,11 @@
+binary = "xxd"
+reference = "/usr/bin/xxd"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "plain-file"
+args = ["-p", "input.txt"]
+
+[[cases]]
+name = "addressed-file"
+args = ["input.txt"]

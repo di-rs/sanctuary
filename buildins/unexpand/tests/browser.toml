@@ -1,0 +1,11 @@
+[[cases]]
+name = "compress-indentation"
+setup = "printf '        item\\n' > indented.txt"
+args = ["indented.txt"]
+after = "unexpand indented.txt | od -An -tx1"
+
+[[cases]]
+name = "nul-column"
+args = ["-t", "4"]
+stdin = "A\tB\n"
+after = '''printf 'A\000   B\n' | unexpand -t 4 | od -An -tx1'''

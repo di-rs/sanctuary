@@ -1,0 +1,69 @@
+schema = 1
+binary = "seq"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/seq"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "default"
+args = ["4"]
+expect = { exit = 0, stdout = "1\n2\n3\n4\n" }
+
+[[cases]]
+name = "descending"
+args = ["3", "-2", "-4"]
+expect = { exit = 0, stdout = "3\n1\n-1\n-3\n" }
+
+[[cases]]
+name = "fraction"
+args = ["-.5", ".25", ".70"]
+expect = { exit = 0, stdout = "-0.50\n-0.25\n0.00\n0.25\n0.50\n" }
+
+[[cases]]
+name = "pad_signs"
+args = ["-w", "-2", "2"]
+expect = { exit = 0, stdout = "-2\n-1\n00\n01\n02\n" }
+
+[[cases]]
+name = "decimal_places"
+args = ["0.00", ".10", ".35"]
+expect = { exit = 0, stdout = "0.00\n0.10\n0.20\n0.30\n" }
+
+[[cases]]
+name = "leading_zeroes"
+args = ["-w", "001", "2", "06"]
+expect = { exit = 0, stdout = "001\n003\n005\n" }
+
+[[cases]]
+name = "separator"
+args = ["-s", " | ", "1", "3"]
+expect = { exit = 0, stdout = "1 | 2 | 3\n" }
+
+[[cases]]
+name = "empty_separator"
+args = ["-s", "", "1", "3"]
+expect = { exit = 0, stdout = "123\n" }
+
+[[cases]]
+name = "empty_range"
+args = ["7", "2"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "large_integer"
+args = ["100000000000000000000", "100000000000000000002"]
+expect = { exit = 0, stdout = "100000000000000000000\n100000000000000000001\n100000000000000000002\n" }
+
+[[cases]]
+name = "negative_zero"
+args = ["--", "-0.00", "1", "1"]
+expect = { exit = 0, stdout = "-0.00\n1.00\n" }
+
+[[cases]]
+name = "scientific"
+args = ["1e-3", "1.0e-3", "0.0040"]
+expect = { exit = 0, stdout = "0.0010\n0.0020\n0.0030\n0.0040\n" }

@@ -1,0 +1,4 @@
+[[cases]]
+name = "shuf-records"
+args = ["-r", "-n3"]
+stdin = "red\n"

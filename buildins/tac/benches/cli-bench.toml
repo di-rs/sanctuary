@@ -1,0 +1,7 @@
+binary = "tac"
+reference = "tac"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "tac-records"
+args = ["input.txt"]

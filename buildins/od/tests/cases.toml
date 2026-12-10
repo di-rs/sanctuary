@@ -1,0 +1,138 @@
+schema = 1
+binary = "od"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+sample = "sample.bin"
+part = "part.bin"
+pad = "pad.bin"
+empty = "empty.bin"
+
+[references.gnu]
+program = "/usr/bin/od"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "hex_bytes"
+args = ["-An", "-tx1", { fixture = "sample" }]
+expect = { exit = 0, stdout = " 00 41 01 09 7e 7f 80 ff 0a\n" }
+
+[[cases]]
+name = "default_words"
+args = ["--endian=little", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000 040400 004401 077576 177600 000012\n0000011\n" }
+
+[[cases]]
+name = "octal_bytes"
+args = ["-b", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000 000 101 001 011 176 177 200 377 012\n0000011\n" }
+
+[[cases]]
+name = "escaped_chars"
+args = ["-c", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000  \\0   A 001  \\t   ~ 177 200 377  \\n\n0000011\n" }
+
+[[cases]]
+name = "named_chars"
+args = ["-ta", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000 nul   A soh  ht   ~ del nul del  nl\n0000011\n" }
+
+[[cases]]
+name = "hex_words"
+args = ["-x", "--endian=big", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000 0041 0109 7e7f 80ff 0a00\n0000011\n" }
+
+[[cases]]
+name = "unsigned_words"
+args = ["-Ad", "-tu8", "--endian=big", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000    18297013774811391   720575940379279360\n0000009\n" }
+
+[[cases]]
+name = "signed_words"
+args = ["-Ax", "-td4", "--endian=little", { fixture = "sample" }]
+expect = { exit = 0, stdout = "000000   151077120    -8355970          10\n000009\n" }
+
+[[cases]]
+name = "signed_bytes"
+args = ["-An", "-td1", { fixture = "sample" }]
+expect = { exit = 0, stdout = "    0   65    1    9  126  127 -128   -1   10\n" }
+
+[[cases]]
+name = "signed_shorts"
+args = ["-tdS", "--endian=big", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000     65    265  32383 -32513   2560\n0000011\n" }
+
+[[cases]]
+name = "character_preview"
+args = ["-Ax", "-w8", "-tx1z", { fixture = "sample" }]
+expect = { exit = 0, stdout = "000000 00 41 01 09 7e 7f 80 ff  >.A..~...<\n000008 0a                       >.<\n000009\n" }
+
+[[cases]]
+name = "word_preview"
+args = ["-An", "-w8", "-tu2z", "--endian=big", { fixture = "sample" }]
+expect = { exit = 0, stdout = "    65   265 32383 33023  >.A..~...<\n  2560                    >.<\n" }
+
+[[cases]]
+name = "zero_length"
+args = ["-N0", { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000\n" }
+
+[[cases]]
+name = "suppress_rows"
+args = ["-tx1", "-w4", { fixture = "pad" }]
+expect = { exit = 0, stdout = "0000000 a0 00 a0 00\n*\n0000030 78 79 7a 7a\n0000034\n" }
+
+[[cases]]
+name = "all_rows"
+args = ["-tx1", "-w4", "-v", { fixture = "pad" }]
+expect = { exit = 0, stdout = "0000000 a0 00 a0 00\n0000004 a0 00 a0 00\n0000010 a0 00 a0 00\n0000014 a0 00 a0 00\n0000020 a0 00 a0 00\n0000024 a0 00 a0 00\n0000030 78 79 7a 7a\n0000034\n" }
+
+[[cases]]
+name = "empty"
+args = [{ fixture = "empty" }]
+expect = { exit = 0, stdout = "0000000\n" }
+
+[[cases]]
+name = "concat"
+args = ["-w8", "-tx2", "--endian=big", { fixture = "part" }, { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000000 9955 7700 4101 097e\n0000010 7f80 ff0a\n0000014\n" }
+
+[[cases]]
+name = "interspersed_stdin"
+args = ["-tx1", "-j02", { fixture = "part" }, "-", { fixture = "sample" }]
+stdin = { mode = "pipe", text = "x" }
+expect = { exit = 0, stdout = "0000002 77 78 00 41 01 09 7e 7f 80 ff 0a\n0000015\n" }
+
+[[cases]]
+name = "skip_and_limit"
+args = ["-Ad", "-tc", "-j0x3", "-N4", { fixture = "part" }, { fixture = "sample" }]
+expect = { exit = 0, stdout = "0000003  \\0   A 001  \\t\n0000007\n" }
+
+[[cases]]
+name = "stdin_hex"
+args = ["-An", "-tx1"]
+stdin = { mode = "pipe", text = "\nAB\t" }
+expect = { exit = 0, stdout = " 0a 41 42 09\n" }
+
+[[cases]]
+name = "bare_width"
+args = ["-w", { fixture = "sample" }, "--endian=little"]
+expect = { exit = 0, stdout = "0000000 040400 004401 077576 177600 000012\n0000011\n" }
+
+[[cases]]
+name = "long_width"
+args = ["--width=4", "-An", "-tx1", { fixture = "sample" }]
+expect = { exit = 0, stdout = " 00 41 01 09\n 7e 7f 80 ff\n 0a\n" }
+
+[[cases]]
+name = "repeated_stdin"
+args = ["-", "-", "--endian=little"]
+stdin = { mode = "pipe", text = "hello" }
+expect = { exit = 0, stdout = "0000000 062550 066154 000157\n0000005\n" }
+
+[[cases]]
+name = "hexadecimal_skip_ending_in_b"
+args = ["-An", "-tx1", "-j0xb", "-N2", { fixture = "pad" }]
+expect = { exit = 0, stdout = " 00 a0\n" }

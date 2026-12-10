@@ -1,0 +1,7 @@
+binary = "fold"
+reference = "fold"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "fold-records"
+args = ["input.txt"]

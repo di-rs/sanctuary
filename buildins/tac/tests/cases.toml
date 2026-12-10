@@ -1,0 +1,47 @@
+schema = 1
+binary = "tac"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/tac"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = []
+stdin = { mode = "pipe", text = "first\nsecond\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "unterminated"
+args = []
+stdin = { mode = "pipe", text = "one\n\ntwo" }
+
+[[cases]]
+name = "overlap"
+args = ["-s", "aa"]
+stdin = { mode = "pipe", text = "aaXaaaY" }
+
+[[cases]]
+name = "before"
+args = ["-b", "-s", ":"]
+stdin = { mode = "pipe", text = ":a::b:" }
+
+[[cases]]
+name = "zero"
+args = ["-s", ""]
+stdin = { mode = "pipe", text = "a\u0000b\u0000" }
+
+[fixtures]
+one = "one"
+two = "two"
+
+[[cases]]
+name = "files"
+args = [{ fixture = "one" }, "-", { fixture = "two" }]
+stdin = { mode = "pipe", text = "via stdin\n" }

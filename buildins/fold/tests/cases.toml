@@ -1,0 +1,47 @@
+schema = 1
+binary = "fold"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/fold"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = ["-w4"]
+stdin = { mode = "pipe", text = "abcdefgh\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "at_blank"
+args = ["-s", "-w4"]
+stdin = { mode = "pipe", text = "a bb abc   xx" }
+
+[[cases]]
+name = "control"
+args = ["-w3"]
+stdin = { mode = "pipe", text = "ab\bc\rdxyz\tq\n" }
+
+[[cases]]
+name = "byte_mode"
+args = ["-b", "-w2"]
+stdin = { mode = "pipe", text = "a\tb\n\rabc" }
+
+[fixtures]
+one = "one"
+two = "two"
+
+[[cases]]
+name = "files"
+args = [{ fixture = "one" }, "-", { fixture = "two" }]
+stdin = { mode = "pipe", text = "via stdin\n" }
+
+[[cases]]
+name = "nul_columns"
+args = ["-w1"]
+stdin = { mode = "pipe", text = "a\u0000b\n\u0000\u0000x\n" }

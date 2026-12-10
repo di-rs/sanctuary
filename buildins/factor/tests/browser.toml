@@ -1,0 +1,3 @@
+[[cases]]
+name = "factor-powers"
+args = ["--exponents","360"]

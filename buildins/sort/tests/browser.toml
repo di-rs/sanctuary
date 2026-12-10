@@ -1,0 +1,4 @@
+[[cases]]
+name = "sort-records"
+args = ["-u"]
+stdin = "z\na\nz\n"

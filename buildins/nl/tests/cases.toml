@@ -1,0 +1,42 @@
+schema = 1
+binary = "nl"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/nl"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "example"
+args = ["-b", "a", "-w1"]
+stdin = { mode = "pipe", text = "build\n\ntest\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "sections"
+args = ["-h", "a", "-b", "a", "-f", "n"]
+stdin = { mode = "pipe", text = "\\:\\:\\:\nHead\n\\:\\:\nBody\n\\:\nFoot" }
+
+[[cases]]
+name = "group_blank"
+args = ["-b", "a", "-l2", "-nrz", "-w3", "-v-1"]
+stdin = { mode = "pipe", text = "\n\n\n\ntext\n" }
+
+[[cases]]
+name = "continuing"
+args = ["-p", "-w2"]
+stdin = { mode = "pipe", text = "before\n\\:\\:\nafter" }
+
+[fixtures]
+one = "one"
+two = "two"
+
+[[cases]]
+name = "files"
+args = [{ fixture = "one" }, "-", { fixture = "two" }]
+stdin = { mode = "pipe", text = "via stdin\n" }
