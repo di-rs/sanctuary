@@ -3389,6 +3389,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+ "dirname",
  "tempfile",
 ]
 
