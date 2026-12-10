@@ -42,6 +42,8 @@ def main(binaries: Path, packages: Path) -> None:
                 check=True,
             )
             count += 1
+    if count == 0:
+        raise SystemExit(f"{packages}: no automatic Linux reference cases selected")
     print(f"Checked {count} declared Linux reference cases", flush=True)
 
 
