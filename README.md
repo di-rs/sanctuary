@@ -55,6 +55,7 @@ service API. The [command index](#commands) includes the Rust applications.
 
 | Command | Purpose |
 | --- | --- |
+| [arch](buildins/arch/README.md) | Print the machine hardware name. |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
@@ -66,10 +67,15 @@ service API. The [command index](#commands) includes the Rust applications.
 | [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
 | [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
+| [env](buildins/env/README.md) | Print the environment or execute a program with adjusted variables. |
+| [envsubst](buildins/envsubst/README.md) | Substitute environment variables in a byte stream. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
 | [find](buildins/find/README.md) | find recursively lists paths filtered by entry type and filename regular expressions. |
+| [getconf](buildins/getconf/README.md) | Query system and filesystem configuration limits. |
 | [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
+| [groups](buildins/groups/README.md) | List group memberships for the current process or named accounts. |
 | [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
+| [id](buildins/id/README.md) | Print user and group identities for the current process or a named account. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
@@ -77,23 +83,31 @@ service API. The [command index](#commands) includes the Rust applications.
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
+| [nproc](buildins/nproc/README.md) | Print the processor count available to the current process. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
+| [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
+| [sleep](buildins/sleep/README.md) | Pause for the sum of one or more durations. |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
+| [sync](buildins/sync/README.md) | Flush pending filesystem writes for the system or selected files. |
 | [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
 | [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
+| [tty](buildins/tty/README.md) | Print the terminal device connected to standard input. |
+| [uname](buildins/uname/README.md) | Print selected kernel and machine information. |
 | [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
+| [which](buildins/which/README.md) | Find executable files in PATH. |
+| [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 
 <!-- END generated CLI index -->
 

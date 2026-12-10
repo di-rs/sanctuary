@@ -1,0 +1,3 @@
+[[cases]]
+name = "character-bits"
+args = ["CHAR_BIT"]

@@ -1,0 +1,7 @@
+[[cases]]
+name = "effective-uid"
+args = ["-u"]
+
+[[cases]]
+name = "account-groups"
+args = ["-G", "root"]

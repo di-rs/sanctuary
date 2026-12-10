@@ -1,0 +1,7 @@
+binary = "nproc"
+reference = "/usr/bin/nproc"
+env = { OMP_NUM_THREADS = "4", OMP_THREAD_LIMIT = "3" }
+
+[[cases]]
+name = "thread-budget"
+args = ["--ignore=1"]

@@ -1,0 +1,6 @@
+binary = "groups"
+reference = { darwin = "/usr/bin/groups", linux = "/usr/bin/groups" }
+
+[[cases]]
+name = "current-groups"
+args = []

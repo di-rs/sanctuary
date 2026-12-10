@@ -1,0 +1,6 @@
+binary = "printenv"
+reference = "/usr/bin/printenv"
+
+[[cases]]
+name = "named-variable"
+args = ["HOME"]

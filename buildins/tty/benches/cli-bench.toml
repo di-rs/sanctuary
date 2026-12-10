@@ -1,0 +1,7 @@
+binary = "tty"
+reference = "/usr/bin/tty"
+
+[[cases]]
+name = "terminal"
+args = []
+expected_exit = 1

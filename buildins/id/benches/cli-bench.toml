@@ -1,0 +1,6 @@
+binary = "id"
+reference = "/usr/bin/id"
+
+[[cases]]
+name = "effective-uid"
+args = ["-u"]

@@ -1,0 +1,6 @@
+binary = "sleep"
+reference = "/usr/bin/sleep"
+
+[[cases]]
+name = "zero-duration"
+args = ["0"]

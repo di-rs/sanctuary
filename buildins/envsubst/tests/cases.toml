@@ -1,0 +1,33 @@
+schema = 1
+binary = "envsubst"
+checks = ["help","schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/envsubst"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "literal"
+args = []
+env = { A = "text", _B2 = "two" }
+stdin = { mode = "pipe", text = "before $A ${_B2} $MISSING after" }
+
+[[cases]]
+name = "restricted"
+args = ["$A"]
+env = { A = "text", _B2 = "two" }
+stdin = { mode = "pipe", text = "$A ${A} $_B2 ${_B2}" }
+
+[[cases]]
+name = "variables"
+args = ["-v","$A:$A ${_B2} $1 ${A:-fallback}"]
+env = { A = "text", _B2 = "two" }
+stdin = { mode = "pipe", text = "ignored" }
+
+[[cases]]
+name = "malformed"
+args = []
+env = { A = "text", _B2 = "two" }
+stdin = { mode = "pipe", text = "$1 $ ${A:-$A} ${A $A $$A \\\\$A" }

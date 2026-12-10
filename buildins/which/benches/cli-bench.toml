@@ -1,0 +1,6 @@
+binary = "which"
+reference = "/usr/bin/which"
+
+[[cases]]
+name = "explicit-path"
+args = ["/bin/sh"]

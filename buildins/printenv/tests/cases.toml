@@ -1,0 +1,37 @@
+schema = 1
+binary = "printenv"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/printenv"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "preserve_order"
+args = ["SECOND", "FIRST", "SECOND"]
+env = { FIRST = "one", SECOND = "two" }
+expect = { exit = 0, stdout = "two\none\ntwo\n" }
+
+[[cases]]
+name = "empty_is_set"
+args = ["EMPTY"]
+env = { EMPTY = "" }
+expect = { exit = 0, stdout = "\n" }
+
+[[cases]]
+name = "zero_delimiter"
+args = ["-0", "A", "B"]
+env = { A = "one\ntwo", B = "" }
+
+[[cases]]
+name = "missing_and_present"
+args = ["SANCTUARY_TEST_VAR_ABSENT_44", "A"]
+env = { A = "set" }
+expect = { exit = 1, stdout = "set\n" }
+
+[[cases]]
+name = "empty_name"
+args = [""]
+expect = { exit = 1, stdout = "" }

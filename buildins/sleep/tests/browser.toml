@@ -1,0 +1,3 @@
+[[cases]]
+name = "short-pause"
+args = ["0.1s"]
