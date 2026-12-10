@@ -13,7 +13,6 @@ args = ["-n", "1000", "input.txt"]
 name = "last-bytes-file"
 args = ["-c", "65536", "input.bin"]
 
-# Redirected stdin is seekable; this does not measure pipe throughput.
 [[cases]]
 name = "last-lines-stdin"
 args = ["-n", "1000", "-"]
