@@ -161,6 +161,7 @@ fn print_stream(
 ) -> io::Result<()> {
     let skip = match count.selection() {
         Selection::Empty => {
+            // Zero still consumes a stream through EOF.
             io::copy(&mut reader, &mut io::sink())?;
             return Ok(());
         }

@@ -33,6 +33,16 @@ fn open_input(path: &Path) -> io::Result<(File, u64)> {
     if metadata.is_dir() {
         return Err(io::ErrorKind::IsADirectory.into());
     }
+    // Linux sysfs attributes can report a page-long extent with only a few readable bytes.
+    // Probe blockless files without changing the offset inherited through redirected stdin.
+    #[cfg(target_os = "linux")]
+    if metadata.is_file() && metadata.len() > 0 {
+        use std::os::unix::fs::{FileExt, MetadataExt};
+        if metadata.blocks() == 0 && file.read_at(&mut [0], metadata.len().saturating_sub(1))? == 0
+        {
+            return Ok((file, 0));
+        }
+    }
     let length = if metadata.is_file() {
         metadata.len()
     } else {

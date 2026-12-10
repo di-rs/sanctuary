@@ -8,14 +8,11 @@ ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_STRIP=symbols CARGO_TARGET_DIR=/
 RUN --mount=type=bind,target=/src \
     --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/build \
-    set -ef; set -- --workspace; \
+    set -ef; set -- --bins; \
     if [ -n "$CLI_PACKAGES" ]; then \
-      set --; for name in $CLI_PACKAGES; do \
-        if [ -f "buildins/$name/Cargo.toml" ]; then name="path+file:///src/buildins/$name"; fi; \
-        set -- "$@" --package "$name"; \
-      done; \
+      set --; for name in $CLI_PACKAGES; do set -- "$@" --bin "$name"; done; \
     fi; \
-    cargo -Z unstable-options build --locked --profile "$CLI_PROFILE" --bins "$@" --artifact-dir /out
+    cargo -Z unstable-options build --locked --profile "$CLI_PROFILE" --workspace "$@" --artifact-dir /out
 
 FROM ghcr.io/voidzero-dev/vite-plus:1.2.0 AS frontend
 WORKDIR /frontend
@@ -37,6 +34,7 @@ COPY --from=python /app /app
 COPY --from=clis /out/ /opt/artifact/
 COPY --from=frontend /frontend/dist/ /app/tools/cli-playground/src/cli_playground/static/
 COPY packages/boxie/sandbox/fixtures/ /opt/fixtures/
+COPY buildins/nm/tests/inputs/common.elf /opt/fixtures/common.elf
 ENV PATH="/app/.venv/bin:/usr/local/bin:/usr/bin:/bin" PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 RUN install -d -o 1000 -g 1000 -m 0700 /var/lib/playground-sessions
 USER 1000:1000

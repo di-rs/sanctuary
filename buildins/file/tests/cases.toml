@@ -33,3 +33,13 @@ args=[{fixtures=["text","pixel"]}]
 name="stdin"
 args=["-b","--mime-encoding","-"]
 stdin={mode="pipe",text="sanctuary\n"}
+
+[[cases]]
+name="utf8-script"
+args=["-b","-"]
+stdin={mode="pipe",text="#!/bin/sh\nprintf café\n"}
+
+[[cases]]
+name="perl-script"
+args=["-b","-"]
+stdin={mode="pipe",text="#!/usr/bin/perl\nprint 1;\n"}

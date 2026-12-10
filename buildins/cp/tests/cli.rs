@@ -160,3 +160,42 @@ fn recursively_copying_a_symlink_onto_its_target_preserves_both(cx: &TestContext
     }
     Ok(())
 }
+
+#[cli_test]
+fn restores_wide_directory_trees_with_bounded_descriptors(cx: &TestContext) -> Result {
+    let dir = cx.workspace()?;
+    let source = dir.path().join("source");
+    fs::create_dir(&source)?;
+    for index in 0..96 {
+        let child = source.join(index.to_string());
+        fs::create_dir(&child)?;
+        fs::set_permissions(child, fs::Permissions::from_mode(0o555))?;
+    }
+    fs::write(source.join("payload"), b"bytes")?;
+    cli_testing::command("/bin/sh", dir.path())
+        .args([
+            "-ec",
+            "ulimit -n 48; exec \"$1\" -R source copy",
+            "copy-test",
+        ])
+        .arg(cx.std_command().get_program())
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    let copied = dir.path().join("copy");
+    for index in 0..96 {
+        if fs::metadata(copied.join(index.to_string()))?
+            .permissions()
+            .mode()
+            & 0o777
+            != 0o555
+        {
+            return Err("a copied directory retained temporary permissions".into());
+        }
+    }
+    if fs::read(copied.join("payload"))? != b"bytes" {
+        return Err("file content changed during recursive copy".into());
+    }
+    Ok(())
+}

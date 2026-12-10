@@ -3,6 +3,15 @@ set -euo pipefail
 
 binaries=${1:?expected absolute directory of candidate binaries}
 export LC_ALL=C TZ=UTC
+for candidate in "$binaries"/*; do
+    name=${candidate##*/}
+    reference=/usr/bin/$name
+    if [[ -f $candidate && -f $reference ]] &&
+        { [[ $candidate -ef $reference ]] || cmp -s "$candidate" "$reference"; }; then
+        echo "$name: candidate and reference must be independent" >&2
+        exit 1
+    fi
+done
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"

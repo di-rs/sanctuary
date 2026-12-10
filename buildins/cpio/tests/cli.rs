@@ -104,3 +104,29 @@ fn crc_failures_leave_no_partial_file(cx: &TestContext) -> Result<()> {
     }
     Ok(())
 }
+
+#[cli_test]
+fn redirected_archive_is_excluded_from_members(cx: &TestContext) -> Result<()> {
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("note"), "hello")?;
+    let names = dir.path().join("names");
+    fs::write(&names, "output.cpio\nnote\n")?;
+    let archive = dir.path().join("output.cpio");
+    let result = dir
+        .std_command()
+        .args(["-o", "--quiet"])
+        .stdin(fs::File::open(names)?)
+        .stdout(fs::File::create(&archive)?)
+        .output()?;
+    if result.status.code() != Some(0) || !result.stderr.is_empty() {
+        return Err("could not write redirected archive".into());
+    }
+    dir.cmd()
+        .args(["-it", "--quiet", "-F"])
+        .arg(archive)
+        .assert()
+        .code(0)
+        .stdout("note\n")
+        .stderr("");
+    Ok(())
+}
