@@ -99,6 +99,9 @@ commands for `aarch64-unknown-linux-gnu` and runs their automatic fixture
 cases under Linux. The guest boots Docker Desktop's installed kernel and a
 read-only copy of its factory filesystem. It runs without a Docker daemon,
 network interface, or host directory mount. Each command runs as UID 65532.
+The verifier packs the built commands and fixtures into a tar archive on a second
+read-only disk. The guest extracts it into memory and remounts the fixtures
+read-only before starting the tests.
 
 Install QEMU, libarchive (`bsdtar`), GNU coreutils (`gtimeout`), the Rust target,
 and a matching ARM64 GNU/Linux linker and C compiler for Cargo and native dependencies. Cargo uses
