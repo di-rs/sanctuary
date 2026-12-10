@@ -1,1 +1,1 @@
-A nested file for findr, lsr, and filesystem experiments.
+A nested file for find, ls, and filesystem experiments.

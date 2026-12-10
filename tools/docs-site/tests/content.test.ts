@@ -14,10 +14,10 @@ test("each generated command has one readable, uniquely routed manual", () => {
 })
 
 test("links to the directory stay local and package fixtures point to the source repository", () => {
-  const cat = commands.find((command) => command.name === "catr")
+  const cat = commands.find((command) => command.name === "cat")
   assert.ok(cat)
   const html = renderPage(cat.file)
   assert.match(html, /href="\/commands\/"/u)
-  assert.match(html, /href="https:\/\/github\.com\/di-rs\/sanctuary\/blob\/[^"]+\/buildins\/catr\/tests\/cases\.toml"/u)
+  assert.match(html, /href="https:\/\/github\.com\/di-rs\/sanctuary\/blob\/[^"]+\/buildins\/cat\/tests\/cases\.toml"/u)
   assert.match(renderPage("docs/cli-roadmap.md"), /href="\/commands\/"/u)
 })

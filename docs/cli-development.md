@@ -48,7 +48,7 @@ starting a persistent playground and inspecting a worktree's services.
 4. Add `cli-testing` as a workspace development dependency and register behavioral
    tests in `tests/cli.rs`. The [test authoring guide](../tools/cli-testing/docs/testing.md)
    covers independent byte fixtures, declarative cases and interactive scenarios.
-   [catr](../buildins/catr/README.md) has both catalog and native tests.
+   [cat](../buildins/cat/README.md) has both catalog and native tests.
 5. Give the package a README with its name as the title, a short purpose, and a
    runnable shell example in the first section. Describe the result and document
    flags, exit behavior and limitations where readers need them. Connect the
@@ -67,19 +67,19 @@ starting a persistent playground and inspecting a worktree's services.
 From the activated checkout, check the CLI you changed.
 
 ```sh
-sdev check echor
+sdev check echo
 ```
 
 This runs package policy, formatting, Clippy and native tests on your working
 tree. On Linux and macOS, the native suite runs the introductory README example
 against the built binary, as PR CI does. If it fails, look for `readme_example`
 and the README path in the test output. Without activating the environment,
-use `uv run --locked sdev check echor`.
+use `uv run --locked sdev check echo`.
 
 For shared changes, test affected consumers as well. Run
 `cargo test --locked -p PACKAGE --all-features --doc` for a library target.
 For a case catalog, run `sdev test --suite
-buildins/catr/tests/cases.toml validate` with the owning catalog path.
+buildins/cat/tests/cases.toml validate` with the owning catalog path.
 Automatic reference comparison additionally requires the declared reference
 platform and executable.
 
@@ -98,7 +98,7 @@ its native checks and a short explanation in the PR.
 
 Keep reusable demos in the CLI's `tests/browser.toml`. Each `[[cases]]` entry
 has a unique name and an argument array, using the same TOML convention as
-native cases. For example, echor can print text without a trailing newline.
+native cases. For example, echo can print text without a trailing newline.
 
 ```toml
 [[cases]]
@@ -109,8 +109,8 @@ args = ["-n", "--", "hello", "sanctuary"]
 List the names, then record only the demo you want to show.
 
 ```sh
-sdev record echor --list
-sdev record echor no-newline
+sdev record echo --list
+sdev record echo no-newline
 ```
 
 Pass additional names in the order they should appear in the same video.
@@ -139,13 +139,13 @@ Save the current PR body alongside the recording, then add the following
 snippet under **Testing/Validation**. The file path is relative to the body file.
 
 ```markdown
-#### `echor`
+#### `echo`
 
-![](./commands-echor/video.webm)
+![](./commands-echo/video.webm)
 ```
 
 ```sh
-gh pr edit PR_NUMBER --body-file pr.md --attach ./commands-echor/video.webm
+gh pr edit PR_NUMBER --body-file pr.md --attach ./commands-echo/video.webm
 ```
 
 The **Local CLI recordings** check inspects the published PR description on

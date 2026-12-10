@@ -62,10 +62,10 @@ done
 The analyst would choose a file already filtered for the reporting period.
 For each export format, the team would identify the session ID and integer
 watt-hour columns. A local prototype hashed the file and passed the same
-bytes to Sanctuary's `cutr`, looking up column positions by header name.
+bytes to Sanctuary's `cut`, looking up column positions by header name.
 It handled reordered columns and the multiline note. A duplicate ID, a
 short row or an unrecognized unit prevented it from issuing totals.
-[How cutr reads CSV fields](../../buildins/cutr/README.md#before-using-it)
+[How cut reads CSV fields](../../buildins/cut/README.md#before-using-it)
 
 After reviewing the filename and figures, the analyst could approve the
 summary and ask, “How many sessions and kWh are in report `5d06240b372e`?”

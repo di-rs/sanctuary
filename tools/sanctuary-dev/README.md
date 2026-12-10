@@ -7,7 +7,7 @@ path, then check a CLI.
 ```sh
 make install-local
 export PATH="$HOME/.local/bin:$PATH"
-sdev check echor
+sdev check echo
 ```
 
 Set `PREFIX=/path` when running Make to use another prefix. Without a global
@@ -16,11 +16,11 @@ name is `sanctuary-dev`.
 
 | Command | What it runs |
 | --- | --- |
-| `sdev check echor` | `cli-check verify echor` runs policy, formatting, Clippy and native tests. |
+| `sdev check echo` | `cli-check verify echo` runs policy, formatting, Clippy and native tests. |
 | `sdev index` | `cli-check index` refreshes the root README’s command index from Cargo metadata. |
-| `sdev test --suite buildins/echor/tests/cases.toml list` | `cli-testing` reads the package's fixture catalog. |
-| `sdev bench buildins/echor/benches/cli-bench.toml --list` | `cli-bench` lists the benchmark suite's cases. |
-| `sdev record echor no-newline` | `cli-record` films the selected demo for the PR. |
+| `sdev test --suite buildins/echo/tests/cases.toml list` | `cli-testing` reads the package's fixture catalog. |
+| `sdev bench buildins/echo/benches/cli-bench.toml --list` | `cli-bench` lists the benchmark suite's cases. |
+| `sdev record echo no-newline` | `cli-record` films the selected demo for the PR. |
 | `sdev local start` | `local-dev` starts the worktree playground. |
 | `sdev check-pr --body-file pr.md` | `cli-check check-pr` checks the recording evidence in a PR description. |
 

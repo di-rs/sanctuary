@@ -20,14 +20,14 @@ and [how asciinema handles late viewers](https://docs.asciinema.org/manual/serve
 
 ## What a late viewer needs
 
-In a scratch directory with `commr` on `PATH`, compare the expected
+In a scratch directory with `comm` on `PATH`, compare the expected
 and packaged filenames. The space in the result matters to the reviewer.
-[Comparing two sorted files](../../buildins/commr/README.md#arguments-and-options)
+[Comparing two sorted files](../../buildins/comm/README.md#arguments-and-options)
 
 ```bash
 printf '%s\n' 'manuals/en.txt' 'manuals/fr CA.txt' > expected
 printf '%s\n' 'manuals/en.txt' 'manuals/fr-CA.txt' > packed
-commr -2 -3 expected packed
+comm -2 -3 expected packed
 ```
 
 In a local trial, the command printed `manuals/fr CA.txt`. A synthetic

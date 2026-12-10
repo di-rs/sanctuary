@@ -3,7 +3,7 @@ import { argument } from "../../testing/catalog";
 import { commandText, flagText, quoteToken } from "./shell";
 
 it("quotes tokens and never inserts Enter or positional placeholders", () => {
-  expect(commandText("catr", ["run", "a'b;$HOME"])).toBe(`catr run 'a'"'"'b;$HOME' `);
+  expect(commandText("cat", ["run", "a'b;$HOME"])).toBe(`cat run 'a'"'"'b;$HOME' `);
   expect(
     flagText(argument({ long: "file", num_args: { min: 1, max: 1 }, value_names: ["FILE"] })),
   ).toBe(" --file ");

@@ -31,9 +31,9 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: cargo-nextest@0.9.146,cargo-llvm-cov@0.9.1
+          tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.4
           fallback: none
       - run: rustup component add llvm-tools-preview
       - name: Collect Rust workspace coverage
@@ -44,7 +44,7 @@ jobs:
           NEXTEST_PROFILE: ci
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
       - name: Report changed-line coverage without a minimum threshold
         shell: bash
         env:

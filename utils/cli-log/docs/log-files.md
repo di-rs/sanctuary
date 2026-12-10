@@ -37,4 +37,4 @@ directories are private (`0700`); existing directory permissions stay unchanged.
 File permissions follow the process umask. Logging is not an fsync-backed audit trail.
 No argv, environment dump, stdin, or file contents are automatically collected.
 Application and parser errors can contain paths or rejected values; messages are
-not automatically redacted. Grepr logs match activity without matched contents.
+not automatically redacted. Grep logs match activity without matched contents.

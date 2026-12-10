@@ -2,7 +2,7 @@
 
 `cli-check` checks the workspace's CLI package layout, tests, documentation, and
 benchmark declarations. By default it inspects workspace metadata and files.
-Use `cli-check verify echor` to run those checks followed by formatting, Clippy
+Use `cli-check verify echo` to run those checks followed by formatting, Clippy
 and native tests for one CLI.
 
 ## Check a package
@@ -10,7 +10,7 @@ and native tests for one CLI.
 Run from the repository root after `uv sync --all-packages`:
 
 ```sh
-uv run cli-check -p echor
+uv run cli-check -p echo
 ```
 
 Repeat `-p` for more packages, or omit it to inspect the workspace. Success prints
@@ -22,11 +22,11 @@ for invalid arguments.
 
 | Command after `uv run` | What it checks |
 | --- | --- |
-| `cli-check layout -p echor` | One matching package, directory, and binary, using `src/main.rs` |
-| `cli-check tests -p echor` | CLI integration test registration, helper dependency, and fixture layout |
-| `cli-check docs -p echor` | Package README and the workspace command index |
-| `cli-check benches -p echor` | Benchmark suite or explicit exemption |
-| `cli-check verify echor` | Run package policy and the native toolchain checks |
+| `cli-check layout -p echo` | One matching package, directory, and binary, using `src/main.rs` |
+| `cli-check tests -p echo` | CLI integration test registration, helper dependency, and fixture layout |
+| `cli-check docs -p echo` | Package README and the workspace command index |
+| `cli-check benches -p echo` | Benchmark suite or explicit exemption |
+| `cli-check verify echo` | Run package policy and the native toolchain checks |
 | `cli-check check-pr --body-file pr.md` | Verify recording evidence for direct CLI changes against the merge base |
 
 Run `uv run --locked sdev index` to refresh the root README when a Cargo binary
@@ -76,14 +76,14 @@ Python tools. Add `~/.local/bin` to `PATH`. Installation requires uv and Python
 
 ```sh
 cli-check --json --root /path/to/workspace --list-packages
-cli-check --json --root /path/to/workspace tests -p echor
+cli-check --json --root /path/to/workspace tests -p echo
 cli-check --json --root /path/to/workspace
 ```
 
 Without `--root`, discovery starts at the current directory. JSON is a CLI
 envelope: discovery returns `{"ok":true,"data":{"packages":[...]}}`, with each
 package containing `name`, absolute `path`, and boolean `cli`. Check results use
-`{"ok":true,"data":{"root":"...","packages":["echor"],"checks":["tests"],"diagnostics":[]}}`.
+`{"ok":true,"data":{"root":"...","packages":["echo"],"checks":["tests"],"diagnostics":[]}}`.
 Violations set `ok: false`, exit 1, and populate diagnostics with stable `path`,
 `group`, `rule`, and `message` fields in sorted order.
 
