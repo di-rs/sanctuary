@@ -1,0 +1,7 @@
+binary="locate"
+reference="locate"
+
+[[cases]]
+name="count-rust-paths"
+args=["-d","paths.db","-c","*.rs"]
+prepare="dd if=/dev/zero of=paths.db bs=256 count=1 2>/dev/null && awk 'BEGIN{for(i=1;i<=12000;i++)printf \"%c/project/%06d.rs\",14,i}' >> paths.db"

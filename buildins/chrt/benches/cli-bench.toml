@@ -1,0 +1,6 @@
+binary = "chrt"
+reference = "chrt"
+
+[[cases]]
+name = "inspect-init"
+args = ["-p", "1"]

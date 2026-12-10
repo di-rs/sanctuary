@@ -1,0 +1,22 @@
+schema = 1
+binary = "lz4"
+checks = ["help", "schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/lz4"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+archive = "native.lz4"
+
+[[cases]]
+name = "decode-native-frame"
+args = ["-dc", { fixture = "archive" }]
+expect = { stdout = "build passed\n" }
+
+[[cases]]
+name = "verify-native-frame"
+args = ["-tq", { fixture = "archive" }]
+expect = { stdout = "" }

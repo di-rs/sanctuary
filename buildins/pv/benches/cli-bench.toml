@@ -1,0 +1,8 @@
+binary = "pv"
+reference = "pv"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+
+[[cases]]
+name = "copy-stdin"
+args = ["-q"]
+stdin = "input.txt"

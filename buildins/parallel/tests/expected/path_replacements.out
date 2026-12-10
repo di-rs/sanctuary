@@ -1,0 +1,5 @@
+1:docs:start.md:docs/start:start
+2:.:readme:readme:readme
+3:.:.hidden::
+4:path:name.tar.gz:path/name.tar:name.tar
+5:.:ends.:ends.:ends.

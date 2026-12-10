@@ -1,0 +1,66 @@
+schema = 1
+binary = "sd"
+checks = ["help", "schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/sd"
+platform = "linux"
+
+[fixtures]
+raw = "raw.bin"
+
+[[cases]]
+name = "captures"
+args = ["job=(?P<id>[0-9]+)", "task=${id}"]
+stdin = { mode = "pipe", text = "job=42\njob=77" }
+
+[[cases]]
+name = "fixed"
+args = ["-F", "[x]", "$1\\n"]
+stdin = { mode = "pipe", text = "[x] xx [x]\n" }
+
+[[cases]]
+name = "ignore_case"
+args = ["-fi", "fox", "cat"]
+stdin = { mode = "pipe", text = "Fox fox fOx\n" }
+
+[[cases]]
+name = "words"
+args = ["-fw", "foo", "x"]
+stdin = { mode = "pipe", text = "foo food seafood foo\n" }
+
+[[cases]]
+name = "limited"
+args = ["-n", "1", "a", "z"]
+stdin = { mode = "pipe", text = "aaa\naaa\n" }
+
+[[cases]]
+name = "across"
+args = ["-A", "a\\nb", "ok"]
+stdin = { mode = "pipe", text = "a\nb\na\nb\n" }
+
+[[cases]]
+name = "limit_across"
+args = ["-A", "-n", "1", "a", "z"]
+stdin = { mode = "pipe", text = "aaa\naaa\n" }
+
+[[cases]]
+name = "escapes"
+args = ["END", "\\tstop\\n"]
+stdin = { mode = "pipe", text = "one END END\n" }
+
+[[cases]]
+name = "anchor"
+args = ["$", "!"]
+stdin = { mode = "pipe", text = "a\n\npartial" }
+
+[[cases]]
+name = "invalid_utf8"
+args = ["foo", "x"]
+stdin = { mode = "pipe", files = ["raw"] }
+
+[[cases]]
+name = "empty"
+args = ["^", "!"]
+stdin = { mode = "pipe", text = "" }

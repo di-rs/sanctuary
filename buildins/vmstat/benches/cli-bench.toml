@@ -1,0 +1,6 @@
+binary = "vmstat"
+reference = "/usr/bin/vmstat"
+
+[[cases]]
+name = "fork-count"
+args = ["-f"]

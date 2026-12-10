@@ -1,0 +1,23 @@
+schema = 1
+binary = "chrt"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "inspect"
+args = ["-p", "1"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from util-linux in a local Linux guest for the included procfs snapshot." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "columns"
+args = ["--pid", "1"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from util-linux in a local Linux guest for the included procfs snapshot." }
+expect = { exit = 0 }

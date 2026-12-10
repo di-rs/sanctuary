@@ -1,0 +1,6 @@
+binary = "pmap"
+reference = "/usr/bin/pmap"
+
+[[cases]]
+name = "mapped-program"
+args = ["-q", "1"]

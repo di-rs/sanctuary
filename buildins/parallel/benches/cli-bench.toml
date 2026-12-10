@@ -1,0 +1,6 @@
+binary = "parallel"
+reference = "parallel"
+
+[[cases]]
+name = "eight-local-jobs"
+args = ["-kj2", "echo", "{#}:{}", ":::", "1", "2", "3", "4", "5", "6", "7", "8"]

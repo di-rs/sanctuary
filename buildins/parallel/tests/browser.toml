@@ -1,0 +1,3 @@
+[[cases]]
+name = "ordered-jobs"
+args = ["-kj2", "echo", "{#}:{/.}", ":::", "src/main.rs", "tests/cli.rs"]

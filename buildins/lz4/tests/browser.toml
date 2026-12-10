@@ -1,0 +1,4 @@
+[[cases]]
+name = "decode-log"
+setup = "printf 'build passed\\n' | lz4 -zc > build.lz4"
+args = ["-dc", "build.lz4"]

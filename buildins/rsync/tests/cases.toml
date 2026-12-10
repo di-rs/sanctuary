@@ -1,0 +1,24 @@
+schema = 1
+binary = "rsync"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/rsync"
+platform = "linux"
+
+[[cases]]
+name = "dry_file"
+args = ["-n", "Cargo.toml", "unused"]
+expect = { stdout = "" }
+
+[[cases]]
+name = "dry_tree"
+args = ["-rln", "tests/", "unused"]
+expect = { stdout = "" }
+
+[[cases]]
+name = "receiver_protocol"
+args = ["file", "user@host:dst"]
+origin = { manual = "Remote transport is outside the supported local interface." }
+expect = { exit = 23, stdout = "", stderr_contains = "local paths" }

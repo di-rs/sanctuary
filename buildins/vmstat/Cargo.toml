@@ -1,0 +1,23 @@
+[package]
+name = "vmstat"
+version = "0.1.0"
+description = "Report Linux virtual memory, scheduler, I/O and CPU counters."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+nix = { version = "0.31", features = ["feature"] }
+cli-proc = { path = "../../utils/cli-proc" }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

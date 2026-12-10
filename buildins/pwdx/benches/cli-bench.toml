@@ -1,0 +1,6 @@
+binary = "pwdx"
+reference = "/usr/bin/pwdx"
+
+[[cases]]
+name = "working-directory"
+args = ["1"]

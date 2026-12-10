@@ -1,0 +1,23 @@
+schema = 1
+binary = "prlimit"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "inspect"
+args = ["-p", "1", "--nofile", "--raw", "--noheadings", "-o", "RESOURCE,SOFT,HARD"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from util-linux in a local Linux guest for the included procfs snapshot." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "columns"
+args = ["-p", "1", "--cpu", "--noheadings", "--raw", "-o", "SOFT,HARD,UNITS"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from util-linux in a local Linux guest for the included procfs snapshot." }
+expect = { exit = 0 }

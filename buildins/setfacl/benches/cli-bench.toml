@@ -1,0 +1,7 @@
+binary = "setfacl"
+reference = "setfacl"
+
+[[cases]]
+name = "change-group"
+prepare = "touch sample"
+args = ["-m", "g::r--", "sample"]

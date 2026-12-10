@@ -1,0 +1,6 @@
+binary = "taskset"
+reference = "taskset"
+
+[[cases]]
+name = "inspect-init"
+args = ["-pc", "1"]

@@ -62,6 +62,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [base64](buildins/base64/README.md) | Encode or decode Base64 data. |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
 | [basenc](buildins/basenc/README.md) | Encode and decode binary data using a selected alphabet. |
+| [bat](buildins/bat/README.md) | Read source files with syntax colors, line numbers and line ranges. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
 | [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
 | [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
@@ -69,6 +70,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [chgrp](buildins/chgrp/README.md) | Change the group of files and directory trees. |
 | [chmod](buildins/chmod/README.md) | Change Unix permission bits on files and directories. |
 | [chown](buildins/chown/README.md) | Change the owner and group of files and directory trees. |
+| [chrt](buildins/chrt/README.md) | Inspect Linux scheduling policies and real-time priorities. |
 | [cksum](buildins/cksum/README.md) | Print the POSIX CRC checksum and byte count of each input. |
 | [clear](buildins/clear/README.md) | Clear the terminal screen and optionally its scrollback. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
@@ -122,6 +124,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [last](buildins/last/README.md) | Show login history and session durations from a wtmp database. |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
+| [locate](buildins/locate/README.md) | Search filename databases without traversing directories. |
 | [look](buildins/look/README.md) | Find records beginning with a prefix in a sorted dictionary. |
 | [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
 | [lsattr](buildins/lsattr/README.md) | List Linux inode flags for files and directories. |
@@ -132,6 +135,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [lsns](buildins/lsns/README.md) | List visible Linux namespaces and their member processes. |
 | [lspci](buildins/lspci/README.md) | List PCI functions by address, device class and vendor. |
 | [lsusb](buildins/lsusb/README.md) | List USB devices by bus, address, vendor and product. |
+| [lz4](buildins/lz4/README.md) | Compress and decompress streaming LZ4 frames. |
 | [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mkfifo](buildins/mkfifo/README.md) | Create named pipes with Unix permission modes. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
@@ -146,6 +150,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [objcopy](buildins/objcopy/README.md) | Copy ELF files and extract section contents as raw binary files. |
 | [objdump](buildins/objdump/README.md) | Display ELF file metadata, section headers, and raw section contents. |
 | [od](buildins/od/README.md) | Inspect binary input as hexadecimal, octal, decimal or character values. |
+| [parallel](buildins/parallel/README.md) | Run local shell jobs concurrently with grouped output. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
 | [patch](buildins/patch/README.md) | Apply unified diffs to text files. |
@@ -154,12 +159,16 @@ service API. The [command index](#commands) includes the Rust applications.
 | [pgrep](buildins/pgrep/README.md) | Find Linux process IDs by name, argument vector or parent process. |
 | [pidof](buildins/pidof/README.md) | Find Linux process IDs by executable name. |
 | [pkg-config](buildins/pkg-config/README.md) | Query compiler flags, linker flags, variables, and installed package versions. |
+| [pmap](buildins/pmap/README.md) | Inspect Linux process memory mappings and their resident sizes. |
 | [pr](buildins/pr/README.md) | Paginate single-column text for printing. |
 | [printenv](buildins/printenv/README.md) | Print environment variable values or the complete environment. |
 | [printf](buildins/printf/README.md) | Write formatted byte strings and integer values. |
+| [prlimit](buildins/prlimit/README.md) | Report soft and hard Linux process resource limits. |
 | [ps](buildins/ps/README.md) | Print selected Linux process IDs, names and resource usage as a table. |
 | [pstree](buildins/pstree/README.md) | Print Linux process parent and child relationships as a tree. |
+| [pv](buildins/pv/README.md) | Copy a stream while reporting its progress. |
 | [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
+| [pwdx](buildins/pwdx/README.md) | Show the working directories of Linux processes. |
 | [ranlib](buildins/ranlib/README.md) | Build a GNU Unix archive symbol index for ELF object members. |
 | [readelf](buildins/readelf/README.md) | Inspect ELF file headers, section bytes, and string tables. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
@@ -168,8 +177,11 @@ service API. The [command index](#commands) includes the Rust applications.
 | [rg](buildins/rg/README.md) | Search source files with regular expressions and repository ignore rules. |
 | [rm](buildins/rm/README.md) | Remove files, symlinks, and directory trees. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
+| [rsync](buildins/rsync/README.md) | Synchronize regular files and directories between local paths. |
+| [sd](buildins/sd/README.md) | Replace text using regular expressions or literal strings. |
 | [sed](buildins/sed/README.md) | Edit byte streams with addressed commands and substitutions. |
 | [seq](buildins/seq/README.md) | Print a fixed-point numeric sequence. |
+| [setfacl](buildins/setfacl/README.md) | Modify POSIX access and default ACLs. |
 | [setfattr](buildins/setfattr/README.md) | Set or remove extended attributes on files. |
 | [setsid](buildins/setsid/README.md) | Run a command in a new session. |
 | [sha224sum](buildins/sha224sum/README.md) | Compute and verify SHA-224 checksums. |
@@ -191,6 +203,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [tac](buildins/tac/README.md) | Write records from each input in reverse order. |
 | [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tar](buildins/tar/README.md) | Create, list, and extract tar or gzip-compressed tar archives. |
+| [taskset](buildins/taskset/README.md) | Inspect the Linux CPU affinity of a task. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
 | [test](buildins/test/README.md) | Evaluate file, string and integer conditions for shell scripts. |
 | [time](buildins/time/README.md) | Measure elapsed time and resource usage of a child command. |
@@ -212,6 +225,7 @@ service API. The [command index](#commands) includes the Rust applications.
 | [uptime](buildins/uptime/README.md) | Report Linux uptime, boot time, sessions and load averages. |
 | [users](buildins/users/README.md) | List active login names in sorted order. |
 | [utmpdump](buildins/utmpdump/README.md) | Display the fields of binary system login records. |
+| [vmstat](buildins/vmstat/README.md) | Report Linux virtual memory, scheduler, I/O and CPU counters. |
 | [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 | [which](buildins/which/README.md) | Find executable files in PATH. |
 | [who](buildins/who/README.md) | List active terminal sessions from a login database. |

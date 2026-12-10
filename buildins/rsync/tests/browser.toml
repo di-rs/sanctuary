@@ -1,0 +1,5 @@
+[[cases]]
+name = "copy-file"
+setup = "printf 'ready\\n' > source"
+args = ["-t", "source", "snapshot"]
+after = "cat snapshot"

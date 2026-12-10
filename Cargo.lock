@@ -308,6 +308,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "bigdecimal"
 version = "0.4.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -709,6 +718,16 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "windows-link",
+]
+
+[[package]]
+name = "chrt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -2708,6 +2727,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "locate"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "glob",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2846,6 +2876,17 @@ dependencies = [
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
+]
+
+[[package]]
+name = "lz4"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -3254,6 +3295,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3486,6 +3537,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "pmap"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3609,6 +3670,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "prlimit"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+ "rlimit",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3672,6 +3745,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pv"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "memchr",
+]
+
+[[package]]
 name = "pwd"
 version = "0.1.0"
 dependencies = [
@@ -3682,6 +3765,16 @@ dependencies = [
  "cli-testing",
  "color-eyre",
  "predicates",
+]
+
+[[package]]
+name = "pwdx"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -3977,6 +4070,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rsync"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "filetime",
+ "globset",
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
 name = "rustc-demangle"
 version = "0.1.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4036,6 +4142,16 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
 
 [[package]]
 name = "sed"
@@ -4142,6 +4258,17 @@ dependencies = [
  "cfg-if",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "setfacl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+ "xattr",
 ]
 
 [[package]]
@@ -4745,6 +4872,16 @@ name = "target-tuple"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "876fef147edbcbddc8ac5cbbba92c7b86519e314e86638596c09673b2ed01e7f"
+
+[[package]]
+name = "taskset"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "tee"
@@ -5466,6 +5603,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
+name = "vmstat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "vt100"
 version = "0.18.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6032,6 +6180,12 @@ dependencies = [
  "cli-schema",
  "cli-testing",
 ]
+
+[[package]]
+name = "xxhash-rust"
+version = "0.8.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aee1b19627c7c60102ab80d3a9cbe18de90bfe03bfa6c3715447681f0e8c8af6"
 
 [[package]]
 name = "yansi"

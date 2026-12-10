@@ -1,0 +1,44 @@
+schema = 1
+binary = "pwdx"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "single"
+args = ["105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "repeated"
+args = ["105", "105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "proc"
+args = ["/proc/105"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "missing"
+args = ["4000000"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 1, stderr = "4000000: No such process\n" }
+
+[[cases]]
+name = "mixed"
+args = ["105", "4000000"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 1, stderr = "4000000: No such process\n" }

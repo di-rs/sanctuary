@@ -1,0 +1,4 @@
+[[cases]]
+name = "rename-field"
+args = ["job=([0-9]+)", "task=$1"]
+stdin = "job=42\njob=77\n"

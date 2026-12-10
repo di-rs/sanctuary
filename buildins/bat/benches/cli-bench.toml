@@ -1,0 +1,11 @@
+binary="bat"
+reference="bat"
+generate=[["text","--seed","42","--lines","100000","input.txt"]]
+
+[[cases]]
+name="plain-file"
+args=["input.txt"]
+
+[[cases]]
+name="numbered-range"
+args=["--paging=never","-n","-r","75000:75099","input.txt"]
