@@ -1,5 +1,5 @@
 use clap::Parser;
-use cli_mode::{ModeSpec, process_mask};
+use cli_mode::{ModeSpec, process_mask, unix_mode};
 use cli_schema::Schema;
 use nix::{
     sys::stat::{Mode, umask},
@@ -33,10 +33,9 @@ fn main() -> ExitCode {
             eprintln!("mkfifo: mode must specify permission bits only");
             return ExitCode::FAILURE;
         }
-        let Ok(bits) = mode.try_into() else {
+        let Ok(bits) = unix_mode(mode) else {
             return ExitCode::FAILURE;
         };
-        let bits = Mode::from_bits_truncate(bits);
         let original = umask(Mode::empty());
         let mut status = ExitCode::SUCCESS;
         for name in args.names {

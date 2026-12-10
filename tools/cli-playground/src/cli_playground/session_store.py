@@ -125,12 +125,12 @@ class SessionStore:
                     request_id=row.request_id,
                     artifact=artifact_value(row),
                     build=BuildIdentity.model_validate(
-                        dict(
-                            sha=row.build_sha,
-                            run_id=row.run_id,
-                            run_number=row.run_number,
-                            run_attempt=row.run_attempt,
-                        )
+                        {
+                            "sha": row.build_sha,
+                            "run_id": row.run_id,
+                            "run_number": row.run_number,
+                            "run_attempt": row.run_attempt,
+                        }
                     )
                     if row.build_sha
                     else None,

@@ -4,12 +4,10 @@ import io
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import textwrap
 import zipfile
-from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import NotRequired, TypedDict, cast
@@ -238,7 +236,7 @@ def bench(tmp_path: Path) -> Bench:
         trace=trace,
         env=os.environ | {"TRACE": str(trace)},
         candidate=fixture_executable(root, "candidate 'quoted'", "print('same')"),
-        baseline=fixture_executable(root, "baseline", "print('same')"),
+        baseline=fixture_executable(root, "baseline", "sys.stdout.write('same\\n')"),
         biggie=fixture_executable(
             root,
             "biggie",
@@ -282,23 +280,19 @@ sys.exit(1 if mode == 'failure' else 0)
 
 
 @pytest.fixture
-def hanging_process(tmp_path: Path) -> Iterator[tuple[str, Path]]:
-    pids = tmp_path / "hanging-pids.json"
+def hanging_process(tmp_path: Path) -> tuple[str, Path]:
+    lock = tmp_path / "process-group.lock"
     body = f"""
-import json, os, pathlib, signal, subprocess, sys, time
+import fcntl, signal, subprocess, sys
 signal.signal(signal.SIGTERM, signal.SIG_IGN)
-child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(5)'])
-pathlib.Path({str(pids)!r}).write_text(json.dumps([os.getpid(), child.pid]))
-time.sleep(5)
-child.wait()
+with open({str(lock)!r}, "w") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(6)"], pass_fds=(lock.fileno(),)
+    )
+    child.wait()
 """
-    yield body, pids
-    if pids.exists():
-        for pid in json.loads(pids.read_text()):
-            try:
-                os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
+    return body, lock
 
 
 REPO = "di-rs/sanctuary"
