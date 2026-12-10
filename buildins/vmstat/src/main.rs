@@ -207,7 +207,7 @@ fn row(
     s: &Snapshot,
     prev: &Snapshot,
     args: &Args,
-    seconds: Option<u64>,
+    centiseconds: u64,
 ) -> io::Result<()> {
     let mut cpu = s.cpu;
     for (n, before) in cpu.iter_mut().zip(prev.cpu) {
@@ -257,12 +257,8 @@ fn row(
     ] {
         write!(out, " {:>mw$}", args.unit.scale(mem))?;
     }
-    let clock_ticks = config(SysconfVar::CLK_TCK, 100);
     let page_kib = config(SysconfVar::PAGE_SIZE, 4096) / 1024;
-    let rate = |a: u64, b: u64| {
-        let delta = a.saturating_sub(b);
-        seconds.map_or_else(|| ratio(delta, clock_ticks, total), |n| ratio(delta, 1, n))
-    };
+    let rate = |a: u64, b: u64| ratio(a.saturating_sub(b), 100, centiseconds);
     for (key, width) in [("pswpin", 4), ("pswpout", 4), ("pgpgin", 5), ("pgpgout", 5)] {
         let mut v = rate(get(&s.vm, key), get(&prev.vm, key));
         if key.starts_with("pswp") {
@@ -301,8 +297,26 @@ fn run(args: &Args) -> io::Result<()> {
     if args.report.stats {
         return summary(&mut out, &current, args.unit);
     }
+    let uptime = cli_proc::read(&root, "uptime")?;
+    let field = uptime.split_ascii_whitespace().next().unwrap_or_default();
+    let (whole, fraction) = field.split_once('.').unwrap_or((field, ""));
+    let fraction = match fraction.as_bytes() {
+        [] => 0,
+        [a] if a.is_ascii_digit() => u64::from(a.saturating_sub(b'0')).saturating_mul(10),
+        [a, b, ..] if fraction.bytes().all(|n| n.is_ascii_digit()) => {
+            u64::from(a.saturating_sub(b'0'))
+                .saturating_mul(10)
+                .saturating_add(u64::from(b.saturating_sub(b'0')))
+        }
+        _ => return Err(io::Error::other("invalid proc uptime")),
+    };
+    let elapsed = whole
+        .parse::<u64>()
+        .map_err(io::Error::other)?
+        .saturating_mul(100)
+        .saturating_add(fraction);
     header(&mut out, args)?;
-    row(&mut out, &current, &Snapshot::default(), args, None)?;
+    row(&mut out, &current, &Snapshot::default(), args, elapsed)?;
     let Some(delay) = args.delay else {
         return Ok(());
     };
@@ -310,7 +324,13 @@ fn run(args: &Args) -> io::Result<()> {
         out.flush()?;
         thread::sleep(Duration::from_secs(delay.get()));
         let next = snapshot(&root)?;
-        row(&mut out, &next, &current, args, Some(delay.get()))?;
+        row(
+            &mut out,
+            &next,
+            &current,
+            args,
+            delay.get().saturating_mul(100),
+        )?;
         current = next;
     }
     Ok(())
