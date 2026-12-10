@@ -12,7 +12,7 @@ mkdir -p platform/tests && \
     '[[cases]]' 'name = "greeting"' 'args = ["hello"]' \
     'origin = { reference = "echo", args = ["-n", "hello"], reason = "printf writes the text without a newline." }' \
     'expect = { stdout = "hello" }' > platform/tests/cases.toml"""
-args = ["--suite", "platform/tests/cases.toml", "compare", "--host-references", "--candidate", "/usr/bin/printf"]
+args = ["--suite", "platform/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/usr/bin/printf"]
 
 [[cases]]
 name = "list"
@@ -52,3 +52,16 @@ mkdir -p flags/tests && \
     'expect = { stdout = "-lm\\n" }' \
     'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
 args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]
+
+[[cases]]
+name = "legacy-invocation"
+setup = """\
+mkdir -p demo/tests/expected && \
+  printf '%s\\n' '[package]' 'name = "demo"' > demo/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "demo"' 'reference = "echo"' \
+    '[references.echo]' 'program = "/bin/echo"' 'platform = "linux"' \
+    '[[cases]]' 'name = "hello"' 'args = ["hello"]' > demo/tests/cases.toml && \
+  printf 'hello\\n' > demo/tests/expected/hello.out && \
+  cli-testing --suite demo/tests/cases.toml record --output capture && \
+  sed -i '/"argv0":/d' capture/recording.json"""
+args = ["--suite", "demo/tests/cases.toml", "apply", "--dry-run", "capture"]

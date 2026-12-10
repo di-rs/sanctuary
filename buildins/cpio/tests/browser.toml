@@ -2,3 +2,8 @@
 name = "list-archive"
 setup = "printf 'ready\\n' > status.txt && printf 'status.txt\\n' | /usr/bin/cpio -o -H newc --quiet -F bundle.cpio"
 args = ["-it", "--quiet", "-F", "bundle.cpio"]
+
+[[cases]]
+name = "redirected-archive"
+setup = "touch note && printf 'note\\noutput.cpio\\n' | cpio -o --quiet > output.cpio"
+args = ["-it", "--quiet", "-F", "output.cpio"]

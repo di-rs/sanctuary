@@ -21,6 +21,10 @@ Two clean build directories used the same source at `7b149fb3`, the branch’s l
 
 The harness checked outputs before running Hyperfine with three warm-ups and twenty samples per build. The nine workload medians on this machine ranged from 0.79 to 0.99 times the previous build’s median. These ratios compare two builds of Sanctuary. Use a separate run against an independent system executable to assess parity with the original utility.
 
+The default-profile `true` samples fell from 3.376 ms on the first run to 2.081 ms on the last. Run order can affect this startup comparison. On December 10, an arm64 macOS 27.2.1 machine repeated the `true` success workload from commit `5134a121` with the locked dependencies and pinned compiler. Building just `true` with an empty target directory took 3.007 s with default release settings (`CARGO_PROFILE_RELEASE_LTO=false CARGO_PROFILE_RELEASE_STRIP=none`) and 3.996 s with the compact settings. Both builds used `cargo build --release --locked --offline -p true` and an existing dependency download cache. The default build ran first. Each build time is one observation.
+
+A Python driver checked exit status 0 and empty output for both executables, warmed each up five times, then alternated which executable ran first in 20 paired rounds. It used a monotonic timer around each subprocess with stdin, stdout and stderr connected to the null device. Median wall times including process launch and the driver’s wait were 23.460 ms (default) and 22.622 ms (compact). Other builds were active on this machine. These samples describe that session and use a different timing method from the Hyperfine series. [Ordered startup samples and build times](measurements/2026-12-10-true-profile-order.csv)
+
 [Release profile samples](measurements/2026-12-09-release-profile.csv) · [Benchmark runner](../tools/cli-bench/README.md)
 
 
@@ -61,5 +65,7 @@ sample was `xargs` batching child processes. The ordinary release profile is
 also available for that workload. macOS executable sizes measure the individual
 files on disk. They exclude operating-system libraries and are not Linux image
 layer sizes.
+
+For a repeat measurement, alternate which profile runs first in each pair of batches. Record the execution order alongside each sample. In this run the first seven distribution-profile samples for `xargs` had a median of 12.10 ms and the last thirteen had a median of 17.46 ms.
 
 [Raw timing samples, executable sizes and SHA-256 digests](measurements/2026-12-10-cli-distribution-profile.csv)

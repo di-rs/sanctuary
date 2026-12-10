@@ -268,7 +268,13 @@ impl Suite {
             .map_err(|error| Error::caused_by("cannot create isolated case directory", error))?;
         let tests = directory.path().join("tests");
         let mut pending = case.inputs.clone();
+        let mut copied = BTreeSet::new();
+        #[cfg(unix)]
+        let mut links = BTreeMap::new();
         while let Some(relative) = pending.pop() {
+            if !copied.insert(relative.clone()) {
+                continue;
+            }
             let source = self.fixture_path(&relative)?;
             let target = tests.join(&relative);
             let metadata = fs::metadata(&source)?;
@@ -280,6 +286,18 @@ impl Suite {
             } else if metadata.is_file() {
                 if let Some(parent) = target.parent() {
                     fs::create_dir_all(parent)?;
+                }
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    if metadata.nlink() > 1 {
+                        let id = (metadata.dev(), metadata.ino());
+                        if let Some(first) = links.get(&id) {
+                            fs::hard_link(first, &target)?;
+                            continue;
+                        }
+                        links.insert(id, target.clone());
+                    }
                 }
                 fs::copy(source, target)?;
             } else {
