@@ -8,5 +8,8 @@ license.workspace = true
 clap.workspace = true
 tempfile = "3.27"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+xattr = "1.7"
+
 [lints]
 workspace = true
