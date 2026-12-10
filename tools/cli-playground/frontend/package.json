@@ -6,29 +6,30 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "check": "vp check && svelte-check --tsconfig ./tsconfig.json",
+    "check": "biome lint --error-on-warnings . && vp check && svelte-check --tsconfig ./tsconfig.json",
     "test": "vp test",
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@tanstack/svelte-query": "6.4.3",
+    "@tanstack/svelte-query": "6.4.10",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
-    "focus-trap": "8.2.5",
+    "focus-trap": "8.2.6",
     "runed": "0.38.0",
-    "svelte": "5.57.3",
+    "svelte": "5.60.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@biomejs/biome": "2.6.10",
+    "@playwright/test": "1.65.2",
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tailwindcss/vite": "4.3.5",
-    "@types/node": "26.6.6",
-    "svelte-check": "4.7.8",
+    "@types/node": "26.6.11",
+    "svelte-check": "4.7.9",
     "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
-    "vite-plus": "1.7.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
   },
   "engines": {
     "node": ">=26.0.0"

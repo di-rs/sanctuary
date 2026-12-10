@@ -117,7 +117,26 @@ fn columns(args: &Args) -> io::Result<usize> {
     if (count > 256 || count == 0) && !args.plain {
         return Err(io::Error::other("column count must be between 1 and 256"));
     }
+    if args.little {
+        let group = group_size(args, count);
+        if !group.is_power_of_two() || !count.is_multiple_of(group.get()) {
+            return Err(io::Error::other(
+                "little-endian group size must be a power of two that divides the row width",
+            ));
+        }
+    }
     Ok(count)
+}
+
+fn group_size(args: &Args, cols: usize) -> std::num::NonZeroUsize {
+    let size = match args.group {
+        Some(0) => cols,
+        Some(n) => n.min(cols),
+        None if args.little => 4,
+        None if args.bits => 1,
+        None => 2,
+    };
+    std::num::NonZeroUsize::new(size).unwrap_or(std::num::NonZeroUsize::MIN)
 }
 
 fn source(args: &Args) -> io::Result<(Box<dyn Read>, u64)> {
@@ -185,20 +204,7 @@ fn normal(
     offset: u64,
     out: &mut impl Write,
 ) -> io::Result<()> {
-    let group = match args.group {
-        Some(0) => cols,
-        Some(n) => n.min(cols),
-        None if args.little => 4,
-        None if args.bits => 1,
-        None => 2,
-    };
-    if args.little && (!group.is_power_of_two() || !cols.is_multiple_of(group)) {
-        return Err(io::Error::other(
-            "little-endian group size must be a power of two that divides the row width",
-        ));
-    }
-    let group =
-        std::num::NonZeroUsize::new(group).ok_or_else(|| io::Error::other("empty group"))?;
+    let group = group_size(args, cols);
     let mut field = Vec::with_capacity(
         cols.saturating_mul(if args.bits { 10 } else { 4 })
             .saturating_add(32),
@@ -304,11 +310,11 @@ fn c_name(args: &Args) -> Option<String> {
 
 fn dump(
     args: &Args,
+    cols: usize,
     mut input: impl Read,
     out: &mut impl Write,
     mut offset: u64,
 ) -> io::Result<()> {
-    let cols = columns(args)?;
     let cap = if args.plain { 8192 } else { cols };
     let mut row = vec![0; cap];
     let mut count = 0_u64;
@@ -440,7 +446,12 @@ fn move_to(out: &mut Destination, position: u64, target: u64) -> io::Result<()> 
     Ok(())
 }
 
-fn restore(args: &Args, mut input: impl BufRead, out: &mut Destination) -> io::Result<()> {
+fn restore(
+    args: &Args,
+    cols: usize,
+    mut input: impl BufRead,
+    out: &mut Destination,
+) -> io::Result<()> {
     let mut buf = Vec::new();
     let mut position = 0_u64;
     if args.plain {
@@ -472,7 +483,6 @@ fn restore(args: &Args, mut input: impl BufRead, out: &mut Destination) -> io::R
         }
         return Ok(());
     }
-    let cols = columns(args)?;
     let max_line = u64::try_from(cols.saturating_mul(9).saturating_add(64)).unwrap_or(u64::MAX);
     while (&mut input).take(max_line).read_until(b'\n', &mut buf)? != 0 {
         if !buf.ends_with(b"\n") {
@@ -535,6 +545,7 @@ fn restore(args: &Args, mut input: impl BufRead, out: &mut Destination) -> io::R
 }
 
 fn execute(args: &Args) -> io::Result<()> {
+    let cols = columns(args)?;
     let (reader, offset) = source(args)?;
     let mut input = BufReader::new(reader.take(if args.reverse {
         u64::MAX
@@ -553,10 +564,11 @@ fn execute(args: &Args) -> io::Result<()> {
         Destination::Stdout(BufWriter::new(io::stdout().lock()))
     };
     if args.reverse {
-        restore(args, &mut input, &mut dest)?;
+        restore(args, cols, &mut input, &mut dest)?;
     } else {
         dump(
             args,
+            cols,
             &mut input,
             &mut dest,
             offset.saturating_add(args.offset.unwrap_or(0)),
