@@ -266,8 +266,7 @@ class LogDispatcher(QueueListener):
             if self._deadline is None:
                 self._deadline = time.monotonic() + timeout
                 self._queue.shutdown()
-            deadline = self._deadline
-        return deadline
+            return self._deadline
 
     def close(self, timeout_seconds: float = 2) -> None:
         deadline = self.begin_close(timeout_seconds)
