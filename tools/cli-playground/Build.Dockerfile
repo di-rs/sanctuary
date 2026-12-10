@@ -4,7 +4,7 @@ WORKDIR /src
 COPY rust-toolchain.toml ./
 RUN rustup show
 COPY . .
-ARG CLI=echor
+ARG CLI=echo
 RUN cargo build --release --package "$CLI" \
     && mkdir /out && cp "target/release/$CLI" "/out/$CLI"
 FROM scratch

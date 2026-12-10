@@ -133,15 +133,15 @@ def repo(tmp_path: Path) -> Repository:
         '[workspace]\nmembers = ["packages/biggie", "buildins/*", "utils/*"]\n'
         'exclude = ["buildins/excluded"]\n',
     )
-    for name in ("biggie", "echor", "tailr", "wcr", "excluded"):
+    for name in ("biggie", "echo", "tail", "wc", "excluded"):
         directory = "packages/biggie" if name == "biggie" else f"buildins/{name}"
         repository.write(f"{directory}/Cargo.toml", f'[package]\nname = "{name}"\n')
         repository.write(f"{directory}/src/main.rs", "fn main() {}\n")
-        repository.write_suite(directory, name, generate=name == "tailr")
+        repository.write_suite(directory, name, generate=name == "tail")
     repository.write("utils/cli-log/Cargo.toml", '[package]\nname = "cli-log"\n')
     repository.write("utils/cli-log/src/lib.rs", "// logging\n")
     repository.lock(
-        {name: ["cli-log"] for name in ("biggie", "echor", "tailr", "wcr")} | {"cli-log": []}
+        {name: ["cli-log"] for name in ("biggie", "echo", "tail", "wc")} | {"cli-log": []}
     )
     repository.write("outside/benches/cli-bench.toml", 'binary = "outside"\n')
     repository.git("init", "-b", "main")
@@ -323,8 +323,8 @@ def benchmark(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
 
 def suite_files(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
     return {
-        "coreutils-tailr-benches-cli-bench.toml/suite.toml": 'binary = "tailr"\n',
-        "coreutils-tailr-benches-cli-bench.toml/metadata.json": {
+        "coreutils-tail-benches-cli-bench.toml/suite.toml": 'binary = "tail"\n',
+        "coreutils-tail-benches-cli-bench.toml/metadata.json": {
             "status": "complete",
             "cases": ["last-lines"],
             "completed_cases": ["last-lines"],
@@ -332,8 +332,8 @@ def suite_files(mean: object = 0.002, runs: int = 1) -> dict[str, object]:
             "warmup": 0,
             "executables": {"candidate": "/tmp/ignore", "baseline": "/usr/bin/tail"},
         },
-        "coreutils-tailr-benches-cli-bench.toml/last-lines.json": benchmark(mean, runs),
-        "coreutils-tailr-benches-cli-bench.toml/last-lines.md": "@everyone [ignore](evil)",
+        "coreutils-tail-benches-cli-bench.toml/last-lines.json": benchmark(mean, runs),
+        "coreutils-tail-benches-cli-bench.toml/last-lines.md": "@everyone [ignore](evil)",
     }
 
 
@@ -410,7 +410,7 @@ class FakeGitHub(GitHub[TokenAuthStrategy]):
             },
             f"{BASE}/actions/artifacts/1/zip": archive(suite_files()),
             f"{BASE}/actions/artifacts/2/zip": archive(
-                {"selection.json": {"binaries": ["tailr"], "runs": 1, "warmup": 0}}
+                {"selection.json": {"binaries": ["tail"], "runs": 1, "warmup": 0}}
             ),
         }
 

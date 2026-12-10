@@ -26,7 +26,7 @@ index` from the repository root.
 Import the repository with the **Astro** preset. Set the **Root Directory** to
 `tools/docs-site` and enable **Include source files outside of the Root Directory
 in the Build Step**. The build reads the root command index, package READMEs,
-the roadmap and an echor fixture from the same commit. Disable **Skip unaffected projects** if enabled, so
+the roadmap and an echo fixture from the same commit. Disable **Skip unaffected projects** if enabled, so
 changes to command manuals outside the JavaScript package graph trigger a build.
 
 Select Node 26.x and enable Corepack package-manager selection with

@@ -7,25 +7,25 @@ see each model's suggested command alongside the expected and actual IDs.
 
 ## Catch a reversed comparison
 
-Sanctuary's `commr` compares two sorted files. With `-13`, it hides lines
+Sanctuary's `comm` compares two sorted files. With `-13`, it hides lines
 unique to the first file and lines shared by both. The remaining lines are
 unique to the second file. Suppose yesterday's file contains `A17` and `B24`,
 and today's contains `B24` and `C88`, one ID per line.
-[commr options](../../buildins/commr/README.md#arguments-and-options)
+[comm options](../../buildins/comm/README.md#arguments-and-options)
 
-| Arguments after `commr` | ID printed | Grade |
+| Arguments after `comm` | ID printed | Grade |
 | --- | --- | --- |
 | `-13 yesterday.txt today.txt` | `C88` | Pass |
 | `-23 today.txt yesterday.txt` | `C88` | Pass |
 | `-23 yesterday.txt today.txt` | `A17` | Fail |
 
-In a local check, `commr` exited zero for all 16 combinations of column
+In a local check, `comm` exited zero for all 16 combinations of column
 switches and file order. When both files contained only `B24`, eight of those
 choices produced the expected empty output. On the inventory above, just two
 printed `C88`. The answer key used stdout bytes, stderr and exit status from
 `LC_ALL=C /usr/bin/comm -13 yesterday.txt today.txt` on macOS. A third pair
 used the package's existing inputs and expected output.
-[commr reference cases](../../buildins/commr/tests/cases.toml)
+[comm reference cases](../../buildins/comm/tests/cases.toml)
 
 ## Deliver the check through Promptfoo
 
@@ -41,11 +41,11 @@ and [the NAACL study](https://aclanthology.org/2025.naacl-long.555/)
 Promptfoo can compare models served locally by Ollama and display a reason
 from a Python assertion. Sanctuary would supply the requests, fixtures and
 assertion in one versioned pack. Each model would receive the request,
-filenames and `commr` option table, then return arguments as a JSON array
+filenames and `comm` option table, then return arguments as a JSON array
 such as `["-13", "yesterday.txt", "today.txt"]`. The assertion would accept
 any subset of `-1`, `-2` and `-3`, grouped or separate, followed by the two
 fixture names once each in either order. It would pass those arguments
-directly to a fixed `commr` executable and reject other replies before launch.
+directly to a fixed `comm` executable and reject other replies before launch.
 [Ollama provider](https://www.promptfoo.dev/docs/providers/ollama/)
 and [Python assertions](https://www.promptfoo.dev/docs/configuration/expected-outputs/python/)
 

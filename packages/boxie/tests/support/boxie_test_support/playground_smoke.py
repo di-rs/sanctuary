@@ -1,6 +1,6 @@
 """Exercise a native CLI through Boxie's default shell and private API.
 
-Run against a disposable local Boxie stack with an existing Linux x86_64 echor
+Run against a disposable local Boxie stack with an existing Linux x86_64 echo
 binary, --boxie-url, and --credential-file. This does not configure Docker.
 """
 
@@ -85,7 +85,7 @@ async def exercise(binary: Path, url: str, credential_file: Path) -> None:
         with tempfile.TemporaryDirectory(prefix="sanctuary-cli-playground-smoke-") as temporary:
             archive = Path(temporary) / "bundle.zip"
             with zipfile.ZipFile(archive, "w") as bundle:
-                bundle.write(binary, "echor")
+                bundle.write(binary, "echo")
             digest = hashlib.sha256(archive.read_bytes()).hexdigest()
             await client.upload(artifact_id, digest, archive)
             view = await client.create(str(uuid.uuid4()), SandboxRequest(artifact_id=artifact_id))
@@ -111,7 +111,9 @@ async def exercise(binary: Path, url: str, credential_file: Path) -> None:
                 await session.start()
                 shell = Shell(session)
                 await shell.start()
-                output = await shell.run("echor 'native-cli-ok'")
+                output = await shell.run(
+                    "[[ $(command -v echo) == /opt/artifact/echo ]] && echo 'native-cli-ok'"
+                )
                 if output.strip() != b"native-cli-ok":
                     raise RuntimeError(f"Unexpected Rust CLI output: {output!r}")
                 await shell.run(
@@ -158,7 +160,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("--binary", type=Path, required=True, help="Linux x86_64 echor executable")
+    parser.add_argument("--binary", type=Path, required=True, help="Linux x86_64 echo executable")
     parser.add_argument("--boxie-url", required=True)
     parser.add_argument("--credential-file", type=Path, required=True)
     arguments = parser.parse_args()

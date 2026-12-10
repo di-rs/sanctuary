@@ -13,9 +13,7 @@ _sanctuary_clear_line() { READLINE_LINE=; READLINE_POINT=0; }
 bind -x '"\e[99~":_sanctuary_clear_line'
 export HISTFILE=/workspace/.bash_history
 # Let uploaded executables override Bash builtins with the same names.
-for cli in true false; do
-    if [[ -x /opt/artifact/$cli ]]; then enable -n "$cli"; fi
-done
+. /opt/boxie/artifact-builtins.bash
 RC
 # Boxie enforces absolute, inactivity, and disconnect deadlines independently.
 exec /bin/bash --noprofile --rcfile /workspace/.bashrc -i

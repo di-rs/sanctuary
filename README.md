@@ -13,12 +13,12 @@ Run the [documentation site](tools/docs-site/README.md) locally to browse the co
 From the repository root with the pinned Rust toolchain installed:
 
 ```sh
-cargo run -p echor -- hello world
+cargo run -p echo -- hello world
 ```
 
 Run `make install-local` to put `sdev` in `~/.local/bin`. Add that directory to
 `PATH`, or set `PREFIX=/path` to use another prefix. From a checkout,
-`sdev check echor` runs package policy and native tests. The
+`sdev check echo` runs package policy and native tests. The
 [development launcher](tools/sanctuary-dev/README.md) also opens the fixture,
 benchmark, recording and playground tools.
 
@@ -57,43 +57,43 @@ service API. The [command index](#commands) includes the Rust applications.
 | --- | --- |
 | [basename](buildins/basename/README.md) | Print the final component of each path, optionally removing a suffix. |
 | [biggie](packages/biggie/README.md) | A tool to generate large files |
-| [calr](buildins/calr/README.md) | calr prints a month or year as a Sunday-first text calendar. |
-| [catr](buildins/catr/README.md) | catr concatenates UTF-8 text files or piped input to standard output. |
+| [cal](buildins/cal/README.md) | cal prints a month or year as a Sunday-first text calendar. |
+| [cat](buildins/cat/README.md) | cat concatenates UTF-8 text files or piped input to standard output. |
 | [cli-testing](tools/cli-testing/README.md) | Shared process setup and byte-exact fixtures for CLI integration tests |
 | [cmp](buildins/cmp/README.md) | Compare two inputs byte by byte. |
-| [commr](buildins/commr/README.md) | commr compares two sorted text inputs and prints lines unique to either input or common to both. |
+| [comm](buildins/comm/README.md) | comm compares two sorted text inputs and prints lines unique to either input or common to both. |
 | [cp](buildins/cp/README.md) | Copy regular files and directory trees. |
-| [cutr](buildins/cutr/README.md) | cutr selects fields, Unicode characters, or bytes from text input. |
+| [cut](buildins/cut/README.md) | cut selects fields, Unicode characters, or bytes from text input. |
 | [dirname](buildins/dirname/README.md) | Print the directory portion of each path. |
-| [echor](buildins/echor/README.md) | echor prints its text arguments separated by spaces. |
+| [echo](buildins/echo/README.md) | echo prints its text arguments separated by spaces. |
 | [false](buildins/false/README.md) | false exits with status 1 and produces no output. |
-| [findr](buildins/findr/README.md) | findr recursively lists paths filtered by entry type and filename regular expressions. |
-| [grepr](buildins/grepr/README.md) | A tool to search files |
-| [headr](buildins/headr/README.md) | headr prints the beginning of files or piped input. |
+| [find](buildins/find/README.md) | find recursively lists paths filtered by entry type and filename regular expressions. |
+| [grep](buildins/grep/README.md) | Search UTF-8 input for lines matching a regular expression. |
+| [head](buildins/head/README.md) | head prints the beginning of files or piped input. |
 | [kara](packages/kara/README.md) | A small modal terminal text editor |
 | [link](buildins/link/README.md) | Create a hard link to an existing file. |
 | [ln](buildins/ln/README.md) | Create hard and symbolic filesystem links. |
-| [lsr](buildins/lsr/README.md) | lsr lists files and immediate directory contents on Unix systems. |
-| [mkdirr](buildins/mkdirr/README.md) | mkdirr creates directories, including missing parent directories by default. |
+| [ls](buildins/ls/README.md) | ls lists files and immediate directory contents on Unix systems. |
+| [mkdir](buildins/mkdir/README.md) | mkdir creates directories, including missing parent directories by default. |
 | [mktemp](buildins/mktemp/README.md) | Atomically create a private temporary file or directory. |
 | [mv](buildins/mv/README.md) | Rename files, directories and symbolic links on one filesystem. |
 | [parsu](packages/parsu/README.md) | Simple XML parser with combinators |
 | [paste](buildins/paste/README.md) | Merge lines from one or more files. |
-| [pwdr](buildins/pwdr/README.md) | pwdr prints the current working directory as an absolute path. |
+| [pwd](buildins/pwd/README.md) | pwd prints the current working directory as an absolute path. |
 | [readlink](buildins/readlink/README.md) | Print the stored target of a symbolic link or resolve its physical path. |
 | [realpath](buildins/realpath/README.md) | Resolve physical absolute paths, including a missing final component. |
 | [rev](buildins/rev/README.md) | Reverse Unicode characters within each input record. |
 | [rmdir](buildins/rmdir/README.md) | Remove empty directories and optionally their empty parents. |
 | [shish](packages/shish/README.md) | Sanctuary shell |
 | [sponge](buildins/sponge/README.md) | Read all input before writing to a file or standard output. |
-| [tailr](buildins/tailr/README.md) | tailr prints the end of files or stdin, or their contents starting at a chosen line or byte. |
+| [tail](buildins/tail/README.md) | tail prints the end of files or stdin, or their contents starting at a chosen line or byte. |
 | [tee](buildins/tee/README.md) | Copy standard input to standard output and files. |
-| [touchr](buildins/touchr/README.md) | touchr creates missing files and sets file modification times. |
+| [touch](buildins/touch/README.md) | touch creates missing files and sets file modification times. |
 | [true](buildins/true/README.md) | true exits with status 0 and produces no output. |
 | [truncate](buildins/truncate/README.md) | Shrink or extend files to a specified or relative length. |
-| [uniqr](buildins/uniqr/README.md) | uniqr collapses consecutive runs of matching text lines. |
+| [uniq](buildins/uniq/README.md) | uniq collapses consecutive runs of matching text lines. |
 | [unlink](buildins/unlink/README.md) | Remove one directory entry. |
-| [wcr](buildins/wcr/README.md) | wcr counts lines, words, characters, and bytes in UTF-8 text. |
+| [wc](buildins/wc/README.md) | wc counts lines, words, characters, and bytes in UTF-8 text. |
 
 <!-- END generated CLI index -->
 

@@ -96,15 +96,17 @@ class LocalTerminal(FakeTerminal):
 
     def start(self) -> None:
         rc = self.root / ".bashrc"
+        builtin_setup = (
+            Path(__file__).resolve().parents[3] / "packages/boxie/sandbox/artifact-builtins.bash"
+        )
         rc.write_text(
             "export PS1='\\[\\e]133;A\\a\\]dev \\w $ \\[\\e]133;B\\a\\]'\n"
             "export PS0=$'\\e]133;C\\a'\n"
             "export PS2='\\[\\e]133;C\\a\\]> '\n"
             "_sanctuary_clear_line() { READLINE_LINE=; READLINE_POINT=0; }\n"
             "bind -x '\"\\e[99~\":_sanctuary_clear_line'\n"
-            "for cli in echo false pwd true; do "
-            'if [[ -x "${PATH%%:*}/$cli" ]]; then enable -n "$cli"; fi; done\n'
-            "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
+            + builtin_setup.read_text()
+            + "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
         )
         self.process = subprocess.Popen(
             [shutil.which("bash") or "/bin/bash", "--noprofile", "--rcfile", str(rc), "-i"],
