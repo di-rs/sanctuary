@@ -59,7 +59,7 @@
 {/if}
 {#if showUsage && context.kind !== "value" && context.flags.length}
   {@render heading("Flags")}
-  <div class="grid gap-2.5" role="group" aria-label="Flags">
+  <fieldset class="grid gap-2.5" aria-label="Flags">
     {#each context.flags as { argument, change }}
       {@const { short, long } = flagNames(argument)}
       {@const used = context.used.includes(argument.id)}
@@ -74,7 +74,7 @@
         onclick={() => replaceLine(draft.trimEnd() + flagText(argument))}
       />
     {/each}
-  </div>
+  </fieldset>
 {/if}
 {#if removed.length}
   <details class="mt-2 mb-1 text-xs leading-relaxed">
