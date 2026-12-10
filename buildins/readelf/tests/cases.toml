@@ -32,8 +32,10 @@ expect = { stdout_file = "header-big-endian.out" }
 name = "hex"
 args = ["-x", ".text", { fixture = "object" }]
 expect = { stdout_file = "hex.out" }
+adapt = { expected_stdout = "ensure-leading-newline", reason = "LLVM 14 starts at the heading. The section dump here opens with a blank line." }
 
 [[cases]]
 name = "strings"
 args = ["-p", ".strtab", { fixture = "object" }]
 expect = { stdout_file = "strings.out" }
+adapt = { expected_stdout = "ensure-leading-newline", reason = "LLVM 14 starts at the heading. The section dump here opens with a blank line." }
