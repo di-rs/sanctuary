@@ -207,7 +207,13 @@ fn verify(
     let mut valid = true;
     let mut bad_lines = 0_usize;
     for (index, line) in reader.split(b'\n').enumerate() {
-        let line = line?;
+        let line = match line {
+            Ok(line) => line,
+            Err(error) => {
+                eprintln!("{}: {error}", Path::new(manifest).display());
+                return Ok(false);
+            }
+        };
         let line = line.strip_suffix(b"\r").unwrap_or(&line);
         if line.is_empty() || line.starts_with(b"#") {
             continue;
@@ -302,20 +308,25 @@ pub fn run_with(
     let mut out = BufWriter::new(io::stdout().lock());
     let mut valid = true;
     for name in &options.files {
-        let result = input(name).and_then(|mut reader| {
-            if options.check {
-                verify(&mut *reader, name, options, &algorithm, &hash, &mut out)
-            } else {
-                let digest = hash(&mut *reader, bytes)?;
-                write_record(&mut out, options, &tag, &digest, name.as_encoded_bytes())?;
-                Ok(true)
-            }
-        });
-        match result {
-            Ok(ok) => valid &= ok,
+        let mut reader = match input(name) {
+            Ok(reader) => reader,
             Err(error) => {
-                valid = false;
                 eprintln!("{}: {error}", Path::new(name).display());
+                valid = false;
+                continue;
+            }
+        };
+        if options.check {
+            valid &= verify(&mut *reader, name, options, &algorithm, &hash, &mut out)?;
+        } else {
+            match hash(&mut *reader, bytes) {
+                Ok(digest) => {
+                    write_record(&mut out, options, &tag, &digest, name.as_encoded_bytes())?;
+                }
+                Err(error) => {
+                    eprintln!("{}: {error}", Path::new(name).display());
+                    valid = false;
+                }
             }
         }
     }

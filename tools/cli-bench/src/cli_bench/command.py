@@ -7,7 +7,6 @@ import json
 import math
 import os
 import platform
-import re
 import shlex
 import shutil
 import signal
@@ -28,6 +27,7 @@ class Metadata(TypedDict):
     started: str
     platform: str
     executables: dict[str, str | None]
+    case_references: NotRequired[dict[str, str]]
     hyperfine_version: str | None
     generate: list[list[str]]
     cases: list[str]
@@ -126,6 +126,10 @@ def bounded_output(command: list[str], limit: int) -> list[str]:
     return ["/bin/bash", "-c", pipeline, "cli-bench", str(limit), *command]
 
 
+def require_hyperfine_2(installed: str | None) -> None:
+    require(installed and installed.startswith("hyperfine 2."), "hyperfine 2.x is required")
+
+
 def preflight(
     case: Case,
     commands: list[list[str]],
@@ -219,15 +223,42 @@ def workspace_root(args: Arguments) -> Path:
         return Path.cwd()
 
 
+def comparison_for_case(args: Arguments, suite: Suite, case: Case) -> str | None:
+    return args.baseline or args.reference or case.get("reference", suite.get("reference"))
+
+
+def requested_executables(
+    args: Arguments, root: Path, suite: Suite | None
+) -> dict[str, str | Path]:
+    requested: dict[str, str | Path] = {"hyperfine": args.hyperfine}
+    if suite is None:
+        return requested
+    release = root / "target/release"
+    requested["candidate"] = args.candidate or release / suite["binary"]
+    if suite.get("generate"):
+        requested["biggie"] = args.biggie or release / "biggie"
+    for case in suite["cases"]:
+        if args.cases and case["name"] not in args.cases:
+            continue
+        comparison = comparison_for_case(args, suite, case)
+        if comparison is not None and comparison not in requested.values():
+            key = "comparison" if "reference" not in case else f"comparison:{case['name']}"
+            requested[key] = comparison
+    return requested
+
+
 def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     root = workspace_root(args)
-    candidate = executable(args.candidate or root / "target/release" / suite["binary"])
+    requested = requested_executables(args, root, suite)
+    candidate = executable(requested["candidate"])
     other = args.baseline or args.reference or suite.get("reference")
-    baseline = executable(other) if other else None
-    biggie = (
-        executable(args.biggie or root / "target/release/biggie") if suite.get("generate") else None
-    )
-    hyperfine = executable(args.hyperfine)
+    comparisons = {
+        case["name"]: executable(reference)
+        for case in cases
+        if (reference := comparison_for_case(args, suite, case)) is not None
+    }
+    biggie = executable(requested["biggie"]) if "biggie" in requested else None
+    hyperfine = executable(requested["hyperfine"])
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
     output = (args.output or root / "target/benchmarks" / f"{suite['binary']}-{stamp}").resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -237,7 +268,14 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         "platform": platform.platform(),
         "executables": {
             "candidate": candidate,
-            "baseline": baseline,
+            "baseline": next(
+                (
+                    comparisons[case["name"]]
+                    for case in cases
+                    if other and comparison_for_case(args, suite, case) == other
+                ),
+                None,
+            ),
             "biggie": biggie,
             "hyperfine": hyperfine,
         },
@@ -257,6 +295,9 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         | suite.get("env", {}),
     }
 
+    if any("reference" in case for case in cases):
+        metadata["case_references"] = comparisons
+
     def save_metadata() -> None:
         (output / "metadata.json").write_text(
             json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
@@ -267,10 +308,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         shutil.copyfile(args.suite, output / "suite.toml")
         hyperfine_version = version(hyperfine, args.timeout)
         metadata["hyperfine_version"] = hyperfine_version
-        require(
-            hyperfine_version and re.match(r"hyperfine 2\.", hyperfine_version),
-            "hyperfine 2.x is required",
-        )
+        require_hyperfine_2(hyperfine_version)
         env = os.environ | metadata["env"]
         with tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name:
             temporary = Path(temporary_name).resolve()
@@ -294,24 +332,30 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                     file=sys.stderr if args.json else sys.stdout,
                 )
                 commands = [[candidate, *case["args"]]]
+                baseline = comparisons.get(case["name"])
                 if baseline:
                     reference_args = (
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
                     )
                     commands.insert(0, [baseline, *reference_args])
-                if "stdout_prefix_bytes" in case:
-                    commands = [
-                        bounded_output(command, case["stdout_prefix_bytes"]) for command in commands
+                prefix = case.get("stdout_prefix_bytes")
+                probes = commands
+                if prefix is not None:
+                    probe = str(Path(__file__).with_name("bounded_probe.py"))
+                    probes = [
+                        [sys.executable, probe, str(prefix), *command] for command in commands
                     ]
                 preflight(
                     case,
-                    commands,
+                    probes,
                     work,
                     captures,
                     env,
                     args.timeout,
                     sys.stderr.fileno() if args.json else None,
                 )
+                if prefix is not None:
+                    commands = [bounded_output(command, prefix) for command in commands]
                 shell_commands = [shlex.join(command) for command in commands]
                 json_path, markdown_path = (
                     staging / f"{case['name']}.json",
@@ -369,23 +413,12 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
 
 def doctor(args: Arguments, suite: Suite | None) -> int:
     root = workspace_root(args)
-    requested: dict[str, str | Path] = {"hyperfine": args.hyperfine}
-    if suite:
-        requested["candidate"] = args.candidate or root / "target/release" / suite["binary"]
-        if suite.get("generate"):
-            requested["biggie"] = args.biggie or root / "target/release/biggie"
-        other = args.baseline or args.reference or suite.get("reference")
-        if other:
-            requested["comparison"] = other
     checks: list[dict[str, object]] = []
-    for name, value in requested.items():
+    for name, value in requested_executables(args, root, suite).items():
         try:
             path = executable(value)
             if name == "hyperfine":
-                installed = version(path, args.timeout)
-                require(
-                    installed and re.match(r"hyperfine 2\.", installed), "hyperfine 2.x is required"
-                )
+                require_hyperfine_2(version(path, args.timeout))
             checks.append({"name": name, "ok": True, "path": path})
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             checks.append({"name": name, "ok": False, "message": str(error)})

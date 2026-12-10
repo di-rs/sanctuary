@@ -1,31 +1,16 @@
-use std::{fmt::Display, range::Range, str::FromStr};
+use std::range::Range;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
-
-#[derive(Debug, Clone, Copy)]
-enum GraphemeWidth {
-    Half,
-    Full,
-}
-
-impl GraphemeWidth {
-    const fn saturation_add(self, other: usize) -> usize {
-        match self {
-            Self::Half => other.saturating_add(1),
-            Self::Full => other.saturating_add(2),
-        }
-    }
-}
 
 #[derive(Debug, Clone)]
 struct TextFragment {
     grapheme: String,
     byte: usize,
-    rendered_width: GraphemeWidth,
+    end_cell: usize,
     replacement: Option<char>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Clone)]
 pub struct LineLayout {
     fragments: Vec<TextFragment>,
 }
@@ -44,61 +29,29 @@ impl LineLayout {
 
     /// Visible fragments retain their source grapheme indexes after cell clipping.
     pub fn visible(&self, range: Range<usize>) -> Vec<(usize, String)> {
-        let mut result = Vec::new();
         if range.start >= range.end {
-            return result;
+            return Vec::new();
         }
-        let mut cell = 0;
-        for (index, fragment) in self.fragments.iter().enumerate() {
-            let end = fragment.rendered_width.saturation_add(cell);
-            if cell >= range.end {
+        let first = self
+            .fragments
+            .partition_point(|fragment| fragment.end_cell <= range.start);
+        let mut start_cell = self.width_until(first);
+        let mut result = Vec::new();
+        for (index, fragment) in self.fragments.iter().enumerate().skip(first) {
+            if start_cell >= range.end {
                 break;
             }
-            if end > range.start {
-                let text = if end > range.end || cell < range.start {
-                    "⋯".to_owned()
-                } else if let Some(replacement) = fragment.replacement {
-                    replacement.to_string()
-                } else {
-                    fragment.grapheme.clone()
-                };
-                result.push((index, text));
-            }
-            cell = end;
+            let text = if start_cell < range.start || fragment.end_cell > range.end {
+                "⋯".to_owned()
+            } else if let Some(replacement) = fragment.replacement {
+                replacement.to_string()
+            } else {
+                fragment.grapheme.clone()
+            };
+            result.push((index, text));
+            start_cell = fragment.end_cell;
         }
         result
-    }
-
-    pub fn insert_char(&mut self, char: char, at: usize) {
-        let mut result = String::new();
-        for (index, fragment) in self.fragments.iter().enumerate() {
-            if index == at {
-                result.push(char);
-            }
-            result.push_str(&fragment.grapheme);
-        }
-        if at >= self.fragments.len() {
-            result.push(char);
-        }
-        self.fragments = Self::str_to_fragments(&result);
-    }
-
-    pub fn delete(&mut self, x: usize) {
-        let mut result = String::new();
-        for (index, fragment) in self.fragments.iter().enumerate() {
-            if index != x {
-                result.push_str(&fragment.grapheme);
-            }
-        }
-        self.fragments = Self::str_to_fragments(&result);
-    }
-
-    pub fn append_char(&mut self, character: char) {
-        self.insert_char(character, self.len());
-    }
-
-    pub fn delete_last(&mut self) {
-        self.delete(self.len().saturating_sub(1));
     }
 
     pub fn prefix_whitespace_count(&self) -> usize {
@@ -112,11 +65,8 @@ impl LineLayout {
         self.fragments
             .iter()
             .take(grapheme_index)
-            .map(|fragment| match fragment.rendered_width {
-                GraphemeWidth::Half => 1,
-                GraphemeWidth::Full => 2,
-            })
-            .sum()
+            .next_back()
+            .map_or(0, |fragment| fragment.end_cell)
     }
 
     pub fn byte_range(&self, grapheme: usize) -> Option<std::ops::Range<usize>> {
@@ -128,67 +78,57 @@ impl LineLayout {
         self.width_until(self.len())
     }
 
-    fn replacement_character(for_str: &str) -> Option<char> {
-        let width = for_str.width();
-        match for_str {
-            " " => None,
-            "\t" => Some(' '),
-            _ if for_str.chars().any(char::is_control) => Some('▯'),
-            _ if width > 0 && for_str.trim().is_empty() => Some('␣'),
-            _ if width == 0 => {
-                let mut chars = for_str.chars();
-                if let Some(ch) = chars.next()
-                    && ch.is_control()
-                    && chars.next().is_none()
-                {
-                    return Some('▯');
-                }
-                Some('·')
-            }
-            _ => None,
-        }
-    }
-
-    fn str_to_fragments(line_str: &str) -> Vec<TextFragment> {
-        line_str
+    pub fn new(text: &str) -> Self {
+        let mut end_cell = 0_usize;
+        let fragments = text
             .grapheme_indices(true)
             .map(|(byte, grapheme)| {
-                let (replacement, rendered_width) = Self::replacement_character(grapheme)
-                    .map_or_else(
-                        || {
-                            let unicode_width = grapheme.width();
-                            let rendered_width = match unicode_width {
-                                0 | 1 => GraphemeWidth::Half,
-                                _ => GraphemeWidth::Full,
-                            };
-                            (None, rendered_width)
-                        },
-                        |replacement| (Some(replacement), GraphemeWidth::Half),
-                    );
-
+                let width = grapheme.width();
+                let (replacement, cell_width) = match grapheme {
+                    " " => (None, 1),
+                    "\t" => (Some(' '), 1),
+                    _ if grapheme.chars().any(char::is_control) => (Some('▯'), 1),
+                    _ if width == 0 => (Some('·'), 1),
+                    _ if grapheme.trim().is_empty() => (Some('␣'), 1),
+                    _ => (None, width.min(2)),
+                };
+                end_cell = end_cell.saturating_add(cell_width);
                 TextFragment {
                     grapheme: grapheme.to_string(),
                     byte,
-                    rendered_width,
+                    end_cell,
                     replacement,
                 }
             })
-            .collect()
+            .collect();
+        Self { fragments }
     }
 }
 
-impl FromStr for LineLayout {
-    type Err = !;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let fragments = Self::str_to_fragments(s);
-        Ok(Self { fragments })
-    }
-}
-
-impl Display for LineLayout {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let result: String = self.fragments.iter().map(|f| f.grapheme.as_str()).collect();
-        f.write_str(&result)
+    #[test]
+    fn clips_rendered_cells_and_keeps_source_positions() {
+        let layout = LineLayout::new("\t\u{a0} 界\u{7}\u{301}");
+        assert_eq!(layout.prefix_whitespace_count(), 3);
+        for (grapheme, cells) in [0, 1, 2, 3, 5, 6, 7].into_iter().enumerate() {
+            assert_eq!(layout.width_until(grapheme), cells);
+        }
+        assert_eq!(layout.width_until(usize::MAX), 7);
+        assert_eq!(layout.byte_range(3), Some(4..7));
+        assert_eq!(layout.byte_range(5), Some(8..10));
+        assert_eq!(layout.get(Range::from(0..4)), " ␣ ⋯");
+        assert_eq!(
+            layout.visible(Range::from(4..7)),
+            [
+                (3, "⋯".to_owned()),
+                (4, "▯".to_owned()),
+                (5, "·".to_owned())
+            ]
+        );
+        assert_eq!(layout.visible(Range::from(4..4)), []);
+        assert_eq!(layout.visible(Range::from(7..8)), []);
     }
 }
