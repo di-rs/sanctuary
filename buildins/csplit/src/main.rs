@@ -3,7 +3,7 @@ use cli_schema::Schema;
 use regex::bytes::{Regex, RegexBuilder};
 use std::{
     ffi::OsString,
-    fs::OpenOptions,
+    fs::{self, File, Metadata, OpenOptions},
     io::{self, Read, Write},
     num::NonZeroUsize,
     ops::Range,
@@ -58,19 +58,46 @@ enum Pattern {
     },
 }
 
-fn bracket_member<'a>(chars: &mut std::str::Chars<'a>) -> io::Result<&'a str> {
+struct BracketMember<'a> {
+    text: &'a str,
+    range_endpoint: bool,
+}
+
+fn bracket_member<'a>(chars: &mut std::str::Chars<'a>) -> io::Result<BracketMember<'a>> {
     let source = chars.as_str();
     let first = chars
         .next()
         .ok_or_else(|| io::Error::other("unclosed bracket expression"))?;
-    if first == '[' && chars.as_str().starts_with(':') {
-        let (_, rest) = source
-            .split_once(":]")
-            .ok_or_else(|| io::Error::other("unclosed character class"))?;
-        *chars = rest.chars();
-        return Ok(source.split_at(source.len().saturating_sub(rest.len())).0);
+    let delimiter = match (first, chars.clone().next()) {
+        ('[', Some(':')) => ":]",
+        ('[', Some('.')) => ".]",
+        ('[', Some('=')) => "=]",
+        _ => {
+            return Ok(BracketMember {
+                text: source.split_at(first.len_utf8()).0,
+                range_endpoint: true,
+            });
+        }
+    };
+    chars.next();
+    let (name, rest) = chars
+        .as_str()
+        .split_once(delimiter)
+        .ok_or_else(|| io::Error::other("unclosed bracket member"))?;
+    *chars = rest.chars();
+    if delimiter == ":]" {
+        return Ok(BracketMember {
+            text: source.split_at(source.len().saturating_sub(rest.len())).0,
+            range_endpoint: false,
+        });
     }
-    Ok(source.split_at(first.len_utf8()).0)
+    if name.len() != 1 {
+        return Err(io::Error::other("invalid byte collation element"));
+    }
+    Ok(BracketMember {
+        text: name,
+        range_endpoint: delimiter == ".]",
+    })
 }
 
 fn class_text(converted: &mut String, member: &str) {
@@ -94,16 +121,16 @@ fn bracket_expression(chars: &mut std::str::Chars<'_>, converted: &mut String) -
         {
             chars.next();
             let last = bracket_member(chars)?;
-            if first.starts_with("[:") || last.starts_with("[:") {
-                return Err(io::Error::other("character class used as a range endpoint"));
+            if !first.range_endpoint || !last.range_endpoint {
+                return Err(io::Error::other("invalid bracket range endpoint"));
             }
-            if first <= last {
-                class_text(&mut members, first);
+            if first.text <= last.text {
+                class_text(&mut members, first.text);
                 members.push('-');
-                class_text(&mut members, last);
+                class_text(&mut members, last.text);
             }
         } else {
-            class_text(&mut members, first);
+            class_text(&mut members, first.text);
         }
         if chars.as_str().starts_with(']') {
             chars.next();
@@ -304,6 +331,51 @@ fn segments(data: &[u8], patterns: &[String]) -> io::Result<Vec<Range<usize>>> {
     Ok(pieces)
 }
 
+#[derive(Default)]
+struct NewPieces(Vec<(PathBuf, (u64, u64))>);
+
+fn identity(metadata: &Metadata) -> (u64, u64) {
+    (metadata.dev(), metadata.ino())
+}
+
+impl NewPieces {
+    fn open(&mut self, path: PathBuf) -> io::Result<(File, Metadata)> {
+        let (file, created) = match File::create_new(&path) {
+            Ok(file) => (file, true),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (
+                OpenOptions::new()
+                    .create(true)
+                    .truncate(false)
+                    .write(true)
+                    .open(&path)?,
+                false,
+            ),
+            Err(error) => return Err(error),
+        };
+        let metadata = file.metadata()?;
+        if created {
+            self.0.push((path, identity(&metadata)));
+        }
+        Ok((file, metadata))
+    }
+
+    fn keep(mut self) {
+        self.0.clear();
+    }
+}
+
+impl Drop for NewPieces {
+    fn drop(&mut self) {
+        for (path, created) in &self.0 {
+            if fs::symlink_metadata(path)
+                .is_ok_and(|entry| entry.is_file() && identity(&entry) == *created)
+            {
+                let _ = fs::remove_file(path);
+            }
+        }
+    }
+}
+
 fn main() -> io::Result<ExitCode> {
     Args::run(|| {
         let args = Args::parse();
@@ -316,6 +388,7 @@ fn main() -> io::Result<ExitCode> {
         input.read_to_end(&mut data)?;
         let mut out = io::BufWriter::new(io::stdout().lock());
         let pieces = segments(&data, &args.patterns)?;
+        let mut new_pieces = NewPieces::default();
         for (sequence, piece) in pieces
             .into_iter()
             .filter(|chunk| !args.elide_empty_files || !chunk.is_empty())
@@ -323,13 +396,8 @@ fn main() -> io::Result<ExitCode> {
         {
             let mut name = args.prefix.clone();
             name.push(format!("{sequence:0width$}"));
-            let mut file = OpenOptions::new()
-                .create(true)
-                .truncate(false)
-                .write(true)
-                .open(name)?;
-            let destination = file.metadata()?;
-            if (source.dev(), source.ino()) == (destination.dev(), destination.ino()) {
+            let (mut file, destination) = new_pieces.open(name.into())?;
+            if identity(&source) == identity(&destination) {
                 return Err(io::Error::other("output would overwrite the input"));
             }
             if destination.is_file() {
@@ -344,6 +412,7 @@ fn main() -> io::Result<ExitCode> {
             }
         }
         out.flush()?;
+        new_pieces.keep();
         Ok(ExitCode::SUCCESS)
     })
 }
