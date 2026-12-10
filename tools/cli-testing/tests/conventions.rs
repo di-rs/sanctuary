@@ -93,6 +93,46 @@ fn aliases_defaults_and_rename_preserve_execution_and_recording() -> Result {
 }
 
 #[test]
+fn matching_names_allow_system_references_and_reject_identical_candidates() -> Result {
+    let root = TempDir::new()?;
+    setup(
+        &root,
+        &RECIPE.replace("sample", "cat"),
+        "inputs",
+        "expected",
+    )?;
+    root.child("Cargo.toml")
+        .write_str("[package]\nname = 'cat'\n")?;
+    let suite = Suite::load(root.path().join("tests/cases.toml"))?;
+    let case = suite.case("pipe")?;
+    assert_eq!(
+        cli_testing::reference::run(&suite, case)?.output.stdout,
+        b"a\0\xffa\0\xff"
+    );
+    let copy = root.path().join("cat");
+    fs::copy("/bin/cat", &copy)?;
+    assert!(
+        cli_testing::reference::compare(&suite, case, &copy)
+            .is_err_and(|error| error.to_string().contains("independent"))
+    );
+    let build = root.child("target/debug");
+    build.create_dir_all()?;
+    let executable = build.path().join("cat");
+    fs::copy("/bin/cat", &executable)?;
+    let path = suite.path();
+    fs::write(
+        &path,
+        fs::read_to_string(&path)?.replace("/bin/cat", &executable.to_string_lossy()),
+    )?;
+    let suite = Suite::load(path)?;
+    assert!(
+        cli_testing::reference::run(&suite, suite.case("pipe")?)
+            .is_err_and(|error| error.to_string().contains("build directory"))
+    );
+    Ok(())
+}
+
+#[test]
 fn directory_overrides_reach_runtime_helpers_and_promotion() -> Result {
     let root = TempDir::new()?;
     let recipe = RECIPE.replace(

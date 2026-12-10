@@ -4,6 +4,8 @@ set -euo pipefail
 if [[ $(uname -s) == Darwin ]]; then
     : "${BOXIE_VM:?Set BOXIE_VM to a local Linux amd64 Lima instance with Docker and the runsc runtime}"
     command -v limactl >/dev/null || { echo "limactl is required to run verify-boxie from macOS" >&2; exit 1; }
+    # The guest shell expands $work and runs its cleanup trap inside the VM.
+    # shellcheck disable=SC2016
     git ls-files --cached --others --exclude-standard --deduplicate -z |
         while IFS= read -r -d '' path; do
             if [[ -e "$path" || -L "$path" ]]; then printf '%s\0' "$path"; fi

@@ -164,6 +164,104 @@ fn fixture_command(dir: &TempDir) -> cli_testing::Command {
 
 #[test]
 #[cfg(unix)]
+fn recording_rejects_programs_in_a_symlinked_target() -> TestResult {
+    let dir = reference_package(b"old")?;
+    let storage = TempDir::new()?;
+    let debug = storage.path().join("debug");
+    fs::create_dir(&debug)?;
+    let probe = debug.join("probe");
+    fs::write(&probe, "#!/bin/sh\nexec /bin/sh \"$@\"\n")?;
+    fs::set_permissions(&probe, std::os::unix::fs::PermissionsExt::from_mode(0o755))?;
+    let target = dir.path().join("target");
+    std::os::unix::fs::symlink(storage.path(), &target)?;
+    let catalog = dir.path().join("tests/cases.toml");
+    let program = target.join("debug/probe");
+    fs::write(
+        &catalog,
+        fs::read_to_string(&catalog)?.replace("/bin/sh", &program.to_string_lossy()),
+    )?;
+    let output = dir.path().join("capture");
+    fixture_command(&dir)
+        .env_remove("CARGO_TARGET_DIR")
+        .args(["record", "--output"])
+        .arg(&output)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("inside the Cargo build directory"));
+    assert!(!output.join("recording.json").exists());
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn comparison_selects_only_references_for_this_host() -> TestResult {
+    let suite = reference_package(b"\xff\0\r\nlast")?;
+    let path = suite.path().join("tests/cases.toml");
+    let mut recipe = fs::read_to_string(&path)?;
+    recipe.push_str(
+        r#"
+[references.other]
+program = "/missing-reference"
+platform = "other-os"
+[[cases]]
+name = "foreign"
+args = []
+origin = { reference = "other" }
+expect = { stdout = "" }
+[[cases]]
+name = "manual"
+args = []
+origin = { manual = "Empty stdin produces no output." }
+expect = { stdout = "" }
+"#,
+    );
+    fs::write(path, recipe)?;
+    fixture_command(&suite)
+        .args(["compare", "--host-references", "--candidate", "/bin/cat"])
+        .assert()
+        .code(0)
+        .stdout("raw: reference and candidate agree\n")
+        .stderr("");
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn required_host_comparison_rejects_an_empty_selection() -> TestResult {
+    let dir = reference_package(b"")?;
+    let path = dir.path().join("tests/cases.toml");
+    let host = format!("platform = \"{}\"", std::env::consts::OS);
+    fs::write(
+        &path,
+        fs::read_to_string(&path)?.replace(&host, "platform = \"another-os\""),
+    )?;
+    let result = fixture_command(&dir)
+        .args([
+            "--json",
+            "compare",
+            "--host-references",
+            "--require-match",
+            "--candidate",
+            "/bin/cat",
+        ])
+        .assert()
+        .code(1);
+    let response: serde_json::Value = serde_json::from_slice(&result.get_output().stdout)?;
+    assert_eq!(
+        response
+            .pointer("/error/code")
+            .and_then(serde_json::Value::as_str),
+        Some("no_host_references")
+    );
+    assert_eq!(
+        response.pointer("/data/selection"),
+        Some(&serde_json::json!({"selected":0,"matched":0,"skipped":2}))
+    );
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
 fn inspection_and_comparison_expose_ownership_and_reference_differences() -> TestResult {
     let dir = reference_package(b"\xff\0\r\nlast")?;
     fixture_command(&dir)
@@ -200,6 +298,49 @@ fn inspection_and_comparison_expose_ownership_and_reference_differences() -> Tes
         .code(1)
         .stdout("")
         .stderr(predicate::str::contains("unreferenced expected files"));
+    Ok(())
+}
+
+#[test]
+#[cfg(unix)]
+fn recording_preserves_the_reference_applet_name() -> TestResult {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let dir = reference_package(b"old expectation")?;
+    let provider = dir.path().join("multicall");
+    let applet = dir.path().join("shell-applet");
+    fs::write(
+        &provider,
+        r#"#!/bin/sh
+[ "${0##*/}" = shell-applet ] || exit 9
+if [ "$1" = --version ]; then echo fixture-1; exit 0; fi
+exec /bin/sh "$@"
+"#,
+    )?;
+    fs::set_permissions(&provider, fs::Permissions::from_mode(0o755))?;
+    symlink(provider, &applet)?;
+    let catalog = dir.path().join("tests/cases.toml");
+    let source = fs::read_to_string(&catalog)?.replace(
+        r#"program = "/bin/sh""#,
+        &format!(
+            "program = {:?}\nversion_args = [\"--version\"]",
+            applet.display().to_string()
+        ),
+    );
+    fs::write(catalog, source)?;
+    let stage = dir.path().join("recorded");
+    fixture_command(&dir)
+        .args(["record", "--output"])
+        .arg(&stage)
+        .assert()
+        .code(0)
+        .stderr("");
+    fixture_command(&dir)
+        .arg("apply")
+        .arg(stage)
+        .assert()
+        .code(0)
+        .stderr("");
     Ok(())
 }
 
