@@ -74,6 +74,8 @@ The CSV contains all 2,250 wall-clock samples and SHA-256 digests for the execut
 
 A follow-up alternated the default and compact builds of `true` over 20 paired rounds. The compact build ran first in half the rounds. The CSV includes each startup time, the clean build time and the executable size for both profiles. [Download the ordered `true` samples](measurements/2026-12-10-true-profile-order.csv) · [Build settings and timing method](cli-release-builds.md)
 
+At `29838e76`, the playground’s `cli-dist` builds of ten commands were 29–34% smaller than their stripped release builds. The CSV records each executable’s size and SHA-256 digest alongside 20 timings per workload and profile. [Download the distribution profile measurements](measurements/2026-12-10-cli-distribution-profile.csv)
+
 ## File copy, installation, discovery and removal
 
 A second locked compact release at commit `a3c4fc2f` measured four commands on the same Mac, with three warmups and ten samples for each executable. The references were GNU coreutils 9.12 for `dd`, `install` and `rm` and fd 10.5.2. [Download the four paired workloads](measurements/2026-12-09-copy-install-discovery.csv)
