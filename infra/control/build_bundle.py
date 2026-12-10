@@ -48,7 +48,7 @@ def main() -> None:
             continue
         for target in pkg["targets"]:
             if "bin" in target["kind"] and re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", target["name"]):
-                packages += ["--package", pkg["name"]]
+                packages += ["--package", pkg["id"]]
                 bins.append(target["name"])
     if not bins:
         raise ValueError("no CLI binary targets")
