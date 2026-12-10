@@ -6,3 +6,7 @@ stdin='{"rows":[{"name":"alpha","ready":true},{"name":"beta","ready":false}]}'
 [[cases]]
 name = "first-binding"
 args = ["-nr", "--argjson", "item", "17", "--arg", "item", "later", "$item"]
+
+[[cases]]
+name = "comparison-order"
+args = ["-n", "(0,1) == (0,0)"]
