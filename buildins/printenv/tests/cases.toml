@@ -35,3 +35,9 @@ expect = { exit = 1, stdout = "set\n" }
 name = "empty_name"
 args = [""]
 expect = { exit = 1, stdout = "" }
+
+[[cases]]
+name = "raw-named-value"
+args = ["MODE"]
+env = { MODE = "a=b" }
+expect = { stdout = "a=b\n" }
