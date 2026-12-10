@@ -56,3 +56,40 @@ fn preserves_multiply_linked_input_without_force(
     }
     Ok(())
 }
+
+#[cli_test]
+fn special_modes_skip_named_files_before_publication(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    let dir = cx.workspace()?;
+    let input = dir.path().join("record");
+    let archive = dir.path().join("record.gz");
+    fs::write(&input, b"record")?;
+    for (mode, flags, warning) in [
+        (0o4644, "-f", "is set-user-ID on execution - ignored"),
+        (0o2644, "-f", "is set-group-ID on execution - ignored"),
+        (0o1644, "-k", "has the sticky bit set - file ignored"),
+    ] {
+        fs::set_permissions(&input, fs::Permissions::from_mode(mode))?;
+        dir.cmd()
+            .args([flags, "record"])
+            .assert()
+            .code(2)
+            .stdout("")
+            .stderr(format!("gzip: record {warning}\n"));
+        if archive.try_exists()? || fs::read(&input)? != b"record" {
+            return Err("a skipped input or its destination changed".into());
+        }
+    }
+    dir.cmd()
+        .args(["-f", "record"])
+        .assert()
+        .success()
+        .stderr("");
+    if input.try_exists()? || fs::metadata(archive)?.permissions().mode() & 0o7777 != 0o644 {
+        return Err("forced sticky-file conversion did not use ordinary permissions".into());
+    }
+    Ok(())
+}

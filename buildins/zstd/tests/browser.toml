@@ -3,3 +3,9 @@ name = "compress-file"
 setup = "printf 'build output\\n' > log.txt"
 args = ["-k", "log.txt"]
 after = "zstd -dc log.txt.zst"
+
+[[cases]]
+name = "file-owner-and-mode"
+setup = "printf 'service record\\n' > record && chmod 600 record"
+args = ["-k", "record"]
+after = "stat -c '%u:%g %a %n' record record.zst"

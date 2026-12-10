@@ -9,6 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 cli-archive = { path = "../../utils/cli-archive" }
+rustix = { version = "1", features = ["process"] }
 tempfile = "3.27"
 
 [dev-dependencies]
