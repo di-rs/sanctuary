@@ -3,6 +3,8 @@
 import asyncio
 import hashlib
 import json
+import secrets
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import UUID
@@ -10,6 +12,7 @@ from uuid import UUID
 import aiohttp
 import pytest
 from boxie_test_support.terminal_network import attach
+from boxie_test_support.terminal_network import network as serve_boxie
 from cli_playground import boxie_client as client_module
 from cli_playground.boxie_client import HttpBoxieClient
 from cli_playground.observability import current_request_id
@@ -22,6 +25,103 @@ from websockets.typing import Origin
 from .boxie_network import admit, boxie_network, product_server, publish, socket_url
 from .catalog_fixtures import catalog
 from .helpers import AUTH, binary_bundle, elf_binary
+
+
+@pytest.mark.parametrize("legacy_binding", [False, True])
+def test_stop_reconciliation_after_boxie_forgets_sandbox(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, legacy_binding: bool
+) -> None:
+    async def exercise() -> None:
+        root = tmp_path / "product"
+        keys = tmp_path / "keys"
+        keys.mkdir()
+
+        def issue_key() -> tuple[str, Path]:
+            token = "sk1_" + secrets.token_hex(32)
+            record = keys / hashlib.sha256(token.encode()).hexdigest()
+            record.write_text(json.dumps({"consumer": "one", "expires_at": int(time.time()) + 180}))
+            return token, record
+
+        initial, initial_record = issue_key()
+        async with serve_boxie(tmp_path / "supervisor", consumer_key_directory=keys) as network:
+            api_url = str(network.api.base_url)
+            async with product_server(root, api_url, credential=initial) as product:
+                preview = (await publish(product, "a" * 40)).json()["id"]
+                admitted = await admit(product, preview, "a" * 40)
+                identifier = UUID(admitted["id"])
+                binding = await product.service.sessions.get(identifier)
+                assert binding is not None and binding.sandbox_scope
+                path = f"/v1/sandboxes/{binding.sandbox.id}"
+                read = client_module.bounded_response
+
+                async def lose_stop_reply(response: aiohttp.ClientResponse) -> bytes:
+                    data = await read(response)
+                    if response.method == "DELETE" and response.url.path == path:
+                        assert response.status == 200
+                        raise TimeoutError("lost stop acknowledgement")
+                    return data
+
+                with monkeypatch.context() as fault:
+                    fault.setattr(client_module, "bounded_response", lose_stop_reply)
+                    response = await product.http.delete(
+                        f"/api/environments/{preview}/sessions/{identifier}",
+                        headers={
+                            "Origin": str(product.http.base_url).rstrip("/"),
+                            "Authorization": "Bearer " + admitted["credential"],
+                        },
+                    )
+                    assert response.status_code == 200
+                request_id = response.headers["x-request-id"]
+                pending = await product.service.sessions.get(identifier)
+                assert pending is not None and pending.pending_stop
+                assert pending.stop_request_id == UUID(request_id)
+                if legacy_binding:
+                    pending.sandbox_scope = None
+                    await product.service.sessions.save(pending)
+                await product.service.store.close_pull_request(123)
+
+            async with product_server(root, api_url, credential="consumer-two-secret") as foreign:
+                assert await foreign.service.sessions.get(identifier) == pending
+                assert await foreign.service.store.inactive_identifiers() == {preview}
+
+            initial_record.unlink()
+            drain, _ = issue_key()
+            assert (
+                await network.api.get(path, headers={"Authorization": "Bearer " + initial})
+            ).status_code == 401
+            remote = (await network.api.get(path)).json()
+            assert remote["state"] == "terminated" and not remote["cleanup_pending"]
+            # The admission fixture has no retention worker. Drop only the settled test record.
+            del network.supervisor.records[binding.sandbox.id]
+            assert (await network.api.get(path)).status_code == 404
+            attempts: list[str] = []
+
+            async def record_stop_attempt(response: aiohttp.ClientResponse) -> bytes:
+                if response.method == "DELETE" and response.url.path == path:
+                    assert response.status == 404
+                    attempts.append(response.request_info.headers["X-Request-ID"])
+                return await read(response)
+
+            monkeypatch.setattr(client_module, "bounded_response", record_stop_attempt)
+            async with product_server(root, api_url, credential=drain) as restarted:
+                saved = await restarted.service.sessions.get(identifier)
+                assert saved is not None
+                assert saved.sandbox == binding.sandbox
+                assert saved.stop_request_id == UUID(request_id)
+                assert saved.pending_stop == legacy_binding
+                assert saved.stop_absent != legacy_binding
+                assert attempts == [request_id]
+                if not legacy_binding:
+                    assert await restarted.service.store.inactive_identifiers() == set()
+                    await restarted.service.cleanup_inactive()
+                    await restarted.service.stop_session(saved)
+                    assert await restarted.service.sessions.get(identifier) == saved
+
+            async with product_server(root, api_url, credential=drain) as restarted_again:
+                assert await restarted_again.service.sessions.get(identifier) == saved
+                assert attempts == ([request_id, request_id] if legacy_binding else [request_id])
+
+    asyncio.run(exercise())
 
 
 @pytest.mark.parametrize("failure", ["reply", "commit"])

@@ -90,7 +90,7 @@ describe("environment metadata", () => {
       { ...metadata, clis: "cat" },
       { ...metadata, clis: [42] },
       { ...metadata, sha: 42 },
-      { ...metadata, pr: 0 },
+      { ...metadata, pr: -1 },
       { ...metadata, pr: 1.5 },
       { ...metadata, pr: Number.MAX_SAFE_INTEGER + 1 },
       { ...metadata, expires_at: null },
@@ -136,7 +136,7 @@ describe("environment metadata", () => {
 
   it("loads fresh metadata with the cancellation signal", async () => {
     const signal = new AbortController().signal;
-    let request: { url: string; options?: RequestInit } | undefined;
+    let request: { url: string; options: RequestInit | undefined } | undefined;
     const fetcher = async (url: string, options?: RequestInit) => {
       request = { url, options };
       return Response.json({ ...metadata, expires_at: "2099-01-01T00:00:00Z" });

@@ -18,11 +18,20 @@ class AdmissionRejected(BoxieUnavailable):
     """Boxie confirmed that this creation request did not admit a sandbox."""
 
 
+class BoxieCredentialRejected(BoxieUnavailable):
+    """Boxie rejected the credentials for a stop request."""
+
+
+class SandboxNotFound(BoxieUnavailable):
+    """Boxie's stop endpoint cannot find the sandbox for this credential."""
+
+
 class TerminalWriteClosed(BoxieUnavailable):
     """Boxie closed normally while its final response may still be buffered."""
 
 
 SandboxState = Literal["accepted", "provisioning", "ready", "terminating", "terminated", "failed"]
+TERMINAL_STATES: tuple[SandboxState, ...] = ("terminated", "failed")
 TerminationReason = Literal[
     "requested",
     "expired",
@@ -46,6 +55,10 @@ class SandboxView(BaseModel):
     reason: TerminationReason | None
     cleanup_pending: bool
 
+    @property
+    def cleanup_complete(self) -> bool:
+        return self.state in TERMINAL_STATES and not self.cleanup_pending
+
 
 class ArtifactReply(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
@@ -65,6 +78,8 @@ class TerminalPort(Protocol):
 
 
 class BoxieClient(Protocol):
+    def bound_client(self) -> BoxieClient: ...
+    def sandbox_scope(self, identifier: UUID) -> str: ...
     async def upload(self, identifier: UUID, digest: str, archive: Path) -> None: ...
     async def retire(self, identifier: UUID) -> None: ...
     async def create(self, key: str, spec: SandboxRequest) -> SandboxView: ...
