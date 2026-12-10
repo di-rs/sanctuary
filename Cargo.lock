@@ -812,6 +812,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-file-replace"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+]
+
+[[package]]
 name = "cli-fileattrs"
 version = "0.1.0"
 dependencies = [
@@ -3300,10 +3307,10 @@ name = "patchelf"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-file-replace",
  "cli-schema",
  "cli-testing",
  "object",
- "tempfile",
 ]
 
 [[package]]
@@ -4421,10 +4428,10 @@ name = "strip"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-file-replace",
  "cli-schema",
  "cli-testing",
  "object",
- "tempfile",
 ]
 
 [[package]]
