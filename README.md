@@ -6,6 +6,8 @@ Sanctuary is a platform for shell sandboxes, with Rust command-line tools, share
 libraries, and Python services. Each CLI is its own Cargo package.
 Python services and repository tools share a uv workspace.
 
+Run the [documentation site](tools/docs-site/README.md) locally to browse the command manuals and follow a case through the CLI harness.
+
 ## Try a command
 
 From the repository root with the pinned Rust toolchain installed:

@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "vp dev",
     "build": "vp build",
-    "check": "vp check && svelte-check --tsconfig ./tsconfig.json",
+    "check": "biome lint --error-on-warnings . && vp check && svelte-check --tsconfig ./tsconfig.json",
     "test": "vp test",
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "@tanstack/svelte-query": "6.4.9",
+    "@tanstack/svelte-query": "6.4.10",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/xterm": "6.0.0",
     "focus-trap": "8.2.6",
@@ -20,6 +20,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.2",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
     "@tailwindcss/vite": "4.3.5",

@@ -193,14 +193,12 @@ fn segments(data: &[u8], patterns: &[String]) -> io::Result<Vec<Range<usize>>> {
                         }
                         return Err(io::Error::other("regular expression did not match"));
                     };
-                    search = found.saturating_add(1);
-                    (
-                        found
-                            .checked_add_signed(*offset)
-                            .filter(|i| *i <= lines)
-                            .ok_or_else(|| io::Error::other("offset outside input"))?,
-                        *keep,
-                    )
+                    let boundary = found
+                        .checked_add_signed(*offset)
+                        .filter(|i| *i <= lines)
+                        .ok_or_else(|| io::Error::other("offset outside input"))?;
+                    search = found.max(boundary).saturating_add(1);
+                    (boundary, *keep)
                 }
             };
             if boundary < begin {

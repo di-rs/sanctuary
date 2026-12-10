@@ -79,6 +79,10 @@ pub fn run(suite: &Suite, case: &Case) -> Result<Capture> {
     let identity = identity(&reference.program, &reference.version_args)?;
     let (args, env) = invocation(suite, case, reference);
     let mut command = crate::std_command(&reference.program, suite.package_dir());
+    let directory = suite.case_directory(case)?;
+    if let Some(directory) = &directory {
+        command.current_dir(directory.path());
+    }
     command.args(args).envs(&env);
     let output = PreparedInput::load(suite, case.stdin.as_ref())?.capture(command)?;
     check_status(

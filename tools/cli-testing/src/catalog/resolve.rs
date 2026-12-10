@@ -74,6 +74,7 @@ impl Suite<Argument> {
         cases.extend(self.checks.iter().flat_map(|check| check.cases()));
         Ok(Suite {
             schema: self.schema,
+            isolated: self.isolated,
             binary: self.binary,
             env: self.env,
             references: self.references,

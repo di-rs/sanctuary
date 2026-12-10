@@ -1,17 +1,24 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from "svelte/elements";
 
-  type Variant = "toolbar" | "banner" | "action" | "primary";
-  let { variant = "action", children, class: className, ...attributes }:
-    HTMLButtonAttributes & { variant?: Variant } = $props();
-  const styles: Record<Variant, string> = {
-    toolbar: "min-h-[30px] py-1.5 text-[9px] text-subtle enabled:hover:text-white desktop:min-h-0 desktop:text-[10px]",
-    banner: "border border-neutral-600 px-2.5 py-1.5 text-[10px] enabled:hover:bg-neutral-800",
-    action: "mt-3.5 border border-neutral-600 px-4 py-2.5 text-xs enabled:hover:bg-neutral-800",
-    primary: "mt-3.5 border border-neutral-600 bg-ink px-4 py-2.5 text-xs text-panel enabled:hover:bg-white",
-  };
+  type Variant = "default" | "outline" | "ghost";
+  type Size = "default" | "sm";
+  let {
+    variant = "default", size = "default", children, class: className, ...attributes
+  }: HTMLButtonAttributes & { variant?: Variant; size?: Size } = $props();
+  const variants = {
+    default: "border border-ink bg-ink text-panel enabled:hover:bg-white",
+    outline: "border border-line bg-surface text-ink enabled:hover:border-muted enabled:hover:bg-neutral-800",
+    ghost: "text-detail enabled:hover:bg-surface enabled:hover:text-white",
+  } satisfies Record<Variant, string>;
+  const sizes = {
+    default: "px-3 py-2 text-xs",
+    sm: "px-2 py-1.5 text-[11px]",
+  } satisfies Record<Size, string>;
 </script>
 
-<button type="button" class={["whitespace-nowrap", styles[variant], className]} {...attributes}>
+<button type="button" data-slot="button" data-variant={variant} data-size={size}
+  class={["group/button inline-flex shrink-0 items-center justify-center rounded-md transition-colors select-none disabled:opacity-50", variants[variant], sizes[size], className]}
+  {...attributes}>
   {@render children?.()}
 </button>
