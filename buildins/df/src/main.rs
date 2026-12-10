@@ -33,7 +33,7 @@ impl Field {
             Self::Size if args.posix => "1024-blocks",
             Self::Size => "1K-blocks",
             Self::Used => "Used",
-            Self::Avail if args.posix => "Available",
+            Self::Avail if args.posix || (args.output.is_empty() && !args.human) => "Available",
             Self::Avail => "Avail",
             Self::Pcent if args.posix => "Capacity",
             Self::Pcent => "Use%",
@@ -184,7 +184,18 @@ fn show(
         .iter()
         .map(|f| f.label(args).to_string())
         .collect::<Vec<_>>();
-    let mut widths: Vec<_> = header.iter().map(String::len).collect();
+    let mut widths: Vec<_> = fields
+        .iter()
+        .zip(&header)
+        .map(|(field, label)| {
+            let minimum = match field {
+                Field::Source => 14,
+                Field::Size | Field::Used | Field::Avail => 5,
+                _ => 0,
+            };
+            label.len().max(minimum)
+        })
+        .collect();
     for row in rows {
         for (width, cell) in widths.iter_mut().zip(row) {
             *width = (*width).max(cell.len());
@@ -281,6 +292,24 @@ fn main() -> io::Result<ExitCode> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn short_filesystem_sources_keep_the_reference_column_width() -> io::Result<()> {
+        let args = Args::parse_from(["df", "--output=source,target", "/"]);
+        let mut output = Vec::new();
+        show(
+            &args.output,
+            &[vec!["overlay".into(), "/".into()]],
+            &args,
+            &mut output,
+        )?;
+        if output != b"Filesystem     Mounted on\noverlay        /\n" {
+            return Err(io::Error::other(
+                "filesystem source column has incorrect padding",
+            ));
+        }
+        Ok(())
+    }
+
     #[test]
     fn enumeration_continues_after_an_unavailable_mount() -> io::Result<()> {
         let healthy = std::env::current_dir()?;
