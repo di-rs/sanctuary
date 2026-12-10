@@ -72,6 +72,8 @@ Of 109 paired workloads, 64 had a Sanctuary median at or below the reference. 80
 
 The CSV contains all 2,250 wall-clock samples and SHA-256 digests for the executables, suite definitions and any fixture generator. Each suite was checked against the immutable source revision. This sweep uses a different source revision from the development builds. The separate ten-program profile experiment measures the effect of changing only the Cargo release settings. [Download the compact workspace sweep](measurements/2026-12-09-compact-workspace.csv) · [Download the profile experiment samples](measurements/2026-12-09-release-profile.csv)
 
+A follow-up alternated the default and compact builds of `true` over 20 paired rounds. The compact build ran first in half the rounds. The CSV includes each startup time, the clean build time and the executable size for both profiles. [Download the ordered `true` samples](measurements/2026-12-10-true-profile-order.csv) · [Build settings and timing method](cli-release-builds.md)
+
 ## File copy, installation, discovery and removal
 
 A second locked compact release at commit `a3c4fc2f` measured four commands on the same Mac, with three warmups and ten samples for each executable. The references were GNU coreutils 9.12 for `dd`, `install` and `rm` and fd 10.5.2. [Download the four paired workloads](measurements/2026-12-09-copy-install-discovery.csv)
