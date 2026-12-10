@@ -19,7 +19,7 @@
     <span class="hidden desktop:inline">playground</span>
   </div>
   {#if environment}
-    <div class="flex items-center gap-2 text-[10px] text-muted desktop:gap-4.5" aria-label="Build information">
+    <section class="flex items-center gap-2 text-[10px] text-muted desktop:gap-4.5" aria-label="Build information">
       <a id="meta-pr" class="text-neutral-300 hover:text-white"
         href={environment.pr ? `https://github.com/di-rs/sanctuary/pull/${environment.pr}` : `https://github.com/di-rs/sanctuary/commit/${environment.sha}`} target="_blank" rel="noreferrer">
         {environment.pr ? `PR #${environment.pr}` : "Production"} ↗
@@ -32,6 +32,6 @@
           {environment.expiresAt.toLocaleDateString(undefined, { month: "short", day: "numeric" })}
         </time>
       </span>
-    </div>
+    </section>
   {/if}
 </header>

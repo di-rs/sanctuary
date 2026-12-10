@@ -3,6 +3,7 @@
 import fcntl
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -81,14 +82,19 @@ def test_reference_override_uses_reference_arguments(bench: Bench) -> None:
 
 
 @pytest.mark.parametrize("doctor", [True, False])
-def test_refuses_candidate_as_its_own_reference(bench: Bench, doctor: bool) -> None:
+@pytest.mark.parametrize("copied", [True, False])
+def test_refuses_candidate_as_its_own_reference(bench: Bench, doctor: bool, copied: bool) -> None:
     alias = bench.root / "installed"
-    alias.hardlink_to(bench.candidate)
+    if copied:
+        shutil.copy2(bench.candidate, alias)
+    else:
+        alias.hardlink_to(bench.candidate)
     bench.write_suite()
     options = ["--doctor"] if doctor else []
     result = bench.run_bench("--reference", str(alias), *options, compare=False)
     assert result.returncode == 1
-    assert "same file" in result.stdout + result.stderr
+    reason = "identical contents" if copied else "same file"
+    assert reason in result.stdout + result.stderr
     assert not bench.events()
     assert not bench.output.exists()
 

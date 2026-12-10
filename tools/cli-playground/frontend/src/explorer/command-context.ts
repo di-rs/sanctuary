@@ -184,7 +184,7 @@ export function commandContext(
       .filter((row) => !used.includes(row.argument.id))
       .flatMap((row) => {
         const { long, short } = flagNames(row.argument);
-        const name = [long, short].find((name) => name && name.includes(query));
+        const name = [long, short].find((name) => name?.includes(query));
         return name
           ? [
               {

@@ -82,25 +82,25 @@ describe("public interface comparison", () => {
     expect(tree.change).toBe("unchanged");
     expect(tree.args.map((row) => row.change)).toEqual(["unchanged", "unchanged"]);
   });
-  it("detects full help, defaults, requiredness, arity, choices and explicit usage changes", () => {
-    const base = command();
-    const head = command({
-      long_about: "Detailed usage",
-      usage_override: "catr FILE",
-      args: [
-        argument({
-          long_help: "More detail",
-          default_values: ["text"],
-          required: true,
-          num_args: { min: 1, max: null },
-          possible_values: ["text"],
-        }),
-      ],
-    });
-    const tree = compareCommand(head, base, "available");
-    expect(tree.change).toBe("changed");
+  it.each([
+    { long_help: "More detail" },
+    { default_values: ["text"] },
+    { required: true },
+    { num_args: { min: 1, max: 1 } },
+    { num_args: { min: 0, max: null } },
+    { possible_values: ["text"] },
+  ])("detects a single argument change %j", (change) => {
+    const original = argument({ num_args: { min: 0, max: 1 } });
+    const base = command({ args: [original] });
+    const tree = compareCommand(command({ args: [{ ...original, ...change }] }), base, "available");
     expect(tree.args[0].change).toBe("changed");
   });
+  it.each([{ long_about: "Detailed usage" }, { usage_override: "catr FILE" }])(
+    "detects a single command change %j",
+    (change) => {
+      expect(compareCommand(command(change), command(), "available").change).toBe("changed");
+    },
+  );
   it("marks inherited global changes in child commands", () => {
     const arg = argument({ global: true });
     const base = command({ args: [arg], subcommands: [command({ name: "child", args: [arg] })] });
