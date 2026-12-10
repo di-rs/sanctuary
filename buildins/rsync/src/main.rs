@@ -103,7 +103,12 @@ impl Exclusions {
         let mut names = GlobSetBuilder::new();
         for pattern in patterns {
             let rule = pattern.trim_end_matches('/');
-            let glob = GlobBuilder::new(rule.trim_start_matches('/'))
+            let pattern = if !rule.starts_with('/') && rule.contains('/') {
+                format!("**/{rule}")
+            } else {
+                rule.trim_start_matches('/').to_owned()
+            };
+            let glob = GlobBuilder::new(&pattern)
                 .literal_separator(true)
                 .build()
                 .map_err(io::Error::other)?;
@@ -313,14 +318,29 @@ impl<'a> Transfer<'a> {
         Ok(())
     }
 
+    fn excluded(&self, path: &Path, is_dir: bool) -> bool {
+        self.exclude.matches(path) || is_dir && self.exclude_dirs.matches(path)
+    }
+
+    fn has_included_child(&self, src: &Path, relative: &Path) -> io::Result<bool> {
+        for entry in fs::read_dir(src)? {
+            let entry = entry?;
+            if !self.excluded(
+                &relative.join(entry.file_name()),
+                entry.file_type()?.is_dir(),
+            ) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     fn children(&self, src: &Path, dest: &Path, relative: &Path) -> io::Result<()> {
         for child in fs::read_dir(src)? {
             let child = child?;
             let name = child.file_name();
             let path = relative.join(&name);
-            if !(self.exclude.matches(&path)
-                || self.exclude_dirs.matches(&path) && child.file_type()?.is_dir())
-            {
+            if !self.excluded(&path, child.file_type()?.is_dir()) {
                 self.visit(&child.path(), &dest.join(&name), &path)?;
             }
         }
@@ -333,20 +353,24 @@ impl<'a> Transfer<'a> {
             return Err(invalid("both operands must be local paths"));
         }
         let source = fs::symlink_metadata(&opts.source)?;
-        let contents =
-            opts.source.as_os_str().as_bytes().ends_with(b"/") || opts.source.file_name().is_none();
+        let spelling = opts.source.as_os_str().as_bytes();
+        let relative = opts
+            .source
+            .file_name()
+            .filter(|_| !spelling.ends_with(b"/") && !spelling.ends_with(b"/."))
+            .map_or_else(|| Path::new(""), Path::new);
+        let named = !relative.as_os_str().is_empty();
         let dest_info = entry(&opts.dest)?;
         if dest_info.as_ref().is_some_and(Metadata::is_symlink)
             && fs::metadata(&opts.dest).is_ok_and(|m| m.is_dir())
         {
             return Err(invalid("destination directory must not be a symbolic link"));
         }
-        let dest = if dest_info.as_ref().is_some_and(Metadata::is_dir) && !contents {
-            opts.dest.join(
-                opts.source
-                    .file_name()
-                    .ok_or_else(|| invalid("source has no filename"))?,
-            )
+        if named && self.excluded(relative, source.is_dir()) {
+            return Ok(());
+        }
+        let mut dest = if named && dest_info.as_ref().is_some_and(Metadata::is_dir) {
+            opts.dest.join(relative)
         } else {
             opts.dest.clone()
         };
@@ -363,7 +387,21 @@ impl<'a> Transfer<'a> {
                 return Err(invalid("destination overlaps the source directory"));
             }
         }
-        self.visit(&opts.source, &dest, Path::new(""))
+        // A single retained entry can take the receiver's name. A named directory
+        // with retained children needs a receiver directory for the transfer list.
+        if named
+            && dest_info.is_none()
+            && (opts.dest.as_os_str().as_bytes().ends_with(b"/")
+                || source.is_dir()
+                    && opts.recursive
+                    && self.has_included_child(&opts.source, relative)?)
+        {
+            if !opts.dry_run {
+                fs::create_dir(&opts.dest)?;
+            }
+            dest = opts.dest.join(relative);
+        }
+        self.visit(&opts.source, &dest, relative)
     }
 }
 

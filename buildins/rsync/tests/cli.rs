@@ -200,3 +200,121 @@ fn new_directories_inherit_source_access_after_the_receiver_umask(cx: &TestConte
     }
     Ok(())
 }
+
+#[cli_test]
+fn excludes_explicit_files_directories_and_links_before_creating_a_receiver(
+    cx: &TestContext,
+) -> Result {
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    fs::create_dir_all(root.join("tree/dir"))?;
+    fs::write(root.join("tree/note.txt"), "keep")?;
+    fs::write(root.join("tree/dir/child"), "keep")?;
+    symlink("dir", root.join("tree/link"))?;
+    for (name, pattern) in [
+        ("note.txt", "*.txt"),
+        ("note.txt", "/note.txt"),
+        ("dir", "dir/"),
+        ("link", "link"),
+    ] {
+        dir.cmd()
+            .args(["-rl", "--exclude", pattern])
+            .arg(root.join("tree").join(name))
+            .arg("missing")
+            .assert()
+            .code(0)
+            .stdout("")
+            .stderr("");
+        if root.join("missing").exists() {
+            return Err("excluding the named operand created its receiver".into());
+        }
+    }
+    fs::create_dir(root.join("existing"))?;
+    fs::write(root.join("existing/note.txt"), "unchanged")?;
+    dir.cmd()
+        .args(["--exclude", "/note.txt", "tree/note.txt", "existing"])
+        .assert()
+        .code(0);
+    if fs::read(root.join("existing/note.txt"))? != b"unchanged" {
+        return Err("an excluded source replaced an existing file".into());
+    }
+    dir.cmd()
+        .args(["-rl", "--exclude", "link/", "tree/link", "existing"])
+        .assert()
+        .code(0);
+    if fs::read_link(root.join("existing/link"))? != Path::new("dir") {
+        return Err("a directory-only filter excluded a symbolic link".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn anchors_filters_at_the_transferred_name_and_preserves_receiver_layout(
+    cx: &TestContext,
+) -> Result {
+    let dir = cx.workspace()?;
+    let root = dir.path();
+    fs::create_dir_all(root.join("outer/src/deep"))?;
+    for name in ["top", "deep/top"] {
+        fs::write(root.join("outer/src").join(name), name)?;
+    }
+    for (source, dest, prefix) in [
+        ("outer/src", "named", "named/src"),
+        ("outer/src/", "slash", "slash"),
+        ("outer/src/.", "dot", "dot"),
+    ] {
+        dir.cmd()
+            .args([
+                "-r",
+                "--exclude",
+                "/src/top",
+                "--exclude",
+                "deep/top",
+                source,
+                dest,
+            ])
+            .assert()
+            .code(0)
+            .stdout("")
+            .stderr("");
+        let base = root.join(prefix);
+        if !base.join("deep").is_dir()
+            || base.join("deep/top").exists()
+            || base.join("top").exists() != (dest != "named")
+        {
+            return Err("source spelling selected the wrong names or receiver layout".into());
+        }
+    }
+    dir.cmd()
+        .args([
+            "-r",
+            "--exclude",
+            "top",
+            "--exclude",
+            "deep/",
+            "outer/src",
+            "empty",
+        ])
+        .assert()
+        .code(0);
+    dir.cmd()
+        .args(["outer/src/top", "receiver/"])
+        .assert()
+        .code(0);
+    if fs::read(root.join("receiver/top"))? != b"top" {
+        return Err("a destination ending in a slash should contain the source name".into());
+    }
+    dir.cmd()
+        .args(["-rn", "outer/src", "preview"])
+        .assert()
+        .code(0);
+    if root.join("preview").exists() {
+        return Err("a dry run created the missing receiver".into());
+    }
+    if fs::read_dir(root.join("empty"))?.next().is_some() {
+        return Err(
+            "a directory with all its children excluded should be renamed to the receiver".into(),
+        );
+    }
+    Ok(())
+}
