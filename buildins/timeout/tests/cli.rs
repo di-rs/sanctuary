@@ -104,13 +104,29 @@ def read_until(marker):
 
 try:
     read_until(b"timeout-test> ")
-    command = shlex.quote(sys.argv[1]) + """ 2 /bin/sh -c 'printf "%s%s\\n" input -ready; read line && printf "%s:%s\\n" got "$line"'; echo exit=$?"""
+    child = """
+import signal
+signal.signal(signal.SIGCONT, lambda *_: print("input" + "-resumed", flush=True))
+print("input" + "-ready", flush=True)
+print("got:" + input(), flush=True)
+print("suspend" + "-ready", flush=True)
+print("got:" + input(), flush=True)
+"""
+    command = shlex.join([sys.argv[1], "0", sys.executable, "-c", child.replace("\n", ";").strip(";")]) + "; echo exit=$?"
     os.write(terminal, command.encode() + b"\n")
     read_until(b"input-ready")
     os.write(terminal, b"ready\n")
-    output = read_until(b"timeout-test> ")
-    if b"got:ready" not in output or b"exit=0" not in output:
+    output = read_until(b"suspend-ready")
+    if b"got:ready" not in output:
         raise RuntimeError(f"foreground read failed: {output!r}")
+    os.write(terminal, b"\x1a")  # Ctrl-Z
+    read_until(b"timeout-test> ")
+    os.write(terminal, b"fg; echo exit=$?\n")
+    read_until(b"input-resumed")
+    os.write(terminal, b"again\n")
+    output = read_until(b"timeout-test> ")
+    if b"got:again" not in output or b"exit=0" not in output:
+        raise RuntimeError(f"resumed foreground read failed: {output!r}")
 finally:
     os.kill(pid, signal.SIGKILL)
     os.close(terminal)
@@ -121,6 +137,26 @@ finally:
         .status()?;
     if !status.success() {
         return Err("foreground command could not read from the controlling terminal".into());
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn regrouped_command_still_receives_both_deadline_signals(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    for (handler, status) in [("SIG_DFL", 124), ("SIG_IGN", 137)] {
+        let script = format!(
+            "import os, signal, time; os.setpgid(0, os.getpgid(os.getppid())); signal.signal(signal.SIGTERM, signal.{handler}); time.sleep(2); open('leaked', 'w').close()"
+        );
+        dir.cmd()
+            .args(["-k", "0.1", "0.3", "python3", "-c", &script])
+            .assert()
+            .code(status);
+        if dir.path().join("leaked").exists() {
+            return Err("regrouped child survived its deadline".into());
+        }
     }
     Ok(())
 }

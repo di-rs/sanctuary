@@ -1,3 +1,8 @@
 [[cases]]
 name = "run-with-deadline"
 args = ["2", "/bin/sh", "-c", "printf ready"]
+
+[[cases]]
+name = "regrouped-command"
+args = ["0.4", "python3", "-c", "import os,time; os.setpgid(0,os.getpgid(os.getppid())); print('changed process group',flush=True); time.sleep(2); print('completed')"]
+after = "echo timeout status $?"
