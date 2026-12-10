@@ -14,7 +14,10 @@ esac
 build=${CARGO_TARGET_DIR:-$repo/target}
 mkdir -p "$build"
 build=$(cd "$build" && pwd -P)
-test -r "$kernel" && test -r "$image" || { echo 'A readable ARM64 kernel and EROFS root image are required.' >&2; exit 1; }
+if [[ ! -r $kernel || ! -r $image ]]; then
+    echo 'A readable ARM64 kernel and EROFS root image are required.' >&2
+    exit 1
+fi
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 stage=$work/iso
