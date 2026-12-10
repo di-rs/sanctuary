@@ -118,6 +118,14 @@ def version(path: str, timeout: float) -> str | None:
         return output.read(4096).decode("utf-8", "replace").strip() if returncode == 0 else None
 
 
+def bounded_output(command: list[str], limit: int) -> list[str]:
+    pipeline = (
+        'bytes=$1; shift; "$@" | /usr/bin/head -c "$bytes"; '
+        'status=("${PIPESTATUS[@]}"); [[ ${status[0]} == 141 && ${status[1]} == 0 ]]'
+    )
+    return ["/bin/bash", "-c", pipeline, "cli-bench", str(limit), *command]
+
+
 def preflight(
     case: Case,
     commands: list[list[str]],
@@ -153,6 +161,11 @@ def preflight(
             raise ValueError(
                 f"{case['name']}: {command[0]} exited {returncode}, "
                 f"expected {case.get('expected_exit', 0)}\n{detail}"
+            )
+        if "stdout_prefix_bytes" in case:
+            require(
+                output.stat().st_size == case["stdout_prefix_bytes"],
+                f"{case['name']}: incomplete stdout prefix",
             )
         if "check" in case:
             execute(case["check"], shell=True, cwd=work, env=env, timeout=timeout, stdout=progress)
@@ -286,6 +299,10 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
                     )
                     commands.insert(0, [baseline, *reference_args])
+                if "stdout_prefix_bytes" in case:
+                    commands = [
+                        bounded_output(command, case["stdout_prefix_bytes"]) for command in commands
+                    ]
                 preflight(
                     case,
                     commands,
@@ -303,7 +320,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                 invocation = [
                     hyperfine,
                     "--shell=none",
-                    "--output=pipe",
+                    "--output=null" if "stdout_prefix_bytes" in case else "--output=pipe",
                     "--warmup",
                     str(args.warmup),
                     "--runs",
