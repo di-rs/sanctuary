@@ -1,5 +1,8 @@
 #![doc = include_str!("../README.md")]
 
+mod captures;
+pub use captures::CapturingRegex;
+
 use regex::bytes::{Regex, RegexBuilder};
 use std::io;
 
@@ -199,6 +202,19 @@ pub fn translated(pattern: &str, extended: bool) -> io::Result<String> {
 pub fn basic(pattern: &str) -> io::Result<Regex> {
     RegexBuilder::new(&translated(pattern, false)?)
         .unicode(false)
+        .build()
+        .map_err(io::Error::other)
+}
+
+/// Compile a byte expression whose dot also matches newlines inside an input record.
+///
+/// # Errors
+/// Returns an error when the POSIX pattern cannot be translated or compiled.
+pub fn multiline(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
+    RegexBuilder::new(&translated(source, extended)?)
+        .unicode(false)
+        .dot_matches_new_line(true)
+        .case_insensitive(insensitive)
         .build()
         .map_err(io::Error::other)
 }

@@ -21,7 +21,8 @@ enum Groups {
     Longest(Box<Longest>),
 }
 
-pub struct Pattern {
+/// Find byte spans and capture groups using POSIX leftmost-longest matching.
+pub struct CapturingRegex {
     first: Regex,
     groups: Groups,
 }
@@ -51,8 +52,13 @@ fn empty_alternatives_last(expr: Hir) -> Hir {
     }
 }
 
-impl Pattern {
-    pub fn new(first: Regex, insensitive: bool) -> io::Result<Self> {
+impl CapturingRegex {
+    /// Compile a byte expression with leftmost-longest substitution and prefix captures.
+    ///
+    /// # Errors
+    /// Returns an error if the expression is malformed or cannot be compiled.
+    pub fn compile(pattern: &str, extended: bool, insensitive: bool) -> io::Result<Self> {
+        let first = crate::multiline(pattern, extended, insensitive)?;
         let groups = if first.as_str().contains('|') {
             let config = syntax::Config::new()
                 .unicode(false)
@@ -80,29 +86,53 @@ impl Pattern {
         Ok(Self { first, groups })
     }
 
-    pub fn find(&mut self, input: &Input<'_>) -> Option<Match> {
-        let text = input.haystack();
+    /// Search on or after the given byte offset.
+    pub fn find_at(&mut self, text: &[u8], start: usize) -> Option<Match> {
+        self.search(text, start, false)
+    }
+
+    /// Search only at byte zero.
+    pub fn prefix(&mut self, text: &[u8]) -> Option<Range<usize>> {
+        self.search(text, 0, true).map(|m| m.range())
+    }
+
+    fn search(&mut self, text: &[u8], start: usize, anchored: bool) -> Option<Match> {
+        if start > text.len() {
+            return None;
+        }
         match &mut self.groups {
             Groups::First(locations) => {
-                let found = self
-                    .first
-                    .captures_read_at(locations, text, input.start())?;
+                let found = self.first.captures_read_at(locations, text, start)?;
+                if anchored && found.start() != start {
+                    return None;
+                }
                 Some(Match::new(PatternID::ZERO, found.range()))
             }
             Groups::Longest(longest) => {
-                let first = self.first.find_at(text, input.start())?;
-                let anchored = input
-                    .clone()
-                    .span(first.start()..input.end())
+                let first = if anchored {
+                    start
+                } else {
+                    self.first.find_at(text, start)?.start()
+                };
+                let input = Input::new(text)
+                    .span(first..text.len())
                     .anchored(Anchored::Yes);
                 longest
                     .vm
-                    .captures(&mut longest.cache, anchored, &mut longest.captures);
+                    .captures(&mut longest.cache, input, &mut longest.captures);
                 longest.captures.get_match()
             }
         }
     }
 
+    /// Return whether the pattern declares a capturing group.
+    #[must_use]
+    pub fn has_groups(&self) -> bool {
+        self.first.captures_len() > 1
+    }
+
+    /// Read a group immediately after a successful search. Group zero is the whole match.
+    #[must_use]
     pub fn group(&self, index: usize) -> Option<Range<usize>> {
         match &self.groups {
             Groups::First(locations) => locations.get(index).map(|(start, end)| start..end),

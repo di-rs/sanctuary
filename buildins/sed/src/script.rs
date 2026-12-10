@@ -1,5 +1,5 @@
-use crate::substitution::Pattern;
-use regex::bytes::{Regex, RegexBuilder};
+use cli_regex::{CapturingRegex as Pattern, multiline as expression};
+use regex::bytes::Regex;
 use regex_automata::{Input, util::iter::Searcher};
 use std::{io, iter::Peekable, str::Chars};
 
@@ -47,15 +47,6 @@ pub struct Instruction {
     active: bool,
     invert: bool,
     action: Action,
-}
-
-fn expression(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
-    RegexBuilder::new(&cli_regex::translated(source, extended)?)
-        .unicode(false)
-        .dot_matches_new_line(true)
-        .case_insensitive(insensitive)
-        .build()
-        .map_err(io::Error::other)
 }
 
 #[derive(Clone, Copy)]
@@ -175,10 +166,7 @@ fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Act
         return Err(io::Error::other("substitution count must be positive"));
     }
     Ok(Action::Substitute {
-        pattern: Box::new(Pattern::new(
-            expression(&source, extended, ignore)?,
-            ignore,
-        )?),
+        pattern: Box::new(Pattern::compile(&source, extended, ignore)?),
         replacement,
         occurrence,
         global,
@@ -348,7 +336,9 @@ pub fn run(
                 let mut changed = false;
                 let mut search = Searcher::new(Input::new(text.bytes.as_slice()));
                 let mut count = 0usize;
-                while let Some(m) = search.advance(|input| Ok(pattern.find(input))) {
+                while let Some(m) =
+                    search.advance(|input| Ok(pattern.find_at(input.haystack(), input.start())))
+                {
                     count = count.saturating_add(1);
                     if count < *occurrence {
                         continue;
