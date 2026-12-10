@@ -1,6 +1,5 @@
 use clap::Parser;
 use std::{path::PathBuf, str::FromStr};
-use thiserror::Error;
 
 use tail::TakeValue;
 
@@ -9,8 +8,8 @@ use tail::TakeValue;
 /// Rust minimal `tail` implementation
 #[derive(cli_schema::Schema)]
 pub struct Cli {
-    /// Input file(s), use `-` to read from stdin
-    #[arg(value_name = "FILES", required(true))]
+    /// Input files; reads standard input when omitted or given as `-`
+    #[arg(value_name = "FILES", default_value = "-")]
     pub files: Vec<PathBuf>,
 
     /// Number of lines
@@ -19,6 +18,7 @@ pub struct Cli {
         long,
         value_name = "LINES",
         default_value = "10",
+        allow_negative_numbers = true,
         value_parser(TakeValue::from_str)
     )]
     pub lines: TakeValue,
@@ -29,6 +29,7 @@ pub struct Cli {
         long,
         value_name = "BYTES",
         conflicts_with("lines"),
+        allow_negative_numbers = true,
         value_parser(TakeValue::from_str)
     )]
     pub bytes: Option<TakeValue>,
@@ -36,12 +37,4 @@ pub struct Cli {
     /// Suppress header printing when multiple files provided
     #[arg(short('q'), long)]
     pub quiet: bool,
-}
-
-#[derive(Error, Debug)]
-pub enum CliError {
-    #[error("{0}: cannot open file {1}")]
-    FileOpen(PathBuf, std::io::Error),
-    #[error(transparent)]
-    IO(#[from] std::io::Error),
 }

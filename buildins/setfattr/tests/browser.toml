@@ -2,4 +2,4 @@
 name = "file-metadata"
 setup = "touch sample"
 args = ["-n", "user.stage", "-v", "ready", "sample"]
-after = "getfattr -n user.stage sample"
+after = "python3 -c 'import os; print(os.getxattr(\"sample\", \"user.stage\").decode())'"

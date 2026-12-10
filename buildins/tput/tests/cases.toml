@@ -44,3 +44,7 @@ args = ["-T", "sanctest", "lines"]
 [[cases]]
 name = "description"
 args = ["-T", "sanctest", "longname"]
+
+[[cases]]
+name = "numeric_looking_string"
+args = ["-T", "sanctest", "pfx", "2", "1234"]

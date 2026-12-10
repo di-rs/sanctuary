@@ -144,6 +144,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-archive",
+ "cli-mode",
  "cli-schema",
  "cli-testing",
  "tempfile",
@@ -819,6 +820,13 @@ dependencies = [
  "clap",
  "data-encoding",
  "num-bigint",
+]
+
+[[package]]
+name = "cli-file-replace"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
 ]
 
 [[package]]
@@ -2778,6 +2786,7 @@ name = "lsblk"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-mounts",
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
@@ -3317,10 +3326,10 @@ name = "patchelf"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-file-replace",
  "cli-schema",
  "cli-testing",
  "object",
- "tempfile",
 ]
 
 [[package]]
@@ -4469,10 +4478,10 @@ name = "strip"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "cli-file-replace",
  "cli-schema",
  "cli-testing",
  "object",
- "tempfile",
 ]
 
 [[package]]
@@ -4723,7 +4732,6 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
- "thiserror 2.0.21",
 ]
 
 [[package]]

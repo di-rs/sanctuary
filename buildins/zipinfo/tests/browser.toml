@@ -1,4 +1,4 @@
 [[cases]]
 name = "list-archive-members"
-setup = "printf 'build log\\n' > build.log && printf 'notes\\n' > readme.txt && zip -q -X results.zip build.log readme.txt"
+setup = "printf 'build log\\n' > build.log && printf 'notes\\n' > readme.txt && python3 -m zipfile -c results.zip build.log readme.txt"
 args = ["-1", "results.zip"]
