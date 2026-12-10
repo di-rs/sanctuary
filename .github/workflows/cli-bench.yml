@@ -49,7 +49,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -98,7 +98,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -107,10 +107,61 @@ jobs:
         with:
           cache-bin: false
       - name: ⏱️ Install Hyperfine benchmark runner
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: hyperfine@2.0.0
           fallback: none
+      - name: Install benchmark references on macOS
+        if: runner.os == 'macOS'
+        env:
+          PACKAGES: ${{ needs.select.outputs.packages }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+
+          packages = set(json.loads(os.environ["PACKAGES"]))
+          providers = {"envsubst": "gettext", "fd": "fd", "rg": "ripgrep", "sponge": "moreutils",
+                       "tree": "tree", "xz": "xz", "zstd": "zstd"}
+          formulas = [("coreutils", "libexec/gnubin", "nproc")]
+          formulas.extend((formula, "bin", name) for name, formula in providers.items() if name in packages)
+          directories = []
+          for formula, subdir, binary in formulas:
+              prefix = subprocess.check_output(["brew", "--prefix", formula], text=True).strip()
+              directory = Path(prefix) / subdir
+              if not (directory / binary).is_file():
+                  subprocess.run(["brew", "install", "--skip-link", formula], check=True)
+              directories.append(str(directory))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              print("BENCHMARK_REFERENCE_DIRS=" + os.pathsep.join(directories), file=env)
+          with open(os.environ["GITHUB_PATH"], "a") as path:
+              for directory in directories[1:]:
+                  print(directory, file=path)
+          PYTHON
+      - name: Install Linux benchmark references
+        if: runner.os == 'Linux'
+        env:
+          PACKAGES: ${{ needs.select.outputs.packages }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          import shutil
+          import subprocess
+
+          providers = {
+              "bzip2": "bzip2", "envsubst": "gettext-base", "fd": "fd-find", "hexdump": "bsdextrautils",
+              "look": "bsdextrautils", "mountpoint": "util-linux", "namei": "util-linux",
+              "rg": "ripgrep", "sponge": "moreutils", "tree": "tree", "xxd": "xxd", "xz": "xz-utils", "zstd": "zstd",
+          }
+          selected = json.loads(os.environ["PACKAGES"])
+          missing = sorted({providers[name] for name in selected if name in providers and not shutil.which("fdfind" if name == "fd" else name)})
+          if missing:
+              subprocess.run(["sudo", "apt-get", "update"], check=True)
+              subprocess.run(["sudo", "apt-get", "install", "-y", "--no-install-recommends", *missing], check=True)
+          PYTHON
       - name: 🏗️ Build selected CLI executables
         shell: bash
         env:
@@ -125,8 +176,8 @@ jobs:
           if not packages:
               raise SystemExit("No CLI packages selected")
           subprocess.run([
-              "cargo", "build", "--release", "--bins",
-              *[argument for package in packages for argument in ("-p", package)],
+              "cargo", "build", "--release",
+              *[argument for package in packages for argument in ("--bin", package)],
           ], check=True)
           PY
       - name: ⏱️ Execute selected benchmark suites

@@ -77,9 +77,9 @@ jobs:
       - name: 🦀 Record Rust compiler version
         run: rustc -Vv
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5
+          tool: prek@0.6.1
           fallback: none
       - name: 📦 Fetch locked Rust dependencies
         run: cargo fetch
@@ -112,14 +112,14 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5
+          tool: prek@0.6.1
           fallback: none
       - name: 📦 Install locked Python workspace dependencies
         run: uv sync --all-packages
@@ -167,7 +167,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🟢 Set up Node.js and frontend tooling
-        uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
+        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
           working-directory: tools/cli-playground/frontend
           node-version-file: .node-version
@@ -177,7 +177,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -247,9 +247,9 @@ jobs:
           uname -a >> target/ci/environment.txt
           git rev-parse HEAD >> target/ci/environment.txt
       - name: 🛠️ Install hooks and Rust test runner
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5,cargo-nextest@0.9.146
+          tool: prek@0.6.1,cargo-nextest@0.9.152
           fallback: none
       - name: 📦 Fetch locked Rust dependencies
         run: cargo fetch
@@ -288,9 +288,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Rust feature and test tools
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: cargo-hack@0.6.45,cargo-nextest@0.9.146
+          tool: cargo-hack@0.6.48,cargo-nextest@0.9.152
           fallback: none
       - name: 🦀 Record Rust compiler version
         run: rustc -Vv
@@ -324,9 +324,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5
+          tool: prek@0.6.1
           fallback: none
       - name: 🔗 Install checksum-verified link checker
         run: |
@@ -341,7 +341,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -368,9 +368,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install dependency audit tools
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: cargo-audit@0.22.2,cargo-deny@0.20.2,cargo-machete@0.9.2
+          tool: cargo-audit@0.22.2,cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - name: 🛡️ Audit vulnerabilities, licenses and dependency usage
         run: |
@@ -396,9 +396,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks and workflow security auditor
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5,zizmor@1.30.1
+          tool: prek@0.6.1,zizmor@1.33.1
           fallback: none
       - name: 🛠️ Install checksum-verified workflow linter
         run: |
@@ -453,10 +453,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
-      - uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+          version: '0.13.13'
+      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
-          tool: prek@0.5.5
+          tool: prek@0.6.1
           fallback: none
       - run: prek run check-added-large-files --all-files --show-diff-on-failure
       - run: uv run --frozen cli-check
