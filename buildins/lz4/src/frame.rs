@@ -1,6 +1,7 @@
 use crate::block;
+use std::hash::Hasher;
 use std::io::{self, Read, Write};
-use xxhash_rust::xxh32::{Xxh32, xxh32};
+use twox_hash::XxHash32;
 
 const MAGIC: u32 = 0x184d_2204;
 const SIZE: usize = 64 * 1024;
@@ -19,11 +20,11 @@ fn number(input: &mut impl Read) -> io::Result<u32> {
 }
 
 fn digest(bytes: &[u8]) -> u8 {
-    u8::try_from((xxh32(bytes, 0) >> 8) & 255).unwrap_or_default()
+    u8::try_from((XxHash32::oneshot(0, bytes) >> 8) & 255).unwrap_or_default()
 }
 
 pub fn encode(mut input: impl Read, mut out: impl Write) -> io::Result<()> {
-    let mut hash = Xxh32::new(0);
+    let mut hash = XxHash32::with_seed(0);
     let mut table = vec![0u16; 8192];
     let mut packed = Vec::with_capacity(SIZE);
     let mut block = Vec::with_capacity(SIZE);
@@ -37,7 +38,7 @@ pub fn encode(mut input: impl Read, mut out: impl Write) -> io::Result<()> {
         if block.is_empty() {
             break;
         }
-        hash.update(&block);
+        hash.write(&block);
         block::encode(&block, &mut table, &mut packed)?;
         let (bytes, flag) = if packed.len() < block.len() {
             (&packed, 0)
@@ -49,7 +50,7 @@ pub fn encode(mut input: impl Read, mut out: impl Write) -> io::Result<()> {
         out.write_all(bytes)?;
     }
     out.write_all(&0u32.to_le_bytes())?;
-    out.write_all(&hash.digest().to_le_bytes())
+    out.write_all(&hash.finish_32().to_le_bytes())
 }
 
 fn data(input: &mut impl Read, out: &mut impl Write) -> io::Result<()> {
@@ -80,7 +81,7 @@ fn data(input: &mut impl Read, out: &mut impl Write) -> io::Result<()> {
     if check != [digest(&parts)] {
         return Err(invalid());
     }
-    let mut hash = Xxh32::new(0);
+    let mut hash = XxHash32::with_seed(0);
     let mut size = 0u64;
     let mut packed = Vec::new();
     let mut decoded = Vec::new();
@@ -95,7 +96,7 @@ fn data(input: &mut impl Read, out: &mut impl Write) -> io::Result<()> {
         }
         packed.resize(len, 0);
         input.read_exact(&mut packed)?;
-        if flags & 0x10 != 0 && number(input)? != xxh32(&packed, 0) {
+        if flags & 0x10 != 0 && number(input)? != XxHash32::oneshot(0, &packed) {
             return Err(invalid());
         }
         let start = decoded.len();
@@ -109,7 +110,7 @@ fn data(input: &mut impl Read, out: &mut impl Write) -> io::Result<()> {
             .checked_add(u64::try_from(bytes.len()).map_err(io::Error::other)?)
             .ok_or_else(invalid)?;
         if flags & 4 != 0 {
-            hash.update(bytes);
+            hash.write(bytes);
         }
         out.write_all(bytes)?;
         if flags & 0x20 != 0 {
@@ -121,7 +122,7 @@ fn data(input: &mut impl Read, out: &mut impl Write) -> io::Result<()> {
         }
     }
     if expected_size.is_some_and(|expected| expected != size)
-        || (flags & 4 != 0 && hash.digest() != number(input)?)
+        || (flags & 4 != 0 && hash.finish_32() != number(input)?)
     {
         return Err(invalid());
     }
