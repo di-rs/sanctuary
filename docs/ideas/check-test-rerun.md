@@ -18,6 +18,7 @@ and [TestLedger's comparison rules](https://github.com/Almeida96/testledger/blob
 
 Sanctuary's CI saves separate Linux and macOS artifacts with a JUnit
 report and the tested commit. Its nextest profile sets retries to zero.
+The captured reports predate the rename of `catr` and `headr` to `cat` and `head`.
 In a disposable macOS checkout, giving `catr` a nonempty file for its
 `empty` test made it fail. The `headr` test of the same name passed.
 After the empty file was restored, nextest 0.9.146 ran each test

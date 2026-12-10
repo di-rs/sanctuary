@@ -519,7 +519,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ade8366b8bd5ba243f0a58f036cc0ca8a2f069cff1a2351ef1cac6b083e16fc0"
 
 [[package]]
-name = "calr"
+name = "cal"
 version = "0.1.0"
 dependencies = [
  "ansiterm",
@@ -545,7 +545,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "catr"
+name = "cat"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -829,17 +829,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
 
 [[package]]
-name = "command-fds"
-version = "0.3.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b60b5124979fccd9addd89d8b97a1d6eebb4950694520c75ddd722535ea443f"
-dependencies = [
- "nix 0.31.3",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "commr"
+name = "comm"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -849,6 +839,16 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "command-fds"
+version = "0.3.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b60b5124979fccd9addd89d8b97a1d6eebb4950694520c75ddd722535ea443f"
+dependencies = [
+ "nix 0.31.3",
  "thiserror 2.0.21",
 ]
 
@@ -973,7 +973,7 @@ dependencies = [
  "parking_lot",
  "rustix",
  "serde",
- "signal-hook",
+ "signal-hook 0.3.18",
  "signal-hook-mio",
  "winapi",
 ]
@@ -1029,7 +1029,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "cutr"
+name = "cut"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -1206,7 +1206,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 
 [[package]]
-name = "echor"
+name = "echo"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -1382,13 +1382,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "find-msvc-tools"
-version = "0.1.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
-
-[[package]]
-name = "findr"
+name = "find"
 version = "0.1.0"
 dependencies = [
  "clap",
@@ -1402,6 +1396,12 @@ dependencies = [
  "thiserror 2.0.21",
  "walkdir",
 ]
+
+[[package]]
+name = "find-msvc-tools"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
 
 [[package]]
 name = "flate2"
@@ -1653,7 +1653,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "grepr"
+name = "grep"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -1662,7 +1662,6 @@ dependencies = [
  "cli-log",
  "cli-schema",
  "cli-testing",
- "exitcode",
  "human-panic",
  "line_prefixer",
  "log",
@@ -1706,7 +1705,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "headr"
+name = "head"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -1897,6 +1896,7 @@ dependencies = [
  "cli-testing",
  "nix 0.31.3",
  "rustix",
+ "uucore",
  "uzers",
 ]
 
@@ -2275,7 +2275,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "lsr"
+name = "ls"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -2295,9 +2295,9 @@ dependencies = [
 
 [[package]]
 name = "memchr"
-version = "2.8.3"
+version = "2.8.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
+checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "minimal-lexical"
@@ -2337,7 +2337,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mkdirr"
+name = "mkdir"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -2949,7 +2949,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pwdr"
+name = "pwd"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -3492,6 +3492,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "signal-hook"
+version = "0.4.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "49f7447afd772ca79ad17ae0a3972a6b0df0cb4b80990fd82707593e9e012a74"
+dependencies = [
+ "libc",
+ "signal-hook-registry",
+]
+
+[[package]]
 name = "signal-hook-mio"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3499,7 +3509,7 @@ checksum = "b75a19a7a740b25bc7944bdee6172368f988763b744e3d4dfe753f6b4ece40cc"
 dependencies = [
  "libc",
  "mio",
- "signal-hook",
+ "signal-hook 0.3.18",
 ]
 
 [[package]]
@@ -3871,7 +3881,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "tailr"
+name = "tail"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -3897,7 +3907,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.4.6",
  "wait-timeout",
 ]
 
@@ -4114,7 +4124,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
-name = "touchr"
+name = "touch"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -4360,7 +4370,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
-name = "uniqr"
+name = "uniq"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -4425,6 +4435,7 @@ dependencies = [
  "fluent-syntax",
  "icu_locale",
  "itertools 0.14.0",
+ "libc",
  "nix 0.31.3",
  "num-traits",
  "os_display",
@@ -4644,7 +4655,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wcr"
+name = "wc"
 version = "0.1.0"
 dependencies = [
  "assert_fs",
@@ -5077,7 +5088,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook",
+ "signal-hook 0.3.18",
  "wait-timeout",
 ]
 

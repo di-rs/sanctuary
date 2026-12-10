@@ -64,7 +64,7 @@ def test_expiry_cleanup_preserves_build_refreshed_during_session_shutdown(
             release.set()
             await cleaning
         assert await service.metadata(metadata.id) == refreshed
-        with pytest.raises(ArtifactConflictError, match="^stale build$"):
+        with pytest.raises(ArtifactConflictError, match=r"^stale build$"):
             (await service.update_build(123, previous))
 
     asyncio.run(exercise())
@@ -75,7 +75,7 @@ def test_archive_timeout_waits_for_worker_without_blocking_metadata(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -124,7 +124,7 @@ def test_metadata_responds_while_upload_storage_waits(
     from typing import IO, Any
 
     app = create_app(docker_settings, boxie=FakeBoxie())
-    bundle = binary_bundle({"echor": elf_binary()})
+    bundle = binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         loop = asyncio.get_running_loop()
@@ -197,7 +197,7 @@ def test_newer_build_event_supersedes_a_streaming_upload(
         started, release = asyncio.Event(), asyncio.Event()
 
         async def body() -> AsyncIterator[bytes]:
-            yield binary_bundle({"echor": elf_binary()})
+            yield binary_bundle({"echo": elf_binary()})
             started.set()
             await release.wait()
 
@@ -222,7 +222,7 @@ def test_newer_build_event_supersedes_a_streaming_upload(
         )
         assert metadata.build is not None and metadata.build.sha == "b" * 40
         release.set()
-        with pytest.raises(ArtifactConflictError, match="^stale build$"):
+        with pytest.raises(ArtifactConflictError, match=r"^stale build$"):
             await deploying
         assert (await service.store.get(metadata.id)) is None
         assert not list(service.settings.data_dir.glob(".upload-*"))
@@ -235,7 +235,7 @@ def test_failed_publication_transaction_leaves_the_previous_batch_readable(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -346,7 +346,7 @@ def test_failed_remote_upload_preserves_ready_and_retries_the_same_artifact(
     from cli_playground.sandbox import BoxieUnavailable
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -355,7 +355,7 @@ def test_failed_remote_upload_preserves_ready_and_retries_the_same_artifact(
         upload = remote.upload
 
         async def failed(*args: object) -> None:
-            raise BoxieUnavailable()
+            raise BoxieUnavailable
 
         monkeypatch.setattr(remote, "upload", failed)
         with pytest.raises(BoxieUnavailable):
@@ -377,7 +377,7 @@ def test_cancelled_staging_discards_archive_before_recording_intent(
     docker_settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -420,7 +420,7 @@ def test_cancelled_upload_recovers_original_bytes_and_request(
     request_id = UUID(int=42)
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": binary})
+        yield binary_bundle({"echo": binary})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -449,7 +449,7 @@ def test_cancelled_upload_recovers_original_bytes_and_request(
         data = staged.read_bytes()
         assert hashlib.sha256(data).hexdigest() == intent.artifact.sha256
         with zipfile.ZipFile(staged) as archive:
-            assert archive.read("echor") == binary
+            assert archive.read("echo") == binary
         assert not list(service.staging.root.glob(".upload-*"))
         assert not service.uploads.locked()
 
@@ -474,7 +474,7 @@ def test_interrupted_product_commit_recovers_the_uploaded_identity(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -504,7 +504,7 @@ def test_build_or_closure_during_remote_upload_retires_the_abandoned_artifact(
     docker_settings: Settings, monkeypatch: pytest.MonkeyPatch, close: bool
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -549,7 +549,7 @@ def test_cancelled_create_recovers_same_id_and_stops_abandoned_response(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -586,7 +586,7 @@ def test_abandoned_create_and_upload_retry_without_a_backend_restart(
     from cli_playground.sandbox import BoxieUnavailable
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(
@@ -598,7 +598,7 @@ def test_abandoned_create_and_upload_retry_without_a_backend_restart(
 
         async def lost(key: str, spec: SandboxRequest) -> SandboxView:
             await original(key, spec)
-            raise BoxieUnavailable()
+            raise BoxieUnavailable
 
         monkeypatch.setattr(remote, "create", lost)
         with pytest.raises(BoxieUnavailable):
@@ -621,7 +621,7 @@ def test_rerun_during_remote_admission_compensates_the_created_sandbox(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -653,7 +653,7 @@ def test_close_reopen_never_recovers_a_previous_generation_upload(
     from cli_playground.sandbox import BoxieUnavailable
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -694,7 +694,7 @@ def test_recovery_only_loads_sessions_needing_work(
     docker_settings: Settings, startup: bool
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         clock = MutableClock()
@@ -743,7 +743,7 @@ def test_recovery_cannot_cancel_an_attachment_claimed_after_its_snapshot(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         clock = MutableClock()
@@ -785,7 +785,7 @@ def test_durable_zip_staging_does_not_block_metadata(
     import threading
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -818,7 +818,7 @@ def test_staged_upload_cleanup_requires_known_rejection(
     from cli_playground.ports import PersistenceUnavailable
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)
@@ -860,7 +860,7 @@ def test_rejected_admissions_are_removed_including_old_recovery_work(
     from cli_playground.sandbox import AdmissionRejected, BoxieUnavailable
 
     async def body() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         service = make_service(docker_settings)

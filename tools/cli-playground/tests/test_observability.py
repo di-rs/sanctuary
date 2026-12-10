@@ -202,12 +202,12 @@ def test_failed_upload_recovery_logs_saved_origin(
     logger = logging.getLogger("cli_playground.service")
 
     async def unavailable(identifier: UUID, digest: str, archive: Path) -> None:
-        raise BoxieUnavailable()
+        raise BoxieUnavailable
 
     monkeypatch.setattr(service.boxie, "upload", unavailable)
 
     async def chunks() -> AsyncIterator[bytes]:
-        yield binary_bundle({"echor": elf_binary()})
+        yield binary_bundle({"echo": elf_binary()})
 
     async def exercise() -> None:
         with request_context("11111111-1111-1111-1111-111111111111"):

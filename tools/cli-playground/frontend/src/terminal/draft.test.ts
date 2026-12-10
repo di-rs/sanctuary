@@ -79,8 +79,8 @@ describe("echoed Bash draft", () => {
     const h = harness();
     h.prompt();
     expect(h.seen.at(-1)).toEqual({ text: "biggie t", ready: true });
-    h.update(["$ echor hello"]);
-    expect(h.seen.at(-1)?.text).toBe("echor hello");
+    h.update(["$ echo hello"]);
+    expect(h.seen.at(-1)?.text).toBe("echo hello");
     h.update(["$ biggie "]);
     expect(h.seen.at(-1)?.text).toBe("biggie");
   });

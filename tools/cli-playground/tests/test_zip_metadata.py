@@ -12,7 +12,7 @@ from .helpers import binary_bundle, elf_binary
 
 
 def test_counts_actual_members_before_parsing(monkeypatch: pytest.MonkeyPatch) -> None:
-    bundle = bytearray(binary_bundle(dict.fromkeys(("echor", "catr", "wcr"), elf_binary())))
+    bundle = bytearray(binary_bundle(dict.fromkeys(("echo", "cat", "wc"), elf_binary())))
     # The classic footer declares two entries while the tiny directory contains three.
     struct.pack_into("<HH", bundle, len(bundle) - 14, 2, 2)
     monkeypatch.setattr(artifacts, "MAX_CLIS", 1)
@@ -33,11 +33,11 @@ def test_valid_zip64_directory_remains_readable(
     with monkeypatch.context() as patch:
         patch.setattr(zipfile, "ZIP64_LIMIT", 1)
         with zipfile.ZipFile(output, "w") as bundle:
-            bundle.writestr("echor", elf_binary())
+            bundle.writestr("echo", elf_binary())
             bundle.comment = b"preview build"
 
     data = prefix + output.getvalue()
-    assert artifacts.binary_archive(data) == {"echor": elf_binary()}
+    assert artifacts.binary_archive(data) == {"echo": elf_binary()}
 
     monkeypatch.setattr(zip_metadata, "MAX_DIRECTORY_BYTES", 46)
     parser = Mock(side_effect=AssertionError("eager ZIP parser called"))

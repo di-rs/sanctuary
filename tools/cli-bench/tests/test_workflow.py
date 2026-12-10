@@ -24,12 +24,12 @@ def test_checkout_matches_pr_dependency_graph_when_base_adds_a_package(
     repo: Repository, job: str
 ) -> None:
     repo.git("checkout", "-b", "feature")
-    repo.write("buildins/tailr/src/main.rs", "// changed\n")
+    repo.write("buildins/tail/src/main.rs", "// changed\n")
     head = repo.commit()
     repo.git("checkout", "main")
     repo.write("buildins/newcli/Cargo.toml", '[package]\nname = "newcli"\n')
     repo.write("buildins/newcli/src/main.rs", "fn main() {}\n")
-    repo.lock({name: [] for name in ("biggie", "echor", "tailr", "wcr", "newcli")})
+    repo.lock({name: [] for name in ("biggie", "echo", "tail", "wc", "newcli")})
     repo.base = repo.commit()
     repo.git("merge", "--no-edit", "feature")
     merge = repo.git("rev-parse", "HEAD")
@@ -56,7 +56,7 @@ def test_checkout_matches_pr_dependency_graph_when_base_adds_a_package(
         capture_output=True,
     )
     assert result.returncode == 0, result.stderr
-    assert json.loads(result.stdout)["binaries"] == ["tailr"]
+    assert json.loads(result.stdout)["binaries"] == ["tail"]
 
 
 @pytest.mark.parametrize("failed", [[], ["one/suite.toml"], ["one/suite.toml", "three/suite.toml"]])
@@ -107,3 +107,35 @@ def test_runs_every_suite_before_reporting_failures(
     if failed:
         assert "Failed suites:" in result.stderr
         assert all(suite in result.stderr for suite in failed)
+
+
+def test_invalid_suite_does_not_hide_following_platform_comparison(suite_workflow: Path) -> None:
+    root = suite_workflow.parent
+    (root / "bad.toml").write_text("[[cases")
+    (root / "valid.toml").write_text(
+        'binary = "ls"\nreference = { darwin = "/bin/ls", linux = "/bin/ls" }\n'
+        '[[cases]]\nname = "files"\nargs = []\n'
+    )
+    runner = root / "tools/cli-bench/bench.py"
+    runner.write_text(
+        "import sys\nfrom pathlib import Path\nfrom cli_check.benchmark import load_suite\n"
+        "print(load_suite(Path(sys.argv[1]))['reference'])\n"
+    )
+    result = subprocess.run(
+        [sys.executable, str(suite_workflow)],
+        cwd=root,
+        env=os.environ
+        | {
+            "BENCHMARK_REFERENCE_DIRS": str(root),
+            "SUITES": json.dumps(["bad.toml", "valid.toml"]),
+            "RUNS": "1",
+            "WARMUP": "0",
+            "BENCHMARK_OUTPUT": str(root / "results"),
+        },
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert result.returncode == 1
+    assert result.stdout.strip() == "/bin/ls"
+    assert "Failed suites: bad.toml" in result.stderr

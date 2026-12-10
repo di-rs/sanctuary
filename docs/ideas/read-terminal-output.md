@@ -33,13 +33,13 @@ shell.
 
 ## One missing file followed by 60 records
 
-In a fresh Bash playground with `catr` on `PATH`, these commands produce
-one file-open error followed by 60 records. `catr` processes the readable
-file and exits with status 1. [How catr handles missing files](../../buildins/catr/README.md#before-using-it)
+In a fresh Bash playground with `cat` on `PATH`, these commands produce
+one file-open error followed by 60 records. `cat` processes the readable
+file and exits with status 1. [How cat handles missing files](../../buildins/cat/README.md#before-using-it)
 
 ```bash
 printf 'accepted batch %02d\n' {1..60} > accepted.log
-catr april-manifest.tsv accepted.log
+cat april-manifest.tsv accepted.log
 ```
 
 A standalone Chrome page received the command's terminal output using the

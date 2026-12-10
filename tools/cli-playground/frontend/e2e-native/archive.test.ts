@@ -11,7 +11,7 @@ test("native fixture archives binary bytes beyond the child-process stdout limit
   try {
     const binary = Buffer.alloc(2 * 1024 * 1024, 0x61);
     binary.write("\x7fELF");
-    const path = join(root, "echor");
+    const path = join(root, "echo");
     writeFileSync(path, binary);
     const archive = nativeArchive(path);
     const inspected = JSON.parse(
@@ -19,13 +19,13 @@ test("native fixture archives binary bytes beyond the child-process stdout limit
         "python3",
         [
           "-c",
-          "import hashlib,io,json,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); print(json.dumps({'names':z.namelist(),'sha256':hashlib.sha256(z.read('echor')).hexdigest()}))",
+          "import hashlib,io,json,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); print(json.dumps({'names':z.namelist(),'sha256':hashlib.sha256(z.read('echo')).hexdigest()}))",
         ],
         { input: archive, encoding: "utf8", timeout: 10_000, maxBuffer: 4096 },
       ),
     );
     expect(inspected).toEqual({
-      names: ["echor"],
+      names: ["echo"],
       sha256: createHash("sha256").update(binary).digest("hex"),
     });
   } finally {
@@ -36,7 +36,7 @@ test("native fixture archives binary bytes beyond the child-process stdout limit
 test("native fixture rejects a binary exceeding the product member limit", () => {
   const root = mkdtempSync(join(tmpdir(), "boxie-archive-test-"));
   try {
-    const path = join(root, "echor");
+    const path = join(root, "echo");
     writeFileSync(path, "");
     truncateSync(path, 64 * 1024 * 1024 + 1);
     expect(() => nativeArchive(path)).toThrow(/binary exceeds/i);

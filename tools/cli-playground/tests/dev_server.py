@@ -92,17 +92,21 @@ class LocalTerminal(FakeTerminal):
         os.set_blocking(self.master, False)
         self.process: subprocess.Popen[bytes] | None = None
         self.loop = asyncio.get_running_loop()
+        self.closing: asyncio.Task[None] | None = None
 
     def start(self) -> None:
         rc = self.root / ".bashrc"
+        builtin_setup = (
+            Path(__file__).resolve().parents[3] / "packages/boxie/sandbox/artifact-builtins.bash"
+        )
         rc.write_text(
             "export PS1='\\[\\e]133;A\\a\\]dev \\w $ \\[\\e]133;B\\a\\]'\n"
             "export PS0=$'\\e]133;C\\a'\n"
             "export PS2='\\[\\e]133;C\\a\\]> '\n"
             "_sanctuary_clear_line() { READLINE_LINE=; READLINE_POINT=0; }\n"
             "bind -x '\"\\e[99~\":_sanctuary_clear_line'\n"
-            "enable -n true false\n"
-            "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
+            + builtin_setup.read_text()
+            + "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
         )
         self.process = subprocess.Popen(
             [shutil.which("bash") or "/bin/bash", "--noprofile", "--rcfile", str(rc), "-i"],
@@ -134,7 +138,8 @@ class LocalTerminal(FakeTerminal):
             self.loop.remove_reader(self.master)
         # Bound the staging queue independently of the supervisor's replay limit.
         if self.queue.qsize() >= 256:
-            asyncio.create_task(self.close())
+            self.loop.remove_reader(self.master)
+            self.closing = self.loop.create_task(self.close())
         else:
             self.queue.put_nowait(data)
 
