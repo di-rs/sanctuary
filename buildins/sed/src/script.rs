@@ -50,24 +50,12 @@ pub struct Instruction {
 }
 
 fn expression(source: &str, extended: bool, insensitive: bool) -> io::Result<Regex> {
-    if extended {
-        RegexBuilder::new(source)
-            .unicode(false)
-            .case_insensitive(insensitive)
-            .build()
-            .map_err(io::Error::other)
-    } else {
-        let basic = cli_regex::basic(source)?;
-        if insensitive {
-            RegexBuilder::new(basic.as_str())
-                .unicode(false)
-                .case_insensitive(true)
-                .build()
-                .map_err(io::Error::other)
-        } else {
-            Ok(basic)
-        }
-    }
+    RegexBuilder::new(&cli_regex::translated(source, extended)?)
+        .unicode(false)
+        .dot_matches_new_line(true)
+        .case_insensitive(insensitive)
+        .build()
+        .map_err(io::Error::other)
 }
 
 #[derive(Clone, Copy)]
