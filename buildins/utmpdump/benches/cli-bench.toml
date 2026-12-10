@@ -1,5 +1,5 @@
 binary="utmpdump"
-reference="utmpdump"
+reference = { linux = "/usr/bin/utmpdump" }
 [[cases]]
 name="decode-session"
 args=["session"]

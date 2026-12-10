@@ -302,6 +302,12 @@ fn verify_identity(suite: &Suite, case: &Case, recorded: &RecordedCase) -> Resul
         .ok_or_else(|| Error::new("unknown reference"))?;
     let identity = reference::identity(&reference.program, &reference.version_args)?;
     let (args, env) = reference::invocation(suite, case, reference);
+    if recorded.identity.argv0.is_none() {
+        return Err(Error::new(format!(
+            "reference invocation name is missing for {:?}; record a fresh capture",
+            case.name
+        )));
+    }
     if identity != recorded.identity || args != recorded.args.as_slice() || env != recorded.env {
         return Err(Error::new(format!(
             "stale reference identity or invocation for {:?}",

@@ -134,3 +134,99 @@ name = "escaped-interval-after-atom"
 args = ["-", "/^a\\{2,3\\}b$/"]
 stdin = { mode = "pipe", text = "before\nab\naaab\n" }
 expect = { stdout = "10\n5\n" }
+
+[[cases]]
+name = "literal-ampersands"
+args = ["-", "/[a&&b]/"]
+stdin = { mode = "pipe", text = "intro\na\nend\n" }
+expect = { stdout = "6\n6\n" }
+
+[[cases]]
+name = "literal-tildes"
+args = ["-", "/^[a~~b]$/"]
+stdin = { mode = "pipe", text = "intro\n~\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "literal-square-bracket"
+args = ["-", "/^[[]$/"]
+stdin = { mode = "pipe", text = "intro\n[\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "initial-close-bracket"
+args = ["-", "/^[]ab]$/"]
+stdin = { mode = "pipe", text = "intro\n]\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "negated-initial-close-bracket"
+args = ["-", "/^[^]a]$/"]
+stdin = { mode = "pipe", text = "a\n]\nx\n" }
+expect = { stdout = "4\n2\n" }
+
+[[cases]]
+name = "named-class-with-literals"
+args = ["-", "/^[[:digit:]&&]$/"]
+stdin = { mode = "pipe", text = "intro\n&\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "literal-backslash-in-class"
+args = ["-", "/^[a\\b]$/"]
+stdin = { mode = "pipe", text = "intro\n\\\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "hyphen-range-endpoints"
+args = ["-", "/^[--9]$/"]
+stdin = { mode = "pipe", text = "head\n4\n" }
+expect = { stdout = "5\n2\n" }
+
+[[cases]]
+name = "empty-descending-range"
+args = ["-", "/^[a--b]$/"]
+stdin = { mode = "pipe", text = "intro\na\nb\n" }
+expect = { stdout = "8\n2\n" }
+
+[[cases]]
+name = "literal-hyphen-at-end"
+args = ["-", "/^[ab-]$/"]
+stdin = { mode = "pipe", text = "intro\n-\n" }
+expect = { stdout = "6\n2\n" }
+
+[[cases]]
+name = "equivalence-member"
+args = ["-", "/^[[=a=]]$/"]
+stdin = { mode = "pipe", text = "header\na\ntail\n" }
+expect = { stdout = "7\n7\n" }
+
+[[cases]]
+name = "collating-member"
+args = ["-", "/^[[.a.]]$/"]
+stdin = { mode = "pipe", text = "header\na\ntail\n" }
+expect = { stdout = "7\n7\n" }
+
+[[cases]]
+name = "collating-range"
+args = ["-", "/^[[.b.]-[.d.]]$/"]
+stdin = { mode = "pipe", text = "header\na\nc\ntail\n" }
+expect = { stdout = "9\n7\n" }
+
+[[cases]]
+name = "negated-equivalence"
+args = ["-", "/^[^[=a=]]$/"]
+stdin = { mode = "pipe", text = "a\na\nx\ntail\n" }
+expect = { stdout = "4\n7\n" }
+
+[[cases]]
+name = "collating-close-bracket"
+args = ["-", "/^[[.].]]$/"]
+stdin = { mode = "pipe", text = "header\n]\ntail\n" }
+expect = { stdout = "7\n7\n" }
+
+[[cases]]
+name = "equivalent-hyphen"
+args = ["-", "/^[[=-=]z]$/"]
+stdin = { mode = "pipe", text = "header\n-\ntail\n" }
+expect = { stdout = "7\n7\n" }

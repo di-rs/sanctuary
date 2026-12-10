@@ -1,4 +1,5 @@
 binary = "taskset"
+platforms = ["linux"]
 reference = "taskset"
 
 [[cases]]

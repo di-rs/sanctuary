@@ -63,7 +63,39 @@ fn expression(source: &str, extended: bool, insensitive: bool) -> io::Result<Reg
     }
 }
 
-fn segment(chars: &mut Peekable<Chars<'_>>, delimiter: char) -> io::Result<String> {
+#[derive(Clone, Copy)]
+enum Segment {
+    Pattern,
+    Replacement,
+}
+
+fn bracket(chars: &mut Peekable<Chars<'_>>, text: &mut String) -> io::Result<()> {
+    for leading in ['^', ']'] {
+        if chars.next_if_eq(&leading).is_some() {
+            text.push(leading);
+        }
+    }
+    let mut member = None;
+    while let Some(ch) = chars.next() {
+        text.push(ch);
+        if let Some(marker) = member {
+            if ch == marker && chars.next_if_eq(&']').is_some() {
+                text.push(']');
+                member = None;
+            }
+        } else if ch == ']' {
+            return Ok(());
+        } else if ch == '['
+            && let Some(marker) = chars.next_if(|c| matches!(c, ':' | '=' | '.'))
+        {
+            text.push(marker);
+            member = Some(marker);
+        }
+    }
+    Err(io::Error::other("unterminated bracket expression"))
+}
+
+fn segment(chars: &mut Peekable<Chars<'_>>, delimiter: char, kind: Segment) -> io::Result<String> {
     let mut text = String::new();
     while let Some(ch) = chars.next() {
         if ch == delimiter {
@@ -73,12 +105,15 @@ fn segment(chars: &mut Peekable<Chars<'_>>, delimiter: char) -> io::Result<Strin
             let next = chars
                 .next()
                 .ok_or_else(|| io::Error::other("unterminated escape"))?;
-            if next != delimiter {
+            if next != delimiter || (next == '&' && matches!(kind, Segment::Replacement)) {
                 text.push('\\');
             }
             text.push(next);
         } else {
             text.push(ch);
+            if ch == '[' && matches!(kind, Segment::Pattern) {
+                bracket(chars, &mut text)?;
+            }
         }
     }
     Err(io::Error::other("unterminated delimited expression"))
@@ -93,7 +128,7 @@ fn address(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Option
         Some('/') => {
             chars.next();
             Ok(Some(Address::Search(expression(
-                &segment(chars, '/')?,
+                &segment(chars, '/', Segment::Pattern)?,
                 extended,
                 false,
             )?)))
@@ -118,8 +153,8 @@ fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Act
         .next()
         .filter(|c| *c != '\n' && *c != '\\')
         .ok_or_else(|| io::Error::other("invalid substitution delimiter"))?;
-    let source = segment(chars, delimiter)?;
-    let replacement = segment(chars, delimiter)?.into_bytes();
+    let source = segment(chars, delimiter, Segment::Pattern)?;
+    let replacement = segment(chars, delimiter, Segment::Replacement)?.into_bytes();
     if source.is_empty() {
         return Err(io::Error::other("empty substitution pattern"));
     }

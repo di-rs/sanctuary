@@ -36,7 +36,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       suites: ${{ steps.selection.outputs.suites }}
-      packages: ${{ steps.selection.outputs.packages }}
+      runners: ${{ steps.selection.outputs.runners }}
       runs: ${{ steps.selection.outputs.runs }}
       warmup: ${{ steps.selection.outputs.warmup }}
     steps:
@@ -49,7 +49,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -68,7 +68,7 @@ jobs:
 
           selection = json.loads(Path("selection.json").read_text())
           with Path(os.environ["GITHUB_OUTPUT"]).open("a") as output:
-              for key in ("suites", "packages", "runs", "warmup"):
+              for key in ("suites", "runners", "runs", "warmup"):
                   print(f"{key}={json.dumps(selection[key])}", file=output)
           PY
       - name: 📤 Upload benchmark selection details
@@ -86,7 +86,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        include: ${{ fromJSON(needs.select.outputs.runners) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -98,7 +98,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.0'
+          version: '0.13.13'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -107,51 +107,160 @@ jobs:
         with:
           cache-bin: false
       - name: ⏱️ Install Hyperfine benchmark runner
-        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
         with:
           tool: hyperfine@2.0.0
           fallback: none
-      - name: Install GNU benchmark references on macOS
+      - name: Install benchmark references on macOS
         if: runner.os == 'macOS'
-        run: |
-          test -x "$(brew --prefix coreutils)/libexec/gnubin/nproc" || brew install --skip-link coreutils
-          echo "BENCHMARK_REFERENCE_DIRS=$(brew --prefix coreutils)/libexec/gnubin:$(brew --prefix gettext)/bin:$(brew --prefix moreutils)/bin:$(brew --prefix zstd)/bin" >> "$GITHUB_ENV"
-      - name: Install sponge on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'sponge')
-        run: test -x "$(brew --prefix moreutils)/bin/sponge" || brew install --skip-link moreutils
-      - name: Install envsubst on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'envsubst')
-        run: test -x "$(brew --prefix gettext)/bin/envsubst" || brew install --skip-link gettext
-      - name: Install Zstandard for round-trip checks on macOS
-        if: runner.os == 'macOS' && contains(fromJSON(needs.select.outputs.packages), 'zstd')
-        run: |
-          test -x "$(brew --prefix zstd)/bin/zstd" || brew install --skip-link zstd
-          echo "$(brew --prefix zstd)/bin" >> "$GITHUB_PATH"
-      - name: Install Linux benchmark references
-        if: runner.os == 'Linux'
         env:
-          PACKAGES: ${{ needs.select.outputs.packages }}
+          PACKAGES: ${{ toJSON(matrix.packages) }}
         run: |
           python3 - <<'PYTHON'
           import json
           import os
-          import shutil
+          import subprocess
+          from pathlib import Path
+
+          packages = set(json.loads(os.environ["PACKAGES"]))
+          providers = {
+              "bat": ("bat", "bat"),
+              "dos2unix": ("dos2unix", "dos2unix"),
+              "envsubst": ("gettext", "envsubst"),
+              "fd": ("fd", "fd"),
+              "lz4": ("lz4", "lz4"),
+              "objcopy": ("llvm", "llvm-objcopy"),
+              "objdump": ("llvm", "llvm-objdump"),
+              "parallel": ("parallel", "parallel"),
+              "patchelf": ("patchelf", "patchelf"),
+              "pkg-config": ("pkgconf", "pkg-config"),
+              "pv": ("pv", "pv"),
+              "ranlib": ("llvm", "llvm-ranlib"),
+              "readelf": ("llvm", "llvm-readelf"),
+              "rg": ("ripgrep", "rg"),
+              "sd": ("sd", "sd"),
+              "sponge": ("moreutils", "sponge"),
+              "strip": ("llvm", "llvm-strip"),
+              "tree": ("tree", "tree"),
+              "ts": ("moreutils", "ts"),
+              "unix2dos": ("dos2unix", "unix2dos"),
+              "xz": ("xz", "xz"),
+              "zstd": ("zstd", "zstd"),
+          }
+          formulas = [("coreutils", "libexec/gnubin", "nproc")]
+          formulas.extend((formula, "bin", executable) for name, (formula, executable) in providers.items() if name in packages)
+          directories = []
+          for formula, subdir, binary in formulas:
+              prefix = subprocess.check_output(["brew", "--prefix", formula], text=True).strip()
+              directory = Path(prefix) / subdir
+              if not (directory / binary).is_file():
+                  subprocess.run(["brew", "install", "--skip-link", formula], check=True)
+              if not os.access(directory / binary, os.X_OK):
+                  raise SystemExit(f"Homebrew {formula} did not provide {directory / binary}")
+              if str(directory) not in directories:
+                  directories.append(str(directory))
+          with open(os.environ["GITHUB_ENV"], "a") as env:
+              if "ranlib" in packages:
+                  llvm = Path(subprocess.check_output(["brew", "--prefix", "llvm"], text=True).strip())
+                  print(f"LLVM_AR={llvm / 'bin/llvm-ar'}", file=env)
+              print("BENCHMARK_REFERENCE_DIRS=" + os.pathsep.join(directories), file=env)
+          with open(os.environ["GITHUB_PATH"], "a") as path:
+              for directory in directories[1:]:
+                  print(directory, file=path)
+          PYTHON
+      - name: Install Linux benchmark references
+        if: runner.os == 'Linux'
+        env:
+          PACKAGES: ${{ toJSON(matrix.packages) }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
           import subprocess
 
           providers = {
-              "envsubst": "gettext-base", "hexdump": "bsdextrautils",
-              "look": "bsdextrautils", "sponge": "moreutils", "xxd": "xxd", "zstd": "zstd",
+              "addr2line": ("binutils", "/usr/bin/addr2line"),
+              "bat": ("bat", "/usr/bin/batcat"),
+              "bc": ("bc", "/usr/bin/bc"),
+              "bzip2": ("bzip2", "/usr/bin/bzip2"),
+              "chattr": ("e2fsprogs", "/usr/bin/chattr"),
+              "chrt": ("util-linux", "/usr/bin/chrt"),
+              "dc": ("dc", "/usr/bin/dc"),
+              "dos2unix": ("dos2unix", "/usr/bin/dos2unix"),
+              "envsubst": ("gettext-base", "/usr/bin/envsubst"),
+              "fd": ("fd-find", "/usr/bin/fdfind"),
+              "flock": ("util-linux", "/usr/bin/flock"),
+              "free": ("procps", "/usr/bin/free"),
+              "getent": ("libc-bin", "/usr/bin/getent"),
+              "getfacl": ("acl", "/usr/bin/getfacl"),
+              "getfattr": ("attr", "/usr/bin/getfattr"),
+              "hexdump": ("bsdextrautils", "/usr/bin/hexdump"),
+              "last": ("util-linux", "/usr/bin/last"),
+              "locate": ("plocate", "/usr/bin/locate"),
+              "look": ("bsdextrautils", "/usr/bin/look"),
+              "lsattr": ("e2fsprogs", "/usr/bin/lsattr"),
+              "lsblk": ("util-linux", "/usr/bin/lsblk"),
+              "lscpu": ("util-linux", "/usr/bin/lscpu"),
+              "lslocks": ("util-linux", "/usr/bin/lslocks"),
+              "lsmem": ("util-linux", "/usr/bin/lsmem"),
+              "lsns": ("util-linux", "/usr/bin/lsns"),
+              "lspci": ("pciutils", "/usr/bin/lspci"),
+              "lsusb": ("usbutils", "/usr/bin/lsusb"),
+              "lz4": ("lz4", "/usr/bin/lz4"),
+              "mountpoint": ("util-linux", "/usr/bin/mountpoint"),
+              "namei": ("util-linux", "/usr/bin/namei"),
+              "objcopy": ("binutils", "/usr/bin/objcopy"),
+              "objdump": ("llvm", "/usr/bin/llvm-objdump"),
+              "parallel": ("parallel", "/usr/bin/parallel"),
+              "patch": ("patch", "/usr/bin/patch"),
+              "patchelf": ("patchelf", "/usr/bin/patchelf"),
+              "pgrep": ("procps", "/usr/bin/pgrep"),
+              "pidof": ("sysvinit-utils", "/usr/bin/pidof"),
+              "pkg-config": ("pkg-config", "/usr/bin/pkg-config"),
+              "pmap": ("procps", "/usr/bin/pmap"),
+              "prlimit": ("util-linux", "/usr/bin/prlimit"),
+              "ps": ("procps", "/usr/bin/ps"),
+              "pstree": ("psmisc", "/usr/bin/pstree"),
+              "pv": ("pv", "/usr/bin/pv"),
+              "pwdx": ("procps", "/usr/bin/pwdx"),
+              "ranlib": ("llvm", "/usr/bin/llvm-ranlib"),
+              "readelf": ("llvm", "/usr/bin/llvm-readelf"),
+              "rg": ("ripgrep", "/usr/bin/rg"),
+              "rsync": ("rsync", "/usr/bin/rsync"),
+              "sd": ("sd", "/usr/bin/sd"),
+              "setfacl": ("acl", "/usr/bin/setfacl"),
+              "setfattr": ("attr", "/usr/bin/setfattr"),
+              "setsid": ("util-linux", "/usr/bin/setsid"),
+              "sponge": ("moreutils", "/usr/bin/sponge"),
+              "strip": ("llvm", "/usr/bin/llvm-strip"),
+              "taskset": ("util-linux", "/usr/bin/taskset"),
+              "time": ("time", "/usr/bin/time"),
+              "tree": ("tree", "/usr/bin/tree"),
+              "ts": ("moreutils", "/usr/bin/ts"),
+              "unix2dos": ("dos2unix", "/usr/bin/unix2dos"),
+              "uptime": ("procps", "/usr/bin/uptime"),
+              "utmpdump": ("util-linux", "/usr/bin/utmpdump"),
+              "xxd": ("xxd", "/usr/bin/xxd"),
+              "xz": ("xz-utils", "/usr/bin/xz"),
+              "zipinfo": ("unzip", "/usr/bin/zipinfo"),
+              "zstd": ("zstd", "/usr/bin/zstd"),
           }
-          selected = json.loads(os.environ["PACKAGES"])
-          missing = sorted({providers[name] for name in selected if name in providers and not shutil.which(name)})
+          selected = set(json.loads(os.environ["PACKAGES"]))
+          required = [provider for name, provider in providers.items() if name in selected]
+          if "locate" in selected:
+              required.append(("plocate", "/usr/sbin/plocate-build"))
+          missing = sorted({package for package, path in required if not os.access(path, os.X_OK)})
           if missing:
               subprocess.run(["sudo", "apt-get", "update"], check=True)
               subprocess.run(["sudo", "apt-get", "install", "-y", "--no-install-recommends", *missing], check=True)
+          for package, path in required:
+              if not os.access(path, os.X_OK):
+                  raise SystemExit(f"{package} did not provide {path}")
           PYTHON
       - name: 🏗️ Build selected CLI executables
         shell: bash
         env:
-          PACKAGES: ${{ needs.select.outputs.packages }}
+          PACKAGES: ${{ toJSON(matrix.packages) }}
         run: |
           uv run --no-dev python - <<'PY'
           import json
@@ -170,7 +279,7 @@ jobs:
         shell: bash
         env:
           BENCHMARK_OUTPUT: ${{ runner.temp }}/cli-bench-${{ github.run_id }}-${{ github.run_attempt }}
-          SUITES: ${{ needs.select.outputs.suites }}
+          SUITES: ${{ toJSON(matrix.suites) }}
           RUNS: ${{ needs.select.outputs.runs }}
           WARMUP: ${{ needs.select.outputs.warmup }}
         run: |
@@ -179,26 +288,14 @@ jobs:
           import os
           import subprocess
           import sys
-          import tomllib
-          from pathlib import Path
 
           suites = json.loads(os.environ["SUITES"])
           if not suites:
               raise SystemExit("No benchmark suites selected")
           failed = []
           for suite in suites:
-              override = []
-              if directories := os.environ.get("BENCHMARK_REFERENCE_DIRS"):
-                  with Path(suite).open("rb") as source:
-                      reference = tomllib.load(source).get("reference")
-                  if reference:
-                      for directory in directories.split(os.pathsep):
-                          path = Path(directory) / Path(reference).name
-                          if path.is_file() and os.access(path, os.X_OK):
-                              override = ["--reference", str(path)]
-                              break
               result = subprocess.run([
-                  sys.executable, "tools/cli-bench/bench.py", suite, *override,
+                  sys.executable, "tools/cli-bench/bench.py", suite,
                   "--warmup", os.environ["WARMUP"], "--runs", os.environ["RUNS"],
                   "--output", os.path.join(os.environ["BENCHMARK_OUTPUT"], suite.replace("/", "-")),
               ])
