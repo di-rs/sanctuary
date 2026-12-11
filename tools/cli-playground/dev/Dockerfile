@@ -78,7 +78,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         psmisc pv python3 python3-argcomplete python3-tomlkit python3-venv \
         python3-xmltodict ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
-        xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+        xz-utils zip && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:4e8b4e54979b26554c72a7e669009017a7fdd3fb00bbae0b26f82a86636c289f \
     https://files.pythonhosted.org/packages/fd/38/cca2b04f284c788ded19a9401e3049fd1f82d0467c1d6bd361915a77c063/yq-4.4.5-py3-none-any.whl \
     /tmp/yq-4.4.5-py3-none-any.whl

@@ -240,7 +240,6 @@ service API. The [command index](#commands) includes the Rust applications.
 | [yes](buildins/yes/README.md) | Repeatedly print a line until the output closes. |
 | [yq](buildins/yq/README.md) | Query YAML documents with Sanctuary's jq-style filter engine. |
 | [zipinfo](buildins/zipinfo/README.md) | Inspect ZIP central-directory names, permissions, compression and sizes. |
-| [zstd](buildins/zstd/README.md) | Compress or decompress Zstandard streams and files. |
 
 <!-- END generated CLI index -->
 

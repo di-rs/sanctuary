@@ -148,7 +148,6 @@ jobs:
               "unix2dos": ("dos2unix", "unix2dos"),
               "xz": ("xz", "xz"),
               "yq": ("jq", "jq"),
-              "zstd": ("zstd", "zstd"),
           }
           formulas = [("coreutils", "libexec/gnubin", "nproc")]
           formulas.extend((formula, "bin", executable) for name, (formula, executable) in providers.items() if name in packages)
@@ -257,7 +256,6 @@ jobs:
               "xz": ("xz-utils", "/usr/bin/xz"),
               "yq": ("jq", "/usr/bin/jq"),
               "zipinfo": ("unzip", "/usr/bin/zipinfo"),
-              "zstd": ("zstd", "/usr/bin/zstd"),
           }
           selected = set(json.loads(os.environ["PACKAGES"]))
           required = [provider for name, provider in providers.items() if name in selected]
