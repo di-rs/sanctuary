@@ -112,13 +112,13 @@ RUN --mount=type=bind,target=/src \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
     rm -rf "$CARGO_TARGET_DIR"
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.10.0 AS frontend
+FROM ghcr.io/voidzero-dev/vite-plus:1.10.0@sha256:957b6ca9cd859e902b1f7ad41fc280dfeb9b7756f7c994fc7e75474cfa7c69bc AS frontend
 WORKDIR /frontend
 COPY --chown=vp:vp tools/cli-playground/frontend/ ./
 RUN vp install --frozen-lockfile && vp build --outDir /frontend/dist
 
-FROM ghcr.io/astral-sh/uv:0.13.14 AS uv
-FROM python:3.15-slim AS python
+FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS python
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
 COPY pyproject.toml uv.lock .python-version ./
@@ -126,7 +126,7 @@ COPY packages/boxie/ packages/boxie/
 COPY tools/cli-playground/ tools/cli-playground/
 RUN uv sync --frozen --package cli-playground --package boxie-test-support --no-dev --no-python-downloads
 
-FROM python:3.15-slim
+FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 WORKDIR /app/tools/cli-playground
 COPY --from=python /app /app
 COPY --from=clis /out/ /opt/artifact/
