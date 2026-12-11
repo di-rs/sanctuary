@@ -4413,10 +4413,10 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-archive",
- "cli-mode",
  "cli-schema",
  "cli-testing",
  "flate2",
+ "rustix",
  "tar 0.4.46",
  "tempfile",
  "uzers",

@@ -254,3 +254,72 @@ fn extracts_regular_files_with_the_callers_umask(cx: &TestContext) -> Result<()>
     }
     Ok(())
 }
+
+#[cli_test]
+fn restores_explicit_root_after_nested_members_under_owner_mask(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let workspace = cx.workspace()?;
+    let source = workspace.path().join("source");
+    let nested = source.join("nested");
+    fs::create_dir_all(&nested)?;
+    fs::set_permissions(&source, fs::Permissions::from_mode(0o700))?;
+    fs::set_permissions(&nested, fs::Permissions::from_mode(0o775))?;
+    fs::write(nested.join("note"), b"ordinary data")?;
+    fs::set_permissions(nested.join("note"), fs::Permissions::from_mode(0o644))?;
+    let archive = workspace.path().join("root.tar");
+    if !Command::new("/usr/bin/tar")
+        .current_dir(&source)
+        .env("COPYFILE_DISABLE", "1")
+        .arg("-cf")
+        .arg(&archive)
+        .arg(".")
+        .status()?
+        .success()
+    {
+        return Err("could not create the reference tar file".into());
+    }
+    let candidate = cx.std_command();
+    for mask in [0o022, 0o400] {
+        let dest = workspace.path().join(format!("destination-{mask:o}"));
+        fs::create_dir(&dest)?;
+        fs::set_permissions(&dest, fs::Permissions::from_mode(0o755))?;
+        let output = Command::new("/bin/sh")
+            .current_dir(&dest)
+            .args(["-c", "umask \"$1\"; shift; exec \"$@\"", "sh"])
+            .arg(format!("{mask:o}"))
+            .arg(candidate.get_program())
+            .arg("-xf")
+            .arg(&archive)
+            .output()?;
+        let result_mode = fs::metadata(&dest)?.permissions().mode() & 0o777;
+        fs::set_permissions(&dest, fs::Permissions::from_mode(0o700))?;
+        if !output.status.success() {
+            return Err(String::from_utf8_lossy(&output.stderr).into_owned().into());
+        }
+        let effective = if uzers::get_effective_uid() == 0 {
+            0
+        } else {
+            mask
+        };
+        if result_mode != 0o700 & !effective {
+            return Err(
+                format!("wrong extraction root mode {result_mode:o} under umask {mask:o}").into(),
+            );
+        }
+        let child = dest.join("nested");
+        let child_mode = fs::metadata(&child)?.permissions().mode() & 0o777;
+        fs::set_permissions(&child, fs::Permissions::from_mode(0o700))?;
+        if child_mode != 0o775 & !effective {
+            return Err(format!("wrong child mode {child_mode:o} under umask {mask:o}").into());
+        }
+        let note = child.join("note");
+        let note_mode = fs::metadata(&note)?.permissions().mode() & 0o777;
+        fs::set_permissions(&note, fs::Permissions::from_mode(0o600))?;
+        if note_mode != 0o644 & !effective || fs::read(&note)? != b"ordinary data" {
+            return Err(format!("wrong file mode or contents under umask {mask:o}").into());
+        }
+        fs::remove_dir_all(&child)?;
+    }
+    Ok(())
+}
