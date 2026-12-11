@@ -9,6 +9,9 @@ on:
       - 'tools/cli-playground/frontend/pnpm-lock.yaml'
       - 'tools/cli-playground/frontend/pnpm-workspace.yaml'
       - 'tools/cli-playground/frontend/.node-version'
+      - 'tools/docs-site/package.json'
+      - 'tools/docs-site/pnpm-lock.yaml'
+      - 'tools/docs-site/pnpm-workspace.yaml'
       - '.github/scripts/dependency_audit.py'
       - '.github/workflows/frontend-audit.yml'
 permissions:
@@ -18,6 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   audit:
+    name: Audit ${{ matrix.project }}
     if: >-
       ${{
         github.event_name == 'workflow_dispatch' ||
@@ -26,24 +30,37 @@ jobs:
       }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: tools/cli-playground/frontend
+            node_file: tools/cli-playground/frontend/.node-version
+          - project: tools/docs-site
+            node_file: tools/docs-site/package.json
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
-        if: hashFiles('tools/cli-playground/frontend/pnpm-lock.yaml') != ''
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: hashFiles(format('{0}/pnpm-lock.yaml', matrix.project)) != ''
         with:
-          working-directory: tools/cli-playground/frontend
-          node-version-file: .node-version
-          version-file: package.json
+          node-version-file: ${{ matrix.node_file }}
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        if: hashFiles(format('{0}/pnpm-lock.yaml', matrix.project)) != ''
+        with:
+          package_json_file: ${{ matrix.project }}/package.json
           run-install: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.13'
       - name: Audit locked production and development dependencies
         shell: bash
+        env:
+          AUDIT_PROJECT: ${{ matrix.project }}
         run: |
-          if ! uv run --locked --only-group pr-review python .github/scripts/dependency_audit.py frontend; then
+          if ! uv run --locked --only-group pr-review python .github/scripts/dependency_audit.py frontend --project "$AUDIT_PROJECT"; then
             if [[ ! -s "$GITHUB_STEP_SUMMARY" ]]; then
               echo 'Frontend dependency audit — Incomplete. The audit runner could not start.' >> "$GITHUB_STEP_SUMMARY"
             fi
