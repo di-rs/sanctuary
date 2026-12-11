@@ -1,0 +1,5 @@
+Name: sanctuary-private-client
+Description: module with a missing private dependency
+Version: 1.0
+Requires.private: sanctuary-absent-provider
+Libs: -lclient

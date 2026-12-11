@@ -910,6 +910,8 @@ name = "cli-mode"
 version = "0.1.0"
 dependencies = [
  "nix 0.31.3",
+ "tempfile",
+ "xattr",
 ]
 
 [[package]]

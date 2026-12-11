@@ -1,7 +1,6 @@
 use clap::{Args, ValueEnum};
-use nix::unistd::{Gid, Uid, fchown};
 use std::{
-    fs::{self, FileTimes, Metadata, Permissions},
+    fs::{self, File, FileTimes, Metadata, Permissions},
     io::{self, Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     path::{Path, PathBuf},
@@ -241,7 +240,8 @@ fn convert(
 fn publish(
     dest: &Path,
     data: &[u8],
-    source: &Metadata,
+    source: &File,
+    before: &Metadata,
     options: &Options,
     mask: u32,
 ) -> io::Result<()> {
@@ -251,24 +251,23 @@ fn publish(
         .unwrap_or_else(|| Path::new("."));
     let mut tmp = NamedTempFile::new_in(parent)?;
     tmp.write_all(data)?;
-    if !options.newfile {
-        let meta = tmp.as_file().metadata()?;
-        if (meta.uid(), meta.gid()) != (source.uid(), source.gid()) {
-            fchown(
-                tmp.as_file(),
-                Some(Uid::from_raw(source.uid())),
-                Some(Gid::from_raw(source.gid())),
-            )?;
-        }
+    let permissions = Permissions::from_mode(before.mode() & 0o1777 & !mask);
+    if options.newfile {
+        tmp.as_file().set_permissions(permissions)?;
+    } else {
+        cli_mode::file_access::copy(source, tmp.as_file(), permissions)?;
     }
-    tmp.as_file()
-        .set_permissions(Permissions::from_mode(source.mode() & 0o1777 & !mask))?;
     if options.keepdate {
         tmp.as_file().set_times(
             FileTimes::new()
-                .set_modified(source.modified()?)
-                .set_accessed(source.accessed()?),
+                .set_modified(before.modified()?)
+                .set_accessed(before.accessed()?),
         )?;
+    }
+    if !options.newfile
+        && !cli_mode::file_access::same_snapshot(before, &fs::symlink_metadata(dest)?)
+    {
+        return Err(io::Error::other("input changed during conversion"));
     }
     tmp.persist(dest)?;
     Ok(())
@@ -310,12 +309,12 @@ fn file(
         ));
     }
     let mut data = Vec::new();
-    let binary = convert(direction, options, opened, &mut data)?;
+    let binary = convert(direction, options, &opened, &mut data)?;
     if binary {
         warning("binary data");
         return Ok(());
     }
-    publish(dest, &data, &meta, options, mask)?;
+    publish(dest, &data, &opened, &meta, options, mask)?;
     if !options.quiet {
         eprintln!(
             "{}: converted {} to {}",

@@ -9,3 +9,9 @@ name = "stream-patched-bytes"
 setup = "printf 'old\\n' > job && printf '%s\\n' '--- a/job' '+++ b/job' '@@ -1 +1 @@' '-old' '+payload' > edit.diff"
 args = ["-p1", "-i", "edit.diff", "-o", "-"]
 after = "patch -p1 -i edit.diff -o - > result 2> progress && cat result && cat progress"
+
+[[cases]]
+name = "preserve-access-acl"
+setup = "printf 'old\\n' > notes && printf '%s\\n' '--- a/notes' '+++ b/notes' '@@ -1 +1 @@' '-old' '+new' > edit.diff && python3 -c \"import base64, os; acl=base64.b64decode('AgAAAAEABgD/////AgAEAP7/AAAEAAAA/////xAABAD/////IAAAAP////8='); os.setxattr('notes', 'system.posix_acl_access', acl); open('saved-acl', 'wb').write(acl)\""
+args = ["-p1", "-i", "edit.diff"]
+after = "python3 -c \"import os; assert os.getxattr('notes', 'system.posix_acl_access') == open('saved-acl', 'rb').read(); print('Access ACL preserved')\" && cat notes"

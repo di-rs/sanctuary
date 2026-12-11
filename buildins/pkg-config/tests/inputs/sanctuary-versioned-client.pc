@@ -1,0 +1,5 @@
+Name: sanctuary-versioned-client
+Description: module requiring a newer version of leaf
+Version: 1.0
+Requires.private: leaf >= 2.0
+Libs: -lclient

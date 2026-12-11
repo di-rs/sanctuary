@@ -74,18 +74,20 @@ pub struct Original {
     meta: Metadata,
 }
 
-pub fn read(path: &Path) -> io::Result<Option<Original>> {
-    let open = || -> io::Result<File> {
-        let item = locate(path, false)?;
+impl Location {
+    fn open_file(&self) -> io::Result<File> {
         let flags = OFlag::O_RDONLY | OFlag::O_NOFOLLOW | OFlag::O_NONBLOCK | OFlag::O_CLOEXEC;
         Ok(File::from(openat(
-            &item.dir,
-            item.name.as_os_str(),
+            &self.dir,
+            self.name.as_os_str(),
             flags,
             Mode::empty(),
         )?))
-    };
-    let mut file = match open() {
+    }
+}
+
+pub fn read(path: &Path) -> io::Result<Option<Original>> {
+    let mut file = match locate(path, false).and_then(|location| location.open_file()) {
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
         result => result?,
     };
@@ -141,9 +143,22 @@ pub fn publish(
     )?);
     let result = (|| -> io::Result<()> {
         file.write_all(bytes)?;
-        file.set_permissions(Permissions::from_mode(
-            original.map_or(0o666 & !mask, |o| o.meta.mode() & 0o777),
-        ))?;
+        if let Some(original) = original {
+            let source = item.open_file()?;
+            if !cli_mode::file_access::same_snapshot(&original.meta, &source.metadata()?) {
+                return Err(io::Error::other("target changed during patching"));
+            }
+            cli_mode::file_access::copy(
+                &source,
+                &file,
+                Permissions::from_mode(original.meta.mode() & 0o777),
+            )?;
+            if !cli_mode::file_access::same_snapshot(&original.meta, &source.metadata()?) {
+                return Err(io::Error::other("target changed during patching"));
+            }
+        } else {
+            file.set_permissions(Permissions::from_mode(0o666 & !mask))?;
+        }
         same_file(&item, original)?;
         renameat(&item.dir, tmp, &item.dir, item.name.as_os_str())?;
         Ok(())
