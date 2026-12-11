@@ -77,11 +77,19 @@ class Host:
         path = self.root / "instances" / name / "client/key"
         key_for(self.root / "keys", path, name, expires, rotate=rotate, uid=APP_UID)
 
+    def active_gateway(self, name: str) -> Release | None:
+        if (self.root / "instances" / name / "retiring").exists():
+            return None
+        release = self.site.applied(name)
+        if release is not None and release.expires and not lease_live(release.expires):
+            return None
+        return release
+
     def key_action(self, name: str, operation: str) -> None:
         if name != "playground":
             preview_number(name)
-        value = self.site.applied(name)
-        if not value or (value.expires and not lease_live(value.expires)):
+        value = self.active_gateway(name)
+        if value is None:
             raise ValueError("deployment has no active lease")
         inst = self.root / "instances" / name
         if operation == "revoke":
@@ -317,8 +325,7 @@ class Host:
             shutil.rmtree(inst)
 
     def apply_key_request(self, name: str, key: str) -> None:
-        release = self.site.applied(name)
-        if release is None or (release.expires and not lease_live(release.expires)):
+        if self.active_gateway(name) is None:
             return
         data = self.bucket.read_record(key, 1024)
         receipt = self.root / "key-receipts" / name

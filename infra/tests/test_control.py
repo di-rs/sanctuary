@@ -292,6 +292,31 @@ def test_sync_retries_failed_key_requests_and_keeps_successful_receipts(
         assert not cached.exists()
 
 
+def test_key_rotation_waits_for_an_active_preview(tmp_path: Path) -> None:
+    site, bucket = Mock(spec=Site), Mock(spec=Bucket)
+    site.state = tmp_path
+    expires = int(time.time()) + 3600
+    site.applied.return_value = Release("pr-2", SHA, {"bundle": BLOB}, expires)
+    request = b'{"action":"rotate","id":"1"}'
+    bucket.read_record.return_value = request
+    host = Host(site, bucket)
+    marker = tmp_path / "instances/pr-2/retiring"
+    marker.parent.mkdir(parents=True)
+    marker.touch()
+    receipt = tmp_path / "key-receipts/pr-2"
+    with patch.object(host, "client_key") as client_key:
+        host.apply_key_request("pr-2", "key-requests/pr-2.json")
+        client_key.assert_not_called()
+        assert not receipt.exists()
+        with pytest.raises(ValueError, match="no active"):
+            host.key_action("pr-2", "rotate")
+        marker.unlink()
+        host.apply_key_request("pr-2", "key-requests/pr-2.json")
+        host.apply_key_request("pr-2", "key-requests/pr-2.json")
+        client_key.assert_called_once_with("pr-2", expires, rotate=True)
+        assert receipt.read_bytes() == request
+
+
 def test_blob_integrity_failure_leaves_no_local_artifact(tmp_path: Path) -> None:
     (tmp_path / "blobs").mkdir()
     site, bucket = Mock(spec=Site), Mock(spec=Bucket)
