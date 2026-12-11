@@ -32,8 +32,11 @@ starting a persistent playground and inspecting a worktree's services.
 ## Add a command
 
 1. Pick the observable contract and an independent reference. Define arguments,
-   stdin, stdout, stderr, status and file effects. For a compatibility claim,
-   name the implementation and platform that produced the expected behavior.
+   stdin, stdout, stderr, status and file effects. For the features Sanctuary
+   supports, prefer the latest stable release of the upstream command. Name the
+   implementation, version and platform used for comparison. If a distribution
+   ships a version with different behavior, document which behavior Sanctuary
+   follows in the package README.
 2. Add a Cargo package under `buildins/` for a standalone utility, or `packages/`
    for an application. Cargo discovers crates under both directories by glob.
    The root manifest excludes Python-only services under `packages/`. Update
