@@ -107,7 +107,7 @@ RUN --mount=type=bind,target=/src \
     cargo build --locked --workspace --all-features --bins && \
     RUST_TEST_THREADS=2 cargo test --locked --workspace --all-features && \
     /usr/bin/fdfind --version && /usr/bin/jq -en '9007199254740993 != 9007199254740992.0' && /usr/bin/cpio --version && \
-    python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
+    python3 tools/cli-check/verify-host-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
     rm -rf "$CARGO_TARGET_DIR"
