@@ -28,3 +28,14 @@ fn supports_optional_iteration_and_reports_input_errors(cx: &TestContext) {
         .code(3)
         .stdout("");
 }
+
+#[cli_test]
+fn rejects_partial_or_padded_numeric_strings(cx: &TestContext) {
+    for text in ["1e", "-.", "1e+", "1.2.3", " 1", "1 "] {
+        cx.cmd()
+            .args(["-n", "--arg", "value", text, "$value | tonumber"])
+            .assert()
+            .code(5)
+            .stdout("");
+    }
+}

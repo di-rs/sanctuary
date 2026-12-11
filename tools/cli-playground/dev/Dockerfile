@@ -33,6 +33,8 @@ ADD --checksum=sha256:4a071fc6bcf3cd6eca70981b172cf0f0e25ba8caa286daddaf43035761
 
 FROM bat-${TARGETARCH} AS bat-archive
 
+FROM ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486 AS jq-reference
+
 FROM rust-base AS coreutils-reference
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libacl1-dev libattr1-dev libcap-dev libgmp-dev libselinux1-dev && \
@@ -59,17 +61,25 @@ ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
         acl attr bc binutils brotli bsdextrautils bzip2 \
         coreutils cpio dc debianutils diffutils dos2unix e2fsprogs fd-find \
-        file findutils gettext-base grep gzip hostname jq libxml2-utils \
+        file findutils gettext-base grep gzip hostname libxml2-utils \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
         parallel patch patchelf pciutils pkg-config plocate procps \
-        psmisc pv python3 ripgrep rsync sed \
+        psmisc pv python3 python3-argcomplete python3-tomlkit python3-venv \
+        python3-xmltodict python3-yaml ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
-        xz-utils yq zip zstd && rm -rf /var/lib/apt/lists/*
+        xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+ADD --checksum=sha256:4e8b4e54979b26554c72a7e669009017a7fdd3fb00bbae0b26f82a86636c289f \
+    https://files.pythonhosted.org/packages/fd/38/cca2b04f284c788ded19a9401e3049fd1f82d0467c1d6bd361915a77c063/yq-4.4.5-py3-none-any.whl \
+    /tmp/yq-4.4.5-py3-none-any.whl
+RUN python3 -m venv --system-site-packages /opt/yq-reference && \
+    /opt/yq-reference/bin/pip install --no-index /tmp/yq-4.4.5-py3-none-any.whl && \
+    ln -s /opt/yq-reference/bin/yq /usr/bin/yq && /usr/bin/yq --version
 RUN --mount=type=bind,from=bat-archive,source=/bat.tar.gz,target=/tmp/bat.tar.gz \
     tar -xOzf /tmp/bat.tar.gz --wildcards '*/bat' > /usr/bin/batcat && \
     chmod 0755 /usr/bin/batcat && /usr/bin/batcat --version
 COPY --from=pkgconf-reference /tmp/pkgconf-build/pkgconf /opt/sanctuary-references/pkgconf-3.0.11
 COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
+COPY --from=jq-reference /jq /usr/bin/jq
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/bin/ /usr/bin/
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/libexec/ /usr/libexec/
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
@@ -83,7 +93,7 @@ RUN --mount=type=bind,target=/src \
     echo "Verifying $TARGETPLATFORM" && \
     cargo build --locked --workspace --all-features --bins && \
     RUST_TEST_THREADS=2 cargo test --locked --workspace --all-features && \
-    /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
+    /usr/bin/fdfind --version && /usr/bin/jq -en '9007199254740993 != 9007199254740992.0' && /usr/bin/cpio --version && \
     python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
