@@ -20,17 +20,17 @@ in its 16 applicable catalogs. Native Rust tests and GNU smoke tests provide
 additional coverage. [Linux comparison](https://github.com/di-rs/sanctuary/pull/549) ·
 [macOS comparison](https://github.com/di-rs/sanctuary/pull/553)
 
-The proposed `cp` and `mv` cases compare GNU and Sanctuary on separate file
-trees. When two sources share a destination name, both commands must return 1,
-keep the first result and process a later operand. The verifier compares the
-remaining paths, bytes and permission bits. Including these cases would bring
-automatic host-reference coverage to 145 of 180 builtins. [Proposed comparison](https://github.com/di-rs/sanctuary/pull/558)
+Three first-priority commands show how to test filesystem changes against GNU.
+When two sources share a destination name, `cp` and `mv` return 1, keep the
+first result and process a later operand. The verifier compares the remaining
+paths, bytes and permission bits. With two existing regular files, `ln source dest`
+returns 1 and preserves the original destination. With `-f`, it returns 0 and
+both names refer to the original source inode. [Copy and move comparisons](https://github.com/di-rs/sanctuary/pull/558) ·
+[Hard-link comparisons](https://github.com/di-rs/sanctuary/pull/559)
 
-Among the remaining 35, `ln` is a first-priority candidate. Start with two
-separate regular files on one filesystem. `ln source dest` should exit 1 and
-preserve `dest`. With `-f`, it should exit 0 and leave both names pointing to
-the same inode. [Current ln catalog](../buildins/ln/tests/cases.toml) ·
-[CLI development guide](cli-development.md)
+Counting these three catalogs brings automatic host-reference coverage to 146
+of the 180 release builtins. For the remaining 34, choose an observable effect
+and check it against an independent program. [CLI development guide](cli-development.md)
 
 ## Why this order
 
