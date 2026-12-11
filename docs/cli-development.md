@@ -31,6 +31,10 @@ starting a persistent playground and inspecting a worktree's services.
 
 ## Add a command
 
+Choose a target from the [Linux command roadmap](cli-roadmap.md) and check the
+[command index](../README.md#commands). If the package already exists, read its
+supported behavior and extend its tests alongside the implementation.
+
 1. Pick the observable contract and an independent reference. Define arguments,
    stdin, stdout, stderr, status and file effects. For the features Sanctuary
    supports, prefer the latest stable release of the upstream command. Name the
@@ -83,12 +87,12 @@ For shared changes, test affected consumers as well. Run
 `cargo test --locked -p PACKAGE --all-features --doc` for a library target.
 For a case catalog, run `sdev test --suite
 buildins/cat/tests/cases.toml validate` with the owning catalog path.
-The Linux verifier builds GNU coreutils 9.12 on Debian Bookworm. Use that release
-for GNU coreutils behavior and diagnostics. Other reference programs use the
-provider declared by their package catalog.
-
-Automatic reference comparison additionally requires the declared reference
-platform and executable.
+To run live comparisons, use the [host-reference example](../tools/cli-testing/README.md#compare-a-built-candidate).
+It selects cases for your OS and reports how many matched an independent
+program. For Linux-specific behavior, the [local Linux checks](local-development.md#verify-linux-commands-locally)
+run the catalogs in a controlled environment. The Docker verifier builds GNU
+coreutils 9.12 on Debian Bookworm. Other commands use the reference provider
+declared in their catalog.
 
 Use `uv run --locked cli-check` for workspace policy. For workflow edits, run
 `actionlint` and `zizmor --offline --no-progress --collect workflows actions -- .github`.

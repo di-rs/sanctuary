@@ -6,6 +6,21 @@ The tables prioritize 216 Linux command names. A name here is a target for
 evaluation. See the [command index](../README.md#commands) for packages you can
 run today and each package's README for its supported behavior.
 
+## Choose the next change
+
+At the [180-command release](https://github.com/di-rs/sanctuary/tree/8407ab5e330609a761d928bc44b7295c4b58385e),
+all 48 first-priority names appeared in the command index, along with 69 of 81
+second-priority names and 48 of 87 third-priority names. These counts measure
+package availability. Each package's README and reference cases describe the
+behavior it covers.
+
+For an existing command, start with a documented limitation or a missing
+reference case. For a new one, compare the next priority table with the current
+index and pick an independent program you can run on a supported test host.
+For example, the release had `zipinfo` for inspecting archives and no `unzip`
+package for extracting them. Follow the [CLI development guide](cli-development.md)
+for package setup and the checks to include in a PR.
+
 ## Why this order
 
 In the Terminal-Lego study, `ls` and file reads with `cat` accounted for 65.4%
@@ -87,8 +102,8 @@ builtin cannot supply its own expected output.
 [BusyBox](https://busybox.net/downloads/BusyBox.html) ·
 [yq](https://github.com/mikefarah/yq)
 
-For example, implement `tee` once an independent test can distinguish success
-writing stdout and two files from a partial failure writing one destination.
+For example, a test of `tee` writing to two destinations should check stdout,
+both files and the exit status when one destination fails.
 For `sort`, choose the locale, record separator and ordering before collecting
 fixtures. Commands such as `rg` and `fd` already have Rust upstreams. An upstream
 binary is a useful reference. Credit a Sanctuary implementation only for Rust
