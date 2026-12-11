@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
+          version: '0.13.14'
       - name: Install locked dependencies
         run: uv sync --locked --no-dev --no-install-workspace
       - name: Compare active GitHub rules and merge settings
@@ -54,9 +54,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install dependency audit tools
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: cargo-audit@0.22.2,cargo-deny@0.22.3,cargo-machete@0.10.1
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - name: 🛡️ Refresh vulnerability, license and dependency checks
         run: |
@@ -104,7 +104,7 @@ jobs:
       - name: 🛠️ Install LLVM coverage tools
         run: rustup component add llvm-tools-preview
       - name: 🛠️ Install Rust test and coverage tools
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.4
           fallback: none
@@ -146,7 +146,7 @@ jobs:
           PROBE_TOOLCHAIN: ${{ matrix.toolchain }}
         run: rustup toolchain install "$PROBE_TOOLCHAIN" --profile minimal
       - name: 🛠️ Install Rust test runner
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
@@ -180,7 +180,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Rust test runner
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-nextest@0.9.152
           fallback: none
