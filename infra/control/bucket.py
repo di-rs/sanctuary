@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +58,12 @@ class Bucket:
         self.api("get-object", "--key", key, "--if-match", info["ETag"], str(destination))
         if destination.stat().st_size != info["ContentLength"]:
             raise ValueError("incomplete object transfer")
+
+    def read_record(self, key: str, limit: int) -> bytes:
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "record"
+            self.get(key, path, limit)
+            return path.read_bytes()
 
     def publish_blob(self, path: Path, limit: int) -> str:
         if not 0 < path.stat().st_size <= limit:

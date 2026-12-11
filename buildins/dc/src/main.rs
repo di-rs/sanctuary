@@ -53,23 +53,18 @@ struct Calculator {
 }
 
 fn bracketed(chars: &mut impl Iterator<Item = char>) -> Result<String, &'static str> {
-    let mut s = String::new();
-    let mut nesting = 1usize;
-    loop {
-        let c = chars.next().ok_or("unterminated string")?;
+    let mut text = String::new();
+    let mut nesting = 0usize;
+    for c in chars {
         match c {
+            ']' if nesting == 0 => return Ok(text),
             '[' => nesting = nesting.saturating_add(1),
-            ']' => {
-                nesting = nesting.saturating_sub(1);
-                if nesting == 0 {
-                    break;
-                }
-            }
+            ']' => nesting = nesting.saturating_sub(1),
             _ => (),
         }
-        s.push(c);
+        text.push(c);
     }
-    Ok(s)
+    Err("unterminated string")
 }
 
 impl Calculator {
@@ -140,10 +135,10 @@ impl Calculator {
                 'c' => self.stack.clear(),
                 'd' => self.stack.push(self.top()?.clone()),
                 'r' => {
-                    let b = self.pop()?;
-                    let a = self.pop()?;
-                    self.stack.push(b);
-                    self.stack.push(a);
+                    let [.., second, top] = self.stack.as_mut_slice() else {
+                        return Err("stack empty".into());
+                    };
+                    std::mem::swap(second, top);
                 }
                 'z' => self
                     .stack
@@ -151,22 +146,11 @@ impl Calculator {
                 'k' => self.scale = self.pop()?.number()?.setting()?,
                 'K' => self.stack.push(Value::Num(self.scale.into())),
                 'X' | 'Z' => {
-                    let v = self.pop()?;
-                    let n = match v {
-                        Value::Num(n) => {
-                            if c == 'X' {
-                                n.scale()
-                            } else {
-                                n.digits()
-                            }
-                        }
-                        Value::Text(s) => {
-                            if c == 'X' {
-                                0
-                            } else {
-                                u32::try_from(s.len())?
-                            }
-                        }
+                    let n = match (c, self.pop()?) {
+                        ('X', Value::Num(n)) => n.scale(),
+                        ('X', Value::Text(_)) => 0,
+                        (_, Value::Num(n)) => n.digits(),
+                        (_, Value::Text(s)) => u32::try_from(s.len())?,
                     };
                     self.stack.push(Value::Num(n.into()));
                 }

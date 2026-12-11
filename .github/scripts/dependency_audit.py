@@ -217,12 +217,19 @@ def audit_frontend(frontend: Path) -> tuple[str, str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ecosystem", choices=("python", "frontend"))
-    ecosystem = parser.parse_args().ecosystem
+    parser.add_argument(
+        "--project",
+        type=Path,
+        default=Path("tools/cli-playground/frontend"),
+        help="directory containing the frontend manifest and lockfile",
+    )
+    args = parser.parse_args()
+    ecosystem = args.ecosystem
     try:
         if ecosystem == "python":
             outcome, detail = audit_python()
         else:
-            outcome, detail = audit_frontend(Path("tools/cli-playground/frontend"))
+            outcome, detail = audit_frontend(args.project)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         outcome, detail = "Incomplete", str(error)
     summary = f"{ecosystem.title()} dependency audit — {outcome}. {detail}."

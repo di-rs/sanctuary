@@ -1,9 +1,31 @@
 schema = 1
 binary = "ln"
+isolated = true
 checks = ["help", "schema"]
+
+[fixtures]
+source = "source"
+destination = "destination"
+
+[references.gnu]
+program = "/usr/bin/ln"
+platform = "linux"
+version_args = ["--version"]
 
 [[cases]]
 name = "missing_operand"
 args = []
 origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
 expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }
+
+[[cases]]
+name = "existing_destination"
+args = [{ fixture = "source" }, { fixture = "destination" }]
+expect = { exit = 1, stdout = "", stderr = "ln: File exists (os error 17)\n" }
+origin = { reference = "gnu", stderr = "ln: failed to create hard link 'tests/inputs/destination': File exists\n", reason = "GNU names the destination in its diagnostic. Sanctuary prints the operating system error." }
+
+[[cases]]
+name = "force_existing_destination"
+args = ["-f", { fixture = "source" }, { fixture = "destination" }]
+expect = { stdout = "" }
+origin = { reference = "gnu" }

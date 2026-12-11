@@ -12,7 +12,7 @@ explicitly. See [releases and recovery](../infra/docs/releases.md).
 | --- | --- | --- |
 | Rust crates | Cargo workspace manifests and lockfile | Minor/patch updates together; majors separate |
 | Python packages | uv workspace manifests and lockfile | Minor/patch updates together; majors separate |
-| Frontend packages | Frontend package manifest and pnpm lockfile | Minor/patch updates together; majors separate |
+| JavaScript packages | Playground and documentation site manifests and pnpm lockfiles | Minor/patch updates together, majors separate |
 | GitHub Actions | Workflow action references | Individual updates |
 | Container images | Listed Dockerfile and Compose directories | Group application images and review production Compose updates separately |
 | Rust toolchain | `rust-toolchain.toml` | One open toolchain PR at a time |
@@ -63,5 +63,7 @@ cause. The release operator checks this evidence before starting the release.
 
 The Python audit covers locked third-party packages across workspace groups and
 extras whose environment markers apply to the Ubuntu runner. The frontend audit
-covers package versions in both the application and package-manager sections of
-the pnpm lockfile, including development dependencies.
+reports a separate result for the Playground and the documentation site. Each
+job checks its project's pnpm lockfile, including the package manager and
+development dependencies. For a documentation release, check the
+`tools/docs-site` job. For a Playground release, check `tools/cli-playground/frontend`.
