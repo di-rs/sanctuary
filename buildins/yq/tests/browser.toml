@@ -12,3 +12,8 @@ stdin = "\"<<\": 12\n"
 name = "yaml-number-precision"
 args = ["-c", "."]
 stdin = "exact: 9007199254740993\nrounded: 9007199254740993.0\nquoted: '9007199254740993'\nkeys: {1: first, 01: second, 1.0: final}\n"
+
+[[cases]]
+name = "null-mapping-keys"
+args = ["-c", "."]
+stdin = "null: first\nkeep: visible\n~: last\nvalues: [null, \"null\"]\n"

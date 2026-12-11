@@ -31,3 +31,19 @@ fn keeps_missing_inputs_distinct_from_null(cx: &TestContext) {
         .code(1)
         .stdout("null\n");
 }
+
+#[cli_test]
+fn rejects_binary_and_sexagesimal_explicit_integers(cx: &TestContext) {
+    for input in [
+        "value: !!int 0b11",
+        "value: !!int \"0b11\"",
+        "value: !!int 1:20",
+    ] {
+        cx.cmd()
+            .arg(".")
+            .write_stdin(input)
+            .assert()
+            .code(1)
+            .stdout("");
+    }
+}
