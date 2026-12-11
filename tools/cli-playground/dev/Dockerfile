@@ -35,6 +35,17 @@ FROM bat-${TARGETARCH} AS bat-archive
 
 FROM ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486 AS jq-reference
 
+# PyYAML 6.0.4 determines how the upstream yq 4.4.5 reference merges YAML keys.
+FROM scratch AS pyyaml-amd64
+ADD --checksum=sha256:622aa875fa6533f25fedcffe23079357d65a690d462200afed5d8e9d0e01ebee \
+    https://files.pythonhosted.org/packages/9d/3e/c1c307b6c03e4ea7d86f166f14920ead07aecc35e88d873814d12aa2da66/pyyaml-6.0.4-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl /wheels/
+
+FROM scratch AS pyyaml-arm64
+ADD --checksum=sha256:71bb5b87465d88d1dfc577115af6d435bff9b26f2512936f610c26aa55966028 \
+    https://files.pythonhosted.org/packages/fa/88/d99fc8f2cfb33ab7786fb3f6da90eddc1ed9709196bffcb4a487d7f53844/pyyaml-6.0.4-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl /wheels/
+
+FROM pyyaml-${TARGETARCH} AS pyyaml-wheel
+
 FROM rust-base AS coreutils-reference
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libacl1-dev libattr1-dev libcap-dev libgmp-dev libselinux1-dev && \
@@ -65,14 +76,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
         parallel patch patchelf pciutils pkg-config plocate procps \
         psmisc pv python3 python3-argcomplete python3-tomlkit python3-venv \
-        python3-xmltodict python3-yaml ripgrep rsync sed \
+        python3-xmltodict ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 ADD --checksum=sha256:4e8b4e54979b26554c72a7e669009017a7fdd3fb00bbae0b26f82a86636c289f \
     https://files.pythonhosted.org/packages/fd/38/cca2b04f284c788ded19a9401e3049fd1f82d0467c1d6bd361915a77c063/yq-4.4.5-py3-none-any.whl \
     /tmp/yq-4.4.5-py3-none-any.whl
-RUN python3 -m venv --system-site-packages /opt/yq-reference && \
-    /opt/yq-reference/bin/pip install --no-index /tmp/yq-4.4.5-py3-none-any.whl && \
+RUN --mount=type=bind,from=pyyaml-wheel,source=/wheels,target=/tmp/pyyaml \
+    python3 -m venv --system-site-packages /opt/yq-reference && \
+    /opt/yq-reference/bin/pip install --no-index /tmp/pyyaml/*.whl /tmp/yq-4.4.5-py3-none-any.whl && \
+    /opt/yq-reference/bin/python -c 'import yaml; assert yaml.__version__ == "6.0.4" and yaml.__with_libyaml__' && \
     ln -s /opt/yq-reference/bin/yq /usr/bin/yq && /usr/bin/yq --version
 RUN --mount=type=bind,from=bat-archive,source=/bat.tar.gz,target=/tmp/bat.tar.gz \
     tar -xOzf /tmp/bat.tar.gz --wildcards '*/bat' > /usr/bin/batcat && \
