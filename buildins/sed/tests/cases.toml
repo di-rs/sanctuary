@@ -227,3 +227,27 @@ name = "basic-triple-backslash-before-t"
 args = ['s/[\\\t]/X/g']
 stdin = { mode = "pipe", text = "\\t\t\n" }
 expect = { stdout = "XtX\n" }
+
+[[cases]]
+name = "carriage-return-replacement"
+args = ['s/$/\r/']
+stdin = { mode = "pipe", text = "one\ntwo\n" }
+expect = { stdout = "one\r\ntwo\r\n" }
+
+[[cases]]
+name = "literal-and-control-replacement"
+args = ['s/a/\\r\r\\1/']
+stdin = { mode = "pipe", text = "a\n" }
+expect = { stdout = "\\r\r\\1\n" }
+
+[[cases]]
+name = "whole-and-optional-captures"
+args = ['-E', 's/(a)?b/<\0,&,\1>/g']
+stdin = { mode = "pipe", text = "ab b\n" }
+expect = { stdout = "<ab,ab,a> <b,b,>\n" }
+
+[[cases]]
+name = "missing-then-readable-input"
+args = ['s/a/b/', 'absent', '-']
+stdin = { mode = "pipe", text = "a\n" }
+expect = { exit = 2, stdout = "b\n", stderr = "sed: can't read absent: No such file or directory\n" }

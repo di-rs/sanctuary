@@ -34,7 +34,7 @@ enum Action {
     Swap,
     Substitute {
         pattern: Box<Pattern>,
-        replacement: Vec<u8>,
+        replacement: Vec<Replacement>,
         occurrence: usize,
         global: bool,
         print: bool,
@@ -165,8 +165,10 @@ fn substitute(chars: &mut Peekable<Chars<'_>>, extended: bool) -> io::Result<Act
     if occurrence == 0 {
         return Err(io::Error::other("substitution count must be positive"));
     }
+    let expression = Pattern::compile_sed(&source, extended, ignore)?;
+    let replacement = replacement_parts(&replacement, expression.captures_len())?;
     Ok(Action::Substitute {
-        pattern: Box::new(Pattern::compile_sed(&source, extended, ignore)?),
+        pattern: Box::new(expression),
         replacement,
         occurrence,
         global,
@@ -229,28 +231,52 @@ pub fn compile(source: &str, extended: bool) -> io::Result<Vec<Instruction>> {
     }
 }
 
-fn expansion(bytes: &[u8], pattern: &Pattern, text: &[u8], out: &mut Vec<u8>) {
-    let group = |index| pattern.group(index).and_then(|range| text.get(range));
-    let mut iter = bytes.iter();
-    while let Some(&b) = iter.next() {
-        match b {
-            b'&' => {
-                if let Some(m) = group(0) {
-                    out.extend_from_slice(m);
-                }
-            }
+enum Replacement {
+    Byte(u8),
+    Group(u8),
+}
+
+fn replacement_parts(bytes: &[u8], groups: usize) -> io::Result<Vec<Replacement>> {
+    let mut parts = Vec::new();
+    let mut iter = bytes.iter().copied();
+    while let Some(byte) = iter.next() {
+        let part = match byte {
+            b'&' => Replacement::Group(0),
             b'\\' => match iter.next() {
                 Some(digit @ b'0'..=b'9') => {
-                    if let Some(m) = group(usize::from(digit.saturating_sub(b'0'))) {
-                        out.extend_from_slice(m);
+                    let index = digit.saturating_sub(b'0');
+                    if usize::from(index) >= groups {
+                        return Err(io::Error::other(format!(
+                            "invalid reference \\{index} in substitution replacement"
+                        )));
                     }
+                    Replacement::Group(index)
                 }
-                Some(b'n') => out.push(b'\n'),
-                Some(b't') => out.push(b'\t'),
-                Some(byte) => out.push(*byte),
-                None => out.push(b'\\'),
+                Some(b'n') => Replacement::Byte(b'\n'),
+                Some(b't') => Replacement::Byte(b'\t'),
+                Some(b'r') => Replacement::Byte(b'\r'),
+                Some(escaped) => Replacement::Byte(escaped),
+                None => Replacement::Byte(b'\\'),
             },
-            _ => out.push(b),
+            ordinary => Replacement::Byte(ordinary),
+        };
+        parts.push(part);
+    }
+    Ok(parts)
+}
+
+fn expansion(parts: &[Replacement], pattern: &Pattern, text: &[u8], out: &mut Vec<u8>) {
+    for part in parts {
+        match *part {
+            Replacement::Byte(byte) => out.push(byte),
+            Replacement::Group(index) => {
+                if let Some(group) = pattern
+                    .group(usize::from(index))
+                    .and_then(|range| text.get(range))
+                {
+                    out.extend_from_slice(group);
+                }
+            }
         }
     }
 }

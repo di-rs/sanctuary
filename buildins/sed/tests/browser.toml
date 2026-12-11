@@ -44,3 +44,9 @@ stdin = "start\n"
 name = "basic-bracket-tab"
 args = ['s/[\t]/[TAB]/g']
 stdin = "literal t and a\ttab\n"
+
+[[cases]]
+name = "replacement-captures-and-bytes"
+setup = "printf 'ready\\n' > status"
+args = ['--in-place=.bak', 's/\(ready\)/[\1]\r/', 'status']
+after = "od -An -tx1 status && cat status.bak && sed 's/ready/ok/' absent status.bak; printf 'Input status: %s\\n' \"$?\"; sed -i 's/ready/\\1/' status.bak; printf 'Script status: %s\\n' \"$?\"; cat status.bak"
