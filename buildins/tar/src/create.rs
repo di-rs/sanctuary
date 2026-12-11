@@ -103,12 +103,12 @@ pub fn archive(args: &Args) -> io::Result<()> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
+    let destination = crate::create_output::Destination::inspect(&args.file)?;
     let mut output = tempfile::NamedTempFile::new_in(directory)?;
     let mut exclude = vec![identity(&output.as_file().metadata()?)];
     if let Ok(existing) = fs::metadata(&args.file) {
         exclude.push(identity(&existing));
     }
     contents(output.as_file_mut(), args, &exclude)?;
-    output.persist(&args.file)?;
-    Ok(())
+    destination.publish(output, directory, &args.file)
 }

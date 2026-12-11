@@ -25,3 +25,9 @@ name = "extract-root-mode"
 setup = "mkdir -p source/nested dest && chmod 700 source && chmod 775 source/nested && printf record > source/nested/note && chmod 644 source/nested/note && /usr/bin/tar -cf input.tar -C source . && umask 400"
 args = ["-xf", "input.tar", "-C", "dest"]
 after = "stat -c '%a %n' dest dest/nested dest/nested/note"
+
+[[cases]]
+name = "named-archive-mode"
+setup = "printf record > note && umask 022 && tar -cf new.tar note && touch shared.tar && chmod 640 shared.tar"
+args = ["-cf", "shared.tar", "note"]
+after = "stat -c '%a %n' new.tar shared.tar"
