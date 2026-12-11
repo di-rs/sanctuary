@@ -230,3 +230,9 @@ name = "equivalent-hyphen"
 args = ["-", "/^[[=-=]z]$/"]
 stdin = { mode = "pipe", text = "header\n-\ntail\n" }
 expect = { stdout = "7\n7\n" }
+
+[[cases]]
+name = "basic-bracket-literal-backslash-t"
+args = ['-', '/[\t]/']
+stdin = { mode = "pipe", text = "a\n\t\nt\nz\n" }
+expect = { stdout = "4\n4\n" }
