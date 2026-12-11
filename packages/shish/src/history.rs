@@ -56,27 +56,32 @@ impl<SE: ShellExtensions> Builtin<SE> for HistoryCommand {
         mut context: ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Error> {
         let args = self.0;
-        if let [_, CommandArg::String(option), operands @ ..] = args.as_slice()
-            && matches!(option.as_str(), "-r" | "-w" | "-a")
-            && operands.len() <= 1
-            && let filename = operands.first().map(ToString::to_string)
-            && filename
-                .as_deref()
-                .is_none_or(|path| !path.starts_with('-'))
-        {
-            return if option == "-r" {
-                read_history(&mut context, filename)
-            } else {
-                write_history(&mut context, filename, option == "-a")
-            };
+        match file_operation(&args) {
+            Some(("-r", filename)) => read_history(&mut context, filename),
+            Some(("-w", filename)) => write_history(&mut context, filename, false),
+            Some(("-a", filename)) => write_history(&mut context, filename, true),
+            _ => original::<SE>()?.execute(context, args).await,
         }
-        original::<SE>()?.execute(context, args).await
     }
+}
+
+fn file_operation(args: &[CommandArg]) -> Option<(&str, Option<&str>)> {
+    let [_, CommandArg::String(option), operands @ ..] = args else {
+        return None;
+    };
+    let filename = match operands {
+        [] => None,
+        [CommandArg::String(end)] if end == "--" => None,
+        [CommandArg::String(path)] if !path.starts_with('-') => Some(path.as_str()),
+        [CommandArg::String(end), CommandArg::String(path)] if end == "--" => Some(path.as_str()),
+        _ => return None,
+    };
+    Some((option, filename))
 }
 
 fn history_path<SE: ShellExtensions>(
     context: &ExecutionContext<'_, SE>,
-    filename: Option<String>,
+    filename: Option<&str>,
 ) -> Option<PathBuf> {
     filename
         .map(PathBuf::from)
@@ -86,7 +91,7 @@ fn history_path<SE: ShellExtensions>(
 
 fn read_history<SE: ShellExtensions>(
     context: &mut ExecutionContext<'_, SE>,
-    filename: Option<String>,
+    filename: Option<&str>,
 ) -> Result<ExecutionResult, Error> {
     if context.shell.history().is_none() {
         return Err(brush_core::ErrorKind::HistoryNotEnabled.into());
@@ -113,7 +118,7 @@ fn read_history<SE: ShellExtensions>(
 
 fn write_history<SE: ShellExtensions>(
     context: &mut ExecutionContext<'_, SE>,
-    filename: Option<String>,
+    filename: Option<&str>,
     append: bool,
 ) -> Result<ExecutionResult, Error> {
     let path = history_path(context, filename);

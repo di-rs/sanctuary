@@ -25,3 +25,9 @@ after = "stat -c '%a %n' written.history appended.history"
 [[cases]]
 name = "function-lookup-and-completion"
 args = ["--bash", "-c", "greet() { echo hello; }; command -v greet; complete -p greet"]
+
+[[cases]]
+name = "history-file-operands"
+setup = "mkdir history-demo && printf 'echo restored\\n' > history-demo/-incoming"
+args = ["--bash", "-i", "-c", "cd history-demo && history -c && history -r -- -incoming && history -w -- -saved && history -s 'echo appended' && history -a -- -saved"]
+after = "cat history-demo/-saved"

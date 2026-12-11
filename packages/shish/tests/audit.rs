@@ -1470,6 +1470,31 @@ fn task_63_recalled_execution() -> anyhow::Result<()> {
 }
 
 #[test]
+fn history_file_operations_accept_an_option_terminator() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("sub/-incoming").write_str("restored\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args([
+            "--bash",
+            "-i",
+            "-c",
+            "cd sub && history -r -- -incoming && history -w -- -saved && \
+             history -s appended && history -a -- -saved && \
+             HISTFILE=-default && history -w -- && unset HISTFILE",
+        ])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    home.child("sub/-saved").assert("restored\nappended\n");
+    home.child("-saved").assert(predicates::path::missing());
+    home.child("sub/-default").assert("restored\nappended\n");
+    home.child("-default").assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
 fn task_64_read_history_file() -> anyhow::Result<()> {
     for default_file in [false, true] {
         let home = assert_fs::TempDir::new()?;
