@@ -119,7 +119,10 @@ userland when libc exposes different limits such as `getconf ARG_MAX`.
 
 The final `SANCTUARY_VM_PASS` line confirms that every discovered catalog and the GNU smoke checks passed.
 The smoke checks compare bytes, statuses, links and file effects against
-the guest’s installed coreutils, grep and findutils.
+the guest’s installed coreutils, grep and findutils. For `cp` and `mv`, two
+sources share a destination name and a third follows the collision. The check
+compares the final source and destination trees, their file contents and their
+permission bits with the GNU results.
 Set `LINUX_VM_REFERENCES=1` to also compare against the guest's installed
 reference programs. A missing executable or a byte difference fails that check.
 Use `LINUX_VM_KERNEL` and `LINUX_VM_ROOTFS` to select another compatible ARM64
