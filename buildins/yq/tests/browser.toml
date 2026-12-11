@@ -7,3 +7,8 @@ stdin="jobs: [{name: build, enabled: true}, {name: test, enabled: false}]"
 name = "literal-merge-key"
 args = ["-c", "."]
 stdin = "\"<<\": 12\n"
+
+[[cases]]
+name = "yaml-number-precision"
+args = ["-c", "."]
+stdin = "exact: 9007199254740993\nrounded: 9007199254740993.0\nquoted: '9007199254740993'\nkeys: {1: first, 01: second, 1.0: final}\n"

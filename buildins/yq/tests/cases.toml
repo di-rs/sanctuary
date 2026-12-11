@@ -7,6 +7,7 @@ program="/usr/bin/yq"
 platform="linux"
 [fixtures]
 jobs="jobs.yaml"
+number_boundaries="number-boundaries.yaml"
 
 [[cases]]
 name="enabled"
@@ -112,3 +113,64 @@ name = "directive_merge_tag"
 args = ["-c", ".r"]
 stdin = { mode = "pipe", text = "%TAG !m! tag:yaml.org,2002:me\n---\nd: &d {x: 1}\nr: {!m!rge \"<<\": *d}\n" }
 expect = { stdout = "{\"x\":1}\n" }
+
+[[cases]]
+name = "yaml-number-boundaries"
+args = ["-c", ".", { fixture = "number_boundaries" }]
+expect = { stdout = "{\"exact\":18446744073709551617,\"plain\":9007199254740993,\"rounded\":9007199254740992.0,\"quoted\":\"18446744073709551617\",\"nested\":[{\"copy\":18446744073709551617},-18446744073709551619],\"hex\":18446744073709551617,\"octal\":18446744073709551617,\"explicit\":18446744073709551617,\"float_keys\":{\"1e-07\":\"yes\",\"1e-05\":\"no\"},\"literal\":\"__sanctuary_yaml_0_18446744073709551617\"}\n" }
+
+[[cases]]
+name = "large-integer-type"
+args = ["-c", ".exact | type", { fixture = "number_boundaries" }]
+expect = { stdout = "\"number\"\n" }
+
+[[cases]]
+name = "numeric-looking-string"
+args = ["-c", ".quoted | type", { fixture = "number_boundaries" }]
+expect = { stdout = "\"string\"\n" }
+
+[[cases]]
+name = "aliased-integer-equality"
+args = ["-c", ".nested[0].copy == .exact", { fixture = "number_boundaries" }]
+expect = { stdout = "true\n" }
+
+[[cases]]
+name = "integer-versus-float"
+args = ["-c", ".plain == .rounded", { fixture = "number_boundaries" }]
+expect = { stdout = "false\n" }
+
+[[cases]]
+name = "equivalent-integer-keys"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{1: first, x: middle, 01: second, 1.0: final}\n" }
+expect = { stdout = "{\"1\":\"final\",\"x\":\"middle\"}\n" }
+
+[[cases]]
+name = "numeric-keys-before-stringification"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{1.0: a, \"1.0\": b, 1: c}\n" }
+expect = { stdout = "{\"1.0\":\"b\"}\n" }
+
+[[cases]]
+name = "aliased-numeric-keys"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "n: &n 1\nvalues: {*n: first, 1.0: second, *n: final}\n" }
+expect = { stdout = "{\"n\":1,\"values\":{\"1\":\"final\"}}\n" }
+
+[[cases]]
+name = "numeric-key-merge"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "defaults: &d {1.0: original, x: plain}\nmap: {<<: *d, 1: replacement}\n" }
+expect = { stdout = "{\"defaults\":{\"1.0\":\"original\",\"x\":\"plain\"},\"map\":{\"1.0\":\"replacement\",\"x\":\"plain\"}}\n" }
+
+[[cases]]
+name = "exact-integer-and-rounded-key"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{9007199254740993: wide, 9007199254740993.0: rounded}\n" }
+expect = { stdout = "{\"9007199254740993\":\"wide\",\"9007199254740992.0\":\"rounded\"}\n" }
+
+[[cases]]
+name = "numeric-and-boolean-keys"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{false: first, 0: second, true: third, 1: fourth}\n" }
+expect = { stdout = "{\"false\":\"second\",\"true\":\"fourth\"}\n" }

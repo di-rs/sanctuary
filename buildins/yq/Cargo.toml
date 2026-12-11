@@ -12,6 +12,7 @@ serde = "1"
 serde_json.workspace = true
 serde_yaml_ng = "0.10"
 granit-parser = "3.0"
+num-bigint = "0.4.8"
 [dev-dependencies]
 cli-testing.workspace = true
 [lints]
