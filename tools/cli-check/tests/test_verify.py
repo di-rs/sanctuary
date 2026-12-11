@@ -60,6 +60,26 @@ def test_gnu_verifier_rejects_directory_mode_mismatch(
     assert b"reference-tree.out candidate-tree.out differ" in differing.stdout
 
 
+@pytest.mark.parametrize(
+    ("name", "change", "difference"),
+    [
+        ("cp", "chmod 600 name", "cp-reference.modes"),
+        ("mv", "rm second/name", "mv-reference/second"),
+    ],
+)
+def test_gnu_verifier_checks_partial_failure_effects(
+    gnu_verifier: tuple[Path, Path, Path, list[str]], name: str, change: str, difference: str
+) -> None:
+    root, refs, candidates, verify = gnu_verifier
+    (candidates / name).write_text(
+        f'#!/bin/sh\n{shlex.quote(str(refs / name))} "$@"\nstatus=$?\n'
+        f'if [ "$1" = first/name ]; then {change}; fi\nexit "$status"\n'
+    )
+    result = subprocess.run(verify, cwd=root, capture_output=True, text=True)
+    assert result.returncode == 1
+    assert difference in result.stdout
+
+
 @pytest.mark.parametrize("name", ["cat", "mkdir", "touch"])
 def test_gnu_verifier_rejects_copied_reference(
     gnu_verifier: tuple[Path, Path, Path, list[str]], name: str

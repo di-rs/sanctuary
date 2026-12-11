@@ -77,7 +77,7 @@ jobs:
       - name: 🦀 Record Rust compiler version
         run: rustc -Vv
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1
           fallback: none
@@ -112,12 +112,12 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
+          version: '0.13.14'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🛠️ Install repository hooks
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1
           fallback: none
@@ -177,7 +177,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
+          version: '0.13.14'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -247,7 +247,7 @@ jobs:
           uname -a >> target/ci/environment.txt
           git rev-parse HEAD >> target/ci/environment.txt
       - name: 🛠️ Install hooks and Rust test runner
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1,cargo-nextest@0.9.152
           fallback: none
@@ -288,7 +288,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install Rust feature and test tools
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-hack@0.6.48,cargo-nextest@0.9.152
           fallback: none
@@ -324,7 +324,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1
           fallback: none
@@ -341,7 +341,7 @@ jobs:
       - name: 🐍 Set up uv and Python
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
+          version: '0.13.14'
           enable-cache: true
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
@@ -368,9 +368,9 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install dependency audit tools
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
-          tool: cargo-audit@0.22.2,cargo-deny@0.22.3,cargo-machete@0.10.1
+          tool: cargo-audit@0.23.0,cargo-deny@0.22.3,cargo-machete@0.10.1
           fallback: none
       - name: 🛡️ Audit vulnerabilities, licenses and dependency usage
         run: |
@@ -396,7 +396,7 @@ jobs:
         with:
           persist-credentials: false
       - name: 🛠️ Install hooks and workflow security auditor
-        uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+        uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1,zizmor@1.33.1
           fallback: none
@@ -453,8 +453,8 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+          version: '0.13.14'
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: prek@0.6.1
           fallback: none

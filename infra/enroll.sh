@@ -47,7 +47,7 @@ if ! docker info --format '{{json .Runtimes}}' | python3 -c 'import json,sys;sys
     docker info --format '{{json .Runtimes}}' | python3 -c 'import json,sys;sys.exit("runsc" not in json.load(sys.stdin))'
 fi
 python3 -m venv /opt/sanctuary-tools
-/opt/sanctuary-tools/bin/pip install --disable-pip-version-check awscli==1.42.0
+/opt/sanctuary-tools/bin/pip install --disable-pip-version-check awscli==1.46.3
 install -d -m 700 "${SANCTUARY_STATE:-/var/lib/sanctuary}"
 bash infra/control/credentials.sh
 install -m 644 infra/control/systemd/sanctuary-* /etc/systemd/system/

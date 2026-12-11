@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {fetch-depth: 0, persist-credentials: false}
-      - run: python3 -m pip install --disable-pip-version-check --target "$RUNNER_TEMP/s3" boto3==1.40.0
+      - run: python3 -m pip install --disable-pip-version-check --target "$RUNNER_TEMP/s3" boto3==1.44.23
       - id: plan
         env: &delivery
           GH_TOKEN: ${{ github.token }}

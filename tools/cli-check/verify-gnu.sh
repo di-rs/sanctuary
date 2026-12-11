@@ -78,6 +78,33 @@ cmp reference-tree.out candidate-tree.out
 cmp reference-tree.err candidate-tree.err
 diff -r reference-tree candidate-tree
 
+colliding_operands() (
+    local program=$1 tree=$2 status=0
+    umask 0022
+    mkdir -p "$tree/first" "$tree/second"
+    cd "$tree"
+    printf 'first\000bytes' > first/name
+    printf 'second' > second/name
+    printf 'later' > second/late
+    chmod 640 first/name
+    chmod 600 second/late
+    "$references/timeout" 10 "$program" first/name second/name second/late . > "../$tree.out" 2> "../$tree.err" || status=$?
+    if [[ $status != 1 || -s ../$tree.out ]] || ! grep -Fq './name' "../$tree.err"; then
+        echo "$program: expected a collision at ./name, empty stdout and status 1; received $status" >&2
+        cat "../$tree.err" >&2
+        return 1
+    fi
+    "$references/find" . -type f -exec "$references/stat" -c '%n %a' {} + | sort
+)
+
+for name in cp mv; do
+    printf 'Comparing %s source and destination trees after a collision\n' "$name"
+    colliding_operands "$references/$name" "$name-reference" > "$name-reference.modes"
+    colliding_operands "$binaries/$name" "$name-candidate" > "$name-candidate.modes"
+    diff -ru "$name-reference" "$name-candidate"
+    diff -u "$name-reference.modes" "$name-candidate.modes"
+done
+
 for implementation in "$references" "$binaries"; do
     "$implementation/mkdir" scratch
     "$implementation/touch" scratch/input
