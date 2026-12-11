@@ -144,7 +144,7 @@ fn inspect(path: &Path, args: &Args, matched: &mut bool, out: &mut impl Write) -
             let ty = match sec.kind() {
                 SectionKind::Text => "TEXT",
                 SectionKind::UninitializedData | SectionKind::UninitializedTls => "BSS",
-                _ if matches!(sec.flags(),SectionFlags::Elf{sh_flags} if sh_flags & u64::from(elf::SHF_ALLOC) !=0) => {
+                _ if matches!(sec.flags(),SectionFlags::Elf { sh_flags, .. } if sh_flags.contains(elf::SHF_ALLOC)) => {
                     "DATA"
                 }
                 _ => "",

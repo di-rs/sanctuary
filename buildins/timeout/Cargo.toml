@@ -8,8 +8,8 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
-nix = { version = "0.31", features = ["signal", "process", "term"] }
-signal-hook = "0.3"
+nix = { version = "0.32", features = ["signal", "process", "term"] }
+signal-hook = "0.4.6"
 
 [dev-dependencies]
 cli-testing.workspace = true

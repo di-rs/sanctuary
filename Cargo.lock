@@ -9,8 +9,8 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "gimli 0.32.3",
- "object 0.37.3",
+ "gimli",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -19,7 +19,7 @@ version = "0.27.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e567177890eb1617b1f774005b66b26b2377afd138a2ca37aae7d8f0c81429d4"
 dependencies = [
- "gimli 0.34.1",
+ "gimli",
 ]
 
 [[package]]
@@ -157,7 +157,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -341,7 +341,7 @@ checksum = "8fa3f3d8cbf4dffcfe4991de61d012bef509a409ecbe9dd41049bfe32b4d4653"
 dependencies = [
  "autocfg",
  "libm",
- "num-bigint",
+ "num-bigint 0.4.8",
  "num-integer",
  "num-traits",
 ]
@@ -443,13 +443,13 @@ dependencies = [
  "itertools 0.14.0",
  "nix 0.31.4",
  "procfs",
- "rlimit",
+ "rlimit 0.11.0",
  "strum 0.28.0",
  "strum_macros 0.28.0",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
- "uucore",
+ "uucore 0.8.0",
 ]
 
 [[package]]
@@ -705,7 +705,7 @@ dependencies = [
  "cli-mode",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -836,7 +836,7 @@ dependencies = [
 name = "cli-decimal"
 version = "0.1.0"
 dependencies = [
- "num-bigint",
+ "num-bigint 0.5.1",
  "num-traits",
 ]
 
@@ -860,7 +860,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "data-encoding",
- "num-bigint",
+ "num-bigint 0.5.1",
 ]
 
 [[package]]
@@ -908,7 +908,7 @@ dependencies = [
 name = "cli-mode"
 version = "0.1.0"
 dependencies = [
- "nix 0.31.4",
+ "nix 0.32.0",
  "tempfile",
  "xattr",
 ]
@@ -928,7 +928,7 @@ dependencies = [
  "clap",
  "cli-mode",
  "memchr",
- "nix 0.31.4",
+ "nix 0.32.0",
  "tempfile",
 ]
 
@@ -937,7 +937,7 @@ name = "cli-ownership"
 version = "0.1.0"
 dependencies = [
  "clap",
- "nix 0.31.4",
+ "nix 0.32.0",
  "uzers",
 ]
 
@@ -1470,7 +1470,7 @@ dependencies = [
  "cli-mounts",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -1687,7 +1687,7 @@ dependencies = [
  "cli-regex",
  "cli-schema",
  "cli-testing",
- "num-bigint",
+ "num-bigint 0.5.1",
 ]
 
 [[package]]
@@ -1709,12 +1709,6 @@ dependencies = [
  "cli-schema",
  "cli-testing",
 ]
-
-[[package]]
-name = "fallible-iterator"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649"
 
 [[package]]
 name = "false"
@@ -1811,7 +1805,7 @@ dependencies = [
  "pretty_assertions",
  "regex",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 3.1.0",
 ]
 
 [[package]]
@@ -1872,7 +1866,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -2057,7 +2051,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -2067,7 +2061,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -2119,19 +2113,12 @@ dependencies = [
 
 [[package]]
 name = "gimli"
-version = "0.32.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e629b9b98ef3dd8afe6ca2bd0f89306cec16d43d907889945bc5d6687f2f13c7"
-dependencies = [
- "fallible-iterator",
- "stable_deref_trait",
-]
-
-[[package]]
-name = "gimli"
 version = "0.34.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b83c778dfa203a4d6e56e6669997027f9ff599f84068cb77b1384f4f2a6628b"
+dependencies = [
+ "stable_deref_trait",
+]
 
 [[package]]
 name = "glob"
@@ -2160,7 +2147,7 @@ checksum = "0bf760ebf69878d9fd8f110c89703d90ce35095324d1f1edcb595c63945ee757"
 dependencies = [
  "bitflags 2.13.2",
  "ignore",
- "walkdir",
+ "walkdir 2.5.1",
 ]
 
 [[package]]
@@ -2190,7 +2177,7 @@ dependencies = [
  "pretty_assertions",
  "regex",
  "thiserror 2.0.21",
- "walkdir",
+ "walkdir 3.1.0",
 ]
 
 [[package]]
@@ -2281,7 +2268,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -2460,9 +2447,9 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
  "rustix",
- "uucore",
+ "uucore 0.13.0",
  "uzers",
 ]
 
@@ -2484,7 +2471,7 @@ dependencies = [
  "memchr",
  "regex-automata",
  "same-file",
- "walkdir",
+ "walkdir 2.5.1",
  "winapi-util",
 ]
 
@@ -2865,7 +2852,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "glob",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -3076,7 +3063,7 @@ dependencies = [
  "cli-mode",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -3193,7 +3180,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -3225,7 +3212,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -3251,6 +3238,16 @@ name = "num-bigint"
 version = "0.4.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c89e69e7e0f03bea5ef08013795c25018e101932225a656383bd384495ecc367"
+dependencies = [
+ "num-integer",
+ "num-traits",
+]
+
+[[package]]
+name = "num-bigint"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "93e7820bc0a80a0238e650327316f929ba18d5be054b647490a3a6a339f3e7c0"
 dependencies = [
  "num-integer",
  "num-traits",
@@ -3333,7 +3330,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
  "tempfile",
 ]
 
@@ -3344,28 +3341,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
-]
-
-[[package]]
-name = "object"
-version = "0.37.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
-dependencies = [
- "memchr",
-]
-
-[[package]]
-name = "object"
-version = "0.39.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
-dependencies = [
- "crc32fast",
- "hashbrown 0.17.2",
- "indexmap",
- "memchr",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -3374,6 +3350,18 @@ version = "0.40.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd229a0361b9d0d4396176e02d65897f487eebeab7caa6d443855ee152ca0b9c"
 dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "object"
+version = "0.41.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "61d294bc254b94d6535104c15fed6c315463ff2fd097f2c8ee4786c70431001b"
+dependencies = [
+ "crc32fast",
+ "hashbrown 0.17.2",
+ "indexmap",
  "memchr",
 ]
 
@@ -3513,7 +3501,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "getrandom",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -3524,7 +3512,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -3534,7 +3522,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -3846,7 +3834,7 @@ dependencies = [
  "cli-schema",
  "cli-sysfs",
  "cli-testing",
- "rlimit",
+ "rlimit 0.12.0",
 ]
 
 [[package]]
@@ -3890,7 +3878,7 @@ dependencies = [
  "cli-proc",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -4018,7 +4006,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
  "tempfile",
 ]
 
@@ -4096,7 +4084,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -4207,13 +4195,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "rlimit"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "89be6f31978e7fb890f29af88b6040c1524cb9b254d20724190c2bb4d438d550"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "rm"
 version = "0.1.0"
 dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -4665,7 +4662,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "object 0.37.3",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -4792,7 +4789,7 @@ dependencies = [
  "cli-file-replace",
  "cli-schema",
  "cli-testing",
- "object 0.39.1",
+ "object 0.41.1",
 ]
 
 [[package]]
@@ -4970,7 +4967,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -5218,7 +5215,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -5249,8 +5246,8 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
- "signal-hook 0.3.18",
+ "nix 0.32.0",
+ "signal-hook 0.4.6",
 ]
 
 [[package]]
@@ -5497,7 +5494,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -5540,7 +5537,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -5742,7 +5739,6 @@ dependencies = [
  "fluent-syntax",
  "icu_locale",
  "itertools 0.14.0",
- "libc",
  "nix 0.31.4",
  "num-traits",
  "os_display",
@@ -5751,7 +5747,29 @@ dependencies = [
  "thiserror 2.0.21",
  "unic-langid",
  "unit-prefix",
- "uucore_procs",
+ "uucore_procs 0.8.0",
+ "wild",
+]
+
+[[package]]
+name = "uucore"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "90cf14b33aa0368fd2842ef436d8890219dea9be20b2594836f0bba903533cca"
+dependencies = [
+ "cfg_aliases 0.2.2",
+ "clap",
+ "fluent",
+ "fluent-syntax",
+ "libc",
+ "nix 0.31.4",
+ "os_display",
+ "rustc-hash",
+ "rustix",
+ "thiserror 2.0.21",
+ "unic-langid",
+ "unicode-width 0.2.3",
+ "uucore_procs 0.13.0",
  "wild",
 ]
 
@@ -5760,6 +5778,16 @@ name = "uucore_procs"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da865e8a648b260dbd89fca76d0801995877ab27a4e259b6dec30ba9743b86ab"
+dependencies = [
+ "proc-macro2",
+ "quote",
+]
+
+[[package]]
+name = "uucore_procs"
+version = "0.13.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab3d681c07e9a1613fc69fa57756c485c379c535e1947a4382e865a3b5aa9edb"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5848,7 +5876,7 @@ dependencies = [
  "cli-proc",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -5898,6 +5926,18 @@ checksum = "b42e295b7452c4604982280d8586001fcad9b8b201cac67bca9771e7a7475403"
 dependencies = [
  "same-file",
  "winapi-util",
+]
+
+[[package]]
+name = "walkdir"
+version = "3.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6897e18abc193f58aec41069822e567ed64bd0a906f9fcf8165cc6e64c0f4ed7"
+dependencies = [
+ "cc",
+ "libc",
+ "same-file",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -6418,7 +6458,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "nix 0.31.4",
+ "nix 0.32.0",
 ]
 
 [[package]]
@@ -6463,7 +6503,7 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
- "signal-hook 0.3.18",
+ "signal-hook 0.4.6",
  "wait-timeout",
 ]
 
@@ -6499,7 +6539,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "granit-parser",
- "num-bigint",
+ "num-bigint 0.5.1",
  "serde",
  "serde_json",
  "serde_yaml_ng",

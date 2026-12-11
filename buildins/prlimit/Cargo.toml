@@ -12,7 +12,7 @@ cli-proc = { path = "../../utils/cli-proc" }
 cli-sysfs = { path = "../../utils/cli-sysfs" }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-rlimit = "0.11"
+rlimit = "0.12"
 
 [dev-dependencies]
 cli-testing.workspace = true

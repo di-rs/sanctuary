@@ -11,8 +11,16 @@ pub enum ParseError {
     DirectryWithNonRecursive(String),
     #[error("{0} doesn't exists")]
     PathNotExists(String),
-    #[error(transparent)]
+    #[error("{}", traversal_message(.0))]
     WalkDirError(#[from] walkdir::Error),
+}
+
+fn traversal_message(error: &walkdir::Error) -> String {
+    if let (Some(path), Some(cause)) = (error.path(), error.io_error()) {
+        format!("IO error for operation on {}: {cause}", path.display())
+    } else {
+        error.to_string()
+    }
 }
 
 #[must_use]

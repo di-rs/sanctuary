@@ -10,7 +10,7 @@ clap.workspace = true
 cli-schema.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { version = "0.31", features = ["feature"] }
+nix = { version = "0.32", features = ["feature"] }
 
 [dev-dependencies]
 cli-testing.workspace = true

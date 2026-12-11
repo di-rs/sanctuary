@@ -52,10 +52,10 @@ fn measure(path: &Path) -> io::Result<Sizes> {
     let file = object::File::parse(buf.as_slice()).map_err(io::Error::other)?;
     let mut result = Sizes::default();
     for sec in file.sections() {
-        let SectionFlags::Elf { sh_flags } = sec.flags() else {
+        let SectionFlags::Elf { sh_flags, .. } = sec.flags() else {
             return Err(io::Error::other("expected ELF section flags"));
         };
-        if sh_flags & u64::from(elf::SHF_ALLOC) == 0 {
+        if !sh_flags.contains(elf::SHF_ALLOC) {
             continue;
         }
         let dest = if matches!(
@@ -63,7 +63,7 @@ fn measure(path: &Path) -> io::Result<Sizes> {
             SectionKind::UninitializedData | SectionKind::UninitializedTls
         ) {
             &mut result.bss
-        } else if sh_flags & u64::from(elf::SHF_WRITE) != 0 {
+        } else if sh_flags.contains(elf::SHF_WRITE) {
             &mut result.data
         } else {
             &mut result.text

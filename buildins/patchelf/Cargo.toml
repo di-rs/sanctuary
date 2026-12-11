@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
-object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
+object = { version = "0.41", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
 cli-file-replace = { path = "../../utils/cli-file-replace" }
 
 [dev-dependencies]

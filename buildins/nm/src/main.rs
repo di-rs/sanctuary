@@ -50,10 +50,10 @@ struct Symbol<'a> {
 
 fn classify<'data>(file: &object::File<'data>, sym: &impl ObjectSymbol<'data>) -> io::Result<u8> {
     if let SymbolFlags::Elf { st_info, .. } = sym.flags() {
-        if st_info & 0x0f == elf::STT_GNU_IFUNC {
+        if st_info.st_type() == elf::STT_GNU_IFUNC {
             return Ok(b'i');
         }
-        if st_info >> 4 == elf::STB_GNU_UNIQUE {
+        if st_info.st_bind() == elf::STB_GNU_UNIQUE {
             return Ok(b'u');
         }
     }
@@ -81,7 +81,7 @@ fn classify<'data>(file: &object::File<'data>, sym: &impl ObjectSymbol<'data>) -
                 SectionKind::ReadOnlyData | SectionKind::ReadOnlyString => b'R',
                 SectionKind::UninitializedData | SectionKind::UninitializedTls => b'B',
                 _ => {
-                    if matches!(section.flags(),SectionFlags::Elf{sh_flags} if sh_flags & u64::from(elf::SHF_ALLOC) !=0)
+                    if matches!(section.flags(),SectionFlags::Elf { sh_flags, .. } if sh_flags.contains(elf::SHF_ALLOC))
                     {
                         b'R'
                     } else {

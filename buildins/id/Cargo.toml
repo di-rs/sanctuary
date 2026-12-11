@@ -12,10 +12,10 @@ rustix = { version = "1", features = ["process"] }
 uzers = { version = "0.12", default-features = false }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-nix = { version = "0.31", features = ["user"] }
+nix = { version = "0.32", features = ["user"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-uucore = { version = "0.8", default-features = false, features = ["entries"] }
+uucore = { version = "0.13", default-features = false, features = ["entries"] }
 
 [dev-dependencies]
 cli-testing.workspace = true

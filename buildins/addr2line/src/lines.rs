@@ -39,7 +39,7 @@ pub fn read(file: &object::File<'_>) -> io::Result<Vec<Line>> {
     };
     let dwarf = Dwarf::load(|id| {
         let data = if let Some(section) = file.section_by_name(id.name()) {
-            if matches!(section.flags(),SectionFlags::Elf{sh_flags} if sh_flags & u64::from(elf::SHF_COMPRESSED)!=0)
+            if matches!(section.flags(),SectionFlags::Elf { sh_flags, .. } if sh_flags.contains(elf::SHF_COMPRESSED))
             {
                 return Err(io::Error::other(
                     "compressed DWARF sections are unsupported",

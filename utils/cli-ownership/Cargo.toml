@@ -6,7 +6,7 @@ license.workspace = true
 
 [dependencies]
 clap.workspace = true
-nix = { version = "0.31", features = ["dir", "fs", "user"] }
+nix = { version = "0.32", features = ["dir", "fs", "user"] }
 uzers = "0.12"
 
 [lints]

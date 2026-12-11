@@ -32,7 +32,14 @@ fn run(cli: Cli) -> Result<bool, CliError> {
                 }
                 Err(e) => {
                     failed = true;
-                    cli_log::diagnostic!("{e}");
+                    if let (Some(path), Some(cause)) = (e.path(), e.io_error()) {
+                        cli_log::diagnostic!(
+                            "IO error for operation on {}: {cause}",
+                            path.display()
+                        );
+                    } else {
+                        cli_log::diagnostic!("{e}");
+                    }
                 }
             }
         }
