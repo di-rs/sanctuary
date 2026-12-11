@@ -142,10 +142,16 @@ impl CapturingRegex {
         }
     }
 
+    /// Return the number of capture slots, including the complete match at index zero.
+    #[must_use]
+    pub fn captures_len(&self) -> usize {
+        self.first.captures_len()
+    }
+
     /// Return whether the pattern declares a capturing group.
     #[must_use]
     pub fn has_groups(&self) -> bool {
-        self.first.captures_len() > 1
+        self.captures_len() > 1
     }
 
     /// Read a group immediately after a successful search. Group zero is the whole match.

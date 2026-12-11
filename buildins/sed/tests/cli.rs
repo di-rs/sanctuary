@@ -187,3 +187,75 @@ fn rejects_descending_byte_ranges(cx: &TestContext) {
         }
     }
 }
+
+#[cli_test]
+fn missing_inputs_preserve_last_address_and_in_place_edits(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("first"), b"one\n")?;
+    fs::write(dir.path().join("second"), b"two\n")?;
+    #[cfg(unix)]
+    {
+        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
+        dir.cmd()
+            .args(["-n", "p"])
+            .arg(OsStr::from_bytes(b"absent-\xff"))
+            .arg("second")
+            .assert()
+            .code(2)
+            .stdout("two\n")
+            .stderr(&b"sed: can't read absent-\xff: No such file or directory\n"[..]);
+    }
+    dir.cmd()
+        .args(["-n", "$p", "first", "missing", "second", "absent"])
+        .assert()
+        .code(2)
+        .stdout("two\n")
+        .stderr("sed: can't read missing: No such file or directory\nsed: can't read absent: No such file or directory\n");
+    dir.cmd()
+        .args(["--in-place=.bak", "s/o/O/g", "missing", "first", "second"])
+        .assert()
+        .code(2)
+        .stdout("")
+        .stderr("sed: can't read missing: No such file or directory\n");
+    for (name, expected) in [
+        ("first", &b"One\n"[..]),
+        ("second", b"twO\n"),
+        ("first.bak", b"one\n"),
+        ("second.bak", b"two\n"),
+    ] {
+        if fs::read(dir.path().join(name))? != expected {
+            return Err(format!("wrong contents after in-place editing in {name}").into());
+        }
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn invalid_capture_references_leave_all_inputs_in_place(
+    cx: &TestContext,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let dir = cx.workspace()?;
+    let file = dir.path().join("original");
+    fs::write(&file, b"foo\n")?;
+    let inode = fs::metadata(&file)?.ino();
+    for script in [r"s/foo/\1/", r"s/\(bar\)/\2/", r"s/foo/bar/;s/bar/\9/"] {
+        let run = dir
+            .cmd()
+            .args(["--in-place=.bak", script, "original"])
+            .assert()
+            .code(1)
+            .stdout("");
+        if !String::from_utf8_lossy(&run.get_output().stderr).contains("invalid reference")
+            || fs::read(&file)? != b"foo\n"
+            || fs::metadata(&file)?.ino() != inode
+            || dir.path().join("original.bak").try_exists()?
+        {
+            return Err(
+                format!("invalid replacement in {script} was not rejected before editing").into(),
+            );
+        }
+    }
+    Ok(())
+}
