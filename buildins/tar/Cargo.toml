@@ -15,9 +15,6 @@ tar-format = { package = "tar", version = "0.4.46", default-features = false }
 tempfile = "3.27"
 rustix = { version = "1", features = ["fs", "process"] }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-xattr = "1.7"
-
 [dev-dependencies]
 cli-testing.workspace = true
 

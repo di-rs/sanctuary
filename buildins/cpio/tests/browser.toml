@@ -13,3 +13,10 @@ name = "private-directory"
 setup = "mkdir -p source/private dest && printf record > source/private/note && chmod 700 source/private && (cd source && printf 'private\\nprivate/note\\n' | cpio -o -H newc --quiet) > input.cpio && cd dest"
 args = ["-id", "--quiet", "-F", "../input.cpio"]
 after = "stat -c '%a %n' private private/note"
+
+[[cases]]
+name = "shared-archive"
+setup = "umask 022 && printf first > note && printf 'note\\n' | cpio -o --quiet -F new.cpio && stat -c '%a %n' new.cpio && cp new.cpio shared.cpio && chmod 640 shared.cpio"
+args = ["-o", "--quiet", "-F", "shared.cpio"]
+stdin = "note\n"
+after = "stat -c '%a %n' shared.cpio && cpio -it --quiet -F shared.cpio"

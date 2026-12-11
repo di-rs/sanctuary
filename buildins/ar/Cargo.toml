@@ -10,7 +10,6 @@ clap.workspace = true
 cli-schema.workspace = true
 cli-archive = { path = "../../utils/cli-archive" }
 tempfile = "3.27"
-cli-mode = { version = "0.1.0", path = "../../utils/cli-mode" }
 
 [dev-dependencies]
 cli-testing.workspace = true

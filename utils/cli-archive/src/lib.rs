@@ -1,3 +1,7 @@
+mod destination;
+
+pub use destination::{ArchiveOperation, Destination};
+
 use rustix::{
     fs::{AtFlags, Mode, OFlags, mkdirat, openat, unlinkat},
     io::Errno,

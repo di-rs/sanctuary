@@ -184,6 +184,8 @@ fn process(args: &Args) -> io::Result<()> {
                 .parent()
                 .filter(|p| !p.as_os_str().is_empty())
                 .unwrap_or_else(|| Path::new("."));
+            let destination =
+                cli_archive::Destination::inspect(path, cli_archive::ArchiveOperation::Create)?;
             let mut output = tempfile::NamedTempFile::new_in(parent)?;
             let meta = output.as_file().metadata()?;
             let mut omit = vec![(meta.dev(), meta.ino())];
@@ -191,7 +193,7 @@ fn process(args: &Args) -> io::Result<()> {
                 omit.push((previous.dev(), previous.ino()));
             }
             let blocks = create(output.as_file_mut(), args, &omit)?;
-            output.persist(path)?;
+            destination.publish(output, parent, path)?;
             blocks
         } else {
             let output = cli_archive::redirected_stdout_identity()?;

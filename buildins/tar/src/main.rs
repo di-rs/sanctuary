@@ -1,5 +1,4 @@
 mod create;
-mod create_output;
 
 use clap::{ArgGroup, Parser};
 use cli_schema::Schema;

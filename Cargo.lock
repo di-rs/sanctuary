@@ -144,7 +144,6 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-archive",
- "cli-mode",
  "cli-schema",
  "cli-testing",
  "tempfile",
@@ -820,6 +819,7 @@ version = "0.1.0"
 dependencies = [
  "rustix",
  "tempfile",
+ "xattr",
 ]
 
 [[package]]
@@ -5031,7 +5031,6 @@ dependencies = [
  "tar 0.4.46",
  "tempfile",
  "uzers",
- "xattr",
 ]
 
 [[package]]

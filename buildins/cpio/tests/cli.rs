@@ -165,3 +165,46 @@ fn restores_mode_after_children_and_late_directory_headers(cx: &TestContext) -> 
     }
     Ok(())
 }
+
+#[cli_test]
+fn named_archive_uses_create_and_replacement_permissions(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("note"), b"record")?;
+    let names = dir.path().join("names");
+    fs::write(&names, "note\n")?;
+    let archive = dir.path().join("out.cpio");
+    for (mask, old, expected) in [
+        ("022", None, 0o644),
+        ("077", None, 0o600),
+        ("077", Some(0o640), 0o640),
+    ] {
+        if let Some(mode) = old {
+            fs::write(&archive, b"prior")?;
+            fs::set_permissions(&archive, fs::Permissions::from_mode(mode))?;
+        }
+        let result = Command::new("/bin/sh")
+            .current_dir(dir.path())
+            .args(["-c", r#"umask "$1"; shift; exec "$@""#, "sh", mask])
+            .arg(cx.std_command().get_program())
+            .args(["-o", "--quiet", "-F", "out.cpio"])
+            .stdin(fs::File::open(&names)?)
+            .output()?;
+        if result.status.code() != Some(0)
+            || !result.stdout.is_empty()
+            || !result.stderr.is_empty()
+            || fs::metadata(&archive)?.permissions().mode() & 0o777 != expected
+        {
+            return Err(format!("named archive failed to retain mode {expected:o}").into());
+        }
+        dir.cmd()
+            .args(["-it", "--quiet", "-F", "out.cpio"])
+            .assert()
+            .code(0)
+            .stdout("note\n")
+            .stderr("");
+        fs::remove_file(&archive)?;
+    }
+    Ok(())
+}

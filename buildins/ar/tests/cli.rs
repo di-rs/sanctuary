@@ -118,3 +118,107 @@ fn archive_creation_respects_the_child_umask(cx: &TestContext) -> Result<()> {
     }
     Ok(())
 }
+
+#[cli_test]
+fn keeps_archive_owner_and_group_on_update(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt, fchown};
+
+    let dir = cx.workspace()?;
+    let path = dir.path().join("bundle.a");
+    fs::write(dir.path().join("note"), b"first")?;
+    dir.cmd().args(["rcS", "bundle.a", "note"]).assert().code(0);
+    let archive = fs::File::open(&path)?;
+    let meta = archive.metadata()?;
+    let groups = Command::new("id").arg("-G").output()?;
+    let group = std::str::from_utf8(&groups.stdout)?
+        .split_whitespace()
+        .filter_map(|s| s.parse::<u32>().ok())
+        .find(|&gid| gid != meta.gid())
+        .unwrap_or_else(|| if meta.uid() == 0 { 1 } else { meta.gid() });
+    fchown(&archive, None, Some(group))?;
+    archive.set_permissions(fs::Permissions::from_mode(0o640))?;
+    fs::write(dir.path().join("note"), b"second")?;
+    dir.cmd()
+        .args(["r", "bundle.a", "note"])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    let after = fs::metadata(path)?;
+    if (after.uid(), after.gid(), after.mode() & 0o777) != (meta.uid(), group, 0o640) {
+        return Err("updated archive changed ownership or permissions".into());
+    }
+    dir.cmd()
+        .args(["p", "bundle.a", "note"])
+        .assert()
+        .code(0)
+        .stdout("second")
+        .stderr("");
+    Ok(())
+}
+
+#[cli_test]
+fn archive_updates_apply_the_filesystems_set_id_rules(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::{FileExt, PermissionsExt};
+
+    let dir = cx.workspace()?;
+    let probe = fs::File::create(dir.path().join("probe"))?;
+    let path = dir.path().join("shared.a");
+    fs::write(dir.path().join("note"), b"payload")?;
+    dir.cmd().args(["rcS", "shared.a", "note"]).assert().code(0);
+    for mode in [0o4640, 0o2640, 0o2750, 0o6750] {
+        let permissions = fs::Permissions::from_mode(mode);
+        fs::set_permissions(&path, permissions.clone())?;
+        probe.set_permissions(permissions)?;
+        probe.write_all_at(b"x", 0)?;
+        dir.cmd().args(["r", "shared.a", "note"]).assert().code(0);
+        let got = fs::metadata(&path)?.permissions().mode() & 0o7777;
+        let expected = probe.metadata()?.permissions().mode() & 0o7777;
+        if got != expected {
+            return Err(
+                format!("archive mode {got:o} differs from a file update {expected:o}").into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cli_test]
+fn updating_a_linked_archive_keeps_the_targets_access(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("note"), b"before")?;
+    dir.cmd().args(["rcS", "target.a", "note"]).assert().code(0);
+    let target = dir.path().join("target.a");
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o600))?;
+    let link = dir.path().join("linked.a");
+    symlink("target.a", &link)?;
+    fs::write(dir.path().join("note"), b"after")?;
+    dir.cmd().args(["r", "linked.a", "note"]).assert().code(0);
+    if fs::symlink_metadata(&link)?.is_symlink()
+        || fs::metadata(link)?.permissions().mode() & 0o777 != 0o600
+    {
+        return Err("linked archive did not retain the target’s access".into());
+    }
+    dir.cmd()
+        .args(["p", "target.a", "note"])
+        .assert()
+        .code(0)
+        .stdout("before");
+    dir.cmd()
+        .args(["p", "linked.a", "note"])
+        .assert()
+        .code(0)
+        .stdout("after");
+    let dangling = dir.path().join("dangling.a");
+    symlink("absent", &dangling)?;
+    dir.cmd()
+        .args(["rcS", "dangling.a", "note"])
+        .assert()
+        .code(1);
+    if !fs::symlink_metadata(dangling)?.is_symlink() {
+        return Err("failed update replaced a dangling link".into());
+    }
+    Ok(())
+}

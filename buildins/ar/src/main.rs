@@ -7,7 +7,7 @@ use std::{
     ffi::OsStr,
     fs::{self, File},
     io::{self, BufWriter, Read, Write},
-    os::unix::fs::{MetadataExt, PermissionsExt},
+    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -124,6 +124,8 @@ fn check_requested(names: &[PathBuf], found: &[bool]) -> io::Result<()> {
 }
 
 fn update(args: &Args, operation: u8) -> io::Result<()> {
+    let destination =
+        cli_archive::Destination::inspect(&args.archive, cli_archive::ArchiveOperation::Update)?;
     let previous = open_existing(&args.archive)?;
     let existed = previous.is_some();
     if (!existed && operation == b'd') || previous.as_ref().is_some_and(|a| a.indexed) {
@@ -187,18 +189,9 @@ fn update(args: &Args, operation: u8) -> io::Result<()> {
     }
     output.flush()?;
     drop(output);
-    if existed {
-        temp.as_file()
-            .set_permissions(fs::metadata(&args.archive)?.permissions())?;
-        temp.persist(&args.archive)?;
-    } else {
-        let mode = 0o666 & !cli_mode::process_mask();
-        temp.as_file()
-            .set_permissions(fs::Permissions::from_mode(mode))?;
-        temp.persist_noclobber(&args.archive)?;
-        if !args.operation.contains('c') {
-            eprintln!("ar: creating {}", args.archive.display());
-        }
+    destination.publish(temp, parent, &args.archive)?;
+    if !existed && !args.operation.contains('c') {
+        eprintln!("ar: creating {}", args.archive.display());
     }
     Ok(())
 }
