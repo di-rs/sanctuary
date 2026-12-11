@@ -30,3 +30,29 @@ tests:
       - eval_time: 10m
         alertname: ServerErrors
         exp_alerts: []
+  - interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: BackupOverdue
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: BackupOverdue
+        exp_alerts:
+          - exp_annotations: {summary: A successful off-host Postgres backup is overdue}
+  - interval: 1m
+    input_series:
+      - series: 'sanctuary_backup_timestamp_seconds{instance="host"}'
+        values: '0+0x1567 94080+0x2'
+    alert_rule_test:
+      - eval_time: 26h
+        alertname: BackupOverdue
+        exp_alerts: []
+      - eval_time: 26h6m
+        alertname: BackupOverdue
+        exp_alerts:
+          - exp_labels: {instance: host}
+            exp_annotations: {summary: A successful off-host Postgres backup is overdue}
+      - eval_time: 26h8m
+        alertname: BackupOverdue
+        exp_alerts: []
