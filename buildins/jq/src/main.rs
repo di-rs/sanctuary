@@ -1,0 +1,180 @@
+use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser};
+use cli_query::{Filter, Json, QueryOutput, Render};
+use cli_schema::Schema;
+use std::{
+    collections::HashMap,
+    io::{self, BufRead, Write},
+    path::PathBuf,
+    process::ExitCode,
+};
+
+#[derive(Parser, Schema)]
+#[command(version, about)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "The input, rendering and exit-status modes are independent jq options"
+)]
+struct Args {
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","VALUE"], help="Bind a named string value")]
+    arg: Vec<String>,
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","JSON"], help="Bind a named JSON value")]
+    argjson: Vec<String>,
+    #[arg(short = 'r', long, help = "Write string results without JSON quoting")]
+    raw_output: bool,
+    #[arg(short = 'c', long, help = "Write compact JSON")]
+    compact_output: bool,
+    #[arg(short = 'R', long, help = "Read raw lines instead of JSON")]
+    raw_input: bool,
+    #[arg(
+        short = 's',
+        long,
+        help = "Combine all inputs before applying the filter"
+    )]
+    slurp: bool,
+    #[arg(short = 'n', long, help = "Run the filter once on null")]
+    null_input: bool,
+    #[arg(short = 'e', long, help = "Set exit status from the last output")]
+    exit_status: bool,
+    #[arg(short = 'S', long, help = "Sort keys in output objects")]
+    sort_keys: bool,
+    #[arg(short = 'M', long, help = "Disable output colors (the default)")]
+    monochrome_output: bool,
+    #[arg(
+        default_value = ".",
+        value_name = "FILTER",
+        help = "Path, pipeline or supported jq filter"
+    )]
+    filter: String,
+    #[arg(value_name = "FILE", help = "Inputs in order; read stdin by default")]
+    files: Vec<PathBuf>,
+}
+struct Query<'a, W> {
+    args: &'a Args,
+    filter: Filter,
+    output: QueryOutput<W>,
+    collected: Vec<Json>,
+    raw: Vec<u8>,
+}
+impl<W: Write> Query<'_, W> {
+    fn emit(&mut self, input: Json) -> Result<(), (u8, String)> {
+        if let Some(error) = self
+            .output
+            .emit(&self.filter, input)
+            .map_err(|e| (2, e.to_string()))?
+        {
+            eprintln!("jq: {error}");
+        }
+        Ok(())
+    }
+    fn input(&mut self, value: Json) -> Result<(), (u8, String)> {
+        if self.args.slurp {
+            self.collected.push(value);
+            Ok(())
+        } else {
+            self.emit(value)
+        }
+    }
+    fn read(&mut self, mut reader: impl BufRead) -> Result<(), (u8, String)> {
+        if self.args.raw_input && self.args.slurp {
+            reader
+                .read_to_end(&mut self.raw)
+                .map_err(|e| (2, e.to_string()))?;
+            return Ok(());
+        }
+        if self.args.raw_input {
+            for line in reader.split(b'\n') {
+                self.input(Json::String(
+                    String::from_utf8_lossy(&line.map_err(|e| (2, e.to_string()))?).into_owned(),
+                ))?;
+            }
+        } else {
+            for value in Json::stream(reader) {
+                self.input(value.map_err(|e| (4, e.to_string()))?)?;
+            }
+        }
+        Ok(())
+    }
+    fn run(&mut self) -> Result<u8, (u8, String)> {
+        if self.args.null_input {
+            self.emit(Json::Null)?;
+        } else {
+            for (_, input) in cli_input::named_inputs(&self.args.files) {
+                self.read(input.map_err(|e| (2, e.to_string()))?)?;
+            }
+            if self.args.slurp {
+                let value = if self.args.raw_input {
+                    Json::String(String::from_utf8_lossy(&self.raw).into_owned())
+                } else {
+                    Json::Array(std::mem::take(&mut self.collected))
+                };
+                self.emit(value)?;
+            }
+        }
+        self.output
+            .finish(self.args.exit_status)
+            .map_err(|e| (2, e.to_string()))
+    }
+}
+fn bindings(args: &Args, matches: &ArgMatches) -> Result<HashMap<String, Json>, String> {
+    let mut ordered = Vec::new();
+    for (name, arguments) in [("arg", &args.arg), ("argjson", &args.argjson)] {
+        if let Some(indices) = matches.indices_of(name) {
+            for (index, pair) in indices.step_by(2).zip(arguments.as_chunks::<2>().0) {
+                ordered.push((index, name, pair));
+            }
+        }
+    }
+    ordered.sort_unstable_by_key(|(index, _, _)| *index);
+    let mut values = HashMap::new();
+    for (_, name, [key, value]) in ordered {
+        if let std::collections::hash_map::Entry::Vacant(slot) = values.entry(key.to_owned()) {
+            slot.insert(if name == "arg" {
+                Json::String(value.to_owned())
+            } else {
+                Json::parse(value).map_err(|e| e.to_string())?
+            });
+        }
+    }
+    Ok(values)
+}
+fn main() -> ExitCode {
+    Args::run(|| {
+        let matches = Args::command().get_matches();
+        let args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+        let vars = match bindings(&args, &matches) {
+            Ok(v) => v,
+            Err(e) => {
+                eprintln!("jq: invalid argument: {e}");
+                return ExitCode::from(2);
+            }
+        };
+        let filter = match Filter::parse(&args.filter, &vars) {
+            Ok(f) => f,
+            Err(e) => {
+                eprintln!("jq: {e}");
+                return ExitCode::from(3);
+            }
+        };
+        let mut query = Query {
+            filter,
+            args: &args,
+            output: QueryOutput::new(
+                io::BufWriter::new(io::stdout().lock()),
+                Render {
+                    raw_strings: args.raw_output,
+                    compact: args.compact_output,
+                    sort_keys: args.sort_keys,
+                },
+            ),
+            collected: Vec::new(),
+            raw: Vec::new(),
+        };
+        match query.run() {
+            Ok(code) => ExitCode::from(code),
+            Err((code, e)) => {
+                eprintln!("jq: {e}");
+                ExitCode::from(code)
+            }
+        }
+    })
+}

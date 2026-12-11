@@ -1,0 +1,6 @@
+binary="bc"
+reference="/usr/bin/bc"
+[[cases]]
+name="scaled-divisions"
+prepare="awk 'BEGIN { print \"scale=8\"; for(i=1;i<=5000;i++) print i \" / 31\" }' > program.bc"
+args=["-q","program.bc"]

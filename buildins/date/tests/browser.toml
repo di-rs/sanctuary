@@ -1,0 +1,8 @@
+[[cases]]
+name = "utc-timestamp"
+args = ["-u", "-d", "@0", "+%FT%TZ"]
+
+[[cases]]
+name = "local-utc-alias"
+setup = "export TZ=Etc/UCT"
+args = ["-d", "@0", "+%F %Z %:z"]

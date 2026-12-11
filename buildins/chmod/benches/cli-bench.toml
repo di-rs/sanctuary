@@ -1,0 +1,8 @@
+binary = "chmod"
+reference = "chmod"
+
+[[cases]]
+name = "set-file-modes"
+args = ["-R", "u+x", "files"]
+prepare = """mkdir -p files && awk 'BEGIN { for (i=0;i<256;i++) print i }' | while read -r i; do touch "files/$i"; done && chmod -R u-x files/*"""
+check = "test -x files/0 && test -x files/255"

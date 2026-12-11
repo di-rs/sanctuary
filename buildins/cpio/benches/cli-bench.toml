@@ -1,0 +1,10 @@
+binary = "cpio"
+reference = "/usr/bin/cpio"
+generate = [["text", "--seed", "42", "--lines", "50000", "data"]]
+
+[[cases]]
+name = "create-archive"
+args = ["-o", "-H", "newc", "--quiet", "-F", "records.cpio"]
+prepare = "printf 'data\\n' > names && mkdir -p decoded && rm -f decoded/data"
+stdin = "names"
+check = "(cd decoded && /usr/bin/cpio -i --quiet < ../records.cpio) && cmp data decoded/data"

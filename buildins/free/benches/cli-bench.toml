@@ -1,0 +1,7 @@
+binary = "free"
+platforms = ["linux"]
+reference = "/usr/bin/free"
+
+[[cases]]
+name = "memory-gibibytes"
+args = ["-g"]

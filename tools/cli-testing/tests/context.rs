@@ -231,6 +231,83 @@ fn catalogs_reject_unknown_fields_duplicates_invalid_paths_and_missing_files() -
 }
 
 #[test]
+fn flag_list_adaptation_preserves_candidate_bytes_and_stderr() -> Result {
+    for (reference, candidate, candidate_stderr, matches) in [
+        ("", "", "diagnostic \n", true),
+        ("\n", "\n", "diagnostic \n", true),
+        ("a  b \n", "a  b\n", "diagnostic \n", true),
+        ("a \nb  \n", "a \nb \n", "diagnostic \n", true),
+        ("a ", "a ", "diagnostic \n", true),
+        ("a\t\n", "a\t\n", "diagnostic \n", true),
+        ("a \r\n", "a \r\n", "diagnostic \n", true),
+        ("a\n", "a \n", "diagnostic \n", false),
+        ("a \n", "b\n", "diagnostic \n", false),
+        ("a \n", "a\n", "diagnostic\n", false),
+    ] {
+        let args = [
+            "-c",
+            r#"printf %s "$1"; printf %s "$2" >&2"#,
+            "probe",
+            candidate,
+            candidate_stderr,
+        ];
+        let recipe = format!(
+            r#"[references.source]
+program = "/bin/sh"
+platform = "{}"
+[[cases]]
+name = "flags"
+args = {}
+origin = {{ reference = "source" }}
+expect = {{ stdout = {}, stderr = "diagnostic \n" }}
+adapt = {{ expected_stdout = "strip-space-before-final-newline", reason = "The older reference terminates flag lists with a space." }}
+"#,
+            std::env::consts::OS,
+            serde_json::to_string(&args)?,
+            serde_json::to_string(reference)?,
+        );
+        let dir = package(&recipe)?;
+        let test = TestContext::new("/bin/sh", dir.path());
+        assert_eq!(test.case("flags")?.check().is_ok(), matches, "{args:?}");
+    }
+    Ok(())
+}
+
+#[test]
+fn section_heading_adaptation_preserves_the_candidate_and_existing_blank_lines() -> Result {
+    for (reference, candidate, matches) in [
+        ("Heading\n", "\nHeading\n", true),
+        ("\nHeading\n", "\nHeading\n", true),
+        ("", "", true),
+        ("\n\nHeading\n", "\nHeading\n", false),
+        ("Heading\n", "Heading\n", false),
+        ("Heading\n", "\nDifferent\n", false),
+        ("", "\n", false),
+    ] {
+        let args = ["-c", r#"printf %s "$1""#, "probe", candidate];
+        let recipe = format!(
+            r#"[references.source]
+program = "/bin/sh"
+platform = "{}"
+[[cases]]
+name = "section"
+args = {}
+origin = {{ reference = "source" }}
+expect = {{ stdout = {} }}
+adapt = {{ expected_stdout = "ensure-leading-newline", reason = "The older section dump starts at the heading." }}
+"#,
+            std::env::consts::OS,
+            serde_json::to_string(&args)?,
+            serde_json::to_string(reference)?,
+        );
+        let dir = package(&recipe)?;
+        let test = TestContext::new("/bin/sh", dir.path());
+        assert_eq!(test.case("section")?.check().is_ok(), matches, "{args:?}");
+    }
+    Ok(())
+}
+
+#[test]
 fn adaptation_changes_only_expected_bytes_and_requires_a_reason() -> Result {
     let cases = shell("printf '\\357\\277\\275'", "")?
         .replace(

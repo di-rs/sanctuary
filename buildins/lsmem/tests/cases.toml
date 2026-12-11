@@ -1,0 +1,32 @@
+schema = 1
+binary = "lsmem"
+checks = ["help", "schema"]
+reference = "util-linux"
+
+[fixtures]
+snapshot = "snapshot"
+
+[references.util-linux]
+program = "/usr/bin/lsmem"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "grouped"
+args = ["--sysroot", {fixture="snapshot"}, "-b", "-r", "-n", "-o", "BLOCK,SIZE,STATE,REMOVABLE"]
+
+[[cases]]
+name = "individual"
+args = ["--sysroot", {fixture="snapshot"}, "-b", "-a", "-r", "-n", "-o", "BLOCK,SIZE,STATE"]
+
+[[cases]]
+name = "summary"
+args = ["--sysroot", {fixture="snapshot"}, "--summary=only"]
+
+[[cases]]
+name = "addresses"
+args = ["--sysroot", {fixture="snapshot"}, "-b", "-r", "-n", "-o", "RANGE,SIZE,STATE,REMOVABLE,BLOCK"]
+
+[[cases]]
+name = "human-size"
+args = ["--sysroot", {fixture="snapshot"}, "-r", "-o", "RANGE,SIZE,STATE"]

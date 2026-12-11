@@ -1,0 +1,7 @@
+[[cases]]
+name = "inspect-object"
+args = ["-s", "-j", ".interp", "/bin/ls"]
+
+[[cases]]
+name = "section-in-second-object"
+args = ["-s", "-j", "missing", "-j", ".interp", "/lib64/ld-linux-x86-64.so.2", "/bin/ls"]

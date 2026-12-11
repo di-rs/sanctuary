@@ -1,0 +1,39 @@
+schema = 1
+binary = "xargs"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/xargs"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "quoted"
+args = ["-n", "2", "/usr/bin/printf", "[%s] [%s]\\n"]
+stdin = { mode = "pipe", text = "\"one two\" three four\\ five six\n" }
+
+[[cases]]
+name = "null"
+args = ["-0", "-n1", "/usr/bin/printf", "%s\\n"]
+stdin = { mode = "pipe", text = "first file\u0000line\ninside\u0000" }
+
+[[cases]]
+name = "replacement"
+args = ["-I", "{}", "/usr/bin/printf", "path=%s\\n", "dir/{}"]
+stdin = { mode = "pipe", text = "file one\nfile two\n" }
+
+[[cases]]
+name = "batches"
+args = ["-n2", "/bin/echo"]
+stdin = { mode = "pipe", text = "a b c d e\n" }
+
+[[cases]]
+name = "empty_no_run"
+args = ["-r", "/bin/echo", "sentinel"]
+
+[[cases]]
+name = "child_error"
+args = ["/bin/sh", "-c", "exit 5", "--"]
+expect = { exit = 123 }
+stdin = { mode = "pipe", text = "hello\n" }

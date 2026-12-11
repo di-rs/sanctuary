@@ -1,0 +1,8 @@
+binary = "install"
+reference = "/usr/bin/install"
+generate = [["text", "--seed", "42", "--lines", "100000", "input"]]
+
+[[cases]]
+name = "install-file"
+args = ["-m", "700", "input", "output"]
+check = "cmp input output && test -x output"

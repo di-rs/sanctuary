@@ -1,0 +1,17 @@
+schema = 1
+binary = "size"
+checks = ["help","schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/size"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+
+[[cases]]
+name = "section-totals"
+args = ["-B", { fixture = "object" }]
+expect = { stdout = "   text\t   data\t    bss\t    dec\t    hex\tfilename\n     41\t      4\t      4\t     49\t     31\ttests/inputs/sample.elf\n" }

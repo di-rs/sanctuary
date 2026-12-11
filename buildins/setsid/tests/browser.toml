@@ -1,0 +1,3 @@
+[[cases]]
+name = "isolated-session"
+args = ["-f", "-w", "/usr/bin/printf", "session"]

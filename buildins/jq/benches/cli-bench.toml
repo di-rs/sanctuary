@@ -1,0 +1,7 @@
+binary="jq"
+reference="jq"
+
+[[cases]]
+name="filter-records"
+args=["-rc",".rows[] | select(.ready == true) | .name","records"]
+prepare="printf '%s\n' '{\"rows\":[{\"name\":\"alpha\",\"ready\":true},{\"name\":\"beta\",\"ready\":false}]}' > records"

@@ -1,0 +1,23 @@
+[package]
+name = "patchelf"
+version = "0.1.0"
+description = "Inspect ELF dynamic dependencies and remove embedded runtime search paths."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
+cli-file-replace = { path = "../../utils/cli-file-replace" }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

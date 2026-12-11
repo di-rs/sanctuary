@@ -1,0 +1,22 @@
+[package]
+name = "sd"
+description = "Replace text using regular expressions or literal strings."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+regex = "1"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

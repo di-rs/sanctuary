@@ -1,0 +1,3 @@
+sda 8:0 1048576 disk
+sda1 8:1 524288 part
+sdb 8:16 2097152 disk

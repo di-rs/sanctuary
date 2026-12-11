@@ -1,0 +1,3 @@
+[[cases]]
+name = "shell-count"
+args = ["-c", "-x", "bash"]

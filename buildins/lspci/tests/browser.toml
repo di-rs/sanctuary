@@ -1,0 +1,9 @@
+[[cases]]
+name="identify-controller"
+args=["-n","-F","pci.dump"]
+setup="printf '00:01.0 Device\\n00: 34 12 78 56 00 00 00 00 01 00 00 02 00 00 00 00\\n' > pci.dump"
+
+[[cases]]
+name = "invalid-selector"
+args = ["-n", "-F", "empty", "-d", "ffff:nothex"]
+setup = "touch empty"

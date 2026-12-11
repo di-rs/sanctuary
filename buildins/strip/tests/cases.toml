@@ -1,0 +1,23 @@
+schema = 1
+binary = "strip"
+isolated = true
+checks = ["help","schema"]
+reference = "llvm"
+
+[references.llvm]
+program = "/usr/bin/llvm-strip"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "debug.elf"
+
+[[cases]]
+name = "keep-symbols"
+args = ["--strip-debug","-o","release.o",{ fixture = "object" }]
+expect = { stdout = "" }
+
+[[cases]]
+name = "strip-all"
+args = ["-s","-o","compact.o",{ fixture = "object" }]
+expect = { stdout = "" }

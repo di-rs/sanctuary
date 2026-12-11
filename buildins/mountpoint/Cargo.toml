@@ -1,0 +1,22 @@
+[package]
+name = "mountpoint"
+description = "Test whether a path is a filesystem mount point."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-mounts = { path = "../../utils/cli-mounts" }
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

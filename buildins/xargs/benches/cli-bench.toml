@@ -1,0 +1,8 @@
+binary = "xargs"
+reference = "xargs"
+
+[[cases]]
+name = "batch-arguments"
+args = ["-n", "1000", "/usr/bin/printf", "%s\\n"]
+stdin = "items"
+prepare = """awk 'BEGIN {for(i=1;i<=10000;i++) print i}' >items"""

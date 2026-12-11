@@ -1,0 +1,14 @@
+schema = 1
+isolated = true
+binary = "chattr"
+checks = ["help", "schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/chattr"
+platform = "linux"
+
+[[cases]]
+name = "fixture"
+args = ["-f", "+d", "missing"]
+expect = { exit = 1, stdout = "" }

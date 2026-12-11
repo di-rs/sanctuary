@@ -2,6 +2,7 @@
 extend-exclude = ["**/tests/inputs/**", "**/tests/expected/**", "**/benches/data/**", "docs/superpowers/**", ".agents/**", ".codex/**", "**/node_modules/**", "**/target/**", "**/generated/**", "**/vendor/**", "**/fixtures/**", "Cargo.lock", "docs/measurements/*-dependency-versions.csv", "uv.lock", "**/pnpm-lock.yaml", "**/package-lock.json", "tools/cli-playground/src/cli_playground/static/**"]
 
 [default.extend-identifiers]
+WRONLY = "WRONLY"
 # README section named after the buildins directory.
 Buildins = "Buildins"
 buildins = "buildins"
@@ -21,6 +22,7 @@ DirectryWithNonRecursive = "DirectryWithNonRecursive"
 ot = "ot"
 
 [default.extend-words]
+unx = "unx"
 # Incomplete command typed before Tab in the shell completion test.
 fals = "fals"
 # Exact substring expected by a tail byte-offset regression test.

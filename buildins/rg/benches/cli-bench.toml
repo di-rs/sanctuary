@@ -1,0 +1,6 @@
+binary = "rg"
+reference = "rg"
+generate = [["text", "--seed", "42", "--lines", "100000", "input.txt"]]
+[[cases]]
+name = "matching-lines"
+args = ["-n", "[0-9]", "input.txt"]

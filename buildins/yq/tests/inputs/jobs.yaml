@@ -1,0 +1,9 @@
+defaults: &defaults
+  retries: 3
+jobs:
+  - name: build
+    enabled: true
+    <<: *defaults
+  - name: test
+    enabled: false
+    retries: 1

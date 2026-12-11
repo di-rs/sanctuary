@@ -1,0 +1,32 @@
+schema = 1
+binary = "lscpu"
+checks = ["help", "schema"]
+reference = "util-linux"
+
+[fixtures]
+snapshot = "snapshot"
+
+[references.util-linux]
+program = "/usr/bin/lscpu"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "online"
+args = ["--sysroot", {fixture="snapshot"}, "--online", "--parse=CPU"]
+
+[[cases]]
+name = "offline"
+args = ["--sysroot", {fixture="snapshot"}, "--offline", "--parse=CPU"]
+
+[[cases]]
+name = "topology"
+args = ["--sysroot", {fixture="snapshot"}, "--parse=CPU,CORE,SOCKET"]
+
+[[cases]]
+name = "extended"
+args = ["--sysroot", {fixture="snapshot"}, "--all", "--extended=CPU,CORE,SOCKET,ONLINE"]
+
+[[cases]]
+name = "online-status"
+args = ["--sysroot", {fixture="snapshot"}, "--all", "--parse=CPU,CORE,SOCKET,ONLINE"]

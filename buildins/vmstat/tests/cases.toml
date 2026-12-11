@@ -1,0 +1,65 @@
+schema = 1
+binary = "vmstat"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "basic"
+args = []
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "forks"
+args = ["-f"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "summary"
+args = ["-s"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "bytes"
+args = ["-s", "-S", "k"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "megabytes"
+args = ["-s", "-S", "M"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "wide"
+args = ["-w"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "inactive"
+args = ["-a"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "interval"
+args = ["-w", "1", "2"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest alongside the corresponding procfs records." }
+expect = { exit = 0 }

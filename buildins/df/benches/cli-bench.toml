@@ -1,0 +1,6 @@
+binary = "df"
+reference = "df"
+
+[[cases]]
+name = "root-mount"
+args = ["--output=source,target","/"]

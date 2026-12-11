@@ -1,0 +1,3 @@
+[[cases]]
+name = "mapped-program"
+args = ["-q", "1"]

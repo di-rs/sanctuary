@@ -1,0 +1,7 @@
+binary = "fmt"
+reference = "fmt"
+
+[[cases]]
+name = "normalize-paragraphs"
+args = ["-u", "paragraphs"]
+prepare = """awk 'BEGIN { for(i=1;i<=40000;i++) print "Job " i "   completed.\\nCheck   the   logs.\\n" }' >paragraphs"""

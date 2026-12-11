@@ -1,0 +1,73 @@
+schema = 1
+binary = "dos2unix"
+checks = ["help", "schema"]
+reference = "upstream"
+
+[references.upstream]
+program = "/usr/bin/dos2unix"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+utf16 = "utf16.bin"
+octets = "octets.bin"
+
+[[cases]]
+name = "mixed"
+args = []
+stdin = { mode = "pipe", text = "one\r\ntwo\nthree\rfour\r\r\n" }
+
+[[cases]]
+name = "double"
+args = ["-l"]
+stdin = { mode = "pipe", text = "A\r\nB\nC\r" }
+
+[[cases]]
+name = "mac"
+args = ["-c", "mac"]
+stdin = { mode = "pipe", text = "\rA\r\nB\n" }
+
+[[cases]]
+name = "mac_double"
+args = ["-l", "-c", "mac"]
+stdin = { mode = "pipe", text = "\rA\r\nB\n" }
+
+[[cases]]
+name = "utf8"
+args = []
+stdin = { mode = "pipe", text = "﻿abc\r\n" }
+
+[[cases]]
+name = "remove"
+args = ["-r"]
+stdin = { mode = "pipe", text = "﻿abc\r\n" }
+
+[[cases]]
+name = "keep"
+args = ["-b"]
+stdin = { mode = "pipe", text = "﻿abc\r\n" }
+
+[[cases]]
+name = "add"
+args = ["-m"]
+stdin = { mode = "pipe", text = "abc\n" }
+
+[[cases]]
+name = "utf16"
+args = []
+stdin = { mode = "pipe", files = ["utf16"] }
+
+[[cases]]
+name = "force"
+args = ["-f"]
+stdin = { mode = "pipe", files = ["octets"] }
+
+[[cases]]
+name = "binary"
+args = ["-q"]
+stdin = { mode = "pipe", files = ["octets"] }
+
+[[cases]]
+name = "empty"
+args = []
+stdin = { mode = "pipe", text = "" }

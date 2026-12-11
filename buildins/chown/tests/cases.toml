@@ -1,0 +1,29 @@
+schema = 1
+binary = "chown"
+checks = ["schema"]
+isolated = true
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/chown"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+reference_file = "reference"
+target = "target.txt"
+
+[[cases]]
+name = "copy_ownership"
+args = ["--reference", { fixture = "reference_file" }, { fixture = "target" }]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "physical"
+args = ["-Rh", "--reference", { fixture = "reference_file" }, { fixture = "target" }]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "quiet_missing"
+args = ["-f", "--reference", { fixture = "reference_file" }, "missing"]
+expect = { exit = 1, stdout = "" }

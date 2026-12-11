@@ -1,0 +1,19 @@
+schema=1
+binary="namei"
+checks=["help","schema"]
+reference="util-linux"
+
+[references.util-linux]
+program="/usr/bin/namei"
+platform="linux"
+version_args=["--version"]
+
+[[cases]]
+name="root"
+args=["/"]
+expect={stdout="f: /\n d /\n"}
+
+[[cases]]
+name="vertical-root"
+args=["-v","/"]
+expect={stdout="f: /\nd /\n"}

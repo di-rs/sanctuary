@@ -1,0 +1,8 @@
+binary = "patch"
+reference = "patch"
+
+[[cases]]
+name = "apply-middle-hunk"
+args = ["-s", "-p1", "-i", "change.diff"]
+prepare = """awk 'BEGIN { for(i=1;i<=100000;i++) print "record",i }' >job && printf '%s\\n' '--- a/job' '+++ b/job' '@@ -50000 +50000 @@' '-record 50000' '+updated 50000' >change.diff"""
+check = """awk 'NR==50000 { if ($0 != "updated 50000") exit 1; next } $0 != ("record " NR) { exit 1 } END { if(NR != 100000) exit 1 }' job"""

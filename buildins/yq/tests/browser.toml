@@ -1,0 +1,24 @@
+[[cases]]
+name="enabled-jobs"
+args=["-r",".jobs[] | select(.enabled == true) | .name"]
+stdin="jobs: [{name: build, enabled: true}, {name: test, enabled: false}]"
+
+[[cases]]
+name = "literal-merge-key"
+args = ["-c", "."]
+stdin = "\"<<\": 12\n"
+
+[[cases]]
+name = "yaml-number-precision"
+args = ["-c", "."]
+stdin = "exact: 9007199254740993\nrounded: 9007199254740993.0\nquoted: '9007199254740993'\nkeys: {1: first, 01: second, 1.0: final}\n"
+
+[[cases]]
+name = "null-mapping-keys"
+args = ["-c", "."]
+stdin = "null: first\nkeep: visible\n~: last\nvalues: [null, \"null\"]\n"
+
+[[cases]]
+name = "completed-record-before-error"
+args = ["-r", ".[] | .name"]
+stdin = '[{name: complete}, 1, {name: later}]'

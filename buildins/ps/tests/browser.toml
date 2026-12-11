@@ -1,0 +1,3 @@
+[[cases]]
+name = "init-command"
+args = ["-p", "1", "-o", "pid,comm"]

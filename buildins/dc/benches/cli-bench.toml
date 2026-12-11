@@ -1,0 +1,6 @@
+binary="dc"
+reference="/usr/bin/dc"
+[[cases]]
+name="scaled-divisions"
+prepare="awk 'BEGIN { print \"8k\"; for(i=1;i<=5000;i++) print i, \"31 / p\" }' > program.dc"
+args=["program.dc"]

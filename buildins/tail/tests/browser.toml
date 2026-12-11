@@ -5,3 +5,12 @@ args = ["--quiet", "--lines", "1", "duplicates.txt"]
 [[cases]]
 name = "last-bytes"
 args = ["--bytes", "5", "duplicates.txt"]
+
+[[cases]]
+name = "stdin-default"
+args = ["-n", "1"]
+stdin = "first\nlast\n"
+
+[[cases]]
+name = "sysfs-lines"
+args = ["-n", "1", "/sys/devices/system/cpu/online"]

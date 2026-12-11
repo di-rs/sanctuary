@@ -77,7 +77,9 @@ pub(super) fn describe(suite: &Suite, case: &Case) -> String {
     }
     if let Some(adapt) = &case.adapt {
         let name = match adapt.expected_stdout {
+            Transform::EnsureLeadingNewline => "ensure-leading-newline",
             Transform::Utf8Lossy => "utf8-lossy",
+            Transform::StripSpaceBeforeFinalNewline => "strip-space-before-final-newline",
         };
         let _ = writeln!(
             description,

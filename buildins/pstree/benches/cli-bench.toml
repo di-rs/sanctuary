@@ -1,0 +1,8 @@
+binary = "pstree"
+platforms = ["linux"]
+reference = "/usr/bin/pstree"
+
+[[cases]]
+name = "live-process"
+args = ["-A"]
+append_fixture_pid = true

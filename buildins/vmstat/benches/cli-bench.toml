@@ -1,0 +1,10 @@
+binary = "vmstat"
+reference = "awk"
+env = { SANCTUARY_SYSROOT = "snapshot" }
+
+# A fixed procfs snapshot keeps the fork count stable between the two runs.
+[[cases]]
+name = "snapshot-fork-count"
+args = ["-f"]
+prepare = "mkdir -p snapshot/proc && awk 'BEGIN { for (i=0;i<256;i++) print \"cpu\" i, 109, 0, 23, 3921; print \"processes 2345678\" }' > snapshot/proc/stat"
+reference_args = ['$1 == "processes" { printf "%13d forks\n", $2 }', "snapshot/proc/stat"]

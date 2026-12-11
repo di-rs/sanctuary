@@ -1,0 +1,51 @@
+schema = 1
+binary = "pstree"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "ascii"
+args = ["-A"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "pids"
+args = ["-Ap"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "siblings"
+args = ["-A", "-c", "-n"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "branch"
+args = ["-Ap", "20"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "unicode"
+args = ["-U"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "unknown"
+args = ["-A", "999"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Linux PSmisc 22.14 in a local Linux guest with the matching procfs entries." }
+expect = { exit = 0 }

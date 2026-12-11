@@ -1,0 +1,59 @@
+schema = 1
+binary = "free"
+checks = ["schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+TZ = "UTC"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "default"
+args = []
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "wide"
+args = ["-w"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -w in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "total"
+args = ["-t", "-k"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -t -k in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "bytes"
+args = ["-b"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -b in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "mebibytes"
+args = ["-m"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -m in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "gibibytes"
+args = ["-g"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -g in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "human"
+args = ["-h"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian free -h in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }

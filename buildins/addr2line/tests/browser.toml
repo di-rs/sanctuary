@@ -1,0 +1,3 @@
+[[cases]]
+name = "locate-source"
+args = ["-fs", "-e", "sample.elf", "1008"]

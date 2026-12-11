@@ -1,0 +1,47 @@
+schema = 1
+binary = "zipinfo"
+checks = ["help", "schema"]
+reference = "infozip"
+
+[references.infozip]
+program = "/usr/bin/zipinfo"
+platform = "linux"
+version_args = ["-v"]
+
+[fixtures]
+archive = "archive.zip"
+
+[[cases]]
+name = "member-names"
+args = ["-1", { fixture = "archive" }]
+expect = { exit = 0, stdout = "readme.txt\ndir/record.bin\ndir/\n", stderr = "" }
+
+[[cases]]
+name = "directory-glob"
+args = ["-1", { fixture = "archive" }, "dir/*"]
+expect = { exit = 0, stdout = "dir/record.bin\ndir/\n", stderr = "" }
+
+[[cases]]
+name = "case-insensitive"
+args = ["-C1", { fixture = "archive" }, "README.TXT"]
+expect = { exit = 0, stdout = "readme.txt\n", stderr = "" }
+
+[[cases]]
+name = "totals"
+args = ["-t", { fixture = "archive" }]
+expect = { exit = 0, stdout = "3 files, 518 bytes uncompressed, 45 bytes compressed:  91.3%\n", stderr = "" }
+
+[[cases]]
+name = "short-details"
+args = ["-s", { fixture = "archive" }, "readme.txt", "dir/record.bin"]
+expect = { exit = 0, stdout = "-rw-r--r--  2.0 unx        6 b- stor 26-Dec-09 16:04 readme.txt\n-rw-r--r--  2.0 unx      512 b- defN 26-Dec-09 16:04 dir/record.bin\n", stderr = "" }
+
+[[cases]]
+name = "missing-selection"
+args = ["-1", { fixture = "archive" }, "absent"]
+expect = { exit = 11, stdout = "", stderr = "caution: filename not matched:  absent\n" }
+
+[[cases]]
+name = "default_listing"
+args = [{ fixture = "archive" }]
+expect = { exit = 0 }

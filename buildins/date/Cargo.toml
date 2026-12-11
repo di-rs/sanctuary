@@ -1,0 +1,23 @@
+[package]
+name = "date"
+description = "Format the current time, a Unix timestamp, or a file modification time."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono = "0.4"
+iana-time-zone = "0.1"
+clap.workspace = true
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

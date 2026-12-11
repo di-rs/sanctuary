@@ -1,0 +1,4 @@
+[[cases]]
+name = "merge-independent-edits"
+setup = "printf 'local\\nb\\nc\\n' >mine; printf 'a\\nb\\nc\\n' >base; printf 'a\\nb\\nremote\\n' >yours"
+args = ["-m", "mine", "base", "yours"]

@@ -38,7 +38,8 @@ pub fn script(readme: &Path, binary: &Path) -> Result<String> {
         .pop()
         .ok_or_else(|| bad_example("the introductory example is empty"))?;
     let binary_selector = format!("cargo run -q --bin {name} --");
-    let (setup, arguments) = [&cargo, &binary_selector]
+    let manifest = format!("cargo run -q --manifest-path buildins/{name}/Cargo.toml --");
+    let (setup, arguments) = [&cargo, &binary_selector, &manifest]
         .into_iter()
         .find_map(|launcher| {
             invocation
@@ -53,7 +54,7 @@ pub fn script(readme: &Path, binary: &Path) -> Result<String> {
         })
         .ok_or_else(|| {
             bad_example(&format!(
-                "end the introductory example with `{cargo}` or `{binary_selector}`"
+                "end the introductory example with `{cargo}`, `{binary_selector}`, or `{manifest}`"
             ))
         })?;
     let command = if setup.is_empty() {

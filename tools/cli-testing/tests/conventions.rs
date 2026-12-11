@@ -95,14 +95,42 @@ fn aliases_defaults_and_rename_preserve_execution_and_recording() -> Result {
 #[test]
 fn reference_receives_its_invoked_name() -> Result {
     let root = TempDir::new()?;
-    let recipe = RECIPE
-        .replace("/bin/cat", "/bin/sh")
-        .replace("args = []", r#"args = ["-c", 'printf %s "$0"']"#);
-    setup(&root, &recipe, "inputs", "expected")?;
+    for alias in ["sh", "first-shell", "second-shell"] {
+        let path = root.path().join(alias);
+        std::os::unix::fs::symlink("/bin/sh", &path)?;
+        let recipe = RECIPE
+            .replace("/bin/cat", path.to_str().ok_or("non-UTF8 test path")?)
+            .replace("args = []", r#"args = ["-c", 'printf %s "$0"']"#);
+        setup(&root, &recipe, "inputs", "expected")?;
+        let suite = Suite::load(root.path().join("tests/cases.toml"))?;
+        let captured = cli_testing::reference::run(&suite, suite.case("pipe")?)?;
+        assert_eq!(captured.output.stdout, alias.as_bytes());
+        assert_eq!(captured.identity.program, fs::canonicalize("/bin/sh")?);
+        assert_eq!(serde_json::to_value(captured.identity)?["argv0"], alias);
+    }
+    Ok(())
+}
+
+#[test]
+fn promotion_rejects_captures_without_an_invocation_name() -> Result {
+    let root = TempDir::new()?;
+    setup(&root, RECIPE, "inputs", "expected")?;
     let suite = Suite::load(root.path().join("tests/cases.toml"))?;
-    let captured = cli_testing::reference::run(&suite, suite.case("pipe")?)?;
-    assert_eq!(captured.output.stdout, b"sh");
-    assert_eq!(captured.identity.program, fs::canonicalize("/bin/sh")?);
+    let stage = TempDir::new()?;
+    let destination = stage.path().join("capture");
+    recording::record(&suite, &destination)?;
+    let manifest = destination.join("recording.json");
+    let mut capture: serde_json::Value = serde_json::from_slice(&fs::read(&manifest)?)?;
+    let identity = capture
+        .pointer_mut("/cases/0/identity")
+        .and_then(serde_json::Value::as_object_mut)
+        .ok_or("missing recorded reference")?;
+    identity.remove("argv0");
+    fs::write(manifest, serde_json::to_vec(&capture)?)?;
+    assert!(
+        recording::preview(&suite, &destination)
+            .is_err_and(|error| error.to_string().contains("invocation"))
+    );
     Ok(())
 }
 

@@ -1,0 +1,7 @@
+binary = "fd"
+reference = { darwin = "fd", linux = "/usr/bin/fdfind" }
+
+[[cases]]
+name = "filtered-tree"
+args = ["-t", "f", "^needle[.]txt$", "tree"]
+prepare = 'if [ ! -d tree ]; then i=0; while [ "$i" -lt 64 ]; do mkdir -p "tree/branch-$i/leaf"; j=0; while [ "$j" -lt 8 ]; do : > "tree/branch-$i/leaf/file-$j.txt"; j=$((j + 1)); done; i=$((i + 1)); done; : > tree/branch-32/leaf/needle.txt; fi'

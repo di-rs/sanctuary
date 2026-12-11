@@ -1,0 +1,28 @@
+       731948 K total memory
+        63584 K used memory
+         5508 K active memory
+          408 K inactive memory
+       698440 K free memory
+          172 K buffer memory
+         7324 K swap cache
+            0 K total swap
+            0 K used swap
+            0 K free swap
+            2 non-nice user cpu ticks
+            0 nice user cpu ticks
+           93 system cpu ticks
+           81 idle cpu ticks
+            0 IO-wait cpu ticks
+            0 IRQ cpu ticks
+            0 softirq cpu ticks
+            0 stolen cpu ticks
+            0 non-nice guest cpu ticks
+            0 nice guest cpu ticks
+         5687 K paged in
+            0 K paged out
+            0 pages swapped in
+            0 pages swapped out
+         1805 interrupts
+         1577 CPU context switches
+   1796863767 boot time
+           95 forks

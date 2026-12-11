@@ -1,0 +1,67 @@
+schema = 1
+binary = "pr"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+first = "first.txt"
+last = "last.txt"
+bytes = "bytes.bin"
+
+[references.gnu]
+program = "/usr/bin/pr"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "headings"
+args = ["-D", "STAMP", "-h", "Build", "-w", "32", "-l", "12"]
+stdin = { mode = "pipe", text = "alpha\nbeta\ngamma\n" }
+
+[[cases]]
+name = "files"
+args = ["-t", "-n", { fixtures = ["first", "last"] }]
+
+[[cases]]
+name = "example"
+args = ["-t", "-n"]
+stdin = { mode = "pipe", text = "build\ntest\n" }
+
+[[cases]]
+name = "numbers_wrap"
+args = ["-t", "-n", "-N", "99999"]
+stdin = { mode = "pipe", text = "a\nb\n\n" }
+
+[[cases]]
+name = "form_feed"
+args = ["-f", "-l", "12", "-D", "STAMP", "-h", "Job"]
+stdin = { mode = "pipe", text = "line\u000c\nafter\nlast" }
+
+[[cases]]
+name = "omit_pagination"
+args = ["-T", "-o", "2"]
+stdin = { mode = "pipe", text = "break\u000c\nnext\n\n" }
+
+[[cases]]
+name = "form_feed_after_full_page"
+args = ["-t", "-l", "2"]
+stdin = { mode = "pipe", text = "a\nb\n\u000c\nc\n" }
+
+[[cases]]
+name = "binary_input"
+args = ["-t", "--", { fixture = "bytes" }]
+
+[[cases]]
+name = "short_pages"
+args = ["-l", "8", "-o", "1"]
+stdin = { mode = "pipe", text = "one\ntwo\n" }
+
+[[cases]]
+name = "empty"
+args = []
+
+[[cases]]
+name = "short-page-form-feed"
+args = ["-T", "-l", "4"]
+stdin = { mode = "pipe", text = "a\u000cb\n" }
+expect = { stdout = "a\n\u000cb\n" }

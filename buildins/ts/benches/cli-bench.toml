@@ -1,0 +1,8 @@
+binary = "ts"
+reference = "ts"
+generate = [["text", "--seed", "42", "--lines", "50000", "events.txt"]]
+
+[[cases]]
+name = "timestamp-events"
+args = ["-s", "%F"]
+stdin = "events.txt"

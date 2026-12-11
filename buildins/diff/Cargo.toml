@@ -6,6 +6,7 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+cli-diff = { path = "../../utils/cli-diff" }
 clap.workspace = true
 cli-schema.workspace = true
 cli-input = { path = "../../utils/cli-input" }

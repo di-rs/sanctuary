@@ -1,0 +1,4 @@
+[[cases]]
+name="decode-session"
+args=["session"]
+setup="dd if=/dev/zero of=session bs=400 count=1 2>/dev/null && printf '\\007' | dd of=session bs=1 conv=notrunc 2>/dev/null && printf 'operator' | dd of=session bs=1 seek=44 conv=notrunc 2>/dev/null"

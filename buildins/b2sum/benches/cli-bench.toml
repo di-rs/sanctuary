@@ -1,0 +1,6 @@
+binary="b2sum"
+reference="b2sum"
+generate=[["text","--seed","42","--lines","100000","input.txt"]]
+[[cases]]
+name="digest-file"
+args=["input.txt"]

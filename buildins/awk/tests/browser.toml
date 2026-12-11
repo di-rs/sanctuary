@@ -1,0 +1,9 @@
+[[cases]]
+name = "filter-status"
+args = ['$2 == "ready" {print $1}']
+stdin = "api ready\nworker idle\n"
+
+[[cases]]
+name = "field-separator-precedence"
+args = ["-F:", "-v", "FS=,", "{print $2}"]
+stdin = "worker:ready,idle\n"

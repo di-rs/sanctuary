@@ -1,0 +1,17 @@
+binary = "locate"
+reference = "locate"
+
+[[cases]]
+name = "count-rust-paths"
+args = ["-d", "paths.db", "-c", "*.rs"]
+reference_args = ["-d", "native.db", "-c", "*.rs"]
+prepare = '''
+set -e
+awk 'BEGIN { for (i=1; i<=12000; i++) printf "/project/%06d.rs\n", i }' > paths.txt
+dd if=/dev/zero of=paths.db bs=256 count=1 2>/dev/null && awk '{ printf "%c%s", 14, $0 }' paths.txt >> paths.db
+if [ "$(uname -s)" = Linux ]; then
+    /usr/sbin/plocate-build --plaintext --require-visibility no paths.txt native.db
+else
+    cp paths.db native.db
+fi
+'''

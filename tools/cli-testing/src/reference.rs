@@ -18,6 +18,8 @@ use std::{
 #[serde(deny_unknown_fields)]
 pub struct Identity {
     pub program: PathBuf,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub argv0: Option<PathBuf>,
     pub sha256: String,
     pub platform: String,
     pub os_release: String,
@@ -204,6 +206,11 @@ pub(crate) fn identity(program: &std::path::Path, version_args: &[String]) -> Re
     };
     Ok(Identity {
         program: program.canonicalize()?,
+        argv0: if cfg!(unix) {
+            program.file_name().map(PathBuf::from)
+        } else {
+            Some(program.to_owned())
+        },
         sha256: hash(&fs::read(program)?),
         platform: std::env::consts::OS.to_owned(),
         os_release: String::from_utf8(release.stdout)

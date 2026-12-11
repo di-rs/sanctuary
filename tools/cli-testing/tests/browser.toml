@@ -41,6 +41,19 @@ args = ["--suite", "promotion/tests/cases.toml", "apply", "promotion/capture"]
 after = "head -n 1 promotion/tests/expected/*.out"
 
 [[cases]]
+name = "legacy-invocation"
+setup = """\
+mkdir -p demo/tests/expected && \
+  printf '%s\\n' '[package]' 'name = "demo"' > demo/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "demo"' 'reference = "echo"' \
+    '[references.echo]' 'program = "/bin/echo"' 'platform = "linux"' \
+    '[[cases]]' 'name = "hello"' 'args = ["hello"]' > demo/tests/cases.toml && \
+  printf 'hello\\n' > demo/tests/expected/hello.out && \
+  cli-testing --suite demo/tests/cases.toml record --output capture && \
+  sed -i '/"argv0":/d' capture/recording.json"""
+args = ["--suite", "demo/tests/cases.toml", "apply", "--dry-run", "capture"]
+
+[[cases]]
 name = "isolated-output"
 setup = """
 mkdir -p example/tests/expected &&
@@ -65,3 +78,30 @@ mkdir -p files/tests &&
 '''
 args = ["--suite", "files/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/usr/bin/install"]
 after = "test ! -e files/marker && echo 'Both commands created marker in separate directories.'"
+[[cases]]
+name = "reference-flag-spacing"
+setup = """\
+mkdir -p flags/tests && \
+  printf '[package]\\nname = "flags"\\n' > flags/Cargo.toml && \
+  printf '%s\\n' 'schema = 1' 'binary = "flags"' 'reference = "printf"' \
+    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
+    '[[cases]]' 'name = "link-flags"' 'args = ["%s\\n", "-lm"]' \
+    'origin = { args = ["%s \\n", "-lm"], reason = "The older reference adds a space after the flag." }' \
+    'expect = { stdout = "-lm\\n" }' \
+    'adapt = { expected_stdout = "strip-space-before-final-newline", reason = "Accept the earlier reference terminator." }' > flags/tests/cases.toml"""
+args = ["--suite", "flags/tests/cases.toml", "explain", "link-flags"]
+
+[[cases]]
+name = "section-heading"
+setup = '''
+mkdir -p section/tests &&
+  printf '%s\n' '[package]' 'name = "section"' > section/Cargo.toml &&
+  printf '%s\n' 'schema = 1' 'binary = "section"' 'reference = "printf"' \
+    '[references.printf]' 'program = "/usr/bin/printf"' 'platform = "linux"' \
+    '[[cases]]' 'name = "section-dump"' 'args = ["-c", "echo; echo Section .text"]' \
+    'origin = { args = ["%s\n", "Section .text"], reason = "The older reference starts at the heading." }' \
+    'expect = { stdout = "\nSection .text\n" }' \
+    'adapt = { expected_stdout = "ensure-leading-newline", reason = "The candidate starts each section with a blank line." }' > section/tests/cases.toml
+'''
+args = ["--suite", "section/tests/cases.toml", "compare", "--host-references", "--require-match", "--candidate", "/bin/sh"]
+after = "cli-testing --suite section/tests/cases.toml explain section-dump"

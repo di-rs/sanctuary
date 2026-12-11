@@ -38,7 +38,6 @@ impl FromStr for TakeValue {
         } else {
             let mut parsed = i64::from_str(s)?;
 
-            // if number without sign -> we should add `-`
             if !s.starts_with(['-', '+']) {
                 parsed *= -1;
             }
@@ -49,53 +48,78 @@ impl FromStr for TakeValue {
 }
 
 /// # Errors
-/// Throws error when couldn't read the line
-pub fn get_total_lines(reader: impl Read) -> Result<u64, std::io::Error> {
-    let mut reader = BufReader::new(reader);
-    let mut lines: u64 = 0;
-    let mut buf = Vec::new();
-    while let bytes_read = reader.read_until(b'\n', &mut buf)?
-        && bytes_read != 0
-    {
-        lines = lines.saturating_add(1);
-        buf.clear();
-    }
-    Ok(lines)
-}
-
-/// # Errors
-/// Throws error when couldn't read the line or write to writer
-pub fn print_lines<R: BufRead + Seek>(
-    mut reader: R,
+/// Returns input, seek or output errors.
+pub fn print_file_lines(
+    mut reader: impl Read + Seek,
     mut writer: impl Write,
-    num_lines: TakeValue,
-    total_lines: u64,
-) -> Result<(), std::io::Error> {
-    if let Some(start) = get_start_index(num_lines, total_lines) {
-        let mut buf = Vec::new();
-        for _ in 0..start {
-            if reader.read_until(b'\n', &mut buf)? == 0 {
-                return Ok(());
-            }
-            buf.clear();
-        }
-        std::io::copy(&mut reader, &mut writer)?;
+    count: TakeValue,
+    end: u64,
+) -> io::Result<()> {
+    let start = reader.stream_position()?;
+    if start >= end {
+        return Ok(());
     }
+    let offset = match count.selection() {
+        Selection::Empty => end,
+        Selection::FromStart(_) => {
+            return print_stream_lines(BufReader::new(reader), writer, count);
+        }
+        Selection::FromEnd(keep) => suffix_start(&mut reader, start, end, keep)?,
+    };
+    reader.seek(SeekFrom::Start(offset))?;
+    io::copy(&mut reader, &mut writer)?;
     Ok(())
 }
 
-/// # Errors
-/// Throws error when couldn't read the line or write to writer
-pub fn print_bytes<R: Read + Seek>(
-    mut reader: R,
-    mut writer: impl Write,
-    num_bytes: TakeValue,
-    total_bytes: u64,
-) -> Result<(), std::io::Error> {
-    if let Some(start) = get_start_index(num_bytes, total_bytes) {
-        reader.seek(SeekFrom::Start(start))?;
-        std::io::copy(&mut reader, &mut writer)?;
+fn suffix_start(
+    reader: &mut (impl Read + Seek),
+    start: u64,
+    end: u64,
+    mut keep: u64,
+) -> io::Result<u64> {
+    let mut block = [0u8; 8192];
+    let mut offset = end;
+    while offset > start {
+        let span = offset.saturating_sub(start).min(8192);
+        let size = usize::try_from(span).unwrap_or(block.len());
+        offset = offset.saturating_sub(span);
+        reader.seek(SeekFrom::Start(offset))?;
+        let (bytes, _) = block.split_at_mut(size);
+        reader.read_exact(bytes)?;
+        for (index, &byte) in bytes.iter().enumerate().rev() {
+            let next = offset
+                .saturating_add(u64::try_from(index).unwrap_or(span))
+                .saturating_add(1);
+            if byte == b'\n' && next < end {
+                keep = keep.saturating_sub(1);
+                if keep == 0 {
+                    return Ok(next);
+                }
+            }
+        }
     }
+    Ok(start)
+}
+
+/// # Errors
+/// Returns input, seek or output errors.
+pub fn print_bytes(
+    mut reader: impl Read + Seek,
+    mut writer: impl Write,
+    count: TakeValue,
+    end: u64,
+) -> io::Result<()> {
+    let start = reader.stream_position()?;
+    if start >= end {
+        return Ok(());
+    }
+    let offset = match count.selection() {
+        Selection::Empty => end,
+        Selection::FromStart(skip) => start.saturating_add(skip).min(end),
+        Selection::FromEnd(keep) => end.saturating_sub(keep).max(start),
+    };
+    reader.seek(SeekFrom::Start(offset))?;
+    io::copy(&mut reader, &mut writer)?;
     Ok(())
 }
 
@@ -209,15 +233,4 @@ fn print_last_lines(
         writer.write_all(&line)?;
     }
     Ok(())
-}
-
-fn get_start_index(count: TakeValue, total: u64) -> Option<u64> {
-    if total == 0 {
-        return None;
-    }
-    match count.selection() {
-        Selection::Empty => None,
-        Selection::FromStart(skip) => (skip < total).then_some(skip),
-        Selection::FromEnd(keep) => Some(total.saturating_sub(keep)),
-    }
 }

@@ -1,0 +1,45 @@
+schema = 1
+binary = "pidof"
+checks = ["help","schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+TZ = "UTC"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "multiple"
+args = ["sleep"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian pidof sleep in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "single"
+args = ["-s", "sleep"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian pidof -s sleep in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "init"
+args = ["init"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian pidof init in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "quiet"
+args = ["-q", "init"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian pidof -q init in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "missing"
+args = ["missing_sanctuary_job"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian pidof missing_sanctuary_job in a local Linux guest with the matching procfs inputs." }
+expect = { exit = 1 }

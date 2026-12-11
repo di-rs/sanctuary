@@ -32,6 +32,7 @@ from github_transport import (
 
 MAX_ZIP = 8 * 1024 * 1024
 MAX_MEMBER = 1024 * 1024
+MAX_SELECTED = 512
 ARTIFACT_DATA_ERRORS = (ValueError, KeyError, zipfile.BadZipFile, RecursionError)
 SYSTEMS = ("ubuntu-24.04", "macos-15")
 PLATFORMS = {"ubuntu-24.04": "Linux", "macos-15": "macOS"}
@@ -241,7 +242,9 @@ def measurement_tables(rows: list[Measurement]) -> list[str]:
     return lines
 
 
-def diagnostics_lines(jobs: list[dict[str, object]]) -> list[str]:
+def diagnostics_lines(
+    jobs: list[dict[str, object]], scheduled: dict[str, set[str]] | None
+) -> list[str]:
     lines = [
         "<details>",
         "<summary>CI time and diagnostics</summary>",
@@ -254,7 +257,8 @@ def diagnostics_lines(jobs: list[dict[str, object]]) -> list[str]:
             (item for item in jobs if item.get("name") == f"⏱️ Run CLI benchmarks ({system})"), None
         )
         if job is None:
-            lines.append(f"| {PLATFORMS[system]} | — | — | — | Not run |")
+            if scheduled is None or system in scheduled:
+                lines.append(f"| {PLATFORMS[system]} | — | — | — | Not run |")
             continue
         steps = [table(value) for value in array(job.get("steps", []))]
         times = [
@@ -274,14 +278,16 @@ def diagnostics_lines(jobs: list[dict[str, object]]) -> list[str]:
         f"**{clock(sum(duration(job) for job in jobs))} summed runner time**",
         "",
         "Elapsed spans the first job start to the last finish. Runner time adds parallel jobs "
-        "and selection, excluding queue time. Platforms: Ubuntu 24.04 and macOS 15.",
+        "and selection, excluding queue time.",
         "",
         "</details>",
     ]
     return lines
 
 
-def package_summary_lines(binaries: list[str], suites: list[Suite]) -> list[str]:
+def package_summary_lines(
+    binaries: list[str], suites: list[Suite], scheduled: dict[str, set[str]] | None
+) -> list[str]:
     by_package_platform: dict[tuple[str, str], list[Suite]] = defaultdict(list)
     for suite in suites:
         # A suite with no results can still report a status on its declared system.
@@ -299,6 +305,8 @@ def package_summary_lines(binaries: list[str], suites: list[Suite]) -> list[str]
     for binary in binaries:
         for system in SYSTEMS:
             matched = by_package_platform.get((binary, system), [])
+            if scheduled is not None and binary not in scheduled.get(system, set()) and not matched:
+                continue
             measured = [row for suite in matched for row in suite.rows if row.system == system]
             kinds = {row.kind for row in measured}
             comparison = (
@@ -336,11 +344,12 @@ def render(
     suites: list[Suite],
     selection: dict[str, object],
     warnings: list[str],
+    scheduled: dict[str, set[str]] | None = None,
 ) -> str:
     number, run_id, attempt = (integer(run[key]) for key in ("run_number", "id", "run_attempt"))
     sha = str(run["head_sha"])
     binaries = [identifier(value) for value in array(selection.get("binaries", []))]
-    binaries = sorted(set(binaries or [suite.binary for suite in suites]))[:64]
+    binaries = sorted(set(binaries or [suite.binary for suite in suites]))
     counts = {suite.runs for suite in suites}
     if "runs" in selection:
         counts.add(integer(selection["runs"], 1000))
@@ -354,14 +363,17 @@ def render(
         else "Measurement count unavailable or inconsistent."
     )
     status = result_label(run["conclusion"])
-    diagnostics = diagnostics_lines(jobs)
+    diagnostics = diagnostics_lines(jobs, scheduled)
     rows = [row for suite in suites for row in suite.rows]
     notices = list(warnings)
+    if len(binaries) > 64:
+        notices.append(f"Showing the first 64 of {len(binaries)} selected CLIs in the summary.")
+        binaries = binaries[:64]
     if any(suite.status != "complete" for suite in suites):
         notices.append("Some suites did not complete; only completed cases are shown.")
     if run["conclusion"] != "success":
         notices.append("The workflow did not succeed; inspect the linked run for failures.")
-    summary = package_summary_lines(binaries, suites)
+    summary = package_summary_lines(binaries, suites, scheduled)
     measurements = (
         measurement_tables(rows)
         if rows
@@ -516,6 +528,25 @@ def download_artifact(
     )
 
 
+def selected_runners(selected: dict[str, object], binaries: set[str]) -> dict[str, set[str]] | None:
+    if "runners" not in selected:
+        return None
+    runners = array(selected["runners"])
+    if len(runners) > len(SYSTEMS):
+        raise ValueError("too many benchmark runners")
+    schedule: dict[str, set[str]] = {}
+    for raw in runners:
+        runner = table(raw)
+        system = identifier(runner["os"])
+        names = array(runner["binaries"])
+        if system not in SYSTEMS or system in schedule or not 1 <= len(names) <= MAX_SELECTED:
+            raise ValueError("invalid benchmark runner")
+        schedule[system] = {identifier(value) for value in names}
+    if set().union(*schedule.values()) != binaries:
+        raise ValueError("runner selections disagree with the selected binaries")
+    return schedule
+
+
 def generate_bench(
     api: GitHub[TokenAuthStrategy],
     repo: str,
@@ -532,10 +563,17 @@ def generate_bench(
         return None
     suites: list[Suite] = []
     selection: dict[str, object] = {}
+    scheduled: dict[str, set[str]] | None = None
     warnings: list[str] = []
     artifacts = github_pages(api, f"{base}/actions/runs/{run_id}/artifacts", "artifacts")
     for system in ("selection", *SYSTEMS):
         name = f"cli-bench-{system}"
+        job = next(
+            (job for job in jobs if job.get("name") == f"⏱️ Run CLI benchmarks ({system})"),
+            {},
+        )
+        if system != "selection" and scheduled is not None and system not in scheduled and not job:
+            continue
         artifact = latest_artifact(artifacts, name)
         if not artifact or artifact.get("expired"):
             if system != "selection":
@@ -543,10 +581,6 @@ def generate_bench(
             continue
         try:
             if system != "selection":
-                job = next(
-                    (job for job in jobs if job.get("name") == f"⏱️ Run CLI benchmarks ({system})"),
-                    {},
-                )
                 if not artifact_matches_attempt(artifact, job):
                     warnings.append(f"{system}: artifact unavailable for this attempt.")
                     continue
@@ -554,17 +588,20 @@ def generate_bench(
             if system == "selection":
                 selected = table(json.loads(read_zip(data)["selection.json"]))
                 binaries = array(selected.get("binaries"))
-                if len(binaries) > 64:
+                if len(binaries) > MAX_SELECTED:
                     raise ValueError("too many selected binaries")
+                names = [identifier(value) for value in binaries]
+                runs = integer(selected.get("runs"), 1000)
+                scheduled = selected_runners(selected, set(names))
                 selection = {
-                    "binaries": [identifier(value) for value in binaries],
-                    "runs": integer(selected.get("runs"), 1000),
+                    "binaries": names,
+                    "runs": runs,
                 }
             else:
                 suites.extend(read_suites(data, system))
         except ARTIFACT_DATA_ERRORS:
             warnings.append(f"{name}: invalid artifact data omitted.")
-    return render(repo, run, jobs, suites, selection, warnings)
+    return render(repo, run, jobs, suites, selection, warnings, scheduled)
 
 
 def main() -> None:

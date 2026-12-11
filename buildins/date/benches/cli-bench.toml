@@ -1,0 +1,6 @@
+binary = "date"
+reference = "date"
+
+[[cases]]
+name = "format-utc"
+args = ["-u", "-d", "@1234567890.125", "+%FT%T.%NZ"]

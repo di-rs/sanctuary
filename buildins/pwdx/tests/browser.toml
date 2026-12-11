@@ -1,0 +1,3 @@
+[[cases]]
+name = "working-directory"
+args = ["1"]

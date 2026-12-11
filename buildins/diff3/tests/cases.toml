@@ -1,0 +1,74 @@
+schema = 1
+binary = "diff3"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/diff3"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+same = "same"
+mine = "mine"
+base = "base"
+yours = "yours"
+left = "left"
+ancestor = "ancestor"
+right = "right"
+add_left = "add_left"
+short = "short"
+add_right = "add_right"
+append = "append"
+
+[[cases]]
+name = "none"
+args = [{ fixture = "same" }, { fixture = "same" }, { fixture = "same" }]
+
+[[cases]]
+name = "only_mine"
+args = [{ fixture = "mine" }, { fixture = "base" }, { fixture = "base" }]
+
+[[cases]]
+name = "only_base"
+args = [{ fixture = "mine" }, { fixture = "base" }, { fixture = "mine" }]
+
+[[cases]]
+name = "only_yours"
+args = [{ fixture = "base" }, { fixture = "base" }, { fixture = "yours" }]
+
+[[cases]]
+name = "report_conflict"
+args = [{ fixture = "mine" }, { fixture = "base" }, { fixture = "yours" }]
+
+[[cases]]
+name = "conflict"
+args = ["-m", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "mine" }, { fixture = "base" }, { fixture = "yours" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "two_way"
+args = ["-m", "-E", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "mine" }, { fixture = "base" }, { fixture = "yours" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "identical_edits"
+args = ["-m", "-E", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "mine" }, { fixture = "base" }, { fixture = "mine" }]
+
+[[cases]]
+name = "ancestor_conflict"
+args = ["-m", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "mine" }, { fixture = "base" }, { fixture = "mine" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "disjoint"
+args = ["-m", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "left" }, { fixture = "ancestor" }, { fixture = "right" }]
+
+[[cases]]
+name = "insert_conflict"
+args = ["-m", "-L", "local", "-L", "ancestor", "-L", "remote", { fixture = "add_left" }, { fixture = "short" }, { fixture = "add_right" }]
+expect = { exit = 1 }
+
+[[cases]]
+name = "append_report"
+args = [{ fixture = "short" }, { fixture = "short" }, { fixture = "append" }]

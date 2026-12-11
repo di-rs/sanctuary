@@ -1,0 +1,8 @@
+binary = "pkg-config"
+reference = "/usr/bin/pkg-config"
+
+# Recursive variables have the same output in pkgconf 1.8 and 2.3.
+[[cases]]
+name = "expand-package-variable"
+prepare = "printf 'prefix=/opt/bench\\nincludedir=${prefix}/include\\nlibdir=${prefix}/lib\\nflags=-I${includedir} -DFAST -L${libdir} -lbench\\nName: bench\\nDescription: library\\nVersion: 1.5\\nCflags: -I${prefix}/include -DFAST\\nLibs: -L${prefix}/lib -lbench\\n' > bench.pc"
+args = ["--variable=flags", "./bench.pc"]

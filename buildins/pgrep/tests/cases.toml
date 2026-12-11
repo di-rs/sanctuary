@@ -1,0 +1,79 @@
+schema = 1
+binary = "pgrep"
+checks = ["help", "schema"]
+
+[env]
+SANCTUARY_SYSROOT = "tests/inputs/snapshot"
+
+[fixtures]
+snapshot = "snapshot"
+
+[[cases]]
+name = "names"
+args = ["-l", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "count"
+args = ["-c", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "parent"
+args = ["-P", "93", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "insensitive"
+args = ["-ix", "SNCTRY_WORKER"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "lines"
+args = ["-a", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "full"
+args = ["-f", "-x", "/tmp/snctry_worker 90"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "newest"
+args = ["-n", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "oldest"
+args = ["-o", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "delimited"
+args = ["-d", ":", "-x", "snctry_worker"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 0 }
+
+[[cases]]
+name = "absent"
+args = ["-cx", "absent_sanctry"]
+inputs = ["snapshot"]
+origin = { manual = "Captured from Debian procps in a local Linux guest with two sleeping workers and their corresponding procfs records." }
+expect = { exit = 1 }

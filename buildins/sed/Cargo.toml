@@ -1,0 +1,29 @@
+[package]
+name = "sed"
+description = "Edit byte streams with addressed commands and substitutions."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-input = { path = "../../utils/cli-input" }
+cli-regex = { path = "../../utils/cli-regex" }
+regex = "1"
+regex-automata = { version = "0.4", default-features = false, features = ["nfa-pikevm", "syntax"] }
+tempfile = "3.27"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+xattr = "1.7"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

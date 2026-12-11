@@ -1,0 +1,22 @@
+[package]
+name = "unix2dos"
+description = "Convert text to DOS line endings."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+cli-newlines = { path = "../../utils/cli-newlines" }
+clap.workspace = true
+cli-schema.workspace = true
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

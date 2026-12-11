@@ -1,0 +1,24 @@
+[package]
+name = "install"
+description = "Install files or create directories with explicit permissions."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-mode = { path = "../../utils/cli-mode" }
+tempfile = "3"
+rustix = { version = "1.1", features = ["fs"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

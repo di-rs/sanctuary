@@ -1,0 +1,7 @@
+binary = "uptime"
+platforms = ["linux"]
+reference = "/usr/bin/uptime"
+
+[[cases]]
+name = "elapsed-time"
+args = ["-p"]

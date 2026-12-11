@@ -1,0 +1,33 @@
+schema = 1
+binary = "install"
+checks = ["help", "schema"]
+reference = "gnu"
+isolated = true
+
+[references.gnu]
+program = "/usr/bin/install"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+payload = "payload"
+
+[[cases]]
+name = "plain"
+args = [{ fixture = "payload" }, "copy"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "parent"
+args = ["-D", "-m", "640", { fixture = "payload" }, "share/copy"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "directory"
+args = ["-d", "-m", "700", "share/bin", "lib"]
+expect = { exit = 0, stdout = "" }
+
+[[cases]]
+name = "exact"
+args = ["-T", { fixture = "payload" }, "copy"]
+expect = { exit = 0, stdout = "" }

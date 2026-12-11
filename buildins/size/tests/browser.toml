@@ -1,0 +1,3 @@
+[[cases]]
+name = "inspect-object"
+args = ["-B", "/bin/ls"]

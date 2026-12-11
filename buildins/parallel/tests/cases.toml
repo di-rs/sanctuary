@@ -1,0 +1,68 @@
+schema = 1
+binary = "parallel"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/parallel"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "ordered"
+args = ["-kj2", "echo", ":::", "alpha", "two words", "omega"]
+
+[[cases]]
+name = "quoted_values"
+args = ["-k", "echo", "{}", ":::", "'quoted'", "$HOME", "a;b", "a|b", "one two"]
+
+[[cases]]
+name = "path_replacements"
+args = [
+    "-k", "echo", "{#}:{//}:{/}:{.}:{/.}", ":::", "docs/start.md", "readme",
+    ".hidden", "path/name.tar.gz", "ends.", "dir.dot/without-suffix", "dir/a..",
+    "dir/.hidden.", "dir/.", "dir/..", "./nested/ends.", "///",
+]
+
+[[cases]]
+name = "stdin_records"
+args = ["-k", "echo", "item:{}"]
+stdin = { mode = "pipe", text = "a b\n\nlast" }
+
+[[cases]]
+name = "nul"
+args = ["-0k", "echo", "item:{}"]
+stdin = { mode = "pipe", text = "one\ntwo\u0000next\u0000" }
+
+[[cases]]
+name = "command_stream"
+args = ["-k"]
+stdin = { mode = "pipe", text = "printf first\nprintf second\n" }
+
+[[cases]]
+name = "failures"
+args = ["-j2", "exit", ":::", "0", "17", "1", "0"]
+expect = { exit = 2 }
+
+[[cases]]
+name = "grouped_stderr"
+args = ["-k", "echo {} >&2", ":::", "first", "second"]
+expect = { stderr_file = "grouped_stderr.err" }
+
+[[cases]]
+name = "double_quoted_item"
+args = ["-0kj1", "printf '<%s>\\n' \"{}\""]
+stdin = { mode = "pipe", text = "two words\u0000Mia's note\u0000a\"b\u0000$5\u0000*\u0000line\nbreak\u0000\u0000" }
+origin = { args = ["-0kj1", "printf '<%s>\\n' {}"], reason = "GNU parallel quotes the item itself. Its unquoted placeholder renders the same literal argument." }
+
+[[cases]]
+name = "single_quoted_basename"
+args = ["-0kj1", "printf '%s\\n' 'file:{/}!'"]
+stdin = { mode = "pipe", text = "one/two words\u0000docs/Mia's note\u0000dir/$5\u0000" }
+origin = { args = ["-0kj1", "printf 'file:%s!\\n' {/}"], reason = "GNU parallel quotes the item itself. Its unquoted placeholder renders the same literal argument." }
+
+[[cases]]
+name = "escaped_quotes"
+args = ["-0kj1", "printf '%s\\n' \"\\\"{/.}\\\"\""]
+stdin = { mode = "pipe", text = "one/two words.txt\u0000docs/Mia's note.md\u0000" }
+origin = { args = ["-0kj1", "printf '\"%s\"\\n' {/.}"], reason = "GNU parallel quotes the item itself. Its unquoted placeholder renders the same literal argument." }

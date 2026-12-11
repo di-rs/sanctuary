@@ -1,0 +1,3 @@
+[[cases]]
+name = "shell-pid"
+args = ["-s", "bash"]

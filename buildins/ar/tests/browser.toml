@@ -1,0 +1,16 @@
+[[cases]]
+name = "list-members"
+setup = "printf 'ready\\n' > status.txt && /usr/bin/ar rcS bundle.a status.txt"
+args = ["t", "bundle.a"]
+
+[[cases]]
+name = "archive-mode"
+setup = "umask 022 && printf 'ready\\n' > status.txt"
+args = ["rcS", "bundle.a", "status.txt"]
+after = "ls -l bundle.a"
+
+[[cases]]
+name = "shared-archive"
+setup = "printf first > note && ar rcS shared.a note && chmod 640 shared.a && printf second > note && stat -c '%u:%g %a %n' shared.a"
+args = ["r", "shared.a", "note"]
+after = "stat -c '%u:%g %a %n' shared.a && ar p shared.a note"

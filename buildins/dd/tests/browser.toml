@@ -1,0 +1,10 @@
+[[cases]]
+name = "copy-two-records"
+args = ["bs=2", "skip=1", "count=2", "status=none"]
+stdin = "abcdefgh"
+
+[[cases]]
+name = "seek-from-inherited-output"
+args = ["of=prefix", "status=none"]
+stdin = "prefix"
+after = "{ cat prefix; printf X | dd bs=1 seek=1 conv=notrunc status=none; } > output && od -An -tc output"

@@ -1,0 +1,78 @@
+schema = 1
+binary = "expr"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/expr"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "precedence"
+args = ["2", "+", "4", "*", "6"]
+
+[[cases]]
+name = "large"
+args = ["123456789012345678901234567890", "*", "9876543210123456789"]
+
+[[cases]]
+name = "group"
+args = ["(", "18", "-", "2", ")", "/", "4"]
+
+[[cases]]
+name = "short"
+args = ["1", "|", "2", "/", "0"]
+
+[[cases]]
+name = "capture"
+args = ["match", "file-12.log", "file-\\([0-9]*\\)"]
+
+[[cases]]
+name = "substring"
+args = ["substr", "bytes", "2", "3"]
+
+[[cases]]
+name = "false"
+args = ["3", "<", "2"]
+expect = { exit = 1 }
+
+[[cases]]
+name = "longest-prefix"
+args = ["ab", ":", "a\\|ab"]
+expect = { stdout = "2\n", exit = 0 }
+
+[[cases]]
+name = "longest-prefix-capture"
+args = ["match", "ab", "\\(a\\|ab\\)"]
+expect = { stdout = "ab\n", exit = 0 }
+
+[[cases]]
+name = "no-prefix"
+args = ["cab", ":", "a\\|ab"]
+expect = { stdout = "0\n", exit = 1 }
+
+[[cases]]
+name = "unmatched-prefix-capture"
+args = ["cab", ":", "\\(a\\|ab\\)"]
+expect = { stdout = "\n", exit = 1 }
+
+[[cases]]
+name = "capture-tie"
+args = ["a", ":", "\\(\\|a\\)\\(a*\\)"]
+expect = { stdout = "a\n", exit = 0 }
+
+[[cases]]
+name = "newline-prefix"
+args = ["a\nb", ":", "a.b"]
+expect = { stdout = "3\n", exit = 0 }
+
+[[cases]]
+name = "basic-bracket-retains-literal-t"
+args = ['t', ':', '\([\t]\)']
+expect = { stdout = "t\n" }
+
+[[cases]]
+name = "basic-bracket-tab-is-not-a-match"
+args = ["\t", ":", '[\t]']
+expect = { exit = 1, stdout = "0\n" }

@@ -1,0 +1,4 @@
+[[cases]]
+name="checkout"
+args=["--charset=ascii","-L","2","sample"]
+setup="mkdir -p sample/src && touch sample/README.md sample/src/main.rs"

@@ -1,0 +1,52 @@
+[[cases]]
+name = "rename-state"
+args = ["s/waiting/ready/"]
+stdin = "job: waiting\njob: done\n"
+
+[[cases]]
+name = "collating-members"
+args = ["-n", "s/^[[=a=][.b.]]$/match/p"]
+stdin = "other\na\nb\nc\n"
+
+[[cases]]
+name = "escaped-ampersand-delimiter"
+args = ["s&\\(a\\)&\\&\\1\\&&g"]
+stdin = "a-a\n"
+
+[[cases]]
+name = "in-place-backup-metadata"
+setup = "printf 'status=old\\n' > state && chmod 640 state"
+args = ["--in-place=.bak", "s/old/new/", "state"]
+after = "stat -c '%u:%g %a %n' state state.bak && cat state state.bak"
+
+[[cases]]
+name = "longest-alternative"
+args = ["-E", "s/foo|foobar/[&]/g"]
+stdin = "foobar and food\n"
+
+[[cases]]
+name = "quit-before-later-input"
+setup = "printf 'first\\n' > first"
+args = ["-e", "1q;$p", "first", "unused-missing-input"]
+
+[[cases]]
+name = "in-place-access-acl"
+setup = "printf 'old\\n' > notes && python3 -c \"import base64, os; os.setxattr('notes', 'system.posix_acl_access', base64.b64decode('AgAAAAEABgD/////AgAGADswAAAEAAAA/////xAABAD/////IAAAAP////8='))\""
+args = ["--in-place=.bak", "s/old/new/", "notes"]
+after = "python3 -c \"import os; acl = 'system.posix_acl_access'; print('File ACL matches backup:', os.getxattr('notes', acl) == os.getxattr('notes.bak', acl))\" && cat notes notes.bak"
+
+[[cases]]
+name = "multiline-pattern-space"
+args = ["-E", 's/start/a\nb/;s/[a&&b]/x/g;s/x.x/ready/']
+stdin = "start\n"
+
+[[cases]]
+name = "basic-bracket-tab"
+args = ['s/[\t]/[TAB]/g']
+stdin = "literal t and a\ttab\n"
+
+[[cases]]
+name = "replacement-captures-and-bytes"
+setup = "printf 'ready\\n' > status"
+args = ['--in-place=.bak', 's/\(ready\)/[\1]\r/', 'status']
+after = "od -An -tx1 status && cat status.bak && sed 's/ready/ok/' absent status.bak; printf 'Input status: %s\\n' \"$?\"; sed -i 's/ready/\\1/' status.bak; printf 'Script status: %s\\n' \"$?\"; cat status.bak"

@@ -51,6 +51,10 @@ the relevant resource, such as a directory tree or a file larger than RAM.
 | Read the execution environment | `free`, `uptime`, `nproc`, `uname`, `hostname`, `id`, `whoami`, `printenv`, `getconf`, `getent`, `date` |
 | Read structured data and logs | `yq`, `mlr`, `xmlstarlet`, `less` |
 
+Sanctuary defers the standalone `zstd` command until a streaming codec meets
+the workspace license policy. For `.zst` files, install a system `zstd`
+executable in the environment where the command will run.
+
 ## Third priority · inspect Linux hosts and toolchains
 
 These cover narrower workflows or depend on a kernel interface, installed

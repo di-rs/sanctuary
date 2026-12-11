@@ -1,0 +1,14 @@
+
+String dump of section '.strtab':
+[     1] .rela.text
+[     c] .bss
+[    11] hidden
+[    18] external
+[    21] .note.GNU-stack
+[    31] .llvm_addrsig
+[    3f] compute
+[    47] published
+[    51] fixture.c
+[    5b] .strtab
+[    63] .symtab
+[    6b] .data

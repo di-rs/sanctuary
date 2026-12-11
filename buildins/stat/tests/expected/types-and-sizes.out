@@ -1,0 +1,2 @@
+tests/inputs/sample: regular file 10 512 %
+tests/inputs/empty: regular empty file 0 512 %

@@ -1,0 +1,19 @@
+schema = 1
+binary = "objcopy"
+isolated = true
+checks = ["help","schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/objcopy"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+
+[[cases]]
+name = "extract-data"
+args = ["-O","binary","-j",".data", { fixture = "object" }, "data.bin"]
+origin = { args = ["-I", "elf64-little", "-O", "binary", "-j", ".data", { fixture = "object" }, "data.bin"], reason = "The ARM64 GNU objcopy needs the generic little-endian ELF reader for the x86-64 fixture." }
+expect = { stdout = "" }

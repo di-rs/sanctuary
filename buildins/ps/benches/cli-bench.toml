@@ -1,0 +1,7 @@
+binary = "ps"
+platforms = ["linux"]
+reference = "/usr/bin/ps"
+
+[[cases]]
+name = "init-command"
+args = ["-p", "1", "-o", "pid,comm"]

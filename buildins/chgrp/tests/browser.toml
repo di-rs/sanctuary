@@ -1,0 +1,5 @@
+[[cases]]
+name = "copy-ownership"
+setup = "touch reference artifact"
+args = ["--reference=reference", "artifact"]
+after = "ls -l artifact"

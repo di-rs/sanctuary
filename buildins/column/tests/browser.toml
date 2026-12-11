@@ -1,0 +1,4 @@
+[[cases]]
+name = "align-jobs"
+args = ["-t"]
+stdin = "build passed\ntest failed\n"

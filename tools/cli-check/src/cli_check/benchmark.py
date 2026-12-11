@@ -13,8 +13,11 @@ NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 class Case(TypedDict):
     name: str
     args: list[str]
+    reference: NotRequired[str | None]
     reference_args: NotRequired[list[str]]
+    append_fixture_pid: NotRequired[bool]
     stdin: NotRequired[str]
+    stdout_prefix_bytes: NotRequired[int]
     prepare: NotRequired[str]
     check: NotRequired[str]
     expected_exit: NotRequired[int]
@@ -22,6 +25,7 @@ class Case(TypedDict):
 
 class Suite(TypedDict):
     binary: str
+    platforms: NotRequired[list[str]]
     cases: list[Case]
     reference: NotRequired[str]
     generate: NotRequired[list[list[str]]]
@@ -72,7 +76,16 @@ def resolve_reference(value: object) -> str | None:
 def load_suite(path: Path) -> Suite:
     with path.open("rb") as source:
         suite: dict[str, object] = tomllib.load(source)
-    fields(suite, {"binary", "reference", "generate", "env", "cases"}, "suite")
+    fields(suite, {"binary", "platforms", "reference", "generate", "env", "cases"}, "suite")
+    if "platforms" in suite:
+        platforms = suite["platforms"]
+        require(
+            argv(platforms)
+            and platforms
+            and all(name in {"darwin", "linux"} for name in platforms)
+            and len(platforms) == len(set(platforms)),
+            "platforms must list distinct supported systems: darwin or linux",
+        )
     binary = suite.get("binary")
     require(string(binary) and NAME.fullmatch(binary), "binary must be a plain executable name")
     if "reference" in suite:
@@ -101,7 +114,18 @@ def load_suite(path: Path) -> Suite:
     for raw_case in cast(list[object], cases):
         case = fields(
             raw_case,
-            {"name", "args", "reference_args", "stdin", "prepare", "check", "expected_exit"},
+            {
+                "name",
+                "args",
+                "reference",
+                "reference_args",
+                "append_fixture_pid",
+                "stdin",
+                "stdout_prefix_bytes",
+                "prepare",
+                "check",
+                "expected_exit",
+            },
             "case",
         )
         name = case.get("name")
@@ -113,6 +137,12 @@ def load_suite(path: Path) -> Suite:
         require(name.casefold() not in names, f"duplicate case name: {name}")
         names.add(name.casefold())
         require(argv(case.get("args")), f"{name}: args must be an array of strings")
+        if "reference" in case:
+            case["reference"] = resolve_reference(case["reference"])
+        require(
+            isinstance(case.get("append_fixture_pid", False), bool),
+            f"{name}: append_fixture_pid must be a boolean",
+        )
         if "reference_args" in case:
             require(
                 argv(case["reference_args"]), f"{name}: reference_args must be an array of strings"
@@ -128,6 +158,15 @@ def load_suite(path: Path) -> Suite:
                 and not Path(value).is_absolute()
                 and ".." not in Path(value).parts,
                 f"{name}: stdin must be a relative filename within the working directory",
+            )
+        if "stdout_prefix_bytes" in case:
+            limit = case["stdout_prefix_bytes"]
+            require(
+                type(limit) is int and limit > 0, f"{name}: stdout_prefix_bytes must be positive"
+            )
+            require(
+                case.get("expected_exit", 0) == 0,
+                f"{name}: stdout_prefix_bytes requires a successful pipeline",
             )
         expected = case.get("expected_exit", 0)
         require(

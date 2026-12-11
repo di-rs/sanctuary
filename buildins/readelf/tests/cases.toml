@@ -1,0 +1,41 @@
+schema = 1
+binary = "readelf"
+checks = ["help","schema"]
+reference = "llvm"
+
+[references.llvm]
+program = "/usr/bin/llvm-readelf"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+small = "x86.elf"
+big = "big.elf"
+
+[[cases]]
+name = "header"
+args = ["-h", { fixture = "object" }]
+expect = { stdout_file = "header.out" }
+
+[[cases]]
+name = "header32"
+args = ["-h", { fixture = "small" }]
+expect = { stdout_file = "header32.out" }
+
+[[cases]]
+name = "header-big-endian"
+args = ["-h", { fixture = "big" }]
+expect = { stdout_file = "header-big-endian.out" }
+
+[[cases]]
+name = "hex"
+args = ["-x", ".text", { fixture = "object" }]
+expect = { stdout_file = "hex.out" }
+adapt = { expected_stdout = "ensure-leading-newline", reason = "LLVM 14 starts at the heading. The section dump here opens with a blank line." }
+
+[[cases]]
+name = "strings"
+args = ["-p", ".strtab", { fixture = "object" }]
+expect = { stdout_file = "strings.out" }
+adapt = { expected_stdout = "ensure-leading-newline", reason = "LLVM 14 starts at the heading. The section dump here opens with a blank line." }

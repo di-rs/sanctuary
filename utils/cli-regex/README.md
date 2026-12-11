@@ -1,0 +1,3 @@
+# cli-regex
+
+Compile basic regular expressions over bytes for Sanctuary text tools. The translator also supports extended operators and POSIX bracket members for callers that configure their own regex builder. Sed decodes control-byte escapes such as `\t` and hexadecimal byte members in both operator modes. The basic parser used by csplit and expr retains literal bracket members. Unescaped extended operators are treated as literals. The capture matcher selects the longest match at the earliest byte, and can restrict a search to the start of the input. Backreferences in search patterns are outside the supported regex engine.

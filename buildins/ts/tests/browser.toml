@@ -1,0 +1,4 @@
+[[cases]]
+name = "timestamp-build-log"
+args = ["-s", "%H:%M"]
+stdin = "build\ntest\n"

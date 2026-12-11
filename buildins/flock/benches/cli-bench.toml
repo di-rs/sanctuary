@@ -1,0 +1,6 @@
+binary = "flock"
+reference = { linux = "/usr/bin/flock" }
+
+[[cases]]
+name = "run-under-lock"
+args = ["guard", "/usr/bin/printf", "%s", "ready"]

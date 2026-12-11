@@ -1,0 +1,4 @@
+[[cases]]
+name = "extract-section"
+args = ["--dump-section", ".interp=interpreter.bin", "/bin/ls"]
+after = "tr '\\0' '\\n' < interpreter.bin"

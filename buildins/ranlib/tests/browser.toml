@@ -1,0 +1,5 @@
+[[cases]]
+name = "index-archive"
+setup = "cp library.a work.a"
+args = ["-D", "work.a"]
+after = "wc -c library.a work.a"

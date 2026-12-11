@@ -1,0 +1,27 @@
+[package]
+name = "tar"
+version = "0.1.0"
+description = "Create, list, and extract tar or gzip-compressed tar archives."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+uzers = { version = "0.12", default-features = false }
+flate2 = "1.1"
+cli-archive = { path = "../../utils/cli-archive" }
+tar-format = { package = "tar", version = "0.4.46", default-features = false }
+tempfile = "3.27"
+rustix = { version = "1", features = ["fs", "process"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

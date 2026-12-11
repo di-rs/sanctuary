@@ -1,0 +1,4 @@
+[[cases]]
+name = "lock-ranges"
+setup = "mkdir -p snapshot/proc && printf '1: POSIX ADVISORY WRITE 42 00:01:22 4 99\\n' > snapshot/proc/locks && export SANCTUARY_SYSROOT=snapshot"
+args = ["-rn", "-o", "PID,MODE,START,END"]

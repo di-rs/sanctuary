@@ -1,0 +1,15 @@
+binary = "lsusb"
+
+[[cases]]
+name = "captured-usb-buses"
+prepare = 'test -d snapshot || cp -RP "$CLI_BENCH_SUITE_DIR/../tests/inputs/snapshot" snapshot'
+args = ["--sysroot", "snapshot"]
+check = 'cmp "$CLI_BENCH_SUITE_DIR/../tests/expected/captured.out" "$CLI_BENCH_STDOUT"'
+
+[[cases]]
+name = "absent-device"
+reference = { linux = "/usr/bin/lsusb" }
+prepare = 'test -d snapshot || cp -RP "$CLI_BENCH_SUITE_DIR/../tests/inputs/snapshot" snapshot'
+args = ["--sysroot", "snapshot", "-d", "ffff:ffff"]
+reference_args = ["-d", "ffff:ffff"]
+expected_exit = 1

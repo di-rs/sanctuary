@@ -1,0 +1,18 @@
+schema = 1
+binary = "ranlib"
+isolated = true
+checks = ["help","schema"]
+reference = "llvm"
+
+[references.llvm]
+program = "/usr/bin/llvm-ranlib"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+archive = "library.a"
+
+[[cases]]
+name = "build-index"
+args = ["-D", { fixture = "archive" }]
+expect = { stdout = "" }

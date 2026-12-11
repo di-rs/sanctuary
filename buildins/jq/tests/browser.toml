@@ -1,0 +1,22 @@
+[[cases]]
+name="ready-records"
+args=["-r",".rows[] | select(.ready == true) | .name"]
+stdin='{"rows":[{"name":"alpha","ready":true},{"name":"beta","ready":false}]}'
+
+[[cases]]
+name = "first-binding"
+args = ["-nr", "--argjson", "item", "17", "--arg", "item", "later", "$item"]
+
+[[cases]]
+name = "comparison-order"
+args = ["-n", "(0,1) == (0,0)"]
+
+[[cases]]
+name = "exact-decimal-identifiers"
+args = ["-c", ".[] | select(.id == 9007199254740993.0)"]
+stdin = '[{"id":9007199254740992,"name":"lower"},{"id":9007199254740993,"name":"matching"}]'
+
+[[cases]]
+name = "completed-record-before-error"
+args = ["-r", ".[] | .name"]
+stdin = '[{"name":"complete"},1,{"name":"later"}]'

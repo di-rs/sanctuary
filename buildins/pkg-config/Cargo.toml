@@ -1,0 +1,22 @@
+[package]
+name = "pkg-config"
+version = "0.1.0"
+description = "Query compiler flags, linker flags, variables, and installed package versions."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+shlex = "2.0"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

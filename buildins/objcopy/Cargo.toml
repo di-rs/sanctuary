@@ -1,0 +1,24 @@
+[package]
+name = "objcopy"
+version = "0.1.0"
+description = "Copy ELF files and extract section contents as raw binary files."
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+object = { version = "0.37", default-features = false, features = ["read_core", "elf", "std", "unaligned"] }
+
+tempfile = "3.27"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

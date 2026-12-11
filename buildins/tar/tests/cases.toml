@@ -1,0 +1,17 @@
+schema = 1
+binary = "tar"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/tar"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+archive = "reference.tar"
+
+[[cases]]
+name = "list"
+args = ["-tf", { fixture = "archive" }]
+expect = { stdout = "record.txt\n" }

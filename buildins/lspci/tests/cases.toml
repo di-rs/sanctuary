@@ -1,0 +1,37 @@
+schema = 1
+binary = "lspci"
+checks = ["help","schema"]
+reference = "pciutils"
+
+[fixtures]
+dump = "dump"
+ids = "ids"
+
+[references.pciutils]
+program = "/usr/bin/lspci"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "numeric"
+args = ["-n", "-F", {fixture="dump"}]
+
+[[cases]]
+name = "names"
+args = ["-i", {fixture="ids"}, "-F", {fixture="dump"}]
+
+[[cases]]
+name = "name-number"
+args = ["-nn", "-i", {fixture="ids"}, "-F", {fixture="dump"}]
+
+[[cases]]
+name = "slot"
+args = ["-n", "-s", "00:01", "-F", {fixture="dump"}]
+
+[[cases]]
+name = "device"
+args = ["-n", "-d", ":0102", "-F", {fixture="dump"}]
+
+[[cases]]
+name = "absent"
+args = ["-n", "-s", "04.0", "-F", {fixture="dump"}]

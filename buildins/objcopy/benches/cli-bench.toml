@@ -1,0 +1,9 @@
+binary = "objcopy"
+reference = { darwin = "llvm-objcopy", linux = "/usr/bin/objcopy" }
+generate = [["text", "--seed","42","--lines","50000","data"]]
+
+[[cases]]
+name = "extract-section"
+prepare = "rm -f payload.bin && (test -f section.o || (printf '.section .sample,\"a\"\\n.incbin \"data\"\\n' > payload.s && if test \"$(uname -s)\" = Darwin; then /usr/bin/clang --target=x86_64-linux-gnu -c payload.s -o section.o; else cc -c payload.s -o section.o; fi))"
+args = ["-O","binary","-j",".sample","section.o","payload.bin"]
+check = "cmp data payload.bin"

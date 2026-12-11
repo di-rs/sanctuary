@@ -1,0 +1,7 @@
+[[cases]]
+name = "inspect-object"
+args = ["-g", "-j", "common.elf"]
+
+[[cases]]
+name = "common-symbol-size"
+args = ["common.elf"]

@@ -17,9 +17,10 @@ reference, and never update expectations.
 
 Put the first runnable example in the README's first section, in a top-level
 `sh` fence preceded by the `<!-- cli-example -->` comment. End the example with
-`cargo run -q -p NAME --` and its arguments on one line. Use
-`cargo run -q --bin NAME --` when a registry dependency shares the package name. You can prepare inputs
-with POSIX shell commands before the invocation or pipe a `printf` into it.
+`cargo run -q -p NAME --` and its arguments on one line. When a registry dependency
+shares the package name, use `cargo run -q --bin NAME --` or select the manifest
+with `cargo run -q --manifest-path buildins/NAME/Cargo.toml --`. You can prepare
+inputs with POSIX shell commands before the invocation or pipe a `printf` into it.
 
 In `tests/cli.rs`, register the expected exit status and exact stdout. For
 example, the [echo README](../../../buildins/echo/README.md) prints a greeting.
@@ -322,7 +323,7 @@ to `expected/`; `[paths]` overrides these directories.
 | `stdin` | `mode = "pipe"` with either `text` (including empty) or nonempty `files`; or `mode = "file"` with `path`. |
 | `expect` | Optional inline object. `exit` in 0–255 defaults to `0`, including when `expect` is omitted; one of `stdout` / `stdout_file` / `stdout_contains`, and one of `stderr` / `stderr_file` / `stderr_contains`. Contains modes require nonempty text and a manual origin. Omitted stdout defaults to `<case-name>.out`; omitted stderr defaults to empty. |
 | `origin` | A known `reference` (inherited from the suite if omitted) or nonempty `manual` explanation. Reference recipes may override `args`, `exit`, `stderr` (inline text), and `env`. Overrides require `reason`, except an exit identical to the candidate's. |
-| `adapt` | `expected_stdout = "utf8-lossy"` and nonempty `reason`. Applies only to expected stdout; requires a reference origin. No other named adaptations are supported. |
+| `adapt` | Requires a reference origin and a nonempty `reason`. Set `expected_stdout` to `"utf8-lossy"` to replace invalid UTF-8, `"strip-space-before-final-newline"` to remove one ASCII space immediately before the final LF, or `"ensure-leading-newline"` to prepend LF to nonempty reference output that begins with another byte. |
 
 Reference status and stderr default to the candidate's declared contract.
 For grep's no-match behavior, retain the default candidate exit `0`, declare

@@ -1,0 +1,8 @@
+[[cases]]
+name = "pid-namespaces"
+args = ["-rn", "-t", "pid", "-o", "NS,TYPE"]
+
+[[cases]]
+name = "unknown-owner"
+args = ["-rn", "-o", "UID,USER,TYPE"]
+setup = "mkdir -p proc/42/ns && printf '42 (worker) S 1 1\\n' > proc/42/stat && ln -s 'pid:[42]' proc/42/ns/pid && export SANCTUARY_SYSROOT=$PWD"

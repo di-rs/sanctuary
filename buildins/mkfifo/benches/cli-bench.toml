@@ -1,0 +1,8 @@
+binary = "mkfifo"
+reference = "mkfifo"
+
+[[cases]]
+name = "create-fifos"
+args = ["-m", "640", "events", "jobs", "results"]
+prepare = "rm -f events jobs results"
+check = "test -p events && test -p jobs && test -p results"

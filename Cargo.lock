@@ -4,6 +4,17 @@ version = 4
 
 [[package]]
 name = "addr2line"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "gimli",
+ "object 0.37.3",
+]
+
+[[package]]
+name = "addr2line"
 version = "0.25.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1b5d307320b3181d6d7954e663bd7c774a838b8220fe0593c86d9fb09f498b4b"
@@ -128,6 +139,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ar"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+]
+
+[[package]]
 name = "arch"
 version = "0.1.0"
 dependencies = [
@@ -145,6 +167,12 @@ checksum = "33ca55ee147b1926dbea904f50fe4902494e97bc742205abbbf10c709e43815f"
 dependencies = [
  "triomphe",
 ]
+
+[[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
 
 [[package]]
 name = "arrayvec"
@@ -210,16 +238,38 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "awk"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
+name = "b2sum"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-digest",
+ "cli-schema",
+ "cli-testing",
+ "hex",
+]
+
+[[package]]
 name = "backtrace"
 version = "0.3.76"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bb531853791a215d7c62a30daf0dde835f381ab5de4589cfe7c649d2cbe92bd6"
 dependencies = [
- "addr2line",
+ "addr2line 0.25.1",
  "cfg-if",
  "libc",
  "miniz_oxide 0.8.9",
- "object",
+ "object 0.37.3",
  "rustc-demangle",
  "windows-link",
 ]
@@ -259,6 +309,25 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-encoding",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "bat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "bc"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-decimal",
  "cli-schema",
  "cli-testing",
 ]
@@ -598,12 +667,55 @@ dependencies = [
 ]
 
 [[package]]
+name = "chattr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "check_elevation"
 version = "0.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a7fe1fbbd8bd3174109071530f12932ff471eeff30d83e9c485d6ff424ac534b"
 dependencies = [
  "windows 0.51.1",
+]
+
+[[package]]
+name = "chgrp"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-ownership",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+]
+
+[[package]]
+name = "chmod"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
+name = "chown"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-ownership",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
 ]
 
 [[package]]
@@ -618,6 +730,16 @@ dependencies = [
  "serde",
  "wasm-bindgen",
  "windows-link",
+]
+
+[[package]]
+name = "chrt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -682,6 +804,46 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
+name = "clear"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-terminal",
+ "cli-testing",
+]
+
+[[package]]
+name = "cli-archive"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+ "xattr",
+]
+
+[[package]]
+name = "cli-compression"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "tempfile",
+ "xattr",
+]
+
+[[package]]
+name = "cli-decimal"
+version = "0.1.0"
+dependencies = [
+ "num-bigint",
+ "num-traits",
+]
+
+[[package]]
+name = "cli-diff"
+version = "0.1.0"
+
+[[package]]
 name = "cli-digest"
 version = "0.1.0"
 dependencies = [
@@ -708,6 +870,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cli-file-replace"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "tempfile",
+ "xattr",
+]
+
+[[package]]
+name = "cli-fileattrs"
+version = "0.1.0"
+dependencies = [
+ "data-encoding",
+ "rustix",
+]
+
+[[package]]
 name = "cli-input"
 version = "0.1.0"
 
@@ -722,6 +901,65 @@ dependencies = [
  "flexi_logger",
  "log",
  "serde_json",
+]
+
+[[package]]
+name = "cli-mode"
+version = "0.1.0"
+dependencies = [
+ "nix 0.31.3",
+ "tempfile",
+ "xattr",
+]
+
+[[package]]
+name = "cli-mounts"
+version = "0.1.0"
+dependencies = [
+ "rustix",
+ "sysinfo 0.40.5",
+]
+
+[[package]]
+name = "cli-newlines"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "memchr",
+ "nix 0.31.3",
+ "tempfile",
+]
+
+[[package]]
+name = "cli-ownership"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "nix 0.31.3",
+ "uzers",
+]
+
+[[package]]
+name = "cli-proc"
+version = "0.1.0"
+
+[[package]]
+name = "cli-query"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "cli-regex"
+version = "0.1.0"
+dependencies = [
+ "regex",
+ "regex-automata",
+ "regex-syntax",
 ]
 
 [[package]]
@@ -740,6 +978,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "cli-sysfs"
+version = "0.1.0"
+
+[[package]]
+name = "cli-terminal"
+version = "0.1.0"
+dependencies = [
+ "terminfo",
 ]
 
 [[package]]
@@ -770,6 +1019,10 @@ dependencies = [
  "syn 3.0.10",
  "trybuild",
 ]
+
+[[package]]
+name = "cli-utmp"
+version = "0.1.0"
 
 [[package]]
 name = "cmp"
@@ -834,6 +1087,17 @@ name = "colorchoice"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1d07550c9036bf2ae0c684c4297d503f838287c83c53686d05370d0e139ae570"
+
+[[package]]
+name = "column"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+ "unicode-width 0.2.3",
+]
 
 [[package]]
 name = "comm"
@@ -913,6 +1177,18 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "predicates",
+ "rustix",
+ "tempfile",
+]
+
+[[package]]
+name = "cpio"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
  "rustix",
  "tempfile",
 ]
@@ -1009,6 +1285,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "cli-input",
+ "cli-regex",
  "cli-schema",
  "cli-testing",
  "regex",
@@ -1127,6 +1404,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4583a4551df46e2792f82ceeac45e850d2e2d5debba0b91f102385cda5b11f06"
 
 [[package]]
+name = "date"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "iana-time-zone",
+]
+
+[[package]]
+name = "dc"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-decimal",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "dd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1155,11 +1462,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "df"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "diff"
 version = "0.1.0"
 dependencies = [
  "chrono",
  "clap",
+ "cli-diff",
  "cli-input",
  "cli-schema",
  "cli-testing",
@@ -1170,6 +1489,16 @@ name = "diff"
 version = "0.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "56254986775e3233ffa9c4d7d3faaf6d36a2c09d30b20687e9f88bc8bafc16c8"
+
+[[package]]
+name = "diff3"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-diff",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "difflib"
@@ -1218,10 +1547,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "dos2unix"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-newlines",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "downcast-rs"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
+
+[[package]]
+name = "du"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "echo"
@@ -1331,6 +1679,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "expr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-regex",
+ "cli-schema",
+ "cli-testing",
+ "num-bigint",
+]
+
+[[package]]
 name = "eyre"
 version = "0.6.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1349,6 +1708,12 @@ dependencies = [
  "cli-schema",
  "cli-testing",
 ]
+
+[[package]]
+name = "fallible-iterator"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2acce4a10f12dc2fb14a218589d4f1f62ef011b2d0cc4b3cb1bba8e94da14649"
 
 [[package]]
 name = "false"
@@ -1379,6 +1744,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
+name = "fd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "globset",
+ "ignore",
+ "regex",
+]
+
+[[package]]
 name = "fd-lock"
 version = "4.0.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1390,6 +1767,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "file"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "serde_json",
+]
+
+[[package]]
 name = "filedescriptor"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1398,6 +1785,16 @@ dependencies = [
  "libc",
  "thiserror 1.0.69",
  "winapi",
+]
+
+[[package]]
+name = "filetime"
+version = "0.2.29"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c287a33c7f0a620c38e641e7f60827713987b3c0f26e8ddc9462cc69cf75759"
+dependencies = [
+ "cfg-if",
+ "libc",
 ]
 
 [[package]]
@@ -1421,6 +1818,17 @@ name = "find-msvc-tools"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
+
+[[package]]
+name = "findmnt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
+ "serde_json",
+]
 
 [[package]]
 name = "flate2"
@@ -1454,6 +1862,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b09cf3155332e944990140d967ff5eceb70df778b34f77d8075db46e4704e6d8"
 dependencies = [
  "num-traits",
+]
+
+[[package]]
+name = "flock"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -1502,6 +1920,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "fmt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1522,6 +1950,16 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
+
+[[package]]
+name = "free"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "futures"
@@ -1622,6 +2060,49 @@ dependencies = [
 ]
 
 [[package]]
+name = "getent"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
+name = "getfacl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+ "xattr",
+]
+
+[[package]]
+name = "getfattr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+ "xattr",
+]
+
+[[package]]
+name = "getopt"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1640,6 +2121,10 @@ name = "gimli"
 version = "0.32.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e629b9b98ef3dd8afe6ca2bd0f89306cec16d43d907889945bc5d6687f2f13c7"
+dependencies = [
+ "fallible-iterator",
+ "stable_deref_trait",
+]
 
 [[package]]
 name = "glob"
@@ -1672,6 +2157,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "granit-parser"
+version = "3.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a5881e6505660c4aed7f51996c1de13aa09c1e9a61a09ab30132ed870bb26368"
+dependencies = [
+ "arraydeque",
+ "smallvec",
+]
+
+[[package]]
 name = "grep"
 version = "0.1.0"
 dependencies = [
@@ -1699,6 +2194,18 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "id",
+]
+
+[[package]]
+name = "gzip"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-compression",
+ "cli-schema",
+ "cli-testing",
+ "flate2",
+ "xattr",
 ]
 
 [[package]]
@@ -1828,6 +2335,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "iconv"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -1978,6 +2495,8 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown 0.17.1",
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -2026,6 +2545,18 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "install"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
+ "tempfile",
 ]
 
 [[package]]
@@ -2149,6 +2680,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "jq"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-query",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2192,6 +2734,17 @@ dependencies = [
  "hashbrown 0.17.1",
  "portable-atomic",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "last"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
 ]
 
 [[package]]
@@ -2298,6 +2851,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "locate"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "glob",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2351,6 +2915,102 @@ dependencies = [
  "tabular",
  "thiserror 2.0.21",
  "uzers",
+]
+
+[[package]]
+name = "lsattr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "lsblk"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+ "serde_json",
+]
+
+[[package]]
+name = "lscpu"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+ "serde_json",
+]
+
+[[package]]
+name = "lslocks"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
+name = "lsmem"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
+name = "lsns"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
+name = "lspci"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
+name = "lsusb"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+]
+
+[[package]]
+name = "lz4"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "tempfile",
+ "twox-hash",
 ]
 
 [[package]]
@@ -2411,6 +3071,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "mkfifo"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "mktemp"
 version = "0.1.0"
 dependencies = [
@@ -2418,6 +3089,16 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "tempfile",
+]
+
+[[package]]
+name = "mountpoint"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
 ]
 
 [[package]]
@@ -2429,6 +3110,17 @@ dependencies = [
  "cli-testing",
  "predicates",
  "rustix",
+]
+
+[[package]]
+name = "namei"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
 ]
 
 [[package]]
@@ -2482,6 +3174,16 @@ dependencies = [
  "cli-input",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "nm"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -2615,11 +3317,44 @@ dependencies = [
 ]
 
 [[package]]
+name = "objcopy"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
+ "tempfile",
+]
+
+[[package]]
+name = "objdump"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
+]
+
+[[package]]
 name = "object"
 version = "0.37.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ff76201f031d8863c38aa7f905eca4f53abbfa15f609db4277d44cd8938f33fe"
 dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "object"
+version = "0.39.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e5a6c098c7a3b6547378093f5cc30bc54fd361ce711e05293a5cc589562739b"
+dependencies = [
+ "crc32fast",
+ "hashbrown 0.17.1",
+ "indexmap",
  "memchr",
 ]
 
@@ -2693,6 +3428,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "parallel"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "dirname",
+ "tempfile",
+]
+
+[[package]]
 name = "parking_lot"
 version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2737,6 +3483,39 @@ dependencies = [
  "clap",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "patch"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-mode",
+ "cli-schema",
+ "cli-testing",
+ "getrandom",
+ "nix 0.31.3",
+]
+
+[[package]]
+name = "patchelf"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-file-replace",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
+]
+
+[[package]]
+name = "pathchk"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -2811,6 +3590,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "pgrep"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
 name = "phf"
 version = "0.11.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2849,10 +3639,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "pidof"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "pin-project-lite"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
+
+[[package]]
+name = "pkg-config"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "shlex",
+]
+
+[[package]]
+name = "pmap"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "portable-atomic"
@@ -2906,6 +3726,17 @@ name = "powerfmt"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
+
+[[package]]
+name = "pr"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-input",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "predicates"
@@ -2979,6 +3810,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "prlimit"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-sysfs",
+ "cli-testing",
+ "rlimit",
+]
+
+[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3012,12 +3855,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "ps"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "psm"
 version = "0.1.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "200b9ff220857e53e184257720a14553b2f4aa02577d2ed9842d45d4b9654810"
 dependencies = [
  "cc",
+]
+
+[[package]]
+name = "pstree"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "pv"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "memchr",
 ]
 
 [[package]]
@@ -3031,6 +3905,25 @@ dependencies = [
  "cli-testing",
  "color-eyre",
  "predicates",
+]
+
+[[package]]
+name = "pwdx"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.42.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
 ]
 
 [[package]]
@@ -3089,6 +3982,17 @@ name = "rand_core"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
+
+[[package]]
+name = "ranlib"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
+ "tempfile",
+]
 
 [[package]]
 name = "ratatui"
@@ -3152,9 +4056,19 @@ dependencies = [
  "ratatui-core",
  "serde",
  "strum 0.28.0",
- "time",
+ "time 0.3.55",
  "unicode-segmentation",
  "unicode-width 0.2.3",
+]
+
+[[package]]
+name = "readelf"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
 ]
 
 [[package]]
@@ -3245,12 +4159,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "rg"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "ignore",
+ "regex",
+]
+
+[[package]]
 name = "rlimit"
 version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f35ee2729c56bb610f6dba436bf78135f728b7373bdffae2ec815b2d3eb98cc3"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rm"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
 ]
 
 [[package]]
@@ -3281,6 +4216,19 @@ checksum = "e025feb26210bc196b908e72deb063b1b4000754304341cbc168a1e72c857ebc"
 dependencies = [
  "archery",
  "smallvec",
+]
+
+[[package]]
+name = "rsync"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "filetime",
+ "globset",
+ "rustix",
+ "tempfile",
 ]
 
 [[package]]
@@ -3343,6 +4291,31 @@ name = "scopeguard"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
+name = "sd"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+]
+
+[[package]]
+name = "sed"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-input",
+ "cli-regex",
+ "cli-schema",
+ "cli-testing",
+ "regex",
+ "regex-automata",
+ "tempfile",
+ "xattr",
+]
 
 [[package]]
 name = "self_cell"
@@ -3428,6 +4401,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_yaml_ng"
+version = "0.10.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b4db627b98b36d4203a7b458cf3573730f2bb591b28871d916dfa9efabfd41f"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "ryu",
+ "serde",
+ "unsafe-libyaml",
+]
+
+[[package]]
 name = "serial2"
 version = "0.2.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3436,6 +4422,39 @@ dependencies = [
  "cfg-if",
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "setfacl"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+ "xattr",
+]
+
+[[package]]
+name = "setfattr"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-fileattrs",
+ "cli-schema",
+ "cli-testing",
+ "xattr",
+]
+
+[[package]]
+name = "setsid"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "rustix",
 ]
 
 [[package]]
@@ -3613,6 +4632,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33f4fe9184a62d842c9ef383018f3306d8ba224fd9d836f56d7288308847c256"
 
 [[package]]
+name = "size"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "object 0.37.3",
+]
+
+[[package]]
 name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3694,6 +4723,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "stat"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-mode",
+ "cli-mounts",
+ "cli-schema",
+ "cli-testing",
+ "uzers",
+]
+
+[[package]]
 name = "static_assertions"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3713,6 +4755,17 @@ dependencies = [
  "cli-input",
  "cli-schema",
  "cli-testing",
+]
+
+[[package]]
+name = "strip"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-file-replace",
+ "cli-schema",
+ "cli-testing",
+ "object 0.39.1",
 ]
 
 [[package]]
@@ -3963,7 +5016,31 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
- "thiserror 2.0.21",
+]
+
+[[package]]
+name = "tar"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-archive",
+ "cli-schema",
+ "cli-testing",
+ "flate2",
+ "rustix",
+ "tar 0.4.46",
+ "tempfile",
+ "uzers",
+]
+
+[[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
 ]
 
 [[package]]
@@ -3971,6 +5048,16 @@ name = "target-tuple"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "876fef147edbcbddc8ac5cbbba92c7b86519e314e86638596c09673b2ed01e7f"
+
+[[package]]
+name = "taskset"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+]
 
 [[package]]
 name = "tee"
@@ -4099,6 +5186,16 @@ dependencies = [
 
 [[package]]
 name = "time"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
+name = "time"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
@@ -4221,6 +5318,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tput"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-terminal",
+ "cli-testing",
+]
+
+[[package]]
 name = "tr"
 version = "0.1.0"
 dependencies = [
@@ -4283,6 +5390,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tree"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "globset",
+]
+
+[[package]]
 name = "triomphe"
 version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4326,6 +5443,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ts"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "tsort"
 version = "0.1.0"
 dependencies = [
@@ -4345,6 +5472,12 @@ dependencies = [
  "cli-testing",
  "nix 0.31.3",
 ]
+
+[[package]]
+name = "twox-hash"
+version = "2.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
 
 [[package]]
 name = "type-map"
@@ -4481,6 +5614,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "81e544489bf3d8ef66c953931f56617f423cd4b5494be343d9b9d3dda037b9a3"
 
 [[package]]
+name = "unix2dos"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-newlines",
+ "cli-schema",
+ "cli-testing",
+]
+
+[[package]]
 name = "unlink"
 version = "0.1.0"
 dependencies = [
@@ -4488,6 +5631,34 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "predicates",
+]
+
+[[package]]
+name = "unsafe-libyaml"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "673aac59facbab8a9007c7f6108d11f63b603f7cabff99fabf650fea5c32b861"
+
+[[package]]
+name = "uptime"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "libc",
+]
+
+[[package]]
+name = "users"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
 ]
 
 [[package]]
@@ -4510,6 +5681,17 @@ name = "utf8parse"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
+
+[[package]]
+name = "utmpdump"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
+]
 
 [[package]]
 name = "uucore"
@@ -4621,6 +5803,17 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vmstat"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-proc",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
 
 [[package]]
 name = "vt100"
@@ -4791,6 +5984,17 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "rustix",
+]
+
+[[package]]
+name = "who"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "cli-utmp",
 ]
 
 [[package]]
@@ -5158,6 +6362,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc"
 
 [[package]]
+name = "xargs"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "nix 0.31.3",
+]
+
+[[package]]
 name = "xattr"
 version = "1.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5165,6 +6379,16 @@ checksum = "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
 dependencies = [
  "libc",
  "rustix",
+]
+
+[[package]]
+name = "xmllint"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "quick-xml",
 ]
 
 [[package]]
@@ -5214,6 +6438,21 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
+]
+
+[[package]]
+name = "yq"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-query",
+ "cli-schema",
+ "cli-testing",
+ "granit-parser",
+ "num-bigint",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
 ]
 
 [[package]]
@@ -5288,6 +6527,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "zipinfo"
+version = "0.1.0"
+dependencies = [
+ "clap",
+ "cli-schema",
+ "cli-testing",
+ "glob",
 ]
 
 [[package]]

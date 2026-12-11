@@ -1,0 +1,6 @@
+binary = "pathchk"
+reference = "pathchk"
+
+[[cases]]
+name = "portable-names"
+args = ["-p","src/main.rs","README.md","docs/manual"]

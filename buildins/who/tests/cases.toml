@@ -1,0 +1,39 @@
+schema = 1
+binary = "who"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[fixtures]
+database = "sessions.utmp"
+apple = "sessions.utmpx"
+empty = "empty"
+
+[references.gnu]
+program = "/usr/bin/who"
+platform = "linux"
+version_args = ["--version"]
+
+[[cases]]
+name = "sessions"
+args = [{ fixture = "database" }]
+
+[[cases]]
+name = "heading"
+args = ["-H", { fixture = "database" }]
+
+[[cases]]
+name = "count"
+args = ["-q", { fixture = "database" }]
+
+[[cases]]
+name = "count_heading"
+args = ["-q", "-H", { fixture = "database" }]
+
+[[cases]]
+name = "short"
+args = ["-s", { fixture = "apple" }]
+origin = { reference = "gnu", args = ["-s", { fixture = "database" }], reason = "GNU Linux reads the equivalent Linux database for this Darwin input." }
+
+[[cases]]
+name = "empty_count"
+args = ["-q", { fixture = "empty" }]

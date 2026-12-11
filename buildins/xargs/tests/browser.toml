@@ -1,0 +1,10 @@
+[[cases]]
+name = "literal-paths"
+args = ["-n1", "/usr/bin/printf", "[%s]\\n"]
+stdin = "\"first file\" second\n"
+
+[[cases]]
+name = "bounded-system-batches"
+setup = "awk 'BEGIN { for (i=0;i<60000;i++) print \"x\" }' > items && wc -l items && ulimit -s 1024"
+args = ["-a", "items", "/bin/sh", "-c", "echo \"$# arguments in batch\"", "batch"]
+after = "xargs -a items /usr/bin/printf '%s\\n' > processed && wc -l processed"

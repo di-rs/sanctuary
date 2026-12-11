@@ -1,0 +1,6 @@
+Name: search-order
+Description: Header and library search path ordering
+Version: 1
+Cflags: -I/first -I/second -I/first
+Libs: -L/first -lalpha -L/second -lbeta -L/first -lalpha
+Libs.private: -L/private -L/first -L/private

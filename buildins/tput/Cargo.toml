@@ -1,0 +1,22 @@
+[package]
+name = "tput"
+description = "Query terminal capabilities and expand control sequences."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-terminal = { path = "../../utils/cli-terminal" }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

@@ -1,0 +1,73 @@
+schema = 1
+isolated = true
+binary = "patch"
+checks = ["help", "schema"]
+reference = "system"
+
+[references.system]
+program = "/usr/bin/patch"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+original = "original"
+updated = "updated"
+unfinished = "unfinished"
+patch = "change.diff"
+
+[[cases]]
+name = "replace"
+args = ["-s", "-o", "-", { fixture = "original" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n" }
+
+[[cases]]
+name = "reverse"
+args = ["-sR", "-o", "-", { fixture = "updated" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n" }
+
+[[cases]]
+name = "create"
+args = ["-s", "-o", "-", "-p1"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1,2 @@\n+one\n+two\n" }
+
+[[cases]]
+name = "offset"
+args = ["-s", "-o", "-", { fixture = "original" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1 +1 @@\n-old\n+new\n" }
+
+[[cases]]
+name = "multiple_hunks"
+args = ["-s", "-o", "-", { fixture = "original" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1 +1 @@\n-head\n+first\n@@ -3 +3 @@\n-tail\n+last\n" }
+
+[[cases]]
+name = "newline_marker"
+args = ["-s", "-o", "-", { fixture = "unfinished" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n" }
+
+[[cases]]
+name = "file_input"
+args = ["-s", "-o", "-", "-i", { fixture = "patch" }, { fixture = "original" }]
+
+[[cases]]
+name = "dry_run"
+args = ["-s", "--dry-run", { fixture = "original" }]
+stdin = { mode = "pipe", text = "--- a/job\n+++ b/job\n@@ -1,3 +1,3 @@\n head\n-old\n+new\n tail\n" }
+
+[[cases]]
+name = "stream_result_with_progress"
+args = ["-p1", "-o", "-"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "payload\n", stderr = "patching file - (read from job)\n" }
+
+[[cases]]
+name = "stream_dry_run"
+args = ["--dry-run", "-p1", "-o", "-"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "payload\n", stderr = "checking file - (read from job)\n" }
+
+[[cases]]
+name = "named_result_with_progress"
+args = ["-p1", "-o", "result"]
+stdin = { mode = "pipe", text = "--- /dev/null\n+++ b/job\n@@ -0,0 +1 @@\n+payload\n" }
+expect = { stdout = "patching file result (read from job)\n" }

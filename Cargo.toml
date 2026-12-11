@@ -59,3 +59,10 @@ as_conversions = "deny"
 [profile.release]
 lto = "thin"
 strip = "symbols"
+
+[profile.cli-dist]
+inherits = "release"
+opt-level = "s"
+codegen-units = 1
+lto = "fat"
+strip = "symbols"

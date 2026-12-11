@@ -1,0 +1,8 @@
+[[cases]]
+name = "palette"
+args = ["-T", "xterm-256color", "colors"]
+
+[[cases]]
+name = "numeric-key-text"
+args = ["-T", "reviewterm", "pfx", "2", "1234"]
+setup = "printf 'reviewterm|test terminal, pfx=%%p1%%d:%%p2%%s,\\n' > terminal.src && tic -o db terminal.src && export TERMINFO=$PWD/db"

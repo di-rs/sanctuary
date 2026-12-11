@@ -1,0 +1,22 @@
+schema = 1
+binary = "clear"
+checks = ["help", "schema"]
+reference = "ncurses"
+env = { TERMINFO = "tests/inputs/terminfo", TERM = "sanctest" }
+
+[references.ncurses]
+program = "/usr/bin/clear"
+platform = "linux"
+
+[[cases]]
+name = "screen"
+args = []
+
+[[cases]]
+name = "scrollback_preserved"
+args = ["-x"]
+
+[[cases]]
+name = "no_capability"
+args = ["-T", "dumb"]
+expect = { exit = 1 }

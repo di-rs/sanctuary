@@ -1,0 +1,9 @@
+[[cases]]
+name = "inspect-dependencies"
+args = ["--print-needed", "/bin/ls"]
+
+[[cases]]
+name = "preserve-access-acl"
+setup = "cp /usr/local/bin/python3.15 protected.elf && python3 -c \"import os; acl=bytes.fromhex('0200000001000600ffffffff02000400feff000004000000ffffffff10000400ffffffff20000000ffffffff'); os.setxattr('protected.elf', 'system.posix_acl_access', acl); open('saved-acl', 'wb').write(acl)\""
+args = ["--remove-rpath", "protected.elf"]
+after = "python3 -c \"import os; assert os.getxattr('protected.elf', 'system.posix_acl_access') == open('saved-acl', 'rb').read(); print('Access ACL preserved')\" && stat -c '%a %n' protected.elf"

@@ -1,0 +1,17 @@
+schema = 1
+binary = "cpio"
+checks = ["help", "schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/cpio"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+archive = "reference.cpio"
+
+[[cases]]
+name = "list"
+args = ["-it", "--quiet", "-F", { fixture = "archive" }]
+expect = { stdout = "nested/sample\n" }

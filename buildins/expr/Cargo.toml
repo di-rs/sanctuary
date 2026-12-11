@@ -1,0 +1,23 @@
+[package]
+name = "expr"
+description = "Evaluate integer, string, and matching expressions."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+cli-regex = { path = "../../utils/cli-regex" }
+num-bigint = "0.4"
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

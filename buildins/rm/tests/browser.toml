@@ -1,0 +1,4 @@
+[[cases]]
+name = "remove-preview-file"
+setup = "mkdir -p rm-demo && touch rm-demo/old"
+args = ["-v", "rm-demo/old"]

@@ -1,0 +1,7 @@
+tests/inputs/sample
+|-- .hidden
+|-- alpha
+|   `-- readme
+`-- zeta
+
+2 directories, 3 files

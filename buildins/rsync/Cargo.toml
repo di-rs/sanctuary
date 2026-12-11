@@ -1,0 +1,25 @@
+[package]
+name = "rsync"
+description = "Synchronize regular files and directories between local paths."
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+clap.workspace = true
+cli-schema.workspace = true
+filetime = "0.2"
+globset = "0.4"
+tempfile = "3.27"
+rustix = { version = "1.1", features = ["fs", "process"] }
+
+[dev-dependencies]
+cli-testing.workspace = true
+
+[lints]
+workspace = true
+
+[[test]]
+name = "catalog"
+path = "tests/catalog.rs"
+harness = false

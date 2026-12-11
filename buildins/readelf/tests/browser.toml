@@ -1,0 +1,3 @@
+[[cases]]
+name = "inspect-header"
+args = ["-h", "/bin/ls"]

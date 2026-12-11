@@ -14,6 +14,6 @@ Read values from operands or the first whitespace-delimited field on each input 
 
 Only the numeric field is decoded as text. Later fields can contain arbitrary bytes. Output uses a space for the first separator between fields and preserves additional separators. Use `-z` for NUL-delimited input and output records.
 
-In SI mode, 1,000 uses the lowercase suffix `k`. The catalog matches GNU coreutils 9.7 on Linux. Coreutils 9.4 prints `K` and rejects lowercase `k` on input.
+SI output uses lowercase `k` for thousands and accepts `k` for SI input, matching GNU coreutils 9.7 and 9.12. GNU coreutils 9.1 and 9.4 print `K` and reject lowercase `k` on input. The Linux system-reference cases also cover SI scaling, rounding, fields and NUL-delimited records using common units.
 
 [GNU numfmt reference](https://www.gnu.org/software/coreutils/manual/html_node/numfmt-invocation.html) · [All commands](../../README.md#commands)

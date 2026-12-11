@@ -1,0 +1,7 @@
+binary = "stat"
+reference = "stat"
+
+[[cases]]
+name = "size-and-mode"
+args = ["-c","%s %a", "sample"]
+prepare = "printf sanctuary >sample"

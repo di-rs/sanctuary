@@ -1,0 +1,16 @@
+schema = 1
+isolated = true
+binary = "setfacl"
+checks = ["help", "schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/setfacl"
+platform = "linux"
+
+[fixtures]
+sample = "sample"
+
+[[cases]]
+name = "basic"
+args = ["-m", "g::r,o::---", { fixture = "sample" }]

@@ -1,0 +1,25 @@
+[[cases]]
+name = "read-version"
+setup = "printf 'Name: garden\\nDescription: demonstration library\\nVersion: 2.4\\n' > garden.pc"
+args = ["--modversion","./garden.pc"]
+
+[[cases]]
+name = "forced-includes"
+setup = "printf 'Name: garden\\nDescription: build headers\\nVersion: 1\\nCflags: -include one.h -include two.h\\n' > garden.pc"
+args = ["--cflags", "./garden.pc"]
+
+[[cases]]
+name = "compiler-and-linker-fragments"
+setup = "printf 'Name: garden\\nDescription: build flags\\nVersion: 1\\nCflags: -include one.h -pthread -include two.h -pthread\\nLibs: -pthread -lz -pthread\\n' > garden.pc"
+args = ["--cflags", "--libs", "./garden.pc"]
+
+[[cases]]
+name = "ordered-search-paths"
+setup = "printf 'Name: garden\\nDescription: build paths\\nVersion: 1\\nCflags: -I/first -I/second -I/first\\nLibs: -L/first -L/second -L/first\\n' > garden.pc"
+args = ["--cflags", "--libs", "./garden.pc"]
+
+[[cases]]
+name = "private-requirement-check"
+setup = "printf 'Name: garden\\nDescription: build metadata\\nVersion: 1\\nRequires.private: sanctuary-absent-provider\\nLibs: -lgarden\\n' > garden.pc"
+args = ["--exists", "./garden.pc"]
+after = "printf 'Dependency check exit status: %s\\n' \"$?\""

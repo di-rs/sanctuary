@@ -1,0 +1,14 @@
+binary = "pwdx"
+env = { SANCTUARY_SYSROOT = "snapshot" }
+
+[[cases]]
+name = "captured-single"
+prepare = 'test -d snapshot || cp -RP "$CLI_BENCH_SUITE_DIR/../tests/inputs/snapshot" snapshot'
+args = ["105"]
+check = 'cmp "$CLI_BENCH_SUITE_DIR/../tests/expected/single.out" "$CLI_BENCH_STDOUT"'
+
+[[cases]]
+name = "missing-process"
+reference = { linux = "/usr/bin/pwdx" }
+args = ["2147483647"]
+expected_exit = 1

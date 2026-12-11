@@ -1,0 +1,7 @@
+binary = "lslocks"
+platforms = ["linux"]
+reference = "/usr/bin/lslocks"
+
+[[cases]]
+name = "lock-ranges"
+args = ["-rn", "-o", "TYPE,M,MODE,START,END"]

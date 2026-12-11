@@ -1,0 +1,6 @@
+binary="last"
+reference = { linux = "/usr/bin/last" }
+[[cases]]
+name="empty-history"
+args=["-f","history","--time-format","notime"]
+prepare="touch history"

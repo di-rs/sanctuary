@@ -1,0 +1,7 @@
+binary = "setfattr"
+reference = { linux = "/usr/bin/setfattr" }
+
+[[cases]]
+name = "file-metadata"
+prepare = "touch sample"
+args = ["-n", "user.stage", "-v", "ready", "sample"]

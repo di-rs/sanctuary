@@ -1,0 +1,4 @@
+[[cases]]
+name = "disk-usage"
+args = ["-sh","sample"]
+setup = "mkdir -p sample && printf sanctuary >sample/file"

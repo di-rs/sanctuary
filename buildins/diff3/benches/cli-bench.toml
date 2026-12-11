@@ -1,0 +1,7 @@
+binary = "diff3"
+reference = "diff3"
+
+[[cases]]
+name = "merge-independent-edits"
+args = ["-m", "mine", "base", "yours"]
+prepare = """awk 'BEGIN { for(i=1;i<=100000;i++) print "record",i }' >base && sed '20000s/record/local/' base >mine && sed '80000s/record/remote/' base >yours"""

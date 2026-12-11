@@ -1,0 +1,4 @@
+
+tests/inputs/sample.elf:	file format elf64-x86-64
+Contents of section .bss:
+<skipping contents of bss section at [0000, 0004)>

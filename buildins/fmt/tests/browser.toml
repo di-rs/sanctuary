@@ -1,0 +1,4 @@
+[[cases]]
+name = "reflow-paragraph"
+args = ["-w32"]
+stdin = "read the\nnext line\n"

@@ -1,0 +1,9 @@
+binary = "chgrp"
+reference = "/usr/bin/chgrp"
+
+[[cases]]
+name = "set-tree-ownership"
+prepare = 'if [ ! -d data ]; then mkdir data; i=0; while [ "$i" -lt 200 ]; do touch "data/f$i"; i=$((i+1)); done; fi; touch reference'
+args = ["-R", "--reference=reference", "data"]
+check = """group=$(ls -n -d reference | awk '{print $4}'); test -f data/f199 && test -z "$(find data ! -group "$group" -print)"
+"""

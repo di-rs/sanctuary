@@ -13,6 +13,8 @@ import signal
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, NotRequired, TypedDict, cast
@@ -27,6 +29,7 @@ class Metadata(TypedDict):
     started: str
     platform: str
     executables: dict[str, str | None]
+    case_references: NotRequired[dict[str, str]]
     binary_bytes: dict[str, int]
     hyperfine_version: str | None
     generate: list[list[str]]
@@ -117,6 +120,32 @@ def execute(
     return returncode
 
 
+@contextmanager
+def fixture_process(cases: list[Case]) -> Iterator[int | None]:
+    if not any(case.get("append_fixture_pid", False) for case in cases):
+        yield None
+        return
+    with subprocess.Popen(
+        [sys.executable, "-I", "-S", "-c", "import sys; sys.stdin.buffer.read(1)"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    ) as child:
+        try:
+            yield child.pid
+            require(child.poll() is None, "benchmark fixture process exited during the run")
+        finally:
+            if child.stdin is not None:
+                child.stdin.close()
+            try:
+                child.wait(timeout=1)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+
+
 def version(path: str, timeout: float) -> str | None:
     with tempfile.TemporaryFile() as output:
         returncode = execute(
@@ -129,6 +158,14 @@ def version(path: str, timeout: float) -> str | None:
         )
         output.seek(0)
         return output.read(4096).decode("utf-8", "replace").strip() if returncode == 0 else None
+
+
+def bounded_output(command: list[str], limit: int) -> list[str]:
+    pipeline = (
+        'bytes=$1; shift; "$@" | /usr/bin/head -c "$bytes"; '
+        'status=("${PIPESTATUS[@]}"); [[ ${status[0]} == 141 && ${status[1]} == 0 ]]'
+    )
+    return ["/bin/bash", "-c", pipeline, "cli-bench", str(limit), *command]
 
 
 def require_hyperfine_2(installed: str | None) -> None:
@@ -171,8 +208,20 @@ def preflight(
                 f"{case['name']}: {command[0]} exited {returncode}, "
                 f"expected {case.get('expected_exit', 0)}\n{detail}"
             )
+        if "stdout_prefix_bytes" in case:
+            require(
+                output.stat().st_size == case["stdout_prefix_bytes"],
+                f"{case['name']}: incomplete stdout prefix",
+            )
         if "check" in case:
-            execute(case["check"], shell=True, cwd=work, env=env, timeout=timeout, stdout=progress)
+            execute(
+                case["check"],
+                shell=True,
+                cwd=work,
+                env=env | {"CLI_BENCH_STDOUT": str(output)},
+                timeout=timeout,
+                stdout=progress,
+            )
         outputs.append(output)
     if len(outputs) == 2:
         require(
@@ -223,6 +272,10 @@ def workspace_root(args: Arguments) -> Path:
         return Path.cwd()
 
 
+def comparison_for_case(args: Arguments, suite: Suite, case: Case) -> str | None:
+    return args.baseline or args.reference or case.get("reference", suite.get("reference"))
+
+
 def requested_executables(
     args: Arguments, root: Path, suite: Suite | None
 ) -> dict[str, str | Path]:
@@ -233,8 +286,15 @@ def requested_executables(
     requested["candidate"] = args.candidate or release / suite["binary"]
     if suite.get("generate"):
         requested["biggie"] = args.biggie or release / "biggie"
-    if comparison := args.baseline or args.reference or suite.get("reference"):
-        requested["comparison"] = comparison
+    seen_references: set[str] = set()
+    for case in suite["cases"]:
+        if args.cases and case["name"] not in args.cases:
+            continue
+        comparison = comparison_for_case(args, suite, case)
+        if comparison is not None and comparison not in seen_references:
+            seen_references.add(comparison)
+            key = "comparison" if "reference" not in case else f"comparison:{case['name']}"
+            requested[key] = comparison
     return requested
 
 
@@ -242,11 +302,12 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
     root = workspace_root(args)
     requested = requested_executables(args, root, suite)
     candidate = executable(requested["candidate"])
-    baseline = (
-        executable(requested["comparison"], distinct_from=candidate, independent=not args.baseline)
-        if "comparison" in requested
-        else None
-    )
+    other = args.baseline or args.reference or suite.get("reference")
+    comparisons = {
+        case["name"]: executable(reference, distinct_from=candidate, independent=not args.baseline)
+        for case in cases
+        if (reference := comparison_for_case(args, suite, case)) is not None
+    }
     biggie = executable(requested["biggie"]) if "biggie" in requested else None
     hyperfine = executable(requested["hyperfine"])
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S.%fZ")
@@ -258,7 +319,14 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         "platform": platform.platform(),
         "executables": {
             "candidate": candidate,
-            "baseline": baseline,
+            "baseline": next(
+                (
+                    comparisons[case["name"]]
+                    for case in cases
+                    if other and comparison_for_case(args, suite, case) == other
+                ),
+                None,
+            ),
             "biggie": biggie,
             "hyperfine": hyperfine,
         },
@@ -279,10 +347,16 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         | suite.get("env", {}),
     }
 
-    if baseline:
+    if any("reference" in case for case in cases):
+        metadata["case_references"] = comparisons
+    shared = metadata["executables"]["baseline"]
+    if shared is not None:
         metadata["binary_bytes"]["baseline" if args.baseline else "reference"] = (
-            Path(baseline).stat().st_size
+            Path(shared).stat().st_size
         )
+    for name, path in comparisons.items():
+        if path != shared:
+            metadata["binary_bytes"][f"reference:{name}"] = Path(path).stat().st_size
 
     def save_metadata() -> None:
         (output / "metadata.json").write_text(
@@ -295,8 +369,13 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
         hyperfine_version = version(hyperfine, args.timeout)
         metadata["hyperfine_version"] = hyperfine_version
         require_hyperfine_2(hyperfine_version)
-        env = os.environ | metadata["env"]
-        with tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name:
+        env = (
+            os.environ | metadata["env"] | {"CLI_BENCH_SUITE_DIR": str(args.suite.resolve().parent)}
+        )
+        with (
+            tempfile.TemporaryDirectory(prefix="cli-bench-") as temporary_name,
+            fixture_process(cases) as fixture_pid,
+        ):
             temporary = Path(temporary_name).resolve()
             work, staging, captures = [
                 temporary / name for name in ("work", "reports", "preflight")
@@ -318,20 +397,33 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                     file=sys.stderr if args.json else sys.stdout,
                 )
                 commands = [[candidate, *case["args"]]]
+                baseline = comparisons.get(case["name"])
                 if baseline:
                     reference_args = (
                         case["args"] if args.baseline else case.get("reference_args", case["args"])
                     )
                     commands.insert(0, [baseline, *reference_args])
+                if fixture_pid is not None and case.get("append_fixture_pid", False):
+                    for command in commands:
+                        command.append(str(fixture_pid))
+                prefix = case.get("stdout_prefix_bytes")
+                probes = commands
+                if prefix is not None:
+                    probe = str(Path(__file__).with_name("bounded_probe.py"))
+                    probes = [
+                        [sys.executable, probe, str(prefix), *command] for command in commands
+                    ]
                 preflight(
                     case,
-                    commands,
+                    probes,
                     work,
                     captures,
                     env,
                     args.timeout,
                     sys.stderr.fileno() if args.json else None,
                 )
+                if prefix is not None:
+                    commands = [bounded_output(command, prefix) for command in commands]
                 shell_commands = [shlex.join(command) for command in commands]
                 json_path, markdown_path = (
                     staging / f"{case['name']}.json",
@@ -340,7 +432,7 @@ def run(args: Arguments, suite: Suite, cases: list[Case]) -> Path:
                 invocation = [
                     hyperfine,
                     "--shell=none",
-                    "--output=pipe",
+                    "--output=null" if "stdout_prefix_bytes" in case else "--output=pipe",
                     "--warmup",
                     str(args.warmup),
                     "--runs",
@@ -395,7 +487,7 @@ def doctor(args: Arguments, suite: Suite | None) -> int:
         try:
             path = executable(
                 value,
-                distinct_from=candidate if name == "comparison" else None,
+                distinct_from=candidate if name.partition(":")[0] == "comparison" else None,
                 independent=not args.baseline,
             )
             if name == "candidate":
@@ -466,6 +558,12 @@ def main() -> int:
         if args.suite == Path("doctor"):
             return doctor(args, None)
         suite = load_suite(args.suite)
+        if "platforms" in suite and not args.list:
+            supported = suite["platforms"]
+            require(
+                sys.platform in supported,
+                f"{suite['binary']} workload requires {' or '.join(supported)}",
+            )
         if args.doctor:
             return doctor(args, suite)
         names = {case["name"] for case in suite["cases"]}

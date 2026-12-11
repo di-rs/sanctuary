@@ -1,0 +1,4 @@
+[[cases]]
+name = "file-metadata"
+setup = "touch sample && python3 -c 'import os; os.setxattr(\"sample\", \"user.stage\", b\"ready\")'"
+args = ["-d", "sample"]

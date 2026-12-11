@@ -1,0 +1,4 @@
+[[cases]]
+name="identify-camera"
+args=["--sysroot","snapshot","-s","1:2"]
+setup="p=snapshot/sys/bus/usb/devices/usb1; mkdir -p $p && printf '1' > $p/busnum && printf '2' > $p/devnum && printf '1234' > $p/idVendor && printf '0010' > $p/idProduct && printf 'Camera' > $p/product"

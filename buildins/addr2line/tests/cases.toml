@@ -1,0 +1,37 @@
+schema = 1
+binary = "addr2line"
+checks = ["help","schema"]
+reference = "gnu"
+
+[references.gnu]
+program = "/usr/bin/addr2line"
+platform = "linux"
+version_args = ["--version"]
+
+[fixtures]
+object = "sample.elf"
+
+[[cases]]
+name = "source-line"
+args = ["-e", { fixture = "object" }, "1008", "1020"]
+expect = { stdout = "/source/sample.c:2\n/source/sample.c:5\n" }
+
+[[cases]]
+name = "functions"
+args = ["-f", "-s", "-e", { fixture = "object" }, "1000", "1020"]
+expect = { stdout = "increment\nsample.c:1\nmain\nsample.c:5\n" }
+
+[[cases]]
+name = "addresses"
+args = ["-a", "-s", "-e", { fixture = "object" }, "1008", "1030"]
+expect = { stdout = "0x0000000000001008\nsample.c:2\n0x0000000000001030\nsample.c:6\n" }
+
+[[cases]]
+name = "unknown"
+args = ["-f", "-e", { fixture = "object" }, "0"]
+expect = { stdout = "??\n??:0\n" }
+
+[[cases]]
+name = "section-relative"
+args = ["-j", ".text", "-s", "-e", { fixture = "object" }, "8", "20"]
+expect = { stdout = "sample.c:2\nsample.c:5\n" }

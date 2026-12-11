@@ -1,0 +1,122 @@
+schema=1
+binary="dc"
+checks=["help","schema"]
+reference="dc"
+[references.dc]
+program="/usr/bin/dc"
+platform="linux"
+
+[[cases]]
+name="sum"
+args=["-e","120 45 + p"]
+expect={stdout="165\n"}
+
+[[cases]]
+name="decimal"
+args=["-e","3k 1 8 /p"]
+expect={stdout=".125\n"}
+
+[[cases]]
+name="negative"
+args=["-e","_3 7 *p"]
+expect={stdout="-21\n"}
+
+[[cases]]
+name="power"
+args=["-e","2 160 ^p"]
+expect={stdout="1461501637330902918203684832716283019655932542976\n"}
+
+[[cases]]
+name="modulus"
+args=["-e","13 5 %p"]
+expect={stdout="3\n"}
+
+[[cases]]
+name="both"
+args=["-e","14 4 ~f"]
+expect={stdout="2\n3\n"}
+
+[[cases]]
+name="scale"
+args=["-e","3.40Xp"]
+expect={stdout="2\n"}
+
+[[cases]]
+name="digits"
+args=["-e","1234Zp"]
+expect={stdout="4\n"}
+
+[[cases]]
+name="register"
+args=["-e","10sa 12Sa Lap lap"]
+expect={stdout="12\n10\n"}
+
+[[cases]]
+name="duplicate"
+args=["-e","3d* p"]
+expect={stdout="9\n"}
+
+[[cases]]
+name="depth"
+args=["-e","2 4zp"]
+expect={stdout="2\n"}
+
+[[cases]]
+name="macro"
+args=["-e","[2 *]sf 12lfxp"]
+expect={stdout="24\n"}
+
+[[cases]]
+name="text"
+args=["-e","[ready]n"]
+expect={stdout="ready"}
+
+[[cases]]
+name="string"
+args=["-e","[hello [world]]p"]
+expect={stdout="hello [world]\n"}
+
+[[cases]]
+name="clear"
+args=["-e","10 20 c zp"]
+expect={stdout="0\n"}
+
+[[cases]]
+name="reversed"
+args=["-e","4 9r -p"]
+expect={stdout="5\n"}
+
+[[cases]]
+name="tiny"
+args=["-e",".00004 .9 *p"]
+expect={stdout=".00003\n"}
+
+[[cases]]
+name="multiply"
+args=["-e","1.20 2.3 *p"]
+expect={stdout="2.76\n"}
+
+[[cases]]
+name="negative_power"
+args=["-e","5k 2 _4 ^p"]
+expect={stdout=".06250\n"}
+
+[[cases]]
+name="comment"
+args=["-e","# comment\n15p"]
+expect={stdout="15\n"}
+
+[[cases]]
+name="fraction_digits"
+args=["-e",".000500Zp"]
+expect={stdout="3\n"}
+
+[[cases]]
+name="zero_digits"
+args=["-e","0.0000Zp"]
+expect={stdout="1\n"}
+
+[[cases]]
+name="coefficient_digits"
+args=["-e","0Zp 0.0000Zp .0012Zp .000500Zp"]
+expect={stdout="1\n1\n2\n3\n"}

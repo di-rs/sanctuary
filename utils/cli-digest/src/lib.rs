@@ -149,11 +149,28 @@ fn write_record(
     out.write_all(if options.zero { b"\0" } else { b"\n" })
 }
 
-fn record<'a>(line: &'a [u8], label: &str, size: usize) -> Option<(&'a [u8], Cow<'a, [u8]>)> {
+struct Algorithm<'a> {
+    name: &'a str,
+    widths: std::ops::RangeInclusive<usize>,
+}
+
+impl Algorithm<'_> {
+    fn label(&self, bytes: usize) -> Cow<'_, str> {
+        if bytes == *self.widths.end() {
+            Cow::Borrowed(self.name)
+        } else {
+            Cow::Owned(format!("{}-{}", self.name, bytes.saturating_mul(8)))
+        }
+    }
+}
+
+fn record<'a>(line: &'a [u8], algorithm: &Algorithm<'_>) -> Option<(&'a [u8], Cow<'a, [u8]>)> {
     let plain = line.strip_prefix(b"\\");
     let line = plain.unwrap_or(line);
-    let (digest, name) = if let Some(record) = line.strip_prefix(label.as_bytes()) {
-        let (name, digest) = record.strip_prefix(b" (")?.rsplit_once_str(b") = ")?;
+    let (digest, name) = if line.starts_with(algorithm.name.as_bytes()) {
+        let (record, digest) = line.rsplit_once_str(b") = ")?;
+        let tag = algorithm.label(digest.len() / 2);
+        let name = record.strip_prefix(tag.as_bytes())?.strip_prefix(b" (")?;
         (digest, name)
     } else {
         let (digest, name) = line.split_once_str(b" ")?;
@@ -163,7 +180,11 @@ fn record<'a>(line: &'a [u8], label: &str, size: usize) -> Option<(&'a [u8], Cow
                 .or_else(|| name.strip_prefix(b"*"))?,
         )
     };
-    if digest.len() != size || !digest.iter().all(u8::is_ascii_hexdigit) || name.is_empty() {
+    if !digest.len().is_multiple_of(2)
+        || !algorithm.widths.contains(&(digest.len() / 2))
+        || !digest.iter().all(u8::is_ascii_hexdigit)
+        || name.is_empty()
+    {
         return None;
     }
     let name = if plain.is_some() {
@@ -174,11 +195,12 @@ fn record<'a>(line: &'a [u8], label: &str, size: usize) -> Option<(&'a [u8], Cow
     Some((digest, name))
 }
 
-fn verify<D: Digest>(
+fn verify(
     reader: &mut dyn BufRead,
     manifest: &OsStr,
     options: &Options,
-    label: &str,
+    algorithm: &Algorithm<'_>,
+    hash: &impl Fn(&mut dyn BufRead, usize) -> io::Result<String>,
     out: &mut dyn Write,
 ) -> io::Result<bool> {
     let mut checked = false;
@@ -196,8 +218,8 @@ fn verify<D: Digest>(
         if line.is_empty() || line.starts_with(b"#") {
             continue;
         }
-        let parsed = record(line, label, <D as Digest>::output_size().saturating_mul(2))
-            .filter(|(_, name)| manifest != "-" || name.as_ref() != b"-");
+        let parsed =
+            record(line, algorithm).filter(|(_, name)| manifest != "-" || name.as_ref() != b"-");
         let Some((expected, name)) = parsed else {
             bad_lines = bad_lines.saturating_add(1);
             if options.warn {
@@ -210,7 +232,7 @@ fn verify<D: Digest>(
             continue;
         };
         let path = name.to_os_str().map_err(io::Error::other)?;
-        let result = input(path).and_then(|mut source| hash::<D>(&mut *source));
+        let result = input(path).and_then(|mut source| hash(&mut *source, expected.len() / 2));
         let status = match result {
             Ok(actual) if expected.eq_ignore_ascii_case(actual.as_bytes()) => "OK",
             Ok(_) => "FAILED",
@@ -255,6 +277,34 @@ fn verify<D: Digest>(
 /// # Errors
 /// Returns an error when the command cannot write its results.
 pub fn run<D: Digest>(label: &str, options: &Options) -> io::Result<ExitCode> {
+    let bytes = <D as Digest>::output_size();
+    run_with(label, bytes, bytes..=bytes, options, |reader, _| {
+        hash::<D>(reader)
+    })
+}
+
+/// Compute or verify checksums with a caller-supplied digest function.
+///
+/// # Errors
+/// Returns an error for an invalid digest width or a failed output write.
+pub fn run_with(
+    label: &str,
+    bytes: usize,
+    widths: std::ops::RangeInclusive<usize>,
+    options: &Options,
+    hash: impl Fn(&mut dyn BufRead, usize) -> io::Result<String>,
+) -> io::Result<ExitCode> {
+    if !widths.contains(&bytes) {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid digest length",
+        ));
+    }
+    let algorithm = Algorithm {
+        name: label,
+        widths,
+    };
+    let tag = algorithm.label(bytes);
     let mut out = BufWriter::new(io::stdout().lock());
     let mut valid = true;
     for name in &options.files {
@@ -267,11 +317,11 @@ pub fn run<D: Digest>(label: &str, options: &Options) -> io::Result<ExitCode> {
             }
         };
         if options.check {
-            valid &= verify::<D>(&mut *reader, name, options, label, &mut out)?;
+            valid &= verify(&mut *reader, name, options, &algorithm, &hash, &mut out)?;
         } else {
-            match hash::<D>(&mut *reader) {
+            match hash(&mut *reader, bytes) {
                 Ok(digest) => {
-                    write_record(&mut out, options, label, &digest, name.as_encoded_bytes())?;
+                    write_record(&mut out, options, &tag, &digest, name.as_encoded_bytes())?;
                 }
                 Err(error) => {
                     eprintln!("{}: {error}", Path::new(name).display());

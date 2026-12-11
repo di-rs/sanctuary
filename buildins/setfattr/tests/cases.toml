@@ -1,0 +1,16 @@
+schema = 1
+isolated = true
+binary = "setfattr"
+checks = ["schema"]
+reference = "linux"
+
+[references.linux]
+program = "/usr/bin/setfattr"
+platform = "linux"
+
+[fixtures]
+sample = "sample"
+
+[[cases]]
+name = "fixture"
+args = ["-n", "user.stage", "-v", "ready", { fixture = "sample" }]

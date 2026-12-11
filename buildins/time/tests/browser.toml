@@ -1,0 +1,3 @@
+[[cases]]
+name = "measure-job"
+args = ["-p", "/bin/sh", "-c", "printf 'job complete\\n'"]
