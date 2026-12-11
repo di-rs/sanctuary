@@ -1,6 +1,5 @@
 use cli_testing::{TestContext, cli_test};
 
-#[path = "../../../utils/cli-compression/test-support.rs"]
 mod support;
 
 #[cfg(target_os = "macos")]

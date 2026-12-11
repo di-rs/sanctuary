@@ -137,7 +137,7 @@ pub fn access_acls(cx: &TestContext, suffix: &str) -> Result<()> {
     let dir = cx.workspace()?;
     let root = dir.path();
     let access = "system.posix_acl_access";
-    let acl = include_bytes!("tests/inputs/access.acl");
+    let acl = include_bytes!("access.acl");
     let plain = root.join("plain");
     let named = root.join("named");
     for path in [&plain, &named] {

@@ -21,3 +21,6 @@ workspace = true
 name = "catalog"
 path = "tests/catalog.rs"
 harness = false
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+xattr = "1.7"
