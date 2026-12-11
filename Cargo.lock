@@ -4238,6 +4238,7 @@ dependencies = [
  "tar 0.4.46",
  "tempfile",
  "uzers",
+ "xattr",
 ]
 
 [[package]]

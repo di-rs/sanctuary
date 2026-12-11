@@ -323,3 +323,48 @@ fn restores_explicit_root_after_nested_members_under_owner_mask(cx: &TestContext
     }
     Ok(())
 }
+
+#[cli_test]
+fn named_archive_uses_create_mode_and_retains_existing_access(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = cx.workspace()?;
+    fs::write(dir.path().join("note"), b"record")?;
+    let candidate = cx.std_command();
+    let archive = dir.path().join("archive.tar");
+    for (mask, existing, wanted) in [
+        ("022", None, 0o644),
+        ("077", None, 0o600),
+        ("077", Some(0o640), 0o640),
+    ] {
+        if let Some(mode) = existing {
+            fs::write(&archive, b"old archive")?;
+            fs::set_permissions(&archive, fs::Permissions::from_mode(mode))?;
+        }
+        let output = Command::new("/bin/sh")
+            .current_dir(dir.path())
+            .args(["-c", r#"umask "$1"; shift; exec "$@""#, "sh", mask])
+            .arg(candidate.get_program())
+            .args(["-cf", "archive.tar", "note"])
+            .output()?;
+        if !output.status.success() || !output.stdout.is_empty() || !output.stderr.is_empty() {
+            return Err(format!("archive creation with mask {mask} failed: {output:?}").into());
+        }
+        let mode = fs::metadata(&archive)?.permissions().mode() & 0o777;
+        if mode != wanted {
+            return Err(
+                format!("archive mode {mode:o}, expected {wanted:o} with mask {mask}").into(),
+            );
+        }
+        let upstream = Command::new("/usr/bin/tar")
+            .arg("-xOf")
+            .arg(&archive)
+            .arg("note")
+            .output()?;
+        if !upstream.status.success() || upstream.stdout != b"record" {
+            return Err("system tar could not read the produced archive".into());
+        }
+        fs::remove_file(&archive)?;
+    }
+    Ok(())
+}
