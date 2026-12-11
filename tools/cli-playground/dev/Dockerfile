@@ -23,6 +23,8 @@ RUN cargo install --locked --git https://github.com/chmln/sd \
 COPY tools/cli-check/verify-sd.sh /tmp/verify-sd.sh
 RUN sh /tmp/verify-sd.sh /upstream/bin/sd
 
+FROM ghcr.io/jqlang/jq:1.8.2@sha256:b9c68867e5766576263a222e91db3de422d802069c7af70440e667a95344e486 AS jq-reference
+
 FROM rust-base AS coreutils-reference
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libacl1-dev libattr1-dev libcap-dev libgmp-dev libselinux1-dev && \
@@ -40,13 +42,14 @@ ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
         acl attr bat binutils brotli bsdextrautils bzip2 \
         coreutils cpio debianutils diffutils dos2unix e2fsprogs fd-find \
-        file findutils gettext-base grep gzip hostname jq \
+        file findutils gettext-base grep gzip hostname \
         llvm lz4 mawk miller moreutils ncal ncurses-bin \
         parallel patch patchelf pciutils pkg-config plocate procps \
         psmisc pv python3 ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
 COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
+COPY --from=jq-reference /jq /usr/bin/jq
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/bin/ /usr/bin/
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/libexec/ /usr/libexec/
 ENV HOME=/verify CARGO_HOME=/verify/cargo CARGO_TARGET_DIR=/verify/target
@@ -60,7 +63,7 @@ RUN --mount=type=bind,target=/src \
     echo "Verifying $TARGETPLATFORM" && \
     cargo build --locked --workspace --all-features --bins && \
     RUST_TEST_THREADS=2 cargo test --locked --workspace --all-features && \
-    /usr/bin/fdfind --version && /usr/bin/jq -en '1 == 1' && /usr/bin/cpio --version && \
+    /usr/bin/fdfind --version && /usr/bin/jq -en '9007199254740993 != 9007199254740992.0' && /usr/bin/cpio --version && \
     python3 tools/cli-check/verify-linux-references.py /verify/target/debug buildins && \
     /usr/bin/cat --version && /usr/bin/grep --version && /usr/bin/find --version && \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \

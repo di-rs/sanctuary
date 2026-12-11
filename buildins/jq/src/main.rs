@@ -1,4 +1,5 @@
 mod filter;
+mod number;
 mod value;
 use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser};
 use cli_schema::Schema;
@@ -101,7 +102,7 @@ impl<W: Write> Query<'_, W> {
                 ))?;
             }
         } else {
-            for value in serde_json::Deserializer::from_reader(reader).into_iter() {
+            for value in Json::stream(reader) {
                 self.input(value.map_err(|e| (4, e.to_string()))?)?;
             }
         }
@@ -147,7 +148,7 @@ fn bindings(args: &Args, matches: &ArgMatches) -> Result<HashMap<String, Json>, 
             slot.insert(if name == "arg" {
                 Json::String(value.to_owned())
             } else {
-                serde_json::from_str(value).map_err(|e| e.to_string())?
+                Json::parse(value).map_err(|e| e.to_string())?
             });
         }
     }
