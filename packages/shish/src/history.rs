@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use brush_core::builtins::{
     Builtin, ContentOptions, ContentType, Invocation, ParseArgs, Registration, UsageError,
@@ -10,27 +11,30 @@ use brush_core::builtins::{
 use brush_core::extensions::DefaultShellExtensions;
 use brush_core::{CommandArg, Error, ExecutionContext, ExecutionResult, ShellExtensions};
 
-pub fn builtins<SE: ShellExtensions>(
+static BRUSH_HISTORY: OnceLock<Registration<DefaultShellExtensions>> = OnceLock::new();
+
+pub fn builtins(
     set: brush_builtins::BuiltinSet,
-) -> HashMap<String, Registration<SE>> {
+) -> HashMap<String, Registration<DefaultShellExtensions>> {
     let mut registrations = brush_builtins::default_builtins(set);
     if let Some(history) = registrations.get_mut("history") {
-        *history = Registration::of::<HistoryCommand>();
+        let original = std::mem::replace(history, Registration::of::<HistoryCommand>());
+        BRUSH_HISTORY.get_or_init(|| original);
     }
     registrations
 }
 
 struct HistoryCommand(Vec<CommandArg>);
 
-fn original<SE: ShellExtensions>() -> Result<Registration<SE>, Error> {
-    brush_builtins::default_builtins(brush_builtins::BuiltinSet::BashMode)
-        .remove("history")
+fn original() -> Result<&'static Registration<DefaultShellExtensions>, Error> {
+    BRUSH_HISTORY
+        .get()
         .ok_or_else(|| brush_core::ErrorKind::HistoryNotEnabled.into())
 }
 
 impl ParseArgs for HistoryCommand {
     fn content(name: &str, kind: ContentType, options: &ContentOptions) -> Result<String, Error> {
-        original::<DefaultShellExtensions>()?.content(name, kind, options)
+        original()?.content(name, kind, options)
     }
 
     fn parse(invocation: Invocation<'_>) -> Result<Self, UsageError> {
@@ -48,16 +52,16 @@ impl ParseArgs for HistoryCommand {
     }
 }
 
-impl<SE: ShellExtensions> Builtin<SE> for HistoryCommand {
+impl Builtin<DefaultShellExtensions> for HistoryCommand {
     type Error = Error;
 
     async fn execute(
         self,
-        mut context: ExecutionContext<'_, SE>,
+        mut context: ExecutionContext<'_, DefaultShellExtensions>,
     ) -> Result<ExecutionResult, Error> {
         let args = self.0;
         let Some(operation) = file_operation(&args) else {
-            return original::<SE>()?.execute(context, args).await;
+            return original()?.execute(context, args).await;
         };
         if operation.clear {
             context
