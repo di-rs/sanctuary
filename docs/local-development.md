@@ -10,16 +10,15 @@ Run `make verify-linux` from the repository root with a local Docker engine and
 BuildKit. The first run downloads the pinned Debian Rust image, the toolchain in
 `rust-toolchain.toml`, and the locked Cargo dependencies. Docker builds every
 workspace binary and runs the Rust workspace tests and doctests as an unprivileged
-user. The final step compares the candidate executables with Debian's system
-commands on the same input, including return status, stdout, stderr and selected
-filesystem effects.
+user. For each builtin catalog, `cli-testing` compares the built command with
+the catalog’s Linux references. The build log reports matched, selected and
+skipped case counts per command and in total. Skipped cases include manual
+expectations, native Rust scenarios and comparisons for another OS. A missing
+Linux reference, a failed comparison or a run with zero matches fails the build.
 
-The GNU smoke cases cover streams, text processing, path lookup, exit status,
-directory and file creation. They use a small
-shared command surface. For example, the tail case supplies a filename. The
-grep case checks a matching line. The original grep implementation returns
-success on an empty match set, which differs from GNU grep. The package tests
-cover documented behavior and fixtures for each command.
+A separate smoke test checks GNU commands in a pipeline and compares filesystem
+effects such as hard-link identity and the permissions on newly created files.
+It also checks exit statuses, including grep’s status 1 when no line matches.
 
 Docker uses its native Linux architecture unless you set `DOCKER_DEFAULT_PLATFORM`
 or `LINUX_PLATFORM`. On Apple Silicon, run

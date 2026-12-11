@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'infra/**'
+      - '.github/scripts/install-gvisor.sh'
       - '.github/workflows/*playground*.yml'
       - '.github/workflows/sanctuary-*.yml'
       - '.github/workflows/boxie-release.yml'
@@ -18,7 +19,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
-        with: {version: '0.13.13'}
+        with: {version: '0.13.14'}
       - run: uv run --locked --all-packages pytest -m '' infra/tests
   native:
     needs: verify
@@ -28,15 +29,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: {persist-credentials: false, fetch-depth: 0}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
-        with: {version: '0.13.13'}
+        with: {version: '0.13.14'}
       - name: Register gVisor on the disposable runner
-        run: |
-          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --batch --dearmor -o /usr/share/keyrings/gvisor.gpg
-          echo 'deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor.gpg] https://storage.googleapis.com/gvisor/releases release main' | sudo tee /etc/apt/sources.list.d/gvisor.list >/dev/null
-          sudo apt-get update -qq
-          sudo apt-get install -y runsc
-          sudo runsc install -- --platform=systrap --fdlimit=4096
-          sudo systemctl restart docker
+        run: bash .github/scripts/install-gvisor.sh
       - name: Build candidate application images
         run: |
           docker build -f infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie -t "sanctuary/boxie:$GITHUB_SHA" .

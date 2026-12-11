@@ -10,7 +10,6 @@ invalid="invalid.db"
 [references.bsd]
 program="/usr/bin/locate"
 platform="macos"
-version_args=["-h"]
 
 [[cases]]
 name="substring"

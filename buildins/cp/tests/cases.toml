@@ -1,9 +1,26 @@
 schema = 1
+isolated = true
 binary = "cp"
 checks = ["help", "schema"]
+
+[fixtures]
+first = "first/name"
+second = "second/name"
+late = "second/late"
+
+[references.gnu]
+program = "/usr/bin/cp"
+platform = "linux"
+version_args = ["--version"]
 
 [[cases]]
 name = "missing_operand"
 args = []
 origin = { manual = "The command requires an operand; Clap reports usage errors with status 2." }
 expect = { exit = 2, stdout = "", stderr_contains = "required arguments" }
+
+[[cases]]
+name = "colliding_operands"
+args = [{ fixture = "first" }, { fixture = "second" }, { fixture = "late" }, "."]
+expect = { exit = 1, stdout = "", stderr = "cp: refusing to overwrite an earlier operand at ./name\n" }
+origin = { reference = "gnu", stderr = "cp: will not overwrite just-created './name' with 'tests/inputs/second/name'\n", reason = "GNU names both the destination and the colliding source. Sanctuary names the destination." }
