@@ -1,9 +1,11 @@
+mod document;
 mod scalars;
+mod sources;
 
 use clap::Parser;
 use cli_query::{Filter, Json, Render};
 use cli_schema::Schema;
-use serde::Deserialize;
+use serde::{Deserialize, de::DeserializeSeed};
 use std::{
     collections::HashMap,
     fs::File,
@@ -44,39 +46,6 @@ struct Args {
         help = "YAML files; read - or standard input if omitted"
     )]
     files: Vec<PathBuf>,
-}
-
-fn merged(value: serde_yaml_ng::Value, key: &str) -> Result<serde_yaml_ng::Value, &'static str> {
-    use serde_yaml_ng::{Mapping, Value};
-    Ok(match value {
-        Value::Mapping(mut map) => {
-            let base = map.shift_remove(key);
-            let mut ordered = Mapping::new();
-            if let Some(base) = base {
-                let sources = match base {
-                    Value::Sequence(v) => v,
-                    v => vec![v],
-                };
-                for donor in sources.into_iter().rev() {
-                    let Value::Mapping(items) = merged(donor, key)? else {
-                        return Err("a merge source must be a mapping");
-                    };
-                    ordered.extend(items);
-                }
-            }
-            for (k, v) in map {
-                ordered.insert(k, merged(v, key)?);
-            }
-            Value::Mapping(ordered)
-        }
-        Value::Sequence(v) => Value::Sequence(
-            v.into_iter()
-                .map(|item| merged(item, key))
-                .collect::<Result<_, _>>()?,
-        ),
-        Value::String(s) if s == key => Value::String("<<".into()),
-        v => v,
-    })
 }
 
 type Failure = (u8, String);
@@ -124,12 +93,19 @@ impl<W: Write> Query<'_, W> {
         reader
             .read_to_string(&mut first)
             .map_err(|e| (1, e.to_string()))?;
-        let (source, prefix) = scalars::mark_scalars(&first);
+        let (source, prefix, sources) = scalars::mark_scalars(&first);
         let key = format!("{prefix}merge");
-        for document in serde_yaml_ng::Deserializer::from_str(&source) {
-            let value =
-                serde_yaml_ng::Value::deserialize(document).map_err(|e| (1, e.to_string()))?;
-            let value = merged(value, &key).map_err(|s| (1, s.to_owned()))?;
+        let null_key = format!("{prefix}key_null");
+        for (i, document) in serde_yaml_ng::Deserializer::from_str(&source).enumerate() {
+            let value = document::Document {
+                prefix: &prefix,
+                null_key: &null_key,
+                sources: &sources,
+                node: sources.root(i),
+            }
+            .deserialize(document)
+            .map_err(|e| (1, e.to_string()))?;
+            let value = value.finish(&key).map_err(|s| (1, s.to_owned()))?;
             let mut value = Json::deserialize(value).map_err(|e| (1, e.to_string()))?;
             scalars::restore_numbers(&mut value, &prefix).map_err(|e| (1, e))?;
             if self.args.slurp {

@@ -40,7 +40,10 @@ fn float_text(value: &str) -> Option<String> {
     {
         return None;
     }
-    let float: f64 = value.parse().ok()?;
+    format_float(value.parse().ok()?)
+}
+
+fn format_float(float: f64) -> Option<String> {
     let text = serde_json::Number::from_f64(float)?.to_string();
     let exponent = format!("{float:e}");
     let (mantissa, power) = exponent.split_once('e')?;
@@ -56,7 +59,7 @@ fn float_text(value: &str) -> Option<String> {
 }
 
 enum Rewrite {
-    RemoveTag,
+    Tag(String),
     Marker(String),
     Quote(String),
 }
@@ -88,12 +91,41 @@ fn numeric_text(value: &str) -> Option<Rewrite> {
 
 // Explicit integer tags can select signed octal/hex and quoted digits.
 fn tagged_integer(value: &str) -> Option<String> {
-    let unsigned = value.strip_prefix(['-', '+']).unwrap_or(value);
-    let digits = integer_text(&unsigned.replace('_', ""))?;
-    if value.starts_with('-') && digits != "0" {
-        Some(format!("-{digits}"))
+    let digits = value.replace('_', "");
+    let unsigned = digits.strip_prefix(['-', '+']).unwrap_or(&digits);
+    // kislyuk chooses the radix before Python trims whitespace for conversion.
+    let number = if let Some(hex) = unsigned.strip_prefix("0x") {
+        num_bigint::BigUint::parse_bytes(hex.trim_end().as_bytes(), 16)?.into()
+    } else if let Some(octal) = unsigned.strip_prefix("0o") {
+        num_bigint::BigUint::parse_bytes(octal.trim_end().as_bytes(), 8)?.into()
     } else {
-        Some(digits)
+        num_bigint::BigInt::parse_bytes(unsigned.trim().as_bytes(), 10)?
+    };
+    Some(
+        if digits.starts_with('-') {
+            std::ops::Neg::neg(number)
+        } else {
+            number
+        }
+        .to_string(),
+    )
+}
+
+fn tagged_scalar(tag: &str, value: &str) -> Option<String> {
+    match tag {
+        "null" => Some("null".to_owned()),
+        "merge" if value == "<<" => Some("merge".to_owned()),
+        "bool" => match value.to_ascii_lowercase().as_str() {
+            "true" | "yes" | "on" => Some("true".to_owned()),
+            "false" | "no" | "off" => Some("false".to_owned()),
+            _ => None,
+        },
+        "int" => Some(tagged_integer(value).unwrap_or_else(|| "invalid-int".to_owned())),
+        "float" => {
+            let digits = value.trim().replace('_', "");
+            format_float(digits.parse().ok()?)
+        }
+        _ => None,
     }
 }
 
@@ -125,18 +157,28 @@ fn separate_alias_keys(source: &str) -> std::borrow::Cow<'_, str> {
     output.into()
 }
 
-pub fn mark_scalars(input: &str) -> (String, String) {
+pub fn mark_scalars(input: &str) -> (String, String, crate::sources::Sources) {
     use granit_parser::{Event, Parser};
     const PREFIX: &str = "__sanctuary_yaml_";
     let normalized = separate_alias_keys(input);
     let source = normalized.as_ref();
+    let mut sources = crate::sources::Sources::default();
     let mut occupied = HashSet::new();
+    let mut reserve = |text: &str| {
+        if let Some((suffix, _)) = text.strip_prefix(PREFIX).and_then(|v| v.split_once('_')) {
+            occupied.insert(suffix.to_owned());
+        }
+    };
     let mut ranges = Vec::new();
     let mut anchors = HashMap::<usize, String>::new();
     // The value deserializer reports errors in document order, after earlier
     // valid documents have been emitted. Reserve a prefix absent from decoded
     // input values, including literal keys spelled using YAML escapes.
     for (event, span) in Parser::new_from_str(source).map_while(Result::ok) {
+        sources.observe(&event);
+        if let Some(local_tag) = event.tag().and_then(|t| t.suffix_in_namespace("!")) {
+            reserve(&local_tag);
+        }
         let (value, style, tag, anchor_id) = match event {
             Event::DocumentStart { .. } => {
                 anchors.clear();
@@ -159,31 +201,32 @@ pub fn mark_scalars(input: &str) -> (String, String) {
             } => (value, style, tag, anchor_id),
             _ => continue,
         };
-        if let Some((suffix, _)) = value.strip_prefix(PREFIX).and_then(|v| v.split_once('_')) {
-            occupied.insert(suffix.to_owned());
-        }
+        reserve(&value);
         let core_tag = tag
             .as_ref()
             .and_then(|t| t.suffix_in_namespace("tag:yaml.org,2002:"));
-        let rewrite = match core_tag.as_deref() {
-            Some("bool") if matches!(value.to_ascii_lowercase().as_str(), "true" | "false") => {
-                Some(Rewrite::Marker(value.to_ascii_lowercase()))
+        // A verbatim private tag preserves block scalar indentation and property order.
+        if let Some(marker) = core_tag.as_deref().and_then(|t| tagged_scalar(t, &value))
+            && let Some(range) = span.tag_span().and_then(|t| t.byte_range())
+        {
+            if anchor_id != 0 && marker != "null" {
+                anchors.insert(anchor_id, marker.clone());
             }
-            Some("int") => tagged_integer(&value).map(Rewrite::Marker),
-            Some("float") => float_text(&value).map(Rewrite::Marker),
-            Some("merge") if value == "<<" => Some(Rewrite::Marker("merge".to_owned())),
-            _ if tag.is_none() && style.is_plain() && value == "<<" => {
+            ranges.push((range, Rewrite::Tag(marker)));
+            continue;
+        }
+        let rewrite = if tag.is_none() && style.is_plain() {
+            if value == "<<" {
                 Some(Rewrite::Marker("merge".to_owned()))
+            } else {
+                numeric_text(&value)
             }
-            _ if tag.is_none() && style.is_plain() => numeric_text(&value),
-            _ => None,
+        } else {
+            None
         };
         if let Some(rewrite) = rewrite
             && let Some(range) = span.byte_range()
         {
-            if let Some(tag_range) = span.tag_span().and_then(|t| t.byte_range()) {
-                ranges.push((tag_range, Rewrite::RemoveTag));
-            }
             if anchor_id != 0
                 && let Rewrite::Marker(text) = &rewrite
             {
@@ -197,20 +240,36 @@ pub fn mark_scalars(input: &str) -> (String, String) {
         suffix = suffix.saturating_add(1);
     }
     let prefix = format!("{PREFIX}{suffix}_");
+    (rewrite_ranges(source, &prefix, ranges), prefix, sources)
+}
+
+fn rewrite_ranges(
+    source: &str,
+    prefix: &str,
+    ranges: Vec<(std::ops::Range<usize>, Rewrite)>,
+) -> String {
     let mut text = String::with_capacity(source.len());
     let mut last = 0;
     for (range, marker) in ranges {
         text.push_str(source.get(last..range.start).unwrap_or_default());
+        let tag = matches!(marker, Rewrite::Tag(_));
         match marker {
-            Rewrite::RemoveTag => {}
-            Rewrite::Marker(value) => {
-                text.push_str(&prefix);
-                if value != "merge" {
-                    // serde_yaml rejects duplicate raw keys. Each occurrence must reach
-                    // the typed-key reduction, including a repeated alias of a scalar.
+            Rewrite::Tag(value) | Rewrite::Marker(value) => {
+                if tag {
+                    text.push_str("!<!");
+                }
+                text.push_str(prefix);
+                if value == "null" {
+                    text.push_str("key_");
+                } else if value != "merge" {
+                    // Equivalent numeric keys may have different spellings. Keep their
+                    // order until both native and quoted keys have been reduced.
                     let _ = write!(text, "{}_", range.start);
                 }
                 text.push_str(&value);
+                if tag {
+                    text.push('>');
+                }
             }
             Rewrite::Quote(value) => {
                 text.push('\'');
@@ -221,7 +280,7 @@ pub fn mark_scalars(input: &str) -> (String, String) {
         last = range.end;
     }
     text.push_str(source.get(last..).unwrap_or_default());
-    (text, prefix)
+    text
 }
 
 fn marked<'a>(text: &'a str, prefix: &str) -> Result<Option<&'a str>, String> {

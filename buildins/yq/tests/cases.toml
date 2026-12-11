@@ -76,7 +76,7 @@ expect = { stdout = "" }
 name="merge_precedence"
 args=["-c", ".r"]
 stdin = { mode = "pipe", text = "a: &a {p: x, q: a}\nb: &b {p: y, z: b}\nr: {<<: [*a, *b], q: explicit}\n" }
-expect = { stdout = "{\"p\":\"x\",\"z\":\"b\",\"q\":\"explicit\"}\n" }
+expect = { stdout = "{\"p\":\"x\",\"q\":\"explicit\",\"z\":\"b\"}\n" }
 
 [[cases]]
 name = "quoted_merge_key"
@@ -174,3 +174,57 @@ name = "numeric-and-boolean-keys"
 args = ["-c", "."]
 stdin = { mode = "pipe", text = "{false: first, 0: second, true: third, 1: fourth}\n" }
 expect = { stdout = "{\"false\":\"second\",\"true\":\"fourth\"}\n" }
+
+[[cases]]
+name = "query-with-null-key"
+args = ["-c", ".value"]
+stdin = { mode = "pipe", text = "null: ignored\nvalue: ok\n" }
+expect = { stdout = "\"ok\"\n" }
+
+[[cases]]
+name = "null-keys-before-stringification"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{null: first, keep: middle, \"null\": quoted, ~: final, values: [null, \"null\", !!null anything]}\n" }
+expect = { stdout = "{\"null\":\"quoted\",\"keep\":\"middle\",\"values\":[null,\"null\",null]}\n" }
+
+[[cases]]
+name = "empty-null-keys-and-values"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "?\n: first\nnormal:\n?\n: final\n" }
+expect = { stdout = "{\"null\":\"final\",\"normal\":null}\n" }
+
+[[cases]]
+name = "tagged-null-key-with-alias"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "? &n !!null |-\n  ignored text\n: first\nvalues: [*n, \"~\", ~]\n? *n\n: last\n" }
+expect = { stdout = "{\"null\":\"last\",\"values\":[null,\"~\",null]}\n" }
+
+[[cases]]
+name = "null-donor-order"
+args = ["-c", ".result"]
+stdin = { mode = "pipe", text = "a: &a {~: first, a: side}\nb: &b {null: next, b: side}\nresult: {<<: [*a, *b]}\n" }
+expect = { stdout = "{\"null\":\"next\",\"a\":\"side\",\"b\":\"side\"}\n" }
+
+[[cases]]
+name = "aliased-merge-key-identity"
+args = ["-c", ".result"]
+stdin = { mode = "pipe", text = "key: &k long-key\na: &a {*k : first, a: side}\nb: &b {*k : second, b: side}\nresult: {<<: [*a, *b]}\n" }
+expect = { stdout = "{\"long-key\":\"first\",\"a\":\"side\",\"b\":\"side\"}\n" }
+
+[[cases]]
+name = "separate-and-shared-keys-in-merge"
+args = ["-c", ".result"]
+stdin = { mode = "pipe", text = "a: &a {long-key: first, x: first, 01: first}\nb: &b {long-key: last, x: last, true: last}\nresult: {<<: [*a, *b]}\n" }
+expect = { stdout = "{\"long-key\":\"last\",\"x\":\"first\",\"1\":\"last\"}\n" }
+
+[[cases]]
+name = "explicit-scalar-tag-key-indentation"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "!!int 017: integral\n!!bool false: boolean\n!!float 4: floating\n!!str null: quoted\n!!null arbitrary: native\nrest: okay\n" }
+expect = { stdout = "{\"17\":\"integral\",\"false\":\"boolean\",\"4.0\":\"floating\",\"null\":\"native\",\"rest\":\"okay\"}\n" }
+
+[[cases]]
+name = "quoted-explicit-integer-whitespace"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = 'items: [!!int " 23 ", !!int " +12 ", !!int "-0x1f "]' }
+expect = { stdout = "{\"items\":[23,12,-31]}\n" }
