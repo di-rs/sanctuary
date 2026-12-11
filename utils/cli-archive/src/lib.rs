@@ -99,6 +99,24 @@ pub fn extract_to<T>(
 }
 
 impl Extractor {
+    /// Restore the tar `.` entry on the pinned extraction root after its children.
+    ///
+    /// # Errors
+    /// Returns an error if the root's identity cannot be read.
+    pub fn defer_root_mode(&mut self, mode: u32) -> io::Result<()> {
+        let metadata = self.root.metadata()?;
+        self.directories.insert(
+            PathBuf::new(),
+            DirectoryMode {
+                identity: (metadata.dev(), metadata.ino()),
+                mode: mode & 0o777 & !self.explicit_mask,
+                explicit: true,
+                created_here: false,
+            },
+        );
+        Ok(())
+    }
+
     fn directory(
         &mut self,
         parent: &File,
