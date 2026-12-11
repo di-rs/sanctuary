@@ -44,5 +44,5 @@ jobs:
             fi
           done < <(git ls-files -z -- '*.md' '*.markdown' ':(exclude).agents/**' ':(exclude).codex/**' ':(exclude)**/node_modules/**' ':(exclude)**/target/**' ':(exclude)**/dist/**' ':(exclude)**/vendor/**' ':(exclude)**/generated/**' ':(exclude)tools/cli-playground/src/cli_playground/static/**')
           if (( ${#files[@]} )); then
-            npx --yes markdownlint-cli2@0.22.0 --config .markdownlint-cli2.jsonc "${files[@]}"
+            npx --yes markdownlint-cli2@0.24.2 --config .markdownlint-cli2.jsonc "${files[@]}"
           fi

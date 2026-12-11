@@ -31,7 +31,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: taiki-e/install-action@ddbdb3c12fbe943b2930a6348dda5ca57d70454f # v2.90.18
+      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
         with:
           tool: cargo-nextest@0.9.152,cargo-llvm-cov@0.9.4
           fallback: none
@@ -44,13 +44,13 @@ jobs:
           NEXTEST_PROFILE: ci
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          version: '0.13.13'
+          version: '0.13.14'
       - name: Report changed-line coverage without a minimum threshold
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          uvx --from diff-cover==11.0.3 diff-cover target/coverage/lcov.info \
+          uvx --from diff-cover==12.0.0 diff-cover target/coverage/lcov.info \
             --compare-branch "$BASE" --ignore-staged --ignore-unstaged --fail-under 0 \
             --format markdown:target/coverage/diff.md
           echo 'Coverage is advisory and counts only changed lines present in the LCOV report; no minimum is enforced.' >> "$GITHUB_STEP_SUMMARY"
