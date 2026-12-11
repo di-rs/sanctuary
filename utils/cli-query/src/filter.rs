@@ -212,81 +212,120 @@ impl Filter {
         };
         Ok(Self(Node::Builtin(command)))
     }
+    /// Collect all results of one filter invocation.
+    ///
     /// # Errors
     /// Reports invalid operations on the supplied input value.
     pub fn apply(&self, input: Json) -> Result<Vec<Json>> {
+        self.results(input).collect()
+    }
+
+    /// Yield each completed value in evaluation order and stop at the first error.
+    pub fn results(&self, input: Json) -> impl Iterator<Item = Result<Json>> + '_ {
+        let mut results = self.evaluate(input);
+        let mut stopped = false;
+        std::iter::from_fn(move || {
+            if stopped {
+                return None;
+            }
+            let item = results.next()?;
+            stopped = item.is_err();
+            Some(item)
+        })
+    }
+
+    fn evaluate(&self, input: Json) -> Stream<'_> {
         match &self.0 {
-            Node::Constant(v) => Ok(vec![v.clone()]),
-            Node::Pipeline(filters) => {
-                let mut values = vec![input];
-                for filter in filters {
-                    let mut next = Vec::new();
-                    for value in values {
-                        next.extend(filter.apply(value)?);
-                    }
-                    values = next;
+            Node::Constant(value) => Box::new(std::iter::once(Ok(value.clone()))),
+            Node::Path(steps) => walk(input, steps, |(step, optional), value| {
+                match step.apply(value) {
+                    Err(_) if *optional => Box::new(std::iter::empty()),
+                    output => values(output),
                 }
-                Ok(values)
-            }
-            Node::Comma(filters) => {
-                let mut values = Vec::new();
-                for f in filters {
-                    values.extend(f.apply(input.clone())?);
-                }
-                Ok(values)
-            }
-            Node::Default(l, r) => {
-                let left: Vec<_> = l
-                    .apply(input.clone())?
-                    .into_iter()
-                    .filter(Json::truth)
-                    .collect();
-                if left.is_empty() {
-                    r.apply(input)
-                } else {
-                    Ok(left)
-                }
-            }
-            Node::Equal(l, r, equal) => {
-                let left = l.apply(input.clone())?;
-                let right = r.apply(input)?;
-                Ok(right
+            }),
+            Node::Pipeline(filters) => walk(input, filters, Self::evaluate),
+            Node::Comma(filters) => Box::new(
+                filters
                     .iter()
-                    .flat_map(|b| left.iter().map(move |a| Json::Bool((a == b) == *equal)))
-                    .collect())
-            }
-            Node::Array(f) => Ok(vec![Json::Array(f.apply(input)?)]),
-            Node::Map(f) => {
-                let mut values = Vec::new();
-                for item in input.members()? {
-                    values.extend(f.apply(item)?);
+                    .flat_map(move |filter| filter.evaluate(input.clone())),
+            ),
+            Node::Default(left, right) => {
+                let mut selected = left
+                    .evaluate(input.clone())
+                    .filter(|item| item.as_ref().map_or(true, Json::truth))
+                    .peekable();
+                if selected.peek().is_some() {
+                    Box::new(selected)
+                } else {
+                    right.evaluate(input)
                 }
-                Ok(vec![Json::Array(values)])
             }
-            Node::Select(f) => Ok(f
-                .apply(input.clone())?
-                .into_iter()
-                .filter(Json::truth)
-                .map(|_| input.clone())
-                .collect()),
-            Node::Path(steps) => {
-                let mut values = vec![input];
-                for (step, optional) in steps {
-                    let mut next = Vec::new();
-                    for value in values {
-                        match step.apply(value) {
-                            Ok(results) => next.extend(results),
-                            Err(_) if *optional => {}
-                            Err(e) => return Err(e),
+            Node::Equal(left, right, equal) => Box::new(right.evaluate(input.clone()).flat_map(
+                move |rhs| -> Stream<'_> {
+                    match rhs {
+                        Ok(rhs) => {
+                            Box::new(left.evaluate(input.clone()).map(move |lhs| {
+                                lhs.map(|value| Json::Bool((value == rhs) == *equal))
+                            }))
                         }
+                        Err(error) => Box::new(std::iter::once(Err(error))),
                     }
-                    values = next;
-                }
-                Ok(values)
+                },
+            )),
+            Node::Select(predicate) => Box::new(predicate.evaluate(input.clone()).filter_map(
+                move |item| match item {
+                    Ok(value) if value.truth() => Some(Ok(input.clone())),
+                    Ok(_) => None,
+                    Err(error) => Some(Err(error)),
+                },
+            )),
+            Node::Array(filter) => Box::new(std::iter::once(filter.apply(input).map(Json::Array))),
+            Node::Map(filter) => {
+                let array = input.members().and_then(|members| {
+                    members
+                        .into_iter()
+                        .flat_map(|value| filter.evaluate(value))
+                        .collect::<Result<Vec<_>>>()
+                        .map(Json::Array)
+                });
+                Box::new(std::iter::once(array))
             }
-            Node::Builtin(cmd) => cmd.apply(input),
+            Node::Builtin(command) => values(command.apply(input)),
         }
     }
+}
+
+type Stream<'a> = Box<dyn Iterator<Item = Result<Json>> + 'a>;
+
+fn values(output: Result<Vec<Json>>) -> Stream<'static> {
+    match output {
+        Ok(values) => Box::new(values.into_iter().map(Ok)),
+        Err(error) => Box::new(std::iter::once(Err(error))),
+    }
+}
+
+// One iterator per active stage keeps flat paths and pipelines off the call stack.
+fn walk<'a, T>(
+    input: Json,
+    stages: &'a [T],
+    evaluate: impl Fn(&'a T, Json) -> Stream<'a> + 'a,
+) -> Stream<'a> {
+    let mut pending: Vec<Stream<'a>> = vec![Box::new(std::iter::once(Ok(input)))];
+    Box::new(std::iter::from_fn(move || {
+        loop {
+            let stage = pending.len().checked_sub(1)?;
+            match pending.last_mut()?.next() {
+                Some(Ok(value)) => match stages.get(stage) {
+                    Some(next) => pending.push(evaluate(next, value)),
+                    None => return Some(Ok(value)),
+                },
+                Some(Err(error)) => return Some(Err(error)),
+                None => {
+                    pending.pop();
+                }
+            }
+        }
+    }))
 }
 impl Step {
     fn apply(&self, input: Json) -> Result<Vec<Json>> {

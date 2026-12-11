@@ -24,10 +24,8 @@ equality, inequality and the `//` fallback. Built-ins include `select`, `map`,
 
 Numeric comparisons use jq 1.8.2 decimal semantics. Integer identifiers retain their precision above `2^53`, including when the other operand is a decimal literal. For example, `9007199254740993 == 9007199254740992.0` yields `false`. JSON output preserves significant trailing decimal zeros. The `tonumber` filter also accepts finite decimal strings such as `"+03"`, `".5"` and `"1."`. The non-finite strings `"NaN"` and `"Infinity"` return a conversion error.
 
-With `-e`, false or null as the final output produces status 1 and an empty
-result produces status 4. Invalid JSON returns 4, an unsupported filter returns
-3, and a runtime filter error returns 5. This implementation does not support
-assignments, modules, expression-based object construction or the
-full jq language.
+A filter error ends evaluation of the current input value. Results already written stay on stdout, and evaluation continues with the next input value. Array constructors and `map` emit an array only after all of its elements succeed.
+
+A runtime filter error on the final input returns status 5. With `-e`, jq uses the last output from an input that finished successfully. A final false or null produces status 1. If no completed input produced an output, jq returns 4. Invalid JSON returns 4 and an unsupported filter returns 3. Assignments, modules and expression-based object construction are outside the supported jq language subset.
 
 [Command index](../../README.md)

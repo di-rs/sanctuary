@@ -17,3 +17,8 @@ stdin = "exact: 9007199254740993\nrounded: 9007199254740993.0\nquoted: '90071992
 name = "null-mapping-keys"
 args = ["-c", "."]
 stdin = "null: first\nkeep: visible\n~: last\nvalues: [null, \"null\"]\n"
+
+[[cases]]
+name = "completed-record-before-error"
+args = ["-r", ".[] | .name"]
+stdin = '[{name: complete}, 1, {name: later}]'

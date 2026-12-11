@@ -29,3 +29,59 @@ impl Render {
         output.write_all(b"\n")
     }
 }
+
+pub struct QueryOutput<W> {
+    writer: W,
+    render: Render,
+    last: Option<bool>,
+    failed: bool,
+}
+
+impl<W: Write> QueryOutput<W> {
+    pub const fn new(writer: W, render: Render) -> Self {
+        Self {
+            writer,
+            render,
+            last: None,
+            failed: false,
+        }
+    }
+
+    /// Write results for one input. A returned diagnostic ends that input's filter.
+    ///
+    /// # Errors
+    /// Returns serialization and output errors.
+    pub fn emit(&mut self, filter: &Filter, input: Json) -> io::Result<Option<String>> {
+        self.failed = false;
+        let mut last = None;
+        for result in filter.results(input) {
+            match result {
+                Ok(value) => {
+                    last = Some(value.truth());
+                    self.render.line(value, &mut self.writer)?;
+                }
+                Err(error) => {
+                    self.failed = true;
+                    self.writer.flush()?;
+                    return Ok(Some(error));
+                }
+            }
+        }
+        // jq's exit-status flag uses the last output of a completed input.
+        self.last = last.or(self.last);
+        Ok(None)
+    }
+
+    /// # Errors
+    /// Returns any error flushing the output.
+    pub fn finish(&mut self, exit_status: bool) -> io::Result<u8> {
+        self.writer.flush()?;
+        Ok(if self.failed {
+            5
+        } else if exit_status {
+            self.last.map_or(4, |truth| u8::from(!truth))
+        } else {
+            0
+        })
+    }
+}

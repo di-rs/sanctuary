@@ -47,3 +47,24 @@ fn rejects_binary_and_sexagesimal_explicit_integers(cx: &TestContext) {
             .stdout("");
     }
 }
+
+#[cli_test]
+fn retains_completed_results_and_continues_with_later_yaml_documents(cx: &TestContext) {
+    let bad = "- name: a\n- 1\n- name: never\n";
+    for (filter, expected) in [(".[] | .name", "a\n"), ("[.[] | .name]", "")] {
+        cx.cmd()
+            .args(["-r", filter])
+            .write_stdin(bad)
+            .assert()
+            .code(5)
+            .stdout(expected)
+            .stderr("yq: cannot index number\n");
+    }
+    cx.cmd()
+        .args(["-er", ".[] | .name"])
+        .write_stdin(format!("{bad}---\n- name: after\n"))
+        .assert()
+        .code(0)
+        .stdout("a\nafter\n")
+        .stderr("yq: cannot index number\n");
+}

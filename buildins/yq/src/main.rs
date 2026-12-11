@@ -3,7 +3,7 @@ mod scalars;
 mod sources;
 
 use clap::Parser;
-use cli_query::{Filter, Json, Render};
+use cli_query::{Filter, Json, QueryOutput, Render};
 use cli_schema::Schema;
 use serde::{Deserialize, de::DeserializeSeed};
 use std::{
@@ -53,23 +53,18 @@ type Failure = (u8, String);
 struct Query<'a, W> {
     args: &'a Args,
     filter: Filter,
-    output: W,
+    output: QueryOutput<W>,
     documents: Vec<Json>,
-    last: Option<bool>,
 }
 
 impl<W: Write> Query<'_, W> {
     fn emit(&mut self, value: Json) -> Result<(), Failure> {
-        let render = Render {
-            raw_strings: self.args.raw_output,
-            compact: self.args.compact_output,
-            sort_keys: self.args.sort_keys,
-        };
-        for result in self.filter.apply(value).map_err(|e| (5, e))? {
-            self.last = Some(result.truth());
-            render
-                .line(result, &mut self.output)
-                .map_err(|e| (2, e.to_string()))?;
+        if let Some(error) = self
+            .output
+            .emit(&self.filter, value)
+            .map_err(|e| (2, e.to_string()))?
+        {
+            eprintln!("yq: {error}");
         }
         Ok(())
     }
@@ -131,12 +126,9 @@ impl<W: Write> Query<'_, W> {
             let docs = std::mem::take(&mut self.documents);
             self.emit(Json::Array(docs))?;
         }
-        self.output.flush().map_err(|e| (2, e.to_string()))?;
-        Ok(if self.args.exit_status {
-            self.last.map_or(4, |v| u8::from(!v))
-        } else {
-            0
-        })
+        self.output
+            .finish(self.args.exit_status)
+            .map_err(|e| (2, e.to_string()))
     }
 }
 
@@ -149,9 +141,15 @@ fn main() -> ExitCode {
                 Query {
                     args: &args,
                     filter,
-                    output: io::BufWriter::new(io::stdout().lock()),
+                    output: QueryOutput::new(
+                        io::BufWriter::new(io::stdout().lock()),
+                        Render {
+                            raw_strings: args.raw_output,
+                            compact: args.compact_output,
+                            sort_keys: args.sort_keys,
+                        },
+                    ),
                     documents: Vec::new(),
-                    last: None,
                 }
                 .run()
             });

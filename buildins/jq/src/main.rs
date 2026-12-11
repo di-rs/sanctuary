@@ -1,5 +1,5 @@
 use clap::{ArgMatches, CommandFactory, FromArgMatches, Parser};
-use cli_query::{Filter, Json, Render};
+use cli_query::{Filter, Json, QueryOutput, Render};
 use cli_schema::Schema;
 use std::{
     collections::HashMap,
@@ -51,23 +51,18 @@ struct Args {
 struct Query<'a, W> {
     args: &'a Args,
     filter: Filter,
-    output: W,
-    last: Option<bool>,
+    output: QueryOutput<W>,
     collected: Vec<Json>,
     raw: Vec<u8>,
 }
 impl<W: Write> Query<'_, W> {
     fn emit(&mut self, input: Json) -> Result<(), (u8, String)> {
-        let render = Render {
-            raw_strings: self.args.raw_output,
-            compact: self.args.compact_output,
-            sort_keys: self.args.sort_keys,
-        };
-        for item in self.filter.apply(input).map_err(|s| (5, s))? {
-            self.last = Some(item.truth());
-            render
-                .line(item, &mut self.output)
-                .map_err(|e| (2, e.to_string()))?;
+        if let Some(error) = self
+            .output
+            .emit(&self.filter, input)
+            .map_err(|e| (2, e.to_string()))?
+        {
+            eprintln!("jq: {error}");
         }
         Ok(())
     }
@@ -115,12 +110,9 @@ impl<W: Write> Query<'_, W> {
                 self.emit(value)?;
             }
         }
-        self.output.flush().map_err(|e| (2, e.to_string()))?;
-        Ok(if self.args.exit_status {
-            self.last.map_or(4, |truth| u8::from(!truth))
-        } else {
-            0
-        })
+        self.output
+            .finish(self.args.exit_status)
+            .map_err(|e| (2, e.to_string()))
     }
 }
 fn bindings(args: &Args, matches: &ArgMatches) -> Result<HashMap<String, Json>, String> {
@@ -166,8 +158,14 @@ fn main() -> ExitCode {
         let mut query = Query {
             filter,
             args: &args,
-            output: io::BufWriter::new(io::stdout().lock()),
-            last: None,
+            output: QueryOutput::new(
+                io::BufWriter::new(io::stdout().lock()),
+                Render {
+                    raw_strings: args.raw_output,
+                    compact: args.compact_output,
+                    sort_keys: args.sort_keys,
+                },
+            ),
             collected: Vec::new(),
             raw: Vec::new(),
         };
