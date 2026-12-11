@@ -1,16 +1,19 @@
+use crate::number::Number;
 use indexmap::IndexMap;
+use serde::de::Error as _;
 use serde::{
     Deserialize, Deserializer, Serialize,
     de::{self, MapAccess, SeqAccess, Visitor},
 };
-use std::fmt;
+use serde_json::value::RawValue;
+use std::{fmt, io::Read};
 
 #[derive(Clone, Serialize)]
 #[serde(untagged)]
 pub enum Json {
     Null,
     Bool(bool),
-    Number(serde_json::Number),
+    Number(Number),
     String(String),
     Array(Vec<Self>),
     Object(IndexMap<String, Self>),
@@ -20,9 +23,6 @@ impl PartialEq for Json {
         match (self, other) {
             (Self::Null, Self::Null) => true,
             (Self::Bool(a), Self::Bool(b)) => a == b,
-            (Self::Number(a), Self::Number(b)) if a.is_f64() || b.is_f64() => {
-                a.as_f64() == b.as_f64()
-            }
             (Self::Number(a), Self::Number(b)) => a == b,
             (Self::String(a), Self::String(b)) => a == b,
             (Self::Array(a), Self::Array(b)) => a == b,
@@ -44,15 +44,15 @@ impl<'de> Visitor<'de> for JsonVisitor {
         Ok(Json::Bool(v))
     }
     fn visit_i64<E: de::Error>(self, v: i64) -> Result<Json, E> {
-        Ok(Json::Number(v.into()))
+        Json::from_number_str(&v.to_string()).map_err(E::custom)
     }
     fn visit_u64<E: de::Error>(self, v: u64) -> Result<Json, E> {
-        Ok(Json::Number(v.into()))
+        Json::from_number_str(&v.to_string()).map_err(E::custom)
     }
     fn visit_f64<E: de::Error>(self, v: f64) -> Result<Json, E> {
         serde_json::Number::from_f64(v)
-            .map(Json::Number)
             .ok_or_else(|| E::custom("invalid number"))
+            .and_then(|n| Json::from_number_str(&n.to_string()).map_err(E::custom))
     }
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Json, E> {
         Ok(Json::String(v.to_owned()))
@@ -81,6 +81,58 @@ impl<'de> Deserialize<'de> for Json {
     }
 }
 impl Json {
+    /// Parse one JSON value, retaining exact decimal literals and map insertion order.
+    ///
+    /// # Errors
+    /// Returns an error for invalid JSON or excessive nesting.
+    pub fn parse(text: &str) -> serde_json::Result<Self> {
+        Self::from_raw(serde_json::from_str(text)?, 0)
+    }
+
+    /// Parse successive JSON values without rounding a number through binary floating point.
+    pub fn stream(reader: impl Read) -> impl Iterator<Item = serde_json::Result<Self>> {
+        serde_json::Deserializer::from_reader(reader)
+            .into_iter::<Box<RawValue>>()
+            .map(|raw| Self::from_raw(&raw?, 0))
+    }
+
+    /// Parse a number literal supplied by a query or input format.
+    ///
+    /// # Errors
+    /// Returns an error when the supplied text is not a finite decimal literal.
+    pub fn from_number_str(text: &str) -> Result<Self, String> {
+        Number::from_literal(text)
+            .map(Self::Number)
+            .ok_or_else(|| "invalid number".to_owned())
+    }
+
+    fn from_raw(raw: &RawValue, depth: u8) -> serde_json::Result<Self> {
+        if depth >= 128 {
+            return Err(serde_json::Error::custom("recursion limit exceeded"));
+        }
+        let text = raw.get();
+        let child = |value| Self::from_raw(value, depth.saturating_add(1));
+        match text.as_bytes().first() {
+            Some(b'n') => Ok(Self::Null),
+            Some(b't') => Ok(Self::Bool(true)),
+            Some(b'f') => Ok(Self::Bool(false)),
+            Some(b'"') => serde_json::from_str(text).map(Self::String),
+            Some(b'[') => serde_json::from_str::<Vec<&RawValue>>(text)?
+                .into_iter()
+                .map(child)
+                .collect::<Result<_, _>>()
+                .map(Self::Array),
+            Some(b'{') => serde_json::from_str::<IndexMap<String, &RawValue>>(text)?
+                .into_iter()
+                .map(|(key, value)| child(value).map(|v| (key, v)))
+                .collect::<Result<_, _>>()
+                .map(Self::Object),
+            _ => Number::from_literal(text)
+                .map(Self::Number)
+                .ok_or_else(|| serde_json::Error::custom("invalid number")),
+        }
+    }
+
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {

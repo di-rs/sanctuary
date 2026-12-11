@@ -64,3 +64,69 @@ expect = { stdout = "true\nfalse\ntrue\nfalse\n" }
 name = "not-equal-generator-order"
 args = ["-n", "(0,1) != (0,0)"]
 expect = { stdout = "false\ntrue\nfalse\ntrue\n" }
+
+[[cases]]
+name = "wide-mixed-equality"
+args = ["-n", "9007199254740993 == 9007199254740992.0"]
+expect = { stdout = "false\n" }
+
+[[cases]]
+name = "wide-negative-mixed-equality"
+args = ["-n", "--", "-9007199254740993 != -9007199254740992.0"]
+expect = { stdout = "true\n" }
+
+[[cases]]
+name = "wide-identifier-selection"
+args = ["-c", ".[] | select(.id == 184467440737095516170000.0)"]
+stdin = { mode = "pipe", text = "[{\"id\":184467440737095516170000},{\"id\":184467440737095516170001}]\n" }
+expect = { stdout = "{\"id\":184467440737095516170000}\n" }
+
+[[cases]]
+name = "preserve-decimal-literals"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "[-0,-0.00,1.2300,0.00000010,1.200e4,-100000000000000000000000000001,1e400,1e-400]\n" }
+expect = { stdout = "[-0,-0.00,1.2300,1.0E-7,1.200E+4,-100000000000000000000000000001,1E+400,1E-400]\n" }
+
+[[cases]]
+name = "decimal-value-equality"
+args = ["-n", "[1.2300 == 123e-2, 0 == -0.00, 1e-400 != 0]"]
+expect = { stdout = "[\n  true,\n  true,\n  true\n]\n" }
+
+[[cases]]
+name = "wide-binding-and-tonumber"
+args = ["-nc", "--argjson", "id", "999999999999999999999999999999.0", "[$id, (\"999999999999999999999999999999\" | tonumber) == $id]"]
+expect = { stdout = "[999999999999999999999999999999.0,true]\n" }
+
+[[cases]]
+name = "negative-decimal-length"
+args = ["-c", "[length, tostring]"]
+stdin = { mode = "pipe", text = "-123456789012345678901234.500\n" }
+expect = { stdout = "[123456789012345678901234.500,\"-123456789012345678901234.500\"]\n" }
+
+[[cases]]
+name = "reserved-json-key"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "{\"$serde_json::private::Number\":\"123\",\"$serde_json::private::RawValue\":\"literal\"}\n" }
+expect = { stdout = "{\"$serde_json::private::Number\":\"123\",\"$serde_json::private::RawValue\":\"literal\"}\n" }
+
+[[cases]]
+name = "subnormal-decimal-rounding"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "[5e-1147483647,4e-1147483647,995e-1147483647,0e-1300000000]\n" }
+expect = { stdout = "[1E-1147483646,0E-1147483646,1.00E-1147483644,0E-1147483646]\n" }
+
+[[cases]]
+name = "bounded-decimal-exponents"
+args = ["-c", "."]
+stdin = { mode = "pipe", text = "[1e999999999,0e1000000000,-1e1000000000,1e-999999999]\n" }
+expect = { stdout = "[1E+999999999,0E+999999999,-1.7976931348623157e+308,1E-999999999]\n" }
+
+[[cases]]
+name = "finite-tonumber-spellings"
+args = ["-nc", "[\"+03\", \".50\", \"1.\", \"-.0\", \"00.01e+02\", \"0009007199254740993\"] | map(tonumber)"]
+expect = { stdout = "[3,0.50,1,-0.0,1,9007199254740993]\n" }
+
+[[cases]]
+name = "negative-number-bindings"
+args = ["-nc", "--arg", "left", "-9007199254740993", "--argjson", "right", "-9007199254740992.0", "($left | tonumber) != $right"]
+expect = { stdout = "true\n" }

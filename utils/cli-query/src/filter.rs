@@ -193,7 +193,7 @@ impl Filter {
         if s.starts_with('.') {
             return Ok(Self(Node::Path(path(s)?)));
         }
-        if let Ok(value) = serde_json::from_str(s) {
+        if let Ok(value) = Json::parse(s) {
             return Ok(Self(Node::Constant(value)));
         }
         if let Some(inner) = s.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
@@ -319,18 +319,7 @@ impl Builtin {
             Self::Values => input,
             Self::Type => Json::String(input.kind().into()),
             Self::Length => match input {
-                Json::Number(n) => {
-                    if let Some(v) = n.as_i64() {
-                        Json::Number(v.unsigned_abs().into())
-                    } else if n.is_u64() {
-                        Json::Number(n)
-                    } else {
-                        Json::Number(
-                            serde_json::Number::from_f64(n.as_f64().ok_or("invalid number")?.abs())
-                                .ok_or("invalid number")?,
-                        )
-                    }
-                }
+                Json::Number(n) => Json::Number(n.absolute()),
                 Json::Null => Json::Number(0.into()),
                 Json::Bool(_) => return Err("boolean has no length".into()),
                 Json::String(v) => Json::Number(v.chars().count().into()),
@@ -356,9 +345,7 @@ impl Builtin {
             },
             Self::Tonumber => match input {
                 Json::Number(_) => input,
-                Json::String(v) => {
-                    Json::Number(serde_json::from_str(&v).map_err(|e| e.to_string())?)
-                }
+                Json::String(v) => Json::from_number_str(&v)?,
                 other => return Err(format!("cannot convert {} to number", other.kind())),
             },
         };

@@ -15,9 +15,9 @@ use std::{
     reason = "The input, rendering and exit-status modes are independent jq options"
 )]
 struct Args {
-    #[arg(long, num_args=2, value_names=["NAME","VALUE"], help="Bind a named string value")]
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","VALUE"], help="Bind a named string value")]
     arg: Vec<String>,
-    #[arg(long, num_args=2, value_names=["NAME","JSON"], help="Bind a named JSON value")]
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","JSON"], help="Bind a named JSON value")]
     argjson: Vec<String>,
     #[arg(short = 'r', long, help = "Write string results without JSON quoting")]
     raw_output: bool,
@@ -93,7 +93,7 @@ impl<W: Write> Query<'_, W> {
                 ))?;
             }
         } else {
-            for value in serde_json::Deserializer::from_reader(reader).into_iter() {
+            for value in Json::stream(reader) {
                 self.input(value.map_err(|e| (4, e.to_string()))?)?;
             }
         }
@@ -139,7 +139,7 @@ fn bindings(args: &Args, matches: &ArgMatches) -> Result<HashMap<String, Json>, 
             slot.insert(if name == "arg" {
                 Json::String(value.to_owned())
             } else {
-                serde_json::from_str(value).map_err(|e| e.to_string())?
+                Json::parse(value).map_err(|e| e.to_string())?
             });
         }
     }
