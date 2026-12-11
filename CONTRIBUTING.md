@@ -1,8 +1,9 @@
 # Contributing to Sanctuary
 
-Sanctuary currently accepts changes from its maintainers only. Maintainers can
-follow the [CLI development guide](docs/cli-development.md) to add a command,
-run local checks and publish browser recordings with the pull request.
+Sanctuary currently accepts changes from its maintainers only. Choose a command
+or compatibility gap from the [Linux command roadmap](docs/cli-roadmap.md).
+The [CLI development guide](docs/cli-development.md) covers package layout,
+independent tests, local checks and browser recordings for pull requests.
 
 Use the [default-branch merge policy runbook](docs/merge-policy.md) to resolve
 drift reported during maintenance or verify changes to required checks.

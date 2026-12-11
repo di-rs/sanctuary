@@ -1,9 +1,16 @@
-# Cleanup plan for the durable shell platform
+# Durable shell platform review, November 2026
 
-Fix two confirmed cases of local data loss first. Then bring Boxie's default
-sandbox back onto a supported base, prove its packaging works independently of
-the playground, and consolidate the duplicated GitHub publishing code. The next
-consumer-facing capability is cancellation of an accepted job.
+The November 18 review recorded its findings, priorities and verification below.
+Since then, Sanctuary has shipped the [redirected-input fix for `uniq`](https://github.com/di-rs/sanctuary/pull/325),
+[Kara's external-edit protection](https://github.com/di-rs/sanctuary/pull/331)
+and [Boxie job cancellation](https://github.com/di-rs/sanctuary/pull/355).
+The queue and counts below describe the repository at the time of the review.
+
+For current work, use the [CLI roadmap](cli-roadmap.md), the
+[platform direction](platform-direction.md) or the operator's
+[deployment and recovery plan](../infra/docs/deployment-direction.md).
+
+## Review context
 
 Boxie owns admission, isolation and recovery. Shish runs locally through Brush.
 The playground owns previews and browser sessions. Keep those boundaries while

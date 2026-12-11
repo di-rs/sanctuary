@@ -6,6 +6,32 @@ The tables prioritize 216 Linux command names. A name here is a target for
 evaluation. See the [command index](../README.md#commands) for packages you can
 run today and each package's README for its supported behavior.
 
+## Choose the next change
+
+At the [180-command release](https://github.com/di-rs/sanctuary/tree/8407ab5e330609a761d928bc44b7295c4b58385e),
+all 48 first-priority names appeared in the command index, along with 69 of 81
+second-priority names and 48 of 87 third-priority names.
+
+On December 11, 2026, 132 of the 180 builtin catalogs declared an automatic
+Linux reference case and 16 declared one for macOS. Together they covered 143
+commands. The Linux ARM64 run matched 1,000 cases and skipped 1,132 across all
+180 catalogs. After the `locate` fixture fix, macOS matched 429 and skipped 152
+in its 16 applicable catalogs. Native Rust tests and GNU smoke tests provide
+additional coverage. [Linux comparison](https://github.com/di-rs/sanctuary/pull/549) ·
+[macOS comparison](https://github.com/di-rs/sanctuary/pull/553)
+
+Three first-priority commands show how to test filesystem changes against GNU.
+When two sources share a destination name, `cp` and `mv` return 1, keep the
+first result and process a later operand. The verifier compares the remaining
+paths, bytes and permission bits. With two existing regular files, `ln source dest`
+returns 1 and preserves the original destination. With `-f`, it returns 0 and
+both names refer to the original source inode. [Copy and move comparisons](https://github.com/di-rs/sanctuary/pull/558) ·
+[Hard-link comparisons](https://github.com/di-rs/sanctuary/pull/559)
+
+Counting these three catalogs brings automatic host-reference coverage to 146
+of the 180 release builtins. For the remaining 34, choose an observable effect
+and check it against an independent program. [CLI development guide](cli-development.md)
+
 ## Why this order
 
 In the Terminal-Lego study, `ls` and file reads with `cat` accounted for 65.4%
@@ -87,8 +113,8 @@ builtin cannot supply its own expected output.
 [BusyBox](https://busybox.net/downloads/BusyBox.html) ·
 [yq](https://github.com/mikefarah/yq)
 
-For example, implement `tee` once an independent test can distinguish success
-writing stdout and two files from a partial failure writing one destination.
+For example, a test of `tee` writing to two destinations should check stdout,
+both files and the exit status when one destination fails.
 For `sort`, choose the locale, record separator and ordering before collecting
 fixtures. Commands such as `rg` and `fd` already have Rust upstreams. An upstream
 binary is a useful reference. Credit a Sanctuary implementation only for Rust

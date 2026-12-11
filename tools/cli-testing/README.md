@@ -87,27 +87,29 @@ protocol; child stdin comes from the catalog.
 
 ## Compare a built candidate
 
-Current CLI catalogs cover help and schema contracts. They need no independent
-reference. When adding byte-fixture cases, declare the reference executable and
-platform explicitly; GNU and BSD implementations are not interchangeable.
+From the repository root, build `echo` and compare it with the platform's own
+executable. The [echo catalog](../../buildins/echo/tests/cases.toml) declares
+`/bin/echo` on macOS and `/usr/bin/echo` on Linux. With the fixture tool installed,
+run the following commands.
 
 ```sh
-cargo build -p cut
-cli-testing --suite buildins/cut/tests/cases.toml compare --candidate target/debug/cut
+cargo build --locked -p echo
+cli-testing --json --suite buildins/echo/tests/cases.toml compare \
+  --candidate target/debug/echo --host-references --require-match
 ```
 
-Add `--case schema_export` to select one case. Comparison checks the candidate's committed
-contract and the reference's declared exit code and stderr, then compares stdout
-with any declared expected-side adaptation. Manual origins check only the candidate
-contract. Rust-owned recipes are reported as requiring native tests; run them with
-Cargo or nextest. The tool neither builds candidates nor searches `PATH` for them.
+A successful run exits zero. Under `data.selection` in the JSON result,
+`selected` counts automatic cases with a reference for this OS, `matched` counts
+those that agreed, and `skipped` counts the other cases in the suite. A missing
+reference executable or a difference fails the check. `--require-match` also
+fails if no case selects this OS. Omit `--json` for a line per case.
 
-Use `compare --host-references --candidate PATH` for platform verification.
-It selects automatic cases whose resolved reference declares the current OS.
-A missing executable for that OS is a failure. The command reports an empty
-selection when the suite has no automatic references for this host. Add
-`--require-match` to fail that run. With `--json`, `selection` reports
-the number of selected, matched and skipped cases.
+To inspect a single case, pass `--case NAME` in place of `--host-references
+--require-match`. `compare` checks the candidate's committed expectations and
+the reference's declared status and stderr, then compares stdout with any
+expected-side adaptation. Manual cases, including generated help and schema
+checks, use the candidate's declared contract. Rust-owned cases run through
+Cargo or nextest. The fixture tool requires an explicit candidate path.
 
 ## Record, review, and apply
 

@@ -2,37 +2,36 @@
 
 ![Source nonblank lines](https://raw.githubusercontent.com/di-rs/sanctuary/chore/badges/loc.svg)
 
-Sanctuary is a platform for shell sandboxes, with Rust command-line tools, shared
-libraries, and Python services. Each CLI is its own Cargo package.
-Python services and repository tools share a uv workspace.
+Sanctuary builds standalone Rust implementations of Unix commands. Each command
+has its own Cargo package, manual and tests. The shared CLI harness lets a
+maintainer compare a built command with an independent implementation. Boxie
+runs isolated processes for the optional browser playground.
 
-Run the [documentation site](tools/docs-site/README.md) locally to browse the command manuals and follow a case through the CLI harness.
+Browse the [command index](#commands), choose work from the [Linux command
+roadmap](docs/cli-roadmap.md), or run the [documentation site](tools/docs-site/README.md)
+locally for a walkthrough of the harness.
 
 ## Try a command
 
-From the repository root with the pinned Rust toolchain installed:
+From the repository root with rustup installed, run the workspace's `echo`.
+Cargo selects the [pinned Rust toolchain](rust-toolchain.toml).
 
 ```sh
-cargo run -p echo -- hello world
+cargo run --quiet --locked -p echo -- hello world
 ```
 
-Run `make install-local` to put `sdev` in `~/.local/bin`. Add that directory to
-`PATH`, or set `PREFIX=/path` to use another prefix. From a checkout,
-`sdev check echo` runs package policy and native tests. The
+The command prints `hello world` followed by a newline. Each package manual
+lists the flags and platform behavior that Sanctuary supports.
+
+To check a command, follow the [CLI development guide](docs/cli-development.md)
+to set up the toolchain, then run `uv run --locked sdev check echo`. The
 [development launcher](tools/sanctuary-dev/README.md) also opens the fixture,
 benchmark, recording and playground tools.
 
-Choose another package from the tables below. These commands implement selected
-behaviors, not complete GNU/BSD replacements; each README explains the differences.
-
-For Python tools, install the workspace dependencies with
-`uv sync --all-packages`, then run commands through `uv run`.
-Frontend development has its own prerequisites in the playground guide.
-
 ## Try the browser playground
 
-Open a pull request's playground link to try its commands without building them
-locally. The [playground guide](tools/cli-playground/README.md#use-a-preview)
+When a pull request has a ready playground preview, open its link to try the
+commands without building them locally. The [playground guide](tools/cli-playground/README.md#use-a-preview)
 explains sessions, sample files, and switching builds.
 
 To run the playground and all CLIs locally with Docker Compose:
@@ -266,9 +265,8 @@ service API. The [command index](#commands) includes the Rust applications.
 
 The [architecture overview](docs/architecture.md) explains how commands, the playground,
 and Boxie fit together. The [platform direction](docs/platform-direction.md)
-covers the goal of durable shell execution. Maintainers can pick up the next
-task from the [cleanup plan](docs/cleanup-plan.md). The [threat model](docs/thread-model.md)
-describes security boundaries.
+explains the CLI harness priorities and the longer-term goals for shell execution.
+The [threat model](docs/thread-model.md) describes security boundaries.
 
 Use the [operator dashboards](infra/docs/observability.md) to inspect production requests and workflows.
 
