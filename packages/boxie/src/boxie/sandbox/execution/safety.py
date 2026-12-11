@@ -15,7 +15,7 @@ class ExecutionSafety:
         self.owner = owner
         self.task: asyncio.Task[None] | None = None
 
-    async def inspect(self) -> None:
+    def _schedule_reconciliations(self) -> None:
         owner = self.owner
         for record in list(owner.records.values()):
             execution = owner.executions[record.id]
@@ -27,9 +27,16 @@ class ExecutionSafety:
                 execution.reconciliation is None or execution.reconciliation.done()
             ):
                 execution.reconciliation = asyncio.create_task(owner._autonomous_reconcile(record))
+
+    async def inspect(self) -> None:
+        self._schedule_reconciliations()
         # Startup cleanup must fence old executions before serving requests.
         await asyncio.gather(
-            *(r.reconciliation for r in owner.executions.values() if r.reconciliation is not None)
+            *(
+                r.reconciliation
+                for r in self.owner.executions.values()
+                if r.reconciliation is not None
+            )
         )
 
     def start(self) -> None:
@@ -53,16 +60,5 @@ class ExecutionSafety:
                     pass
             # Each bounded removal is independent; one slow Docker operation must
             # not delay enforcement of another sandbox's deadline.
-            for record in list(owner.records.values()):
-                execution = owner.executions[record.id]
-                if record.state in {SandboxState.TERMINATED, SandboxState.FAILED}:
-                    continue
-                if owner._expiry(record) is not None:
-                    execution.safety_required = True
-                if execution.safety_required and (
-                    execution.reconciliation is None or execution.reconciliation.done()
-                ):
-                    execution.reconciliation = asyncio.create_task(
-                        owner._autonomous_reconcile(record)
-                    )
+            self._schedule_reconciliations()
             await asyncio.sleep(min(1, owner.config.sweep_seconds))
