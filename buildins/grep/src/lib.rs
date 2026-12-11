@@ -11,8 +11,16 @@ pub enum ParseError {
     DirectryWithNonRecursive(String),
     #[error("{0} doesn't exists")]
     PathNotExists(String),
-    #[error(transparent)]
+    #[error("{}", traversal_message(.0))]
     WalkDirError(#[from] walkdir::Error),
+}
+
+fn traversal_message(error: &walkdir::Error) -> String {
+    if let (Some(path), Some(cause)) = (error.path(), error.io_error()) {
+        format!("IO error for operation on {}: {cause}", path.display())
+    } else {
+        error.to_string()
+    }
 }
 
 #[must_use]
@@ -39,6 +47,7 @@ pub fn find_files(paths: &[PathBuf], recursive: bool) -> Vec<Result<PathBuf, Par
 
 fn walk_dir_tree(dir: &Path) -> impl Iterator<Item = Result<PathBuf, ParseError>> {
     WalkDir::new(dir)
+        .max_open(10)
         .into_iter()
         .skip(1)
         .filter_map(|entry| match entry {

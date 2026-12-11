@@ -4,7 +4,7 @@ use object::{
 };
 use std::io::{self, Write};
 
-fn machine(value: u16) -> String {
+fn machine(value: elf::Machine) -> String {
     match value {
         elf::EM_NONE => "None",
         elf::EM_386 => "Intel 80386",
@@ -23,7 +23,7 @@ fn machine(value: u16) -> String {
     .to_owned()
 }
 
-fn abi(value: u8) -> String {
+fn abi(value: elf::OsAbi) -> String {
     match value {
         elf::ELFOSABI_SYSV => "UNIX - System V",
         elf::ELFOSABI_GNU => "UNIX - GNU",

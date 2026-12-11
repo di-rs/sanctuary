@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 data-encoding = "2.11"
-num-bigint = "0.4"
+num-bigint = "0.5"
 
 [lints]
 workspace = true

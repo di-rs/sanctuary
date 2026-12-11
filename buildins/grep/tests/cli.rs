@@ -26,6 +26,43 @@ fn warns_bad_file(cx: &TestContext) {
 }
 
 #[cli_test]
+#[cfg(unix)]
+fn searches_deep_files_with_a_small_descriptor_limit(cx: &TestContext) -> Result<()> {
+    let tree = cx.workspace()?;
+    let directory = tree.path().join("d/".repeat(48));
+    fs::create_dir_all(&directory)?;
+    fs::write(directory.join("file"), "needle\n")?;
+    cli_testing::command("/bin/sh", tree.path())
+        .args(["-ec", "ulimit -n 32; exec \"$1\" -r needle .", "grep-test"])
+        .arg(cx.std_command().get_program())
+        .assert()
+        .code(0)
+        .stdout("needle\n")
+        .stderr("");
+    Ok(())
+}
+
+#[cli_test]
+#[cfg(unix)]
+fn recursive_search_reports_the_unreadable_directory_and_os_error(cx: &TestContext) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tree = cx.workspace()?;
+    let blocked = tree.path().join("blocked");
+    fs::create_dir(&blocked)?;
+    fs::set_permissions(&blocked, fs::Permissions::from_mode(0o000))?;
+    let result = tree.cmd().args(["-r", "pattern", "."]).assert();
+    let cause = fs::read_dir(&blocked).err();
+    fs::set_permissions(&blocked, fs::Permissions::from_mode(0o700))?;
+    let cause = cause.ok_or("directory was readable during the permission test")?;
+    result
+        .code(2)
+        .stdout("")
+        .stderr(format!("IO error for operation on ./blocked: {cause}\n"));
+    Ok(())
+}
+
+#[cli_test]
 fn warns_dir_not_recursive(cx: &TestContext) {
     let stdout = "tests/inputs/fox.txt:\
         The quick brown fox jumps over the lazy dog.";

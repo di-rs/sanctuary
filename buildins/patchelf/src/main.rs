@@ -107,24 +107,21 @@ fn inspect<Elf: FileHeader>(
         .ok_or_else(|| io::Error::other("missing ELF dynamic table"))?;
     let end = entries
         .iter()
-        .position(|record| record.d_tag(endian).into() == u64::from(elf::DT_NULL))
+        .position(|record| record.d_tag(endian) == elf::DT_NULL)
         .ok_or_else(|| io::Error::other("unterminated dynamic table"))?;
     let entries = entries
         .get(..end)
         .ok_or_else(|| io::Error::other("invalid dynamic entries"))?;
-    let tag = |entry: &Elf::Dyn| Into::<u64>::into(entry.d_tag(endian));
-    let value = |key: u32| {
+    let value = |key: elf::DynamicTag| {
         entries
             .iter()
-            .find(|entry| tag(entry) == u64::from(key))
+            .find(|entry| entry.d_tag(endian) == key)
             .map(|entry| Into::<u64>::into(entry.d_val(endian)))
     };
     if args.remove_rpath {
         let keep = entries
             .iter()
-            .map(|entry| {
-                tag(entry) != u64::from(elf::DT_RUNPATH) && tag(entry) != u64::from(elf::DT_RPATH)
-            })
+            .map(|entry| !matches!(entry.d_tag(endian), elf::DT_RUNPATH | elf::DT_RPATH))
             .collect::<Vec<_>>();
         if keep.iter().all(|flag| *flag) {
             return Ok(None);
@@ -166,10 +163,7 @@ fn inspect<Elf: FileHeader>(
             .ok_or_else(|| io::Error::other("invalid dynamic string"))
     };
     if args.print_needed {
-        for entry in entries
-            .iter()
-            .filter(|v| tag(v) == u64::from(elf::DT_NEEDED))
-        {
+        for entry in entries.iter().filter(|v| v.d_tag(endian) == elf::DT_NEEDED) {
             line(out, text(entry.d_val(endian).into())?)?;
         }
     } else {

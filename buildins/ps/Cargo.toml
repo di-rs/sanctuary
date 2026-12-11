@@ -9,7 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 cli-proc = { path = "../../utils/cli-proc" }
-nix = { version = "0.31", features = ["user", "feature"] }
+nix = { version = "0.32", features = ["user", "feature"] }
 
 [dev-dependencies]
 cli-testing.workspace = true

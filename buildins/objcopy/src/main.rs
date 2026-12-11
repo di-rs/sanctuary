@@ -83,7 +83,7 @@ fn binary(obj: &object::File<'_>, sections: &[String], out: &mut fs::File) -> io
             continue;
         }
         if sections.is_empty()
-            && !matches!(section.flags(),SectionFlags::Elf{sh_flags} if sh_flags & u64::from(elf::SHF_ALLOC)!=0)
+            && !matches!(section.flags(),SectionFlags::Elf { sh_flags, .. } if sh_flags.contains(elf::SHF_ALLOC))
         {
             continue;
         }

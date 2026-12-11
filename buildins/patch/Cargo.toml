@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 cli-mode = { path = "../../utils/cli-mode" }
 getrandom = "0.4"
-nix = { version = "0.31", features = ["fs"] }
+nix = { version = "0.32", features = ["fs"] }
 clap.workspace = true
 cli-schema.workspace = true
 

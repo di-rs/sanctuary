@@ -9,7 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 cli-regex = { path = "../../utils/cli-regex" }
-num-bigint = "0.4"
+num-bigint = "0.5"
 
 [dev-dependencies]
 cli-testing.workspace = true

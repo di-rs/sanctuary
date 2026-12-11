@@ -20,7 +20,7 @@ fn run(cli: Cli) -> Result<bool, CliError> {
     let mut writer = get_writer();
 
     for path in cli.paths {
-        for entry in WalkDir::new(path) {
+        for entry in WalkDir::new(path).max_open(10) {
             match entry {
                 Ok(entry) => {
                     let type_match = is_type_matches(&entry, &cli.entry_types);
@@ -32,7 +32,14 @@ fn run(cli: Cli) -> Result<bool, CliError> {
                 }
                 Err(e) => {
                     failed = true;
-                    cli_log::diagnostic!("{e}");
+                    if let (Some(path), Some(cause)) = (e.path(), e.io_error()) {
+                        cli_log::diagnostic!(
+                            "IO error for operation on {}: {cause}",
+                            path.display()
+                        );
+                    } else {
+                        cli_log::diagnostic!("{e}");
+                    }
                 }
             }
         }

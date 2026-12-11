@@ -12,7 +12,7 @@ use std::{
     process::ExitCode,
 };
 
-const SHT_LLVM_ADDRSIG: u32 = 0x6fff_4c03;
+const SHT_LLVM_ADDRSIG: elf::SectionType = elf::SectionType(0x6fff_4c03);
 
 #[derive(Parser, Schema)]
 #[command(version,about,group(ArgGroup::new("mode").args(["strip_debug","strip_all"])))]
@@ -57,7 +57,7 @@ fn addrsig_fields<Elf: FileHeader>(file: &ElfFile<'_, Elf>) -> io::Result<Vec<us
         }
         let known = file.section_by_index(index).map_err(io::Error::other)?;
         if known.name_bytes().map_err(io::Error::other)? != b".llvm_addrsig"
-            || Into::<u64>::into(section.sh_flags(endian)) & u64::from(elf::SHF_ALLOC) != 0
+            || section.sh_flags(endian).contains(elf::SHF_ALLOC)
         {
             return Err(io::Error::other("unsupported address-significance section"));
         }
@@ -81,9 +81,9 @@ fn rewrite(data: &mut [u8], all: bool) -> io::Result<Vec<u8>> {
         _ => return Err(io::Error::other("expected ELF input")),
     };
     let tag = if parsed.is_little_endian() {
-        elf::SHT_PROGBITS.to_le_bytes()
+        elf::SHT_PROGBITS.0.to_le_bytes()
     } else {
-        elf::SHT_PROGBITS.to_be_bytes()
+        elf::SHT_PROGBITS.0.to_be_bytes()
     };
     for start in fields {
         data.get_mut(start..start.saturating_add(4))
@@ -148,7 +148,7 @@ fn rewrite(data: &mut [u8], all: bool) -> io::Result<Vec<u8>> {
         }
     }
     for sym in &mut file.symbols {
-        if all || sym.st_info & 0x0f == elf::STT_FILE {
+        if all || sym.st_info.st_type() == elf::STT_FILE {
             sym.delete = true;
         }
     }

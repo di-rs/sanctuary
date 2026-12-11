@@ -9,7 +9,7 @@ license.workspace = true
 clap.workspace = true
 cli-schema.workspace = true
 cli-mode = { path = "../../utils/cli-mode" }
-nix = { version = "0.31", features = ["fs"] }
+nix = { version = "0.32", features = ["fs"] }
 
 [dev-dependencies]
 cli-testing.workspace = true

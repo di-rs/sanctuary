@@ -9,7 +9,7 @@ license.workspace = true
 cli-mode = { path = "../cli-mode" }
 clap.workspace = true
 memchr = "2"
-nix = { version = "0.31", features = ["fs", "user"] }
+nix = { version = "0.32", features = ["fs", "user"] }
 tempfile = "3"
 
 [lints]
