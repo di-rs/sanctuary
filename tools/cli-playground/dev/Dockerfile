@@ -35,6 +35,15 @@ RUN tar -xf /tmp/coreutils.tar.xz --strip-components=1 && \
     ./configure --prefix=/usr --enable-install-program=arch && \
     make -j4 && make DESTDIR=/tmp/coreutils-install install-exec
 
+FROM rust-base AS pkgconf-reference
+ADD --chmod=0444 --checksum=sha256:d0cd841bc8e55b9da888106c00dc256d05b7d1d8e5a46f4be4eb4c5125bd2dc4 \
+    https://github.com/pkgconf/pkgconf/releases/download/pkgconf-3.0.11/pkgconf-3.0.11.tar.xz /tmp/pkgconf.tar.xz
+USER nobody:nogroup
+WORKDIR /tmp
+RUN mkdir pkgconf-build && cd pkgconf-build && tar -xf /tmp/pkgconf.tar.xz --strip-components=1 && \
+    ./configure --disable-shared --enable-static --with-system-libdir=/usr/lib --with-system-includedir=/usr/include && \
+    make -j4 pkgconf && test "$(./pkgconf --version)" = '3.0.11'
+
 FROM rust-base AS verify-linux
 ARG TARGETPLATFORM
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -46,6 +55,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         psmisc pv python3 ripgrep rsync sed \
         tar time tree unzip usbutils util-linux xxd \
         xz-utils zip zstd && rm -rf /var/lib/apt/lists/*
+COPY --from=pkgconf-reference /tmp/pkgconf-build/pkgconf /opt/sanctuary-references/pkgconf-3.0.11
 COPY --from=sd-reference /upstream/bin/sd /usr/bin/sd
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/bin/ /usr/bin/
 COPY --from=coreutils-reference /tmp/coreutils-install/usr/libexec/ /usr/libexec/

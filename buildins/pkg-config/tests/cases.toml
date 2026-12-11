@@ -4,13 +4,15 @@ checks = ["help","schema"]
 reference = "pkgconf"
 
 [references.pkgconf]
-program = "/usr/bin/pkg-config"
+program = "/opt/sanctuary-references/pkgconf-3.0.11"
 platform = "linux"
 version_args = ["--version"]
 
 [fixtures]
 leaf = "leaf.pc"
 search_order = "search-order.pc"
+private_missing = "sanctuary-private-client.pc"
+private_old = "sanctuary-versioned-client.pc"
 
 [[cases]]
 name = "modversion"
@@ -21,13 +23,11 @@ expect = { stdout = "1.12.3\n" }
 name = "public-flags"
 args = ["--cflags","--libs", { fixture = "leaf" }]
 expect = { stdout = "-I/opt/leaf/include -DSHARED -L/opt/leaf/lib -lleaf\n" }
-adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
 
 [[cases]]
 name = "static-flags"
 args = ["--libs","--static", { fixture = "leaf" }]
 expect = { stdout = "-L/opt/leaf/lib -lleaf -lm\n" }
-adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
 
 [[cases]]
 name = "expanded-variable"
@@ -43,10 +43,76 @@ expect = { exit = 1, stdout = "", stderr = "" }
 name = "repeated-public-search-paths"
 args = ["--cflags", "--libs", { fixture = "search_order" }]
 expect = { stdout = "-I/first -I/second -L/first -L/second -lbeta -lalpha\n" }
-adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
 
 [[cases]]
 name = "explicit-private-search-paths"
 args = ["--static", "--libs", { fixture = "search_order" }]
 expect = { stdout = "-L/first -L/second -lbeta -lalpha -L/private -L/first -L/private\n" }
-adapt = { expected_stdout = "strip-space-before-final-newline", reason = "pkgconf 1.8.1 ends nonempty flag lists with a space before LF. The pkgconf 2.3.0 output contract omits this final space." }
+
+[[cases]]
+name = "missing-private"
+args = ["--exists", { fixture = "private_missing" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 1, stdout = "", stderr = "" }
+
+[[cases]]
+name = "static-missing-private"
+args = ["--exists", "--static", { fixture = "private_missing" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 1, stdout = "", stderr = "" }
+
+[[cases]]
+name = "incompatible-private"
+args = ["--exists", { fixture = "private_old" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+inputs = ["leaf"]
+expect = { exit = 1, stdout = "", stderr = "" }
+
+[[cases]]
+name = "static-incompatible-private"
+args = ["--exists", "--static", { fixture = "private_old" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+inputs = ["leaf"]
+expect = { exit = 1, stdout = "", stderr = "" }
+
+[[cases]]
+name = "installed"
+args = ["--exists", { fixture = "leaf" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 0, stdout = "", stderr = "" }
+
+[[cases]]
+name = "read-version-with-missing-private"
+args = ["--modversion", { fixture = "private_missing" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 0, stdout = "1.0\n", stderr = "" }
+
+[[cases]]
+name = "private-missing-libs"
+args = ["--libs", { fixture = "private_missing" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 1, stdout = "", stderr = "pkg-config: package sanctuary-absent-provider not found\n" }
+origin = { reference = "pkgconf", stderr = "Package sanctuary-absent-provider was not found in the pkg-config search path.\nPerhaps you should add the directory containing `sanctuary-absent-provider.pc'\nto the PKG_CONFIG_PATH environment variable\nPackage 'sanctuary-absent-provider', required by 'sanctuary-private-client', not found\n", reason = "Sanctuary identifies the first failing dependency in one diagnostic. Upstream spells out the package search or version failure." }
+
+[[cases]]
+name = "private-missing-cflags-libs"
+args = ["--cflags", "--libs", { fixture = "private_missing" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+expect = { exit = 1, stdout = "", stderr = "pkg-config: package sanctuary-absent-provider not found\n" }
+origin = { reference = "pkgconf", stderr = "Package sanctuary-absent-provider was not found in the pkg-config search path.\nPerhaps you should add the directory containing `sanctuary-absent-provider.pc'\nto the PKG_CONFIG_PATH environment variable\nPackage 'sanctuary-absent-provider', required by 'sanctuary-private-client', not found\n", reason = "Sanctuary identifies the first failing dependency in one diagnostic. Upstream spells out the package search or version failure." }
+
+[[cases]]
+name = "private-old-cflags"
+args = ["--cflags", { fixture = "private_old" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+inputs = ["leaf"]
+expect = { exit = 1, stdout = "", stderr = "pkg-config: leaf 1.12.3 does not satisfy >= 2.0\n" }
+origin = { reference = "pkgconf", stderr = "Package dependency requirement 'leaf >= 2.0' could not be satisfied.\nPackage 'leaf' has version '1.12.3', required version is '>= 2.0'\n", reason = "Sanctuary identifies the first failing dependency in one diagnostic. Upstream spells out the package search or version failure." }
+
+[[cases]]
+name = "private-old-libs-static"
+args = ["--libs", "--static", { fixture = "private_old" }]
+env = { PKG_CONFIG_PATH = "", PKG_CONFIG_LIBDIR = "tests/inputs" }
+inputs = ["leaf"]
+expect = { exit = 1, stdout = "", stderr = "pkg-config: leaf 1.12.3 does not satisfy >= 2.0\n" }
+origin = { reference = "pkgconf", stderr = "Package dependency requirement 'leaf >= 2.0' could not be satisfied.\nPackage 'leaf' has version '1.12.3', required version is '>= 2.0'\n", reason = "Sanctuary identifies the first failing dependency in one diagnostic. Upstream spells out the package search or version failure." }

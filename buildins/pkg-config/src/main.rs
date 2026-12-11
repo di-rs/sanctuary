@@ -42,9 +42,26 @@ struct Args {
     modules: Vec<String>,
 }
 
+#[derive(Clone, Copy)]
+enum Dependencies {
+    Requested,
+    Public,
+    All,
+}
+
+impl Dependencies {
+    const fn fields(self) -> &'static [&'static str] {
+        match self {
+            Self::Requested => &[],
+            Self::Public => &["Requires"],
+            Self::All => &["Requires", "Requires.private"],
+        }
+    }
+}
+
 fn visit(
     req: &Requirement,
-    private: bool,
+    dependencies: Dependencies,
     nodes: &mut HashMap<String, Package>,
     order: &mut Vec<String>,
     seen: &mut HashSet<String>,
@@ -75,16 +92,20 @@ fn visit(
         return Ok(());
     }
     let mut deps = Vec::new();
-    for field in ["Requires", "Requires.private"] {
-        if field == "Requires.private" && !private {
-            continue;
-        }
-        if let Some(value) = node.fields.get(field) {
+    for field in dependencies.fields() {
+        if let Some(value) = node.fields.get(*field) {
             deps.extend(metadata::requirements(value)?);
         }
     }
     for child in deps.iter().rev() {
-        visit(child, private, nodes, order, seen, depth.saturating_add(1))?;
+        visit(
+            child,
+            dependencies,
+            nodes,
+            order,
+            seen,
+            depth.saturating_add(1),
+        )?;
     }
     order.push(req.name.clone());
     Ok(())
@@ -92,13 +113,13 @@ fn visit(
 
 fn order(
     reqs: &[Requirement],
-    private: bool,
+    dependencies: Dependencies,
     nodes: &mut HashMap<String, Package>,
 ) -> io::Result<Vec<String>> {
     let mut result = Vec::new();
     let mut seen = HashSet::new();
     for req in reqs.iter().rev() {
-        visit(req, private, nodes, &mut result, &mut seen, 0)?;
+        visit(req, dependencies, nodes, &mut result, &mut seen, 0)?;
     }
     Ok(result)
 }
@@ -224,8 +245,13 @@ fn run(args: &Args) -> io::Result<()> {
         return Err(io::Error::other("missing module"));
     }
     let mut nodes = HashMap::new();
-    let with_private = args.static_link || (args.cflags && !args.libs);
-    let public = order(&requirements, with_private, &mut nodes)?;
+    let metadata_only = (args.modversion || args.variable.is_some()) && !args.cflags && !args.libs;
+    let dependencies = if metadata_only {
+        Dependencies::Requested
+    } else {
+        Dependencies::All
+    };
+    let resolved = order(&requirements, dependencies, &mut nodes)?;
     for req in &requirements {
         let version = nodes
             .get(&req.name)
@@ -245,9 +271,6 @@ fn run(args: &Args) -> io::Result<()> {
         }
     }
     let mut out = io::stdout().lock();
-    if args.exists {
-        return Ok(());
-    }
     for req in &requirements {
         let node = nodes
             .get(&req.name)
@@ -269,19 +292,19 @@ fn run(args: &Args) -> io::Result<()> {
     }
     if args.cflags || args.libs {
         let compiler = if args.cflags {
-            let private;
-            let sequence = if with_private {
-                &public
-            } else {
-                private = order(&requirements, true, &mut nodes)?;
-                &private
-            };
-            flags(sequence, &nodes, true, args)?
+            flags(&resolved, &nodes, true, args)?
         } else {
             Vec::new()
         };
         let linker = if args.libs {
-            flags(&public, &nodes, false, args)?
+            let public;
+            let sequence = if args.static_link {
+                &resolved
+            } else {
+                public = order(&requirements, Dependencies::Public, &mut nodes)?;
+                &public
+            };
+            flags(sequence, &nodes, false, args)?
         } else {
             Vec::new()
         };
@@ -301,11 +324,7 @@ fn main() -> ExitCode {
         match run(&args) {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
-                if !(args.exists
-                    || args.atleast_version.is_some()
-                    || args.max_version.is_some()
-                    || args.exact_version.is_some())
-                {
+                if args.cflags || args.libs || args.modversion || args.variable.is_some() {
                     eprintln!("pkg-config: {error}");
                 }
                 ExitCode::FAILURE

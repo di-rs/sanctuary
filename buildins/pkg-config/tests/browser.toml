@@ -17,3 +17,9 @@ args = ["--cflags", "--libs", "./garden.pc"]
 name = "ordered-search-paths"
 setup = "printf 'Name: garden\\nDescription: build paths\\nVersion: 1\\nCflags: -I/first -I/second -I/first\\nLibs: -L/first -L/second -L/first\\n' > garden.pc"
 args = ["--cflags", "--libs", "./garden.pc"]
+
+[[cases]]
+name = "private-requirement-check"
+setup = "printf 'Name: garden\\nDescription: build metadata\\nVersion: 1\\nRequires.private: sanctuary-absent-provider\\nLibs: -lgarden\\n' > garden.pc"
+args = ["--exists", "./garden.pc"]
+after = "printf 'Dependency check exit status: %s\\n' \"$?\""
