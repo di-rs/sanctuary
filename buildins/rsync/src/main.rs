@@ -1,6 +1,5 @@
 use clap::Parser;
 use cli_schema::Schema;
-use filetime::FileTime;
 use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
 use rustix::{
     fs::{Mode, OFlags},
@@ -8,7 +7,7 @@ use rustix::{
 };
 use std::{
     ffi::OsStr,
-    fs::{self, File, Metadata, Permissions},
+    fs::{self, File, FileTimes, Metadata, Permissions},
     io,
     os::unix::{
         ffi::OsStrExt,
@@ -240,11 +239,10 @@ impl<'a> Transfer<'a> {
             fs::rename(staged, dest)?;
         }
         if self.opts.times {
-            filetime::set_symlink_file_times(
-                dest,
-                FileTime::from_last_access_time(info),
-                FileTime::from_last_modification_time(info),
-            )?;
+            let times = FileTimes::new()
+                .set_accessed(info.accessed()?)
+                .set_modified(info.modified()?);
+            fs::set_times_nofollow(dest, times)?;
         }
         Ok(())
     }

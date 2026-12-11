@@ -37,12 +37,22 @@ fn copies_contents_modes_timestamps_and_links(cx: &TestContext) -> Result {
     fs::set_permissions(p.join("src/lib/file"), fs::Permissions::from_mode(0o641))?;
     stamp(&p.join("src/lib/file"), 1_000_000)?;
     symlink("lib/file", p.join("src/current"))?;
+    let link_time = UNIX_EPOCH
+        .checked_add(Duration::from_secs(2_000_000))
+        .ok_or("timestamp out of range")?;
+    fs::set_times_nofollow(
+        p.join("src/current"),
+        fs::FileTimes::new().set_modified(link_time),
+    )?;
     d.cmd().args(["-rltp", "src/", "dest"]).assert().success();
     if fs::read(p.join("dest/lib/file"))? != b"static\0data" {
         return Err("unexpected copied data or metadata".into());
     }
     if fs::read_link(p.join("dest/current"))? != Path::new("lib/file") {
         return Err("symbolic link changed".into());
+    }
+    if fs::symlink_metadata(p.join("dest/current"))?.modified()? != link_time {
+        return Err("symbolic link timestamp changed".into());
     }
     let copied = fs::metadata(p.join("dest/lib/file"))?;
     if copied.mode() & 0o777 != 0o641 {
