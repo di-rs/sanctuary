@@ -284,7 +284,22 @@ fn restores_explicit_root_after_nested_members_under_owner_mask(cx: &TestContext
         let dest = workspace.path().join(format!("destination-{mask:o}"));
         fs::create_dir(&dest)?;
         fs::set_permissions(&dest, fs::Permissions::from_mode(0o755))?;
-        let output = Command::new("/bin/sh")
+        let mut shell = Command::new("/bin/sh");
+        if mask & 0o600 != 0
+            && let Some(template) =
+                std::env::var_os("LLVM_PROFILE_FILE").map(std::path::PathBuf::from)
+            && template.extension().is_some_and(|ext| ext == "profraw")
+            && let Some(parent) = template.parent()
+        {
+            // LLVM must reopen this profile after tar exits under the caller’s umask.
+            let profile = tempfile::Builder::new()
+                .prefix("tar-umask-")
+                .suffix(".profraw")
+                .tempfile_in(std::env::current_dir()?.join(parent))?;
+            let (_, path) = profile.keep()?;
+            shell.env("LLVM_PROFILE_FILE", path);
+        }
+        let output = shell
             .current_dir(&dest)
             .args(["-c", "umask \"$1\"; shift; exec \"$@\"", "sh"])
             .arg(format!("{mask:o}"))
