@@ -10,16 +10,23 @@ run today and each package's README for its supported behavior.
 
 At the [180-command release](https://github.com/di-rs/sanctuary/tree/8407ab5e330609a761d928bc44b7295c4b58385e),
 all 48 first-priority names appeared in the command index, along with 69 of 81
-second-priority names and 48 of 87 third-priority names. These counts measure
-package availability. Each package's README and reference cases describe the
-behavior it covers.
+second-priority names and 48 of 87 third-priority names.
 
-For an existing command, start with a documented limitation or a missing
-reference case. For a new one, compare the next priority table with the current
-index and pick an independent program you can run on a supported test host.
-For example, the release had `zipinfo` for inspecting archives and no `unzip`
-package for extracting them. Follow the [CLI development guide](cli-development.md)
-for package setup and the checks to include in a PR.
+On December 11, 2026, 132 of the 180 builtin catalogs declared an automatic
+Linux reference case and 16 declared one for macOS. Together they covered 143
+commands. The Linux ARM64 run matched 1,000 cases and skipped 1,132 across all
+180 catalogs. After the `locate` fixture fix, macOS matched 429 and skipped 152
+in its 16 applicable catalogs. Native Rust tests and GNU smoke tests provide
+additional coverage. [Linux comparison](https://github.com/di-rs/sanctuary/pull/549) ·
+[macOS comparison](https://github.com/di-rs/sanctuary/pull/553)
+
+Of the 37 builtins outside those automatic comparisons, start with the
+first-priority commands [cp](../buildins/cp/README.md) and [mv](../buildins/mv/README.md).
+Compare exit status and the resulting files after a copy, rename or destination
+collision. For a new command, pick a name from the next priority table that
+is absent from the current index and select an independent program you can run.
+Follow the [CLI development guide](cli-development.md) for package setup and
+checks.
 
 ## Why this order
 
