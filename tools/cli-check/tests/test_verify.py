@@ -48,6 +48,31 @@ def gnu_verifier(tmp_path: Path) -> tuple[Path, Path, Path, list[str]]:
     return root, refs, candidates, verify
 
 
+@pytest.mark.parametrize(
+    ("replace", "diagnostic"),
+    [
+        (
+            'if [ "$1" = scratch/source ]; then cp "$2" saved && mv saved "$2"; fi',
+            "ln replaced an existing destination without -f",
+        ),
+        (
+            'if [ "$1" = -f ]; then rm "$3" && ln -s source "$3"; exit; fi',
+            "ln -f did not create a hard link to the source",
+        ),
+    ],
+)
+def test_gnu_verifier_detects_wrong_link_identity(
+    gnu_verifier: tuple[Path, Path, Path, list[str]], replace: str, diagnostic: str
+) -> None:
+    root, refs, candidates, verify = gnu_verifier
+    (candidates / "ln").write_text(
+        f'#!/bin/sh\n{replace}\nexec {shlex.quote(str(refs / "ln"))} "$@"\n'
+    )
+    result = subprocess.run(verify, cwd=root, capture_output=True, text=True)
+    assert result.returncode == 1
+    assert diagnostic in result.stderr
+
+
 def test_gnu_verifier_rejects_directory_mode_mismatch(
     gnu_verifier: tuple[Path, Path, Path, list[str]],
 ) -> None:
