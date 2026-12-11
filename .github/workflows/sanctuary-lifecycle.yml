@@ -34,7 +34,7 @@ jobs:
       - name: 🏗️ Build Boxie sandbox and native CLI
         run: |
           docker build -f packages/boxie/sandbox/Dockerfile -t boxie-sandbox:lifecycle .
-          cargo build --release --package echo
+          cargo build --locked --release --package echo
       - name: 🐳 Build Boxie image
         run: |
           docker build -f infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie -t boxie:lifecycle .
@@ -51,12 +51,12 @@ jobs:
           cache: true
       - name: 📦 Install locked Python workspace dependencies
         run: |
-          uv sync --all-packages
+          uv sync --locked --all-packages
       - name: 🌐 Install frontend and Chromium dependencies
         run: |
-          pnpm --dir tools/cli-playground/frontend install
+          pnpm --dir tools/cli-playground/frontend install --frozen-lockfile
           pnpm --dir tools/cli-playground/frontend exec playwright install --with-deps chromium
       - name: 🎭 Run native lifecycle and browser tests
         timeout-minutes: 20
         run: |
-          uv run pytest -m integration packages/boxie/tests/integration/test_lifecycle.py tools/cli-playground/tests/test_native.py -vv --durations=10 -o faulthandler_timeout=120
+          uv run --locked pytest -m integration packages/boxie/tests/integration/test_lifecycle.py tools/cli-playground/tests/test_native.py -vv --durations=10 -o faulthandler_timeout=120
