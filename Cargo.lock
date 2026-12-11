@@ -4519,6 +4519,7 @@ dependencies = [
  "brush-core",
  "brush-interactive",
  "brush-parser",
+ "brush-winnow-args-adapter",
  "clap",
  "cli-schema",
  "cli-testing",
@@ -4529,6 +4530,7 @@ dependencies = [
  "tokio",
  "true",
  "vt100",
+ "winnow-args",
 ]
 
 [[package]]

@@ -16,6 +16,11 @@ Each shell tracks its own working directory. Relative entries in `PATH` use
 that directory, so a subshell can change directories and run a different
 executable without changing command lookup in the parent.
 
+`exec` replaces the top-level process. A Brush subshell shares that process
+with its parent, so Shish starts the external program with the subshell's
+descriptors and waits for it. Its exit status ends the subshell and returns
+to the parent. With no program, `exec` keeps redirections in the current shell.
+
 Stdin is read without consuming data intended for `read` or external programs.
 Interactive input uses a terminal editor. All execution paths preserve command
 statuses and delegate shell exit handling to the runtime.

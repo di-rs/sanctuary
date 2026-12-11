@@ -57,6 +57,72 @@ fn heredoc_expansion_and_quoted_delimiter() {
 }
 
 #[test]
+fn exec_replaces_the_subshell_and_preserves_its_status() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let worker = home.child("true");
+    worker.write_str(
+        "#!/bin/sh\nprintf 'worker:%s\\n' \"$1\"\nprintf 'diagnostic\\n' >&2\nexit 23\n",
+    )?;
+    std::fs::set_permissions(worker.path(), std::fs::Permissions::from_mode(0o755))?;
+    for mode in ["--posix", "--bash"] {
+        command(home.path())
+            .env("PATH", format!("{}:/usr/bin:/bin", home.path().display()))
+            .args([
+                mode,
+                "-c",
+                "(exec > captured; exec -- true argument 2> diagnostic; echo unreachable); \
+                 printf 'parent:%s\\n' \"$?\"",
+            ])
+            .assert()
+            .code(0)
+            .stdout("parent:23\n")
+            .stderr("");
+        home.child("captured").assert("worker:argument\n");
+        home.child("diagnostic").assert("diagnostic\n");
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_exec_exits_noninteractive_shells_unless_execfail_is_set() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("noexec").write_str("echo unavailable\n")?;
+    for mode in ["--posix", "--bash"] {
+        for (program, status) in [("missing-exec-operand", 127), ("./noexec", 126)] {
+            command(home.path())
+                .args([mode, "-c", &format!("exec {program}; echo unreachable")])
+                .assert()
+                .code(status)
+                .stdout("")
+                .stderr(predicates::str::contains(program));
+        }
+    }
+    command(home.path())
+        .args(["--bash", "-c", "shopt -s execfail; exec missing-exec-operand; echo top:$?; (exec missing-exec-operand; echo unreachable); echo parent:$?"])
+        .assert()
+        .code(0)
+        .stdout("top:127\nparent:127\n")
+        .stderr(predicates::str::contains("missing-exec-operand").count(2));
+    Ok(())
+}
+
+#[test]
+fn exec_options_reach_the_external_program_in_a_subshell() {
+    let home = assert_fs::TempDir::new().unwrap();
+    command(home.path())
+        .args([
+            "--bash",
+            "-c",
+            "(exec -a worker /bin/sh -c 'echo \"$0\"'; echo unreachable); \
+             (exec -c /usr/bin/env; echo unreachable); echo parent",
+        ])
+        .assert()
+        .code(0)
+        .stdout("worker\nparent\n")
+        .stderr("");
+}
+
+#[test]
 fn functions_control_flow_and_subshell_state() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path()).args(["-c", "f() { for x in a b; do case $x in a) continue;; b) printf '<%s>\\n' \"$1\";; esac; done; }; v=outer; (v=inner); f \"$v\""])

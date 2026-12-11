@@ -17,11 +17,13 @@ brush-builtins = "0.3"
 brush-core = "0.6"
 brush-interactive = { version = "0.5", features = ["reedline", "minimal"] }
 brush-parser = "0.5"
+brush-winnow-args-adapter = "0.1"
 clap = { workspace = true, features = ["derive"] }
 cli-schema.workspace = true
 sanctuary-false = { version = "0.1.0", path = "../../buildins/false", package = "false" }
 sanctuary-true = { version = "0.1.0", path = "../../buildins/true", package = "true" }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync"] }
+winnow-args = "0.6"
 
 [dev-dependencies]
 assert_fs.workspace = true

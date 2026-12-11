@@ -36,3 +36,7 @@ after = "cat history-demo/-saved"
 name = "relative-path-after-cd"
 setup = """for d in first second; do mkdir -p "$d/bin" && printf '#!/bin/sh\\necho %s\\n' "$d" > "$d/bin/where" && chmod +x "$d/bin/where"; done"""
 args = ["-c", "PATH=bin; cd first && where && (cd ../second && where) && where"]
+
+[[cases]]
+name = "exec-in-subshell"
+args = ["-c", '(exec /bin/sh -c "echo worker; exit 23"; echo unreachable); echo parent:$?']

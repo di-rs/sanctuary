@@ -30,6 +30,10 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
             brush_builtins::BuiltinSet::ShMode
         }))
         .builtin(
+            "exec",
+            brush_core::builtins::Registration::of::<crate::exec::ExecCommand>().special(),
+        )
+        .builtin(
             "true",
             brush_core::builtins::Registration::of::<crate::builtins::Status<true>>(),
         )
