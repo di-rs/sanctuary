@@ -73,7 +73,7 @@ def write_command(path: Path, script: str) -> None:
     "ecosystem,case,status,outcome",
     [
         (ecosystem, case, status, outcome)
-        for ecosystem in ("python", "frontend")
+        for ecosystem in ("python", "frontend", "docs-site")
         for case, status, outcome in (
             ("clean", 0, "Clean"),
             ("advisory", 1, "Affected"),
@@ -97,13 +97,16 @@ def write_command(path: Path, script: str) -> None:
         ("frontend", "missing boot package", 0, "Incomplete"),
         ("frontend", "missing lockfile", 0, "Incomplete"),
         ("frontend", "manifest drift", 0, "Incomplete"),
+        ("frontend", "setup failure", 0, "Incomplete"),
+        ("docs-site", "setup failure", 0, "Incomplete"),
     ],
 )
 def test_audit_workflow(
     tmp_path: Path, ecosystem: str, case: str, status: int, outcome: str
 ) -> None:
     summary = tmp_path / "summary.md"
-    definition = yaml.safe_load((ROOT / f".github/workflows/{ecosystem}-audit.yml").read_text())
+    workflow = "python" if ecosystem == "python" else "frontend"
+    definition = yaml.safe_load((ROOT / f".github/workflows/{workflow}-audit.yml").read_text())
     step = definition["jobs"]["audit"]["steps"][-1]["run"]
     (tmp_path / ".github").symlink_to(ROOT / ".github", target_is_directory=True)
     write_command(tmp_path / "uvx", 'shift 3\nexec "$AUDIT_TEST_PYTHON" "$@"')
@@ -119,7 +122,8 @@ def test_audit_workflow(
     (tmp_path / "pip_audit.py").write_text(
         'import os\nprint(os.environ["AUDIT_REPORT"])\nraise SystemExit(int(os.environ["AUDIT_STATUS"]))\n'
     )
-    frontend = tmp_path / "tools/cli-playground/frontend"
+    project = "tools/docs-site" if ecosystem == "docs-site" else "tools/cli-playground/frontend"
+    frontend = tmp_path / project
     frontend.mkdir(parents=True)
     frontend.joinpath("package.json").write_text(
         json.dumps(
@@ -149,6 +153,8 @@ def test_audit_workflow(
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
             "PYTHONPATH": str(tmp_path),
             "AUDIT_TEST_PYTHON": sys.executable,
+            "AUDIT_PROJECT": project,
+            "SETUP_STATUS": "failure" if case == "setup failure" else "success",
             "GITHUB_STEP_SUMMARY": str(summary),
             "AUDIT_REQUIREMENTS": "" if case == "empty export" else PYTHON_PINS,
             "AUDIT_EXPORT_STATUS": "1" if case == "export failed" else "0",
@@ -160,10 +166,24 @@ def test_audit_workflow(
         timeout=10,
     )
     assert result.returncode == (0 if outcome == "Clean" else 1), result.stderr
-    assert f"{ecosystem.title()} dependency audit — {outcome}." in summary.read_text()
+    assert f"{workflow.title()} dependency audit — {outcome}." in summary.read_text()
     if case == "advisory":
         assert "fixture advisory" in result.stdout.lower() or "fixture-advisory" in result.stdout
         assert '"error"' not in result.stdout
+
+
+def test_frontend_workflow_covers_each_pnpm_project() -> None:
+    config = yaml.safe_load((ROOT / ".github/workflows/frontend-audit.yml").read_text())
+    job = config["jobs"]["audit"]
+    assert job["steps"][-1]["if"] == "${{ !cancelled() }}"
+    projects = {row["project"] for row in job["strategy"]["matrix"]["include"]}
+    lockfiles = set(
+        subprocess.check_output(
+            ["git", "ls-files", ":(glob)**/pnpm-lock.yaml"], cwd=ROOT, text=True
+        ).splitlines()
+    )
+    assert {f"{project}/pnpm-lock.yaml" for project in projects} == lockfiles
+    assert lockfiles <= set(config[True]["pull_request"]["paths"])
 
 
 def test_ci_uses_one_explicit_uv_version() -> None:
