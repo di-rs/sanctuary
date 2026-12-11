@@ -86,6 +86,28 @@ for implementation in "$references" "$binaries"; do
     "$implementation/unlink" scratch/input
     test ! -e scratch/input
     test -f scratch/alias
+    "$references/cp" lines scratch/source
+    "$references/cp" other scratch/destination
+    "$references/ln" scratch/source scratch/original-source
+    "$references/ln" scratch/destination scratch/original-destination
+    link_status=0
+    "$implementation/ln" scratch/source scratch/destination > output 2> error || link_status=$?
+    test "$link_status" = 1
+    test ! -s output
+    grep -Fq 'File exists' error
+    if [[ -L scratch/destination || ! scratch/destination -ef scratch/original-destination ]]; then
+        echo 'ln replaced an existing destination without -f' >&2
+        exit 1
+    fi
+    cmp other scratch/destination
+    "$implementation/ln" -f scratch/source scratch/destination
+    [[ ! -L scratch/source && scratch/source -ef scratch/original-source ]]
+    if [[ -L scratch/destination || ! scratch/destination -ef scratch/source ]]; then
+        echo 'ln -f did not create a hard link to the source' >&2
+        exit 1
+    fi
+    cmp lines scratch/source
+    cmp other scratch/original-destination
     "$implementation/cp" lines scratch/data
     "$implementation/cp" -n other scratch/data
     cmp lines scratch/data
