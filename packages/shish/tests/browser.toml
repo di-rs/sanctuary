@@ -29,5 +29,5 @@ args = ["--bash", "-c", "greet() { echo hello; }; command -v greet; complete -p 
 [[cases]]
 name = "history-file-operands"
 setup = "mkdir history-demo && printf 'echo restored\\n' > history-demo/-incoming"
-args = ["--bash", "-i", "-c", "cd history-demo && history -c && history -r -- -incoming && history -w -- -saved && history -s 'echo appended' && history -a -- -saved"]
+args = ["--bash", "-i", "-c", "cd history-demo && history -cr -- -incoming && history -w -- -saved && history -s echo appended && history -a -- -saved"]
 after = "cat history-demo/-saved"

@@ -56,27 +56,78 @@ impl<SE: ShellExtensions> Builtin<SE> for HistoryCommand {
         mut context: ExecutionContext<'_, SE>,
     ) -> Result<ExecutionResult, Error> {
         let args = self.0;
-        match file_operation(&args) {
-            Some(("-r", filename)) => read_history(&mut context, filename),
-            Some(("-w", filename)) => write_history(&mut context, filename, false),
-            Some(("-a", filename)) => write_history(&mut context, filename, true),
-            _ => original::<SE>()?.execute(context, args).await,
+        let Some(operation) = file_operation(&args) else {
+            return original::<SE>()?.execute(context, args).await;
+        };
+        if operation.clear {
+            context
+                .shell
+                .history_mut()
+                .ok_or(brush_core::ErrorKind::HistoryNotEnabled)?
+                .clear()?;
+        }
+        match operation.action {
+            FileAction::Read => read_history(&mut context, operation.filename),
+            FileAction::Write => write_history(&mut context, operation.filename, false),
+            FileAction::Append => write_history(&mut context, operation.filename, true),
         }
     }
 }
 
-fn file_operation(args: &[CommandArg]) -> Option<(&str, Option<&str>)> {
-    let [_, CommandArg::String(option), operands @ ..] = args else {
-        return None;
-    };
+#[derive(PartialEq)]
+enum FileAction {
+    Read,
+    Write,
+    Append,
+}
+
+struct FileOperation<'a> {
+    action: FileAction,
+    clear: bool,
+    filename: Option<&'a str>,
+}
+
+fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
+    let (_, mut operands) = args.split_first()?;
+    let mut action = None;
+    let mut clear = false;
+    while let [CommandArg::String(word), rest @ ..] = operands {
+        if word == "--" {
+            operands = rest;
+            break;
+        }
+        let Some(flags) = word.strip_prefix('-').filter(|flags| !flags.is_empty()) else {
+            break;
+        };
+        for flag in flags.chars() {
+            let next = match flag {
+                'c' => {
+                    clear = true;
+                    continue;
+                }
+                'r' => FileAction::Read,
+                'w' => FileAction::Write,
+                'a' => FileAction::Append,
+                _ => return None,
+            };
+            if action.as_ref().is_some_and(|old| *old != next) {
+                return None;
+            }
+            action = Some(next);
+        }
+        operands = rest;
+    }
+    // Bash and Brush use only the first operand as the history filename.
     let filename = match operands {
         [] => None,
-        [CommandArg::String(end)] if end == "--" => None,
-        [CommandArg::String(path)] if !path.starts_with('-') => Some(path.as_str()),
-        [CommandArg::String(end), CommandArg::String(path)] if end == "--" => Some(path.as_str()),
+        [CommandArg::String(path), ..] => Some(path.as_str()),
         _ => return None,
     };
-    Some((option, filename))
+    Some(FileOperation {
+        action: action?,
+        clear,
+        filename,
+    })
 }
 
 fn history_path<SE: ShellExtensions>(

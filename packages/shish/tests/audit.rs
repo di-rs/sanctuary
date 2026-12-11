@@ -1495,6 +1495,35 @@ fn history_file_operations_accept_an_option_terminator() -> anyhow::Result<()> {
 }
 
 #[test]
+fn history_clear_and_file_operations_follow_the_shell_directory() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("sub/-incoming").write_str("restored\n")?;
+    home.child("sub/-saved").write_str("replace me\n")?;
+    home.child("sub/-append").write_str("keep me\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args([
+            "--bash",
+            "-i",
+            "-c",
+            "cd sub && history -s obsolete && history -cr -- -incoming && history && \
+             history -w -c -- -saved ignored && history && history -s obsolete && \
+             HISTFILE=-append && history -ca && history && unset HISTFILE",
+        ])
+        .assert()
+        .code(0)
+        .stdout("    1  restored\n")
+        .stderr("");
+    home.child("sub/-saved").assert("");
+    home.child("sub/-append").assert("keep me\n");
+    home.child("-saved").assert(predicates::path::missing());
+    home.child("-append").assert(predicates::path::missing());
+    home.child("sub/ignored")
+        .assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
 fn task_64_read_history_file() -> anyhow::Result<()> {
     for default_file in [false, true] {
         let home = assert_fs::TempDir::new()?;
@@ -1669,16 +1698,17 @@ fn task_69_exit_history_append() -> anyhow::Result<()> {
 
 #[test]
 fn history_conflicting_operations_keep_brush_validation() -> anyhow::Result<()> {
-    for options in ["-r -w", "-w -a", "-a -w"] {
+    for options in ["-r -w", "-w -a", "-a -w", "-cw -a"] {
         let home = assert_fs::TempDir::new()?;
         let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
         terminal.expect("shish-test> ")?;
         terminal.send(&format!(
-            "history {options} > output 2> errors; printf '%s' \"$?\" > status; exit 0\n"
+            "history -c; history -s kept; history {options} > output 2> errors; printf '%s' \"$?\" > status; history > listing; exit 0\n"
         ))?;
         terminal.finish(0)?;
         home.child("status").assert("2");
         home.child("output").assert("");
+        home.child("listing").assert("    1  kept\n");
         home.child("errors")
             .assert("history: error: cannot use more than one of -anrw\nusage: history [-canrwps] [-d offset] [args ...]\n");
         home.child("-a").assert(predicates::path::missing());
