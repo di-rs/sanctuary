@@ -134,13 +134,29 @@ where
     PI: AsRef<Path>,
     N: AsRef<Path>,
 {
+    resolve_command_in_dirs(paths, filename, true)
+}
+
+pub(crate) fn resolve_command_in_dirs<P, PI, N>(
+    paths: P,
+    filename: N,
+    allow_non_executable: bool,
+) -> Option<PathBuf>
+where
+    P: IntoIterator<Item = PI>,
+    PI: AsRef<Path>,
+    N: AsRef<Path>,
+{
     let mut first_non_executable = None;
 
     for dir in paths {
         let path = dir.as_ref().join(filename.as_ref());
 
         // Remember the first non-directory entry seen, in case no executable turns up.
-        if first_non_executable.is_none() && path.metadata().is_ok_and(|m| !m.is_dir()) {
+        if allow_non_executable
+            && first_non_executable.is_none()
+            && path.metadata().is_ok_and(|m| !m.is_dir())
+        {
             first_non_executable = Some(path.clone());
         }
 

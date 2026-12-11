@@ -422,6 +422,46 @@ fn posix_command_v_reports_functions() {
 }
 
 #[test]
+fn relative_path_search_follows_cd_and_subshells() -> anyhow::Result<()> {
+    for relative in ["bin", ".", ""] {
+        let home = assert_fs::TempDir::new()?;
+        home.child("empty").create_dir_all()?;
+        for directory in ["first", "second", "stable"] {
+            let parent = home.child(directory);
+            let tool = if directory == "stable" {
+                parent.child("location")
+            } else {
+                parent.child(relative).child("location")
+            };
+            tool.write_str(&format!("#!/bin/sh\nprintf '%s\\n' {directory}\n"))?;
+            std::fs::set_permissions(tool.path(), std::fs::Permissions::from_mode(0o755))?;
+        }
+        let stable = home.child("stable");
+        for mode in ["--posix", "--bash"] {
+            command(home.path())
+                .env(
+                    "PATH",
+                    format!("{relative}:{}:/bin", stable.path().display()),
+                )
+                .env("PINNED", stable.child("location").path())
+                .args([
+                    mode,
+                    "-c",
+                    "cd first && test -x \"$(command -v location)\" && location && \
+                     (cd ../second && location) && location && \
+                     cd ../empty && location && cd ../second && location && \
+                     hash -p \"$PINNED\" location && cd ../first && location",
+                ])
+                .assert()
+                .code(0)
+                .stdout("first\nsecond\nfirst\nstable\nsecond\nstable\n")
+                .stderr("");
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn task_07_path_finds_executable_without_build_directory_discovery() {
     use std::os::unix::fs::PermissionsExt as _;
     let home = assert_fs::TempDir::new().unwrap();

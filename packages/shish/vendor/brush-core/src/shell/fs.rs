@@ -45,6 +45,9 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
             EnvironmentScope::Global,
         )?;
         let oldpwd = std::mem::replace(self.working_dir_mut(), cleaned_path);
+        if self.working_dir() != oldpwd {
+            self.program_location_cache.directory_changed();
+        }
 
         self.env.update_or_add(
             "OLDPWD",
@@ -94,7 +97,9 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         filename: &'a str,
     ) -> impl Iterator<Item = PathBuf> + 'a {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
-        let paths = crate::sys::fs::split_paths(path_var.as_ref());
+        let paths = self
+            .command_search_dirs(path_var.as_ref())
+            .map(|(dir, _)| dir);
 
         pathsearch::search_for_executable(paths, filename)
     }
@@ -111,7 +116,9 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         case_insensitive: bool,
     ) -> impl Iterator<Item = PathBuf> {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
-        let paths = crate::sys::fs::split_paths(path_var.as_ref());
+        let paths = self
+            .command_search_dirs(path_var.as_ref())
+            .map(|(dir, _)| dir);
 
         pathsearch::search_for_executable_with_prefix(paths, filename_prefix, case_insensitive)
     }
@@ -126,8 +133,7 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         &self,
         candidate_name: S,
     ) -> Option<PathBuf> {
-        self.find_executables_in_path(candidate_name.as_ref())
-            .next()
+        self.search_command_path(candidate_name.as_ref(), false).0
     }
 
     /// Uses the shell's hash-based path cache to check whether the given filename is the name
@@ -144,15 +150,7 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
     where
         String: From<S>,
     {
-        if let Some(cached_path) = self.program_location_cache.get(&candidate_name) {
-            Some(cached_path)
-        } else if let Some(found_path) = self.find_first_executable_in_path(&candidate_name) {
-            self.program_location_cache
-                .set(candidate_name, found_path.clone());
-            Some(found_path)
-        } else {
-            None
-        }
+        self.search_command_path_using_cache(candidate_name, false)
     }
 
     /// Resolves a command name by searching the shell's current PATH.
@@ -165,9 +163,7 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
     ///
     /// * `candidate_name` - The name of the command to resolve.
     pub fn resolve_command_in_path<S: AsRef<str>>(&self, candidate_name: S) -> Option<PathBuf> {
-        let path_var = self.env.get_str("PATH", self).unwrap_or_default();
-        let paths = crate::sys::fs::split_paths(path_var.as_ref());
-        pathsearch::resolve_command(paths, candidate_name.as_ref())
+        self.search_command_path(candidate_name.as_ref(), true).0
     }
 
     /// Like [`Self::resolve_command_in_path`], but consults the shell's hash-based path cache
@@ -183,13 +179,61 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
     where
         String: From<S>,
     {
+        self.search_command_path_using_cache(candidate_name, true)
+    }
+
+    fn command_search_dirs<'a>(
+        &'a self,
+        path: &'a str,
+    ) -> impl Iterator<Item = (PathBuf, bool)> + 'a {
+        crate::sys::fs::split_paths(path).map(|dir| {
+            if dir.is_relative() {
+                (self.working_dir().join(dir), true)
+            } else {
+                (dir, false)
+            }
+        })
+    }
+
+    fn search_command_path(
+        &self,
+        name: &str,
+        allow_non_executable: bool,
+    ) -> (Option<PathBuf>, bool) {
+        let path = self.env.get_str("PATH", self).unwrap_or_default();
+        let mut directory_dependent = false;
+        // A relative directory searched before an absolute match may contain
+        // a higher-priority executable after the next cd.
+        let dirs = self
+            .command_search_dirs(path.as_ref())
+            .map(|(dir, relative)| {
+                directory_dependent |= relative;
+                dir
+            });
+        let found = pathsearch::resolve_command_in_dirs(dirs, name, allow_non_executable);
+        (found, directory_dependent)
+    }
+
+    fn search_command_path_using_cache<S: AsRef<str>>(
+        &mut self,
+        candidate_name: S,
+        allow_non_executable: bool,
+    ) -> Option<PathBuf>
+    where
+        String: From<S>,
+    {
         if let Some(cached_path) = self.program_location_cache.get(&candidate_name) {
             return Some(cached_path);
         }
 
-        let found_path = self.resolve_command_in_path(candidate_name.as_ref())?;
-        self.program_location_cache
-            .set(candidate_name, found_path.clone());
+        let (found_path, dependent) =
+            self.search_command_path(candidate_name.as_ref(), allow_non_executable);
+        let found_path = found_path?;
+        self.program_location_cache.remember_search(
+            String::from(candidate_name),
+            found_path.clone(),
+            dependent,
+        );
 
         Some(found_path)
     }

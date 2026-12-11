@@ -12,6 +12,10 @@ Brush for parsing, expansion, command lookup, shell state, execution, and termin
 editing. Keeping that boundary in one package avoids a second evaluator or an API
 that no other component needs yet.
 
+Each shell tracks its own working directory. Relative entries in `PATH` use
+that directory, so a subshell can change directories and run a different
+executable without changing command lookup in the parent.
+
 Stdin is read without consuming data intended for `read` or external programs.
 Interactive input uses a terminal editor. All execution paths preserve command
 statuses and delegate shell exit handling to the runtime.
