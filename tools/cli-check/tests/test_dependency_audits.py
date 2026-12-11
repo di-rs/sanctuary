@@ -97,6 +97,8 @@ def write_command(path: Path, script: str) -> None:
         ("frontend", "missing boot package", 0, "Incomplete"),
         ("frontend", "missing lockfile", 0, "Incomplete"),
         ("frontend", "manifest drift", 0, "Incomplete"),
+        ("frontend", "setup failure", 0, "Incomplete"),
+        ("docs-site", "setup failure", 0, "Incomplete"),
     ],
 )
 def test_audit_workflow(
@@ -152,6 +154,7 @@ def test_audit_workflow(
             "PYTHONPATH": str(tmp_path),
             "AUDIT_TEST_PYTHON": sys.executable,
             "AUDIT_PROJECT": project,
+            "SETUP_STATUS": "failure" if case == "setup failure" else "success",
             "GITHUB_STEP_SUMMARY": str(summary),
             "AUDIT_REQUIREMENTS": "" if case == "empty export" else PYTHON_PINS,
             "AUDIT_EXPORT_STATUS": "1" if case == "export failed" else "0",
@@ -172,6 +175,7 @@ def test_audit_workflow(
 def test_frontend_workflow_covers_each_pnpm_project() -> None:
     config = yaml.safe_load((ROOT / ".github/workflows/frontend-audit.yml").read_text())
     job = config["jobs"]["audit"]
+    assert job["steps"][-1]["if"] == "${{ !cancelled() }}"
     projects = {row["project"] for row in job["strategy"]["matrix"]["include"]}
     lockfiles = set(
         subprocess.check_output(

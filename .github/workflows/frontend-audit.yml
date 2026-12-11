@@ -51,18 +51,21 @@ jobs:
         if: hashFiles(format('{0}/pnpm-lock.yaml', matrix.project)) != ''
         with:
           package_json_file: ${{ matrix.project }}/package.json
-          run-install: false
+          run_install: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: '0.13.13'
       - name: Audit locked production and development dependencies
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           AUDIT_PROJECT: ${{ matrix.project }}
+          SETUP_STATUS: ${{ job.status }}
         run: |
-          if ! uv run --locked --only-group pr-review python .github/scripts/dependency_audit.py frontend --project "$AUDIT_PROJECT"; then
+          if [[ "$SETUP_STATUS" != success ]] ||
+             ! uv run --locked --only-group pr-review python .github/scripts/dependency_audit.py frontend --project "$AUDIT_PROJECT"; then
             if [[ ! -s "$GITHUB_STEP_SUMMARY" ]]; then
-              echo 'Frontend dependency audit — Incomplete. The audit runner could not start.' >> "$GITHUB_STEP_SUMMARY"
+              echo 'Frontend dependency audit — Incomplete. Check the setup and scanner output.' >> "$GITHUB_STEP_SUMMARY"
             fi
             exit 1
           fi
