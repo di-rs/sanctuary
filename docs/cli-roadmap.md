@@ -20,13 +20,17 @@ in its 16 applicable catalogs. Native Rust tests and GNU smoke tests provide
 additional coverage. [Linux comparison](https://github.com/di-rs/sanctuary/pull/549) ·
 [macOS comparison](https://github.com/di-rs/sanctuary/pull/553)
 
-Of the 37 builtins outside those automatic comparisons, start with the
-first-priority commands [cp](../buildins/cp/README.md) and [mv](../buildins/mv/README.md).
-Compare exit status and the resulting files after a copy, rename or destination
-collision. For a new command, pick a name from the next priority table that
-is absent from the current index and select an independent program you can run.
-Follow the [CLI development guide](cli-development.md) for package setup and
-checks.
+The proposed `cp` and `mv` cases compare GNU and Sanctuary on separate file
+trees. When two sources share a destination name, both commands must return 1,
+keep the first result and process a later operand. The verifier compares the
+remaining paths, bytes and permission bits. Including these cases would bring
+automatic host-reference coverage to 145 of 180 builtins. [Proposed comparison](https://github.com/di-rs/sanctuary/pull/558)
+
+Among the remaining 35, `ln` is a first-priority candidate. Start with two
+separate regular files on one filesystem. `ln source dest` should exit 1 and
+preserve `dest`. With `-f`, it should exit 0 and leave both names pointing to
+the same inode. [Current ln catalog](../buildins/ln/tests/cases.toml) ·
+[CLI development guide](cli-development.md)
 
 ## Why this order
 
