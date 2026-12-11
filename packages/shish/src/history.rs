@@ -2,10 +2,12 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write as _;
 use std::path::PathBuf;
 
-use brush_core::builtins::{BoxFuture, Registration};
+use brush_core::builtins::{
+    Builtin, ContentOptions, ContentType, Invocation, ParseArgs, Registration, UsageError,
+};
+use brush_core::extensions::DefaultShellExtensions;
 use brush_core::{CommandArg, Error, ExecutionContext, ExecutionResult, ShellExtensions};
 
 pub fn builtins<SE: ShellExtensions>(
@@ -13,20 +15,47 @@ pub fn builtins<SE: ShellExtensions>(
 ) -> HashMap<String, Registration<SE>> {
     let mut registrations = brush_builtins::default_builtins(set);
     if let Some(history) = registrations.get_mut("history") {
-        history.execute_func = execute;
+        *history = Registration::of::<HistoryCommand>();
     }
     registrations
 }
 
-fn execute<SE: ShellExtensions>(
-    mut context: ExecutionContext<'_, SE>,
-    mut args: Vec<CommandArg>,
-) -> BoxFuture<'_, Result<ExecutionResult, Error>> {
-    Box::pin(async move {
-        if let Some(option) = invalid_option(&args) {
-            writeln!(context.stderr(), "history: invalid option: {option}")?;
-            return Ok(brush_core::ExecutionExitCode::InvalidUsage.into());
+struct HistoryCommand(Vec<CommandArg>);
+
+fn original<SE: ShellExtensions>() -> Result<Registration<SE>, Error> {
+    brush_builtins::default_builtins(brush_builtins::BuiltinSet::BashMode)
+        .remove("history")
+        .ok_or_else(|| brush_core::ErrorKind::HistoryNotEnabled.into())
+}
+
+impl ParseArgs for HistoryCommand {
+    fn content(name: &str, kind: ContentType, options: &ContentOptions) -> Result<String, Error> {
+        original::<DefaultShellExtensions>()?.content(name, kind, options)
+    }
+
+    fn parse(invocation: Invocation<'_>) -> Result<Self, UsageError> {
+        if let Some(option) = invalid_option(invocation.args()) {
+            return Err(UsageError::new(format!(
+                "history: invalid option: {option}"
+            )));
         }
+        let name = invocation.name().to_owned();
+        Ok(Self(
+            std::iter::once(CommandArg::String(name))
+                .chain(invocation.into_args())
+                .collect(),
+        ))
+    }
+}
+
+impl<SE: ShellExtensions> Builtin<SE> for HistoryCommand {
+    type Error = Error;
+
+    async fn execute(
+        self,
+        mut context: ExecutionContext<'_, SE>,
+    ) -> Result<ExecutionResult, Error> {
+        let args = self.0;
         if let [_, CommandArg::String(option), operands @ ..] = args.as_slice()
             && matches!(option.as_str(), "-r" | "-w" | "-a")
             && operands.len() <= 1
@@ -41,36 +70,8 @@ fn execute<SE: ShellExtensions>(
                 write_history(&mut context, filename, option == "-a")
             };
         }
-        // Brush 0.2.0 subtracts the requested count without saturating. Clamp
-        // only display operands; numeric filenames and delete offsets retain
-        // their original meaning. Preserve Brush's formatting and diagnostics.
-        let mut count = context
-            .shell
-            .history()
-            .map_or(0, brush_core::history::History::count);
-        for arg in args.iter_mut().skip(1) {
-            let CommandArg::String(value) = arg else {
-                break;
-            };
-            match value.as_str() {
-                "-c" => count = 0,
-                "--" => {}
-                _ => {
-                    if let Ok(requested) = value.parse::<usize>() {
-                        *value = requested.min(count).to_string();
-                    }
-                    break;
-                }
-            }
-        }
-        let Some(original) =
-            brush_builtins::default_builtins::<SE>(brush_builtins::BuiltinSet::BashMode)
-                .remove("history")
-        else {
-            return Err(brush_core::ErrorKind::HistoryNotEnabled.into());
-        };
-        (original.execute_func)(context, args).await
-    })
+        original::<SE>()?.execute(context, args).await
+    }
 }
 
 fn history_path<SE: ShellExtensions>(
@@ -131,7 +132,7 @@ fn write_history<SE: ShellExtensions>(
 // a file operation is present. Validate option spelling without interpreting
 // counts, file paths, offsets, or the literal arguments to -p/-s.
 fn invalid_option(args: &[CommandArg]) -> Option<&str> {
-    let mut args = args.iter().skip(1);
+    let mut args = args.iter();
     while let Some(CommandArg::String(arg)) = args.next() {
         if !arg.starts_with('-') || matches!(arg.as_str(), "-" | "--") {
             break;

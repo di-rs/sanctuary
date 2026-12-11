@@ -21,7 +21,7 @@ Sanctuary status builtins are available in either mode.
 
 ## History and builtins
 
-A history adapter bounds display counts to available entries to prevent overflow.
+Brush bounds history display counts to the available entries.
 History reads and writes resolve paths from the shell directory. Imports enforce
 a size limit and never execute entries. Unknown history options are rejected
 before file operations.
@@ -33,11 +33,11 @@ process termination.
 
 ## Dependencies and origin
 
-Dependencies are recorded in the workspace lockfile. Shish carries a
-[patch to Brush core 0.5.0](../vendor/brush-core/src/history.rs) at the single
-file writer shared by explicit history commands, editor sync, and interactive
-exit. Remove the local copy when a published release creates history files with
-owner-only permissions.
+Brush core 0.6.0 supplies the writer shared by history commands, editor sync
+and interactive exit. Shish's [vendored copy](../vendor/brush-core/README.md)
+sets owner-only permissions at file creation and preserves the separator between
+a job number and its state in `jobs` output. The crate's Windows dependency
+uses the version covered by Sanctuary's [license notices](../THIRD-PARTY-NOTICES.md).
 
 Known limitations live in [known gaps](compatibility-gaps.md). Test evidence
 lives in the [compatibility reference](compatibility.md). See the

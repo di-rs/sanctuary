@@ -89,7 +89,6 @@ fn pty_session_accepts_input_and_eof() -> anyhow::Result<()> {
 // independently tracked POSIX gap is fixed. They assert the required result,
 // never the current defect. See docs/compatibility.md.
 #[test]
-#[ignore = "P01: Brush loses empty non-whitespace IFS fields"]
 fn posix_ifs_preserves_empty_fields() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -412,7 +411,6 @@ fn task_06_type_classifies_commands() {
 }
 
 #[test]
-#[ignore = "P06: command -v does not report shell functions"]
 fn posix_command_v_reports_functions() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -925,7 +923,6 @@ fn task_25_unmatched_input_can_be_cancelled() -> anyhow::Result<()> {
 }
 
 #[test]
-#[ignore = "C25: an empty Reedline completion menu consumes the first Enter"]
 fn task_25_enter_executes_after_no_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal =
@@ -987,7 +984,7 @@ fn task_37_missing_completion_spec() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("no completion found for command\n");
+        .stderr("complete: shish_missing_spec: no completion specification\n");
 }
 
 #[test]
@@ -1097,11 +1094,10 @@ fn task_45_unregister_completion() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("no completion found for command\n");
+        .stderr("complete: pick: no completion specification\n");
 }
 
 #[test]
-#[ignore = "C32: an empty filename-completion menu consumes Enter"]
 fn task_32_missing_file_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["-i"], &[])?;
@@ -1132,7 +1128,6 @@ fn task_34_file_common_prefix() -> anyhow::Result<()> {
 }
 
 #[test]
-#[ignore = "C40: empty programmable-completion menu consumes Enter"]
 fn task_40_empty_programmed_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
@@ -1660,7 +1655,7 @@ fn history_conflicting_operations_keep_brush_validation() -> anyhow::Result<()> 
         home.child("status").assert("2");
         home.child("output").assert("");
         home.child("errors")
-            .assert(predicates::str::contains("cannot be used with"));
+            .assert("history: error: cannot use more than one of -anrw\nusage: history [-canrwps] [-d offset] [args ...]\n");
         home.child("-a").assert(predicates::path::missing());
         home.child("-w").assert(predicates::path::missing());
     }
