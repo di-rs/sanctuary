@@ -120,3 +120,35 @@ expect={stdout="1\n"}
 name="coefficient_digits"
 args=["-e","0Zp 0.0000Zp .0012Zp .000500Zp"]
 expect={stdout="1\n1\n2\n3\n"}
+
+[[cases]]
+name = "swap_text_and_number"
+args = ["-e", "73 [xy]rf"]
+expect = { stdout = "73\nxy\n" }
+
+[[cases]]
+name = "decimal_scale_and_length"
+args = ["-e", "1.020 dXp r Zp"]
+expect = { stdout = "3\n4\n" }
+
+[[cases]]
+name = "text_scale_and_byte_length"
+args = ["-e", "[café]dXp r Zp"]
+expect = { stdout = "0\n5\n" }
+
+[[cases]]
+name = "nested_and_empty_strings"
+args = ["-e", "[[one][[two]]]p [ [] ]p []Zp"]
+expect = { stdout = "[one][[two]]\n [] \n0\n" }
+
+[[cases]]
+name = "swap_empty_stack"
+args = ["-e", "r"]
+expect = { exit = 1, stdout = "", stderr = "dc: stack empty\n" }
+origin = { reference = "dc", exit = 0, stderr = "", reason = "Sanctuary reports a failed swap when fewer than two operands are available. GNU dc silently continues." }
+
+[[cases]]
+name = "swap_one_operand"
+args = ["-e", "8p r"]
+expect = { exit = 1, stdout = "8\n", stderr = "dc: stack empty\n" }
+origin = { reference = "dc", exit = 0, stderr = "", reason = "Sanctuary reports a failed swap when fewer than two operands are available. GNU dc silently continues." }
