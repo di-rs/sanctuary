@@ -1,19 +1,19 @@
 {
-  "version": "1.40.0",
+  "version": "1.42.0",
   "artifacts": [
     {
       "variant": "macOS_arm64",
-      "url": "https://github.com/temporalio/sdk-java/releases/download/v1.40.0/temporal-test-server_1.40.0_macOS_arm64.tar.gz",
-      "archive_sha256": "483d6b6d75979b78efa6a93ee159e8eb3232e919fe7d3576fce6e90a167804ec",
-      "archive_member": "temporal-test-server_1.40.0_macOS_arm64/temporal-test-server",
-      "binary_sha256": "3a9cd757fc118c0cf134c6fa16d5cf901a02985d02782a11029f7c2833e95cb6"
+      "url": "https://github.com/temporalio/sdk-java/releases/download/v1.42.0/temporal-test-server_1.42.0_macOS_arm64.tar.gz",
+      "archive_sha256": "73d4fb53b41ea93a999caf5f9bbc7ebc7b349c94c0bfe13a60e2497344ed639a",
+      "archive_member": "temporal-test-server_1.42.0_macOS_arm64/temporal-test-server",
+      "binary_sha256": "002f57332cb4bb21a96de5b505a14b442407a83bb308298ed8afac64ec1498de"
     },
     {
       "variant": "linux_amd64",
-      "url": "https://github.com/temporalio/sdk-java/releases/download/v1.40.0/temporal-test-server_1.40.0_linux_amd64.tar.gz",
-      "archive_sha256": "524465a96274831e004326f6e2f2a5f3ef9aaed72c2069cf16c1d64b8b1ec3ca",
-      "archive_member": "temporal-test-server_1.40.0_linux_amd64/temporal-test-server",
-      "binary_sha256": "19defb9f7318c7cf249518b3642a735efb79876c2b6918afe312336476b796a5"
+      "url": "https://github.com/temporalio/sdk-java/releases/download/v1.42.0/temporal-test-server_1.42.0_linux_amd64.tar.gz",
+      "archive_sha256": "ccef8814fe9207483ffd21db3588455f85f5cbf47b53c43e66e87d7afd0fd334",
+      "archive_member": "temporal-test-server_1.42.0_linux_amd64/temporal-test-server",
+      "binary_sha256": "01f6c209c07b22a06ff6df4a47d6c4e61f5846463ffb36884e18f39f29a7c832"
     }
   ]
 }

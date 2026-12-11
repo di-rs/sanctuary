@@ -16,8 +16,8 @@ def test_server_path() -> Path:
     expected = next((entry["binary_sha256"] for entry in PINS if entry["variant"] == variant), None)
     if expected is None or not path.is_file():
         raise RuntimeError(
-            "set BOXIE_TEST_SERVER to the pinned 1.40.0 executable for this platform"
+            "set BOXIE_TEST_SERVER to the executable listed for this platform in test-server-pins.json"
         )
     if hashlib.sha256(path.read_bytes()).hexdigest() != expected:
-        raise RuntimeError("test server executable checksum differs from pinned 1.40.0")
+        raise RuntimeError("test server executable checksum differs from test-server-pins.json")
     return path

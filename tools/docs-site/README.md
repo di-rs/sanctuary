@@ -7,7 +7,7 @@ keeps links to fixtures and implementation files attached to the source revision
 
 ## Run locally
 
-From the repository root, use Node 26 and pnpm 12.9.1.
+From the repository root, use Node 26 and the pnpm version pinned in `package.json`.
 
 ```sh
 cd tools/docs-site

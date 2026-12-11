@@ -315,7 +315,7 @@ its 25-second grace, and retains uncertain physical operations for restart clean
 
 ## Verification
 
-Time-skipping workflow tests use the checksum-pinned 1.40.0 executable in
+Time-skipping workflow tests use the checksum-pinned executable for your platform in
 [test-server-pins.json](../tests/test-server-pins.json), supplied as
 `BOXIE_TEST_SERVER`. Production tests use the pinned self-hosted Temporal image,
 mTLS and real PostgreSQL. Run the isolated native lifecycle harness using:
