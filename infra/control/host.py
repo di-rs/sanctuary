@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import BinaryIO
 
@@ -16,6 +18,15 @@ from .bucket import Bucket
 from .keys import key_for, lease_live, revoke, write_atomic
 from .release import IMAGES, MAX_BUNDLE, MAX_IMAGE, SERVICES, Release, digest, preview_number
 from .runtime import APP_UID, Site, install_service_secret, owned, save_env, sql_role
+
+
+@contextmanager
+def reconcile_item(name: str, failures: list[str]) -> Iterator[None]:
+    try:
+        yield
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        failures.append(name)
+        print(f"{name}: {type(error).__name__}: reconciliation will retry", file=sys.stderr)
 
 
 class Host:
@@ -305,6 +316,20 @@ class Host:
         if inst.exists():
             shutil.rmtree(inst)
 
+    def apply_key_request(self, name: str, key: str) -> None:
+        release = self.site.applied(name)
+        if release is None or (release.expires and not lease_live(release.expires)):
+            return
+        data = self.bucket.read_record(key, 1024)
+        receipt = self.root / "key-receipts" / name
+        if receipt.is_file() and receipt.read_bytes() == data:
+            return
+        request = json.loads(data)
+        if not isinstance(request, dict) or not isinstance(action := request.get("action"), str):
+            raise ValueError("invalid key request")
+        self.key_action(name, action)
+        write_atomic(receipt, data)
+
     def sync(self) -> None:
         self.site.network_setup()
         subprocess.run(["sh", str(self.site.repo / "infra/control/credentials.sh")], check=True)
@@ -322,48 +347,33 @@ class Host:
         for name in [*SERVICES, *sorted(names.difference(SERVICES))]:
             if name not in names:
                 continue
-            try:
+            with reconcile_item(name, failures):
                 if name not in SERVICES:
                     preview_number(name)
-                with tempfile.TemporaryDirectory() as temp:
-                    path = Path(temp) / "manifest"
-                    self.bucket.get(f"desired/{name}.json", path, 4096)
-                    self.apply(Release.decode(name, path.read_bytes()))
-            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-                failures.append(name)
-                print(f"{name}: {type(error).__name__}: reconciliation will retry", file=sys.stderr)
+                data = self.bucket.read_record(f"desired/{name}.json", 4096)
+                self.apply(Release.decode(name, data))
         for inst in (self.root / "instances").glob("pr-*"):
             if inst.name not in names:
-                try:
+                with reconcile_item(inst.name, failures):
                     self.remove(inst.name)
-                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-                    failures.append(inst.name)
         for key in self.bucket.names("key-requests/"):
             name = Path(key).stem
-            if name != "playground":
-                preview_number(name)
-            if name not in names:
-                continue
-            with tempfile.TemporaryDirectory() as temp:
-                msg = Path(temp) / "key"
-                self.bucket.get(key, msg, 1024)
-                request = json.loads(msg.read_bytes())
-                receipt = self.root / "key-receipts" / name
-                if not receipt.exists() or receipt.read_bytes() != msg.read_bytes():
-                    self.key_action(name, request["action"])
-                    write_atomic(receipt, msg.read_bytes())
-        if not failures:
-            # Releases remain in R2. Only the artifacts in use need local cache space.
-            active = {
-                blob
-                for stamp in (self.root / "applied").glob("*.json")
-                for blob in Release.decode(stamp.stem, stamp.read_bytes()).blobs.values()
-            }
-            for cached in (self.root / "blobs").iterdir():
-                if cached.is_file() and cached.name not in active:
-                    cached.unlink()
+            with reconcile_item(name, failures):
+                if name != "playground":
+                    preview_number(name)
+                if name in names:
+                    self.apply_key_request(name, key)
         if failures:
             raise RuntimeError("pending deployments: " + ", ".join(failures))
+
+        active = {
+            blob
+            for stamp in (self.root / "applied").glob("*.json")
+            for blob in Release.decode(stamp.stem, stamp.read_bytes()).blobs.values()
+        }
+        for cached in (self.root / "blobs").iterdir():
+            if cached.is_file() and cached.name not in active:
+                cached.unlink()
 
 
 def locked(site: Site) -> BinaryIO:

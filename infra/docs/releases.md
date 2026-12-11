@@ -21,6 +21,8 @@ Open **Sanctuary / Playground** on the PR commit for the verified preview URL. T
 
 Enter `playground` for production or `pr-42` for a preview in **Manage Playground service keys**. **rotate** gives the existing deployment a fresh key and retires its predecessor. **revoke** blocks new Boxie authorizations. **issue** enables a revoked deployment again. Gateways read their protected credential file on new requests. Rotation and revocation take effect when the host applies the request. Previously authorized open connections follow the service's normal connection and sandbox lifetime.
 
+If a key request fails, check `journalctl -u sanctuary-sync` for the consumer name. The host continues processing other consumers and retries the failed request on its next poll. It only acts on requests for active deployments.
+
 ## Backups and recovery
 
 At 03:15 UTC the backup timer runs a logical dump of PostgreSQL roles and all databases, compresses it, encrypts it with `age` and uploads the ciphertext to the private backup bucket under `postgres/`. A successful upload updates the backup timestamp metric. Choose a retention policy for that bucket. The decryption identity belongs to the operator.

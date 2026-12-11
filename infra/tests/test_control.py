@@ -241,6 +241,57 @@ def test_temporary_drain_key_keeps_authenticated_sandbox_owner(tmp_path: Path) -
         assert not key.exists()
 
 
+def test_sync_retries_failed_key_requests_and_keeps_successful_receipts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("SANCTUARY_STATE", str(tmp_path))
+    for setting in ("PLAYGROUND_HOST", "PREVIEW_ZONE", "TEMPORAL_HOST", "GRAFANA_HOST"):
+        monkeypatch.setenv(setting, "example.net")
+    monkeypatch.setenv("SANCTUARY_R2_BUCKET", "releases")
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a" * 32)
+    site, bucket = Site(), Bucket()
+    host = Host(site, bucket)
+    records: dict[str, bytes] = {}
+    (tmp_path / "applied").mkdir()
+    for number in (1, 2, 3):
+        name = f"pr-{number}"
+        expires = 1 if number == 3 else int(time.time()) + 3600
+        release = Release(name, SHA, {"bundle": BLOB}, expires)
+        records[f"desired/{name}.json"] = release.encode()
+        records[f"key-requests/{name}.json"] = b'{"action":"revoke","id":"1"}'
+        if number != 3:
+            (tmp_path / "applied" / f"{name}.json").write_bytes(release.encode())
+    (tmp_path / "blobs").mkdir()
+    cached = tmp_path / "blobs" / ("c" * 64)
+    cached.write_bytes(b"partial release")
+    records["key-requests/pr-1.json"] = b'{"id":"1"}'
+    with (
+        patch.object(
+            bucket, "names", side_effect=lambda p: [k for k in records if k.startswith(p)]
+        ),
+        patch.object(
+            bucket, "get", side_effect=lambda key, path, limit: path.write_bytes(records[key])
+        ),
+        patch.object(site, "network_setup"),
+        patch("infra.control.host.subprocess.run"),
+        patch.object(host, "apply"),
+    ):
+        with pytest.raises(RuntimeError, match="pr-1"):
+            host.sync()
+        assert not (tmp_path / "key-receipts/pr-1").exists()
+        assert (tmp_path / "instances/pr-2/revoked").is_file()
+        assert (tmp_path / "key-receipts/pr-2").read_bytes() == records["key-requests/pr-2.json"]
+        assert not (tmp_path / "key-receipts/pr-3").exists()
+        assert cached.is_file()
+        records["key-requests/pr-1.json"] = b'{"action":"revoke","id":"2"}'
+        with patch.object(host, "key_action", wraps=host.key_action) as action:
+            host.sync()
+        action.assert_called_once_with("pr-1", "revoke")
+        assert (tmp_path / "instances/pr-1/revoked").is_file()
+        assert (tmp_path / "key-receipts/pr-1").read_bytes() == records["key-requests/pr-1.json"]
+        assert not cached.exists()
+
+
 def test_blob_integrity_failure_leaves_no_local_artifact(tmp_path: Path) -> None:
     (tmp_path / "blobs").mkdir()
     site, bucket = Mock(spec=Site), Mock(spec=Bucket)
