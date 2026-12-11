@@ -9,8 +9,6 @@ license.workspace = true
 clap.workspace = true
 cli-input = { path = "../../utils/cli-input" }
 cli-query = { path = "../../utils/cli-query" }
-serde = { version = "1", features = ["derive"] }
-serde_json.workspace = true
 cli-schema.workspace = true
 
 [dev-dependencies]

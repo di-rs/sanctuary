@@ -2205,7 +2205,6 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "flate2",
- "xattr",
 ]
 
 [[package]]
@@ -2688,8 +2687,6 @@ dependencies = [
  "cli-query",
  "cli-schema",
  "cli-testing",
- "serde",
- "serde_json",
 ]
 
 [[package]]
