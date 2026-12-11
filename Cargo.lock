@@ -6467,6 +6467,7 @@ dependencies = [
  "cli-schema",
  "cli-testing",
  "granit-parser",
+ "num-bigint",
  "serde",
  "serde_json",
  "serde_yaml_ng",

@@ -1,9 +1,11 @@
+mod scalars;
+
 use clap::Parser;
 use cli_query::{Filter, Json, Render};
 use cli_schema::Schema;
 use serde::Deserialize;
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     fs::File,
     io::{self, BufRead, BufReader, Read, Write},
     path::PathBuf,
@@ -42,51 +44,6 @@ struct Args {
         help = "YAML files; read - or standard input if omitted"
     )]
     files: Vec<PathBuf>,
-}
-
-// serde_yaml_ng resolves aliases and scalar values, but its Value drops scalar style.
-// Identify merge scalars before deserialization. Reserve a spelling absent from all
-// decoded input scalars so a literal key (including an escaped spelling) cannot collide.
-fn mark_merges(source: &str) -> (String, String) {
-    use granit_parser::{Event, Parser};
-    const PREFIX: &str = "__sanctuary_yaml_merge_";
-    let mut occupied = HashSet::new();
-    let mut ranges = Vec::new();
-    // The value deserializer reports malformed input in document order, after
-    // earlier valid documents have been emitted.
-    for (event, span) in Parser::new_from_str(source).map_while(Result::ok) {
-        if let Event::Scalar {
-            value, style, tag, ..
-        } = event
-        {
-            if let Some(suffix) = value.strip_prefix(PREFIX) {
-                occupied.insert(suffix.to_owned());
-            }
-            if value == "<<"
-                && tag.as_ref().map_or_else(
-                    || style.is_plain(),
-                    |t| t.suffix_in_namespace("tag:yaml.org,2002:").as_deref() == Some("merge"),
-                )
-                && let Some(range) = span.byte_range()
-            {
-                ranges.push(range);
-            }
-        }
-    }
-    let mut suffix = 0usize;
-    while occupied.contains(&suffix.to_string()) {
-        suffix = suffix.saturating_add(1);
-    }
-    let key = format!("{PREFIX}{suffix}");
-    let mut text = String::with_capacity(source.len());
-    let mut last = 0;
-    for range in ranges {
-        text.push_str(source.get(last..range.start).unwrap_or_default());
-        text.push_str(&key);
-        last = range.end;
-    }
-    text.push_str(source.get(last..).unwrap_or_default());
-    (text, key)
 }
 
 fn merged(value: serde_yaml_ng::Value, key: &str) -> Result<serde_yaml_ng::Value, &'static str> {
@@ -167,12 +124,14 @@ impl<W: Write> Query<'_, W> {
         reader
             .read_to_string(&mut first)
             .map_err(|e| (1, e.to_string()))?;
-        let (source, key) = mark_merges(&first);
+        let (source, prefix) = scalars::mark_scalars(&first);
+        let key = format!("{prefix}merge");
         for document in serde_yaml_ng::Deserializer::from_str(&source) {
             let value =
                 serde_yaml_ng::Value::deserialize(document).map_err(|e| (1, e.to_string()))?;
             let value = merged(value, &key).map_err(|s| (1, s.to_owned()))?;
-            let value = Json::deserialize(value).map_err(|e| (1, e.to_string()))?;
+            let mut value = Json::deserialize(value).map_err(|e| (1, e.to_string()))?;
+            scalars::restore_numbers(&mut value, &prefix).map_err(|e| (1, e))?;
             if self.args.slurp {
                 self.documents.push(value);
             } else {
