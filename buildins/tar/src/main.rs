@@ -55,19 +55,25 @@ struct Args {
 
 fn read_archive<R: Read>(input: R, args: &Args) -> io::Result<()> {
     if args.extract {
-        // GNU tar's default preserves the archived mode for root and applies the umask otherwise.
-        let mask = cli_mode::process_mask();
+        let root = File::open(&args.directory)?;
+        // This single-threaded extractor needs owner access while populating new
+        // directories. The caller's original mask still governs their final modes.
+        let original = rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o077));
+        #[cfg_attr(
+            target_os = "linux",
+            allow(clippy::useless_conversion, reason = "mode_t is narrower on macOS")
+        )]
+        let mask = u32::from(original.as_raw_mode());
         let explicit_mask = if uzers::get_effective_uid() == 0 {
             0
         } else {
             mask
         };
-        cli_archive::extract_to(
-            File::open(&args.directory)?,
-            explicit_mask,
-            0o777 & !mask,
-            |extractor| read_entries(input, args, Some(extractor)),
-        )
+        let result = cli_archive::extract_to(root, explicit_mask, 0o777 & !mask, |extractor| {
+            read_entries(input, args, Some(extractor))
+        });
+        rustix::process::umask(original);
+        result
     } else {
         read_entries(input, args, None)
     }
@@ -99,7 +105,11 @@ fn read_entries<R: Read>(
             if let Some(extractor) = extraction.as_deref_mut() {
                 let kind = entry.header().entry_type();
                 let member = if kind.is_dir() {
-                    cli_archive::Member::Directory(entry.header().mode()?)
+                    let mode = entry.header().mode()?;
+                    if path == Path::new(".") {
+                        extractor.defer_root_mode(mode)?;
+                    }
+                    cli_archive::Member::Directory(mode)
                 } else if kind.is_file() {
                     cli_archive::Member::File(entry.header().mode()?)
                 } else {

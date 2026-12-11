@@ -19,3 +19,9 @@ name = "regular-file-umask"
 setup = "mkdir source dest && printf record > source/report && chmod 666 source/report && /usr/bin/tar -cf input.tar -C source report && umask 077"
 args = ["-xf", "input.tar", "-C", "dest"]
 after = "stat -c '%a %n' source/report dest/report"
+
+[[cases]]
+name = "extract-root-mode"
+setup = "mkdir -p source/nested dest && chmod 700 source && chmod 775 source/nested && printf record > source/nested/note && chmod 644 source/nested/note && /usr/bin/tar -cf input.tar -C source . && umask 400"
+args = ["-xf", "input.tar", "-C", "dest"]
+after = "stat -c '%a %n' dest dest/nested dest/nested/note"
