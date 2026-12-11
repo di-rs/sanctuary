@@ -120,3 +120,13 @@ name = "bounded-decimal-exponents"
 args = ["-c", "."]
 stdin = { mode = "pipe", text = "[1e999999999,0e1000000000,-1e1000000000,1e-999999999]\n" }
 expect = { stdout = "[1E+999999999,0E+999999999,-1.7976931348623157e+308,1E-999999999]\n" }
+
+[[cases]]
+name = "finite-tonumber-spellings"
+args = ["-nc", "[\"+03\", \".50\", \"1.\", \"-.0\", \"00.01e+02\", \"0009007199254740993\"] | map(tonumber)"]
+expect = { stdout = "[3,0.50,1,-0.0,1,9007199254740993]\n" }
+
+[[cases]]
+name = "negative-number-bindings"
+args = ["-nc", "--arg", "left", "-9007199254740993", "--argjson", "right", "-9007199254740992.0", "($left | tonumber) != $right"]
+expect = { stdout = "true\n" }

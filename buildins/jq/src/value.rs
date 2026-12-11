@@ -46,10 +46,9 @@ impl Json {
     /// Parse a number literal supplied by a query or input format.
     ///
     /// # Errors
-    /// Returns an error when the supplied text is not a JSON number.
+    /// Returns an error when the supplied text is not a finite decimal literal.
     pub fn from_number_str(text: &str) -> Result<Self, String> {
-        let raw: &RawValue = serde_json::from_str(text).map_err(|error| error.to_string())?;
-        Number::from_literal(raw.get())
+        Number::from_literal(text)
             .map(Self::Number)
             .ok_or_else(|| "invalid number".to_owned())
     }

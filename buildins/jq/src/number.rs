@@ -19,15 +19,17 @@ fn length(text: &str) -> i64 {
 
 impl Number {
     pub fn from_literal(literal: &str) -> Option<Self> {
-        let (negative, unsigned) = literal
-            .strip_prefix('-')
-            .map_or((false, literal), |rest| (true, rest));
+        let negative = literal.starts_with('-');
+        let unsigned = literal.strip_prefix(['+', '-']).unwrap_or(literal);
         let (mantissa, exponent) = unsigned.split_once(['e', 'E']).unwrap_or((unsigned, "0"));
         let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
-        if whole.is_empty()
+        let exponent_digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+        if whole.is_empty() && fraction.is_empty()
+            || exponent_digits.is_empty()
             || !whole
                 .bytes()
                 .chain(fraction.bytes())
+                .chain(exponent_digits.bytes())
                 .all(|b| b.is_ascii_digit())
         {
             return None;

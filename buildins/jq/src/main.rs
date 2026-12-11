@@ -19,9 +19,9 @@ use value::Json;
     reason = "The input, rendering and exit-status modes are independent jq options"
 )]
 struct Args {
-    #[arg(long, num_args=2, value_names=["NAME","VALUE"], help="Bind a named string value")]
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","VALUE"], help="Bind a named string value")]
     arg: Vec<String>,
-    #[arg(long, num_args=2, value_names=["NAME","JSON"], help="Bind a named JSON value")]
+    #[arg(long, num_args=2, allow_hyphen_values=true, value_names=["NAME","JSON"], help="Bind a named JSON value")]
     argjson: Vec<String>,
     #[arg(short = 'r', long, help = "Write string results without JSON quoting")]
     raw_output: bool,
