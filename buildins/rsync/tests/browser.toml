@@ -15,3 +15,9 @@ name = "private-directory"
 setup = "umask 022 && mkdir -p src/private && chmod 700 src/private && touch src/private/file"
 args = ["-r", "src/", "out"]
 after = "stat -c '%a %n' out/private out/private/file"
+
+[[cases]]
+name = "exclude-explicit-source"
+setup = "mkdir -p src && printf 'keep\\n' > src/public && printf 'filtered\\n' > src/private.txt"
+args = ["--exclude", "*.txt", "src/private.txt", "omitted"]
+after = "test ! -e omitted && echo 'Excluded source left the receiver absent' && rsync -r --exclude /src/private.txt src copied && find copied -type f | sort"
