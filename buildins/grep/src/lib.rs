@@ -47,6 +47,7 @@ pub fn find_files(paths: &[PathBuf], recursive: bool) -> Vec<Result<PathBuf, Par
 
 fn walk_dir_tree(dir: &Path) -> impl Iterator<Item = Result<PathBuf, ParseError>> {
     WalkDir::new(dir)
+        .max_open(10)
         .into_iter()
         .skip(1)
         .filter_map(|entry| match entry {

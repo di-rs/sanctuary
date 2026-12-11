@@ -6,6 +6,28 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[cfg(unix)]
 #[cli_test]
+fn finds_deep_files_with_a_small_descriptor_limit(cx: &TestContext) -> Result<()> {
+    let tree = cx.workspace()?;
+    let nested = "d/".repeat(48);
+    let directory = tree.path().join(&nested);
+    fs::create_dir_all(&directory)?;
+    fs::write(directory.join("marker"), "")?;
+    cli_testing::command("/bin/sh", tree.path())
+        .args([
+            "-ec",
+            "ulimit -n 32; exec \"$1\" . --name '^marker$'",
+            "find-test",
+        ])
+        .arg(cx.std_command().get_program())
+        .assert()
+        .code(0)
+        .stdout(format!("./{nested}marker\n"))
+        .stderr("");
+    Ok(())
+}
+
+#[cfg(unix)]
+#[cli_test]
 fn readme_example(cx: &TestContext) -> Result<()> {
     let workspace = cx.workspace()?;
     let source = workspace.path().join("buildins/find/src");
