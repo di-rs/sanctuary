@@ -7,28 +7,14 @@ coverage labels and records the audit environments. Ignored acceptance tests
 assert the intended behavior and are not passing support claims.
 
 - [POSIX gaps](#confirmed-posix-gaps)
-- [Input and command lookup gaps](#input-and-command-lookup-gaps)
+- [Multiline input](#multiline-input)
 - [Interactive gaps](#interactive-compatibility-gaps)
 
 ## Confirmed POSIX gaps
 
-All P01–P04 reproducers use the [audit environment](compatibility.md#reading-the-evidence). Unless noted,
+The P02–P04 reproducers use the [audit environment](compatibility.md#reading-the-evidence). Unless noted,
 stdout is shown with `\n` for a newline and stderr is empty. The expected status
 is 0. The owner identifies the component responsible for the behavior.
-
-### P01: non-whitespace IFS fields
-
-Reference: POSIX §2.6.5. Reproducer:
-
-```sh
-shish -c 'IFS=:; v=":a::b:"; set -- $v; printf "<%s>\n" "$@"'
-```
-
-Expected `<>\n<a>\n<>\n<b>\n`; observed `<a>\n<b>\n`, status 0. Empty fields
-are lost, corrupting delimiter-based records. Owner: Brush expansion. Workaround:
-keep values quoted and use an explicit data parser when delimiters matter.
-Acceptance test: `posix_ifs_preserves_empty_fields` in [audit.rs](../tests/audit.rs),
-currently ignored because it fails.
 
 ### P02: assignments before special builtins
 
@@ -86,31 +72,11 @@ and `RcLoadBehavior` are Skip), verified by the PTY test
 `startup_policy_skips_interactive_env` in [audit.rs](../tests/audit.rs).
 Impact: users must source configuration explicitly. Workaround: `. /absolute/startup`.
 
-### P06: command descriptions omit functions
+## Multiline input
 
-Reference: POSIX `command`, `-v` description behavior. Reproduced during task 06
-with the same shish/Brush versions, platform, and default mode as the initial audit:
-
-```sh
-shish -c 'f() { :; }; command -v f'
-```
-
-Expected `f\n`, status 0; observed empty output, status 1, empty stderr. Scripts
-that use `command -v` to detect a function incorrectly conclude it is absent.
-Owner: Brush's `command` builtin lookup only considers builtins and executables.
-Workaround: use `type` for inspection where its descriptive format is acceptable.
-Acceptance test: `posix_command_v_reports_functions` in [audit.rs](../tests/audit.rs),
-currently ignored.
-
-## Input and command lookup gaps
-
-Evidence was collected on macOS 27.0.1 (arm64) in the default sh/POSIX mode.
-Other platforms are unverified.
-The reference is `/bin/sh` (Bash 3.2.57 in sh mode); it passes both fixtures.
-The ignored tests in [the CLI suite](../tests/cli.rs) assert the desired behavior;
-they are not passing support claims.
-
-### Large multiline stdin: partial support
+The five-second budget was originally tested on macOS 27.0.1 arm64 in default
+sh/POSIX mode. The same fixture passes with the system `/bin/sh` (Bash 3.2.57).
+On Darwin 27.2.0 arm64, Shish with Brush core 0.6.0 still exceeds the budget.
 
 The stdin adapter clones and reparses the entire pending command after every
 line. A multiline quoted assignment containing 20,000 `payload` lines, followed
@@ -131,51 +97,12 @@ Script operands use Brush's script API and avoid the adapter's prefix loop.
 The shell preserves stdin for `read` and external programs instead of consuming
 the entire stream before execution.
 
-### Directory entries in PATH: partial support
-
-With `PATH=first:second:third`, put a directory named `probe` in `first`, a
-non-executable file named `probe` in `second`, and an executable `probe` that
-prints `found` in `third`. Expected behavior is status 0, stdout `found`, and empty
-stderr. Current execution returns 126 with a permission-denied diagnostic and
-no stdout because lookup selects the first directory.
-
-This conflicts with the executable search described in POSIX.1-2024,
-[Shell Command Language, Command Search and Execution](https://pubs.opengroup.org/onlinepubs/9799919799/utilities/V3_chap02.html#tag_19_09_01_04).
-Brush's normal cached lookup checks executable permissions without excluding
-directories; its separate path-search helper excludes them. No shish lookup
-replacement is introduced. Use an explicit executable path or remove the
-conflicting directory entry from PATH as a workaround.
-
-```sh
-cargo test -p shish --test cli path_lookup_skips_directories_and_nonexecutable_files -- --ignored --exact
-```
-
-The separate checkout-relative `target/debug` lookup vulnerability is removed by
-the runtime replacement and covered by an active CLI regression.
-
 ## Interactive compatibility gaps
 
 These are product/Readline behaviors, separate from the POSIX scope. They use the
 recorded Darwin 27 arm64 audit environment, with `-i`; Bash mode is stated when
 required. Terminal output combines stdout/stderr. Acceptance tests assert the intended behavior and
 are ignored because they currently fail.
-
-### C25: Enter after an empty command-completion menu
-
-Reference:
-[Readline completion commands](https://www.gnu.org/software/bash/manual/html_node/Commands-For-Completion.html).
-In an isolated PATH, type `shish_missing_completion`, Tab, then Enter. Expected:
-the unchanged command executes, reports command-not-found, and returns status 127.
-Observed: the input remains visible without execution; the first Enter dismisses
-the empty menu. The acceptance test times out waiting for the diagnostic.
-
-Owner: Brush/Reedline integration. Brush activates a completion menu even with no
-candidates. Unmatched text preservation and Ctrl-C cancellation are verified.
-Impact: an extra interaction is needed to submit the command. Workaround: cancel
-with Ctrl-C and type the full command without Tab.
-
-Tests: `task_25_unmatched_input_can_be_cancelled` and the ignored
-`task_25_enter_executes_after_no_completion` in [audit.rs](../tests/audit.rs).
 
 ### C28: command completion does not insert the common prefix
 
@@ -192,19 +119,6 @@ menu. Task 27 verifies candidate display separately.
 
 Ignored acceptance: `task_28_command_common_prefix` in [audit.rs](../tests/audit.rs).
 
-### C32: Enter after unmatched filename completion
-
-Reference: Readline completion behavior linked under C25.
-In an empty directory, start default `shish -i`, type
-`/bin/echo shish_missing_filename`, Tab, then Enter. Expected: the unchanged
-argument is printed, followed by a new prompt. Observed: the input remains visible
-without execution; the acceptance test times out waiting for the output.
-
-Owner: the same Brush/Reedline empty-menu handling as C25. Impact: filename
-completion adds an extra submission step. Workaround: cancel with Ctrl-C and
-retype the full command without Tab. Ignored acceptance:
-`task_32_missing_file_completion` in [audit.rs](../tests/audit.rs).
-
 ### C34: filename completion does not insert the common prefix
 
 Reference: Readline completion behavior linked under C28.
@@ -216,20 +130,6 @@ Owner: Brush's disabled Reedline partial-completion setting (C28). Impact: the
 shared filename suffix must be entered manually. Workaround: cancel and type the
 full filename without Tab. Ignored acceptance: `task_34_file_common_prefix` in
 [audit.rs](../tests/audit.rs).
-
-### C40: Enter after an empty programmable-completion result
-
-Reference:
-[Bash programmable completion](https://www.gnu.org/software/bash/manual/html_node/Programmable-Completion.html).
-In `shish --bash -i`, register
-`_pick() { COMPREPLY=(); }; pick() { printf '<%s>\n' "$1"; }; complete -F _pick pick`.
-Type `pick untouched`, Tab, then Enter. Expected: `<untouched>` and a new prompt.
-Observed: the unchanged input remains visible without execution.
-
-Owner: Brush/Reedline empty-menu handling (C25); the empty result itself is
-preserved. Impact: a completer returning no candidates impedes command submission.
-Workaround: cancel and retype the command without Tab. Ignored acceptance:
-`task_40_empty_programmed_completion` in [audit.rs](../tests/audit.rs).
 
 ### C44: programmable completion does not insert the longest common prefix
 

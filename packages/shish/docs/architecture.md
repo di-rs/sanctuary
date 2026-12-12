@@ -12,6 +12,15 @@ Brush for parsing, expansion, command lookup, shell state, execution, and termin
 editing. Keeping that boundary in one package avoids a second evaluator or an API
 that no other component needs yet.
 
+Each shell tracks its own working directory. Relative entries in `PATH` use
+that directory, so a subshell can change directories and run a different
+executable without changing command lookup in the parent.
+
+`exec` replaces the top-level process. A Brush subshell shares that process
+with its parent, so Shish starts the external program with the subshell's
+descriptors and waits for it. Its exit status ends the subshell and returns
+to the parent. With no program, `exec` keeps redirections in the current shell.
+
 Stdin is read without consuming data intended for `read` or external programs.
 Interactive input uses a terminal editor. All execution paths preserve command
 statuses and delegate shell exit handling to the runtime.
@@ -21,7 +30,7 @@ Sanctuary status builtins are available in either mode.
 
 ## History and builtins
 
-A history adapter bounds display counts to available entries to prevent overflow.
+Brush bounds history display counts to the available entries.
 History reads and writes resolve paths from the shell directory. Imports enforce
 a size limit and never execute entries. Unknown history options are rejected
 before file operations.
@@ -33,11 +42,11 @@ process termination.
 
 ## Dependencies and origin
 
-Dependencies are recorded in the workspace lockfile. Shish carries a
-[patch to Brush core 0.5.0](../vendor/brush-core/src/history.rs) at the single
-file writer shared by explicit history commands, editor sync, and interactive
-exit. Remove the local copy when a published release creates history files with
-owner-only permissions.
+Brush core 0.6.0 supplies the writer shared by history commands, editor sync
+and interactive exit. Shish's [vendored copy](../vendor/brush-core/README.md)
+sets owner-only permissions at file creation and preserves the separator between
+a job number and its state in `jobs` output. The crate's Windows dependency
+uses the version covered by Sanctuary's [license notices](../THIRD-PARTY-NOTICES.md).
 
 Known limitations live in [known gaps](compatibility-gaps.md). Test evidence
 lives in the [compatibility reference](compatibility.md). See the

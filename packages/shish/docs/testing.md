@@ -37,11 +37,10 @@ queued beyond the command it has just returned.
 
 ## Known-failing acceptance cases
 
-P01–P04 and P06 in the [known gaps](compatibility-gaps.md#confirmed-posix-gaps)
-and C25/C28/C32/C34/C40/C44/J54/H68 in the interactive gap section are explicit
-ignored tests asserting the required behavior. They are known to
-fail; two more ignored cases cover [multiline input and PATH lookup](compatibility-gaps.md#input-and-command-lookup-gaps).
-Ignored cases are never counted as verified support. To reproduce them:
+Nine ignored cases capture the remaining [known gaps](compatibility-gaps.md).
+Three cover POSIX behavior (P02–P04), five cover interactive behavior
+(C28, C34, C44, J54 and H68), and one covers the multiline stdin time budget.
+Run these cases from the repository root.
 
 ```sh
 cargo nextest run -p shish --profile ci --run-ignored only

@@ -8,7 +8,7 @@ use crate::{
     ExecutionParameters, ShellFd,
     env::{EnvironmentLookup, EnvironmentScope},
     error, openfiles, pathsearch,
-    sys::{fs::PathExt as _, users},
+    sys::users,
     variables,
 };
 
@@ -45,6 +45,9 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
             EnvironmentScope::Global,
         )?;
         let oldpwd = std::mem::replace(self.working_dir_mut(), cleaned_path);
+        if self.working_dir() != oldpwd {
+            self.program_location_cache.directory_changed();
+        }
 
         self.env.update_or_add(
             "OLDPWD",
@@ -65,6 +68,8 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
     pub fn tilde_shorten(&self, s: String) -> String {
         if let Some(home_dir) = self.home_dir()
             && let Some(stripped) = s.strip_prefix(home_dir.to_string_lossy().as_ref())
+            // Home must match whole path components: /home/user is not a prefix of /home/users.
+            && (stripped.is_empty() || stripped.starts_with(std::path::is_separator))
         {
             return format!("~{stripped}");
         }
@@ -81,17 +86,20 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         }
     }
 
-    /// Finds executables in the shell's current default PATH, matching the given glob pattern.
+    /// Finds executables with the given name in the shell's current PATH, yielding each match
+    /// in search order.
     ///
     /// # Arguments
     ///
-    /// * `required_glob_pattern` - The glob pattern to match against.
+    /// * `filename` - The name of the executable to look for.
     pub fn find_executables_in_path<'a>(
         &'a self,
         filename: &'a str,
     ) -> impl Iterator<Item = PathBuf> + 'a {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
-        let paths = crate::sys::fs::split_paths(path_var.as_ref());
+        let paths = self
+            .command_search_dirs(path_var.as_ref())
+            .map(|(dir, _)| dir);
 
         pathsearch::search_for_executable(paths, filename)
     }
@@ -108,7 +116,9 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         case_insensitive: bool,
     ) -> impl Iterator<Item = PathBuf> {
         let path_var = self.env.get_str("PATH", self).unwrap_or_default();
-        let paths = crate::sys::fs::split_paths(path_var.as_ref());
+        let paths = self
+            .command_search_dirs(path_var.as_ref())
+            .map(|(dir, _)| dir);
 
         pathsearch::search_for_executable_with_prefix(paths, filename_prefix, case_insensitive)
     }
@@ -123,14 +133,7 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
         &self,
         candidate_name: S,
     ) -> Option<PathBuf> {
-        let path = self.env_str("PATH").unwrap_or_default();
-        for one_dir in crate::sys::fs::split_paths(path.as_ref()) {
-            let candidate_path = one_dir.join(candidate_name.as_ref());
-            if candidate_path.executable() {
-                return Some(candidate_path);
-            }
-        }
-        None
+        self.search_command_path(candidate_name.as_ref(), false).0
     }
 
     /// Uses the shell's hash-based path cache to check whether the given filename is the name
@@ -147,14 +150,110 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
     where
         String: From<S>,
     {
+        self.search_command_path_using_cache(candidate_name, false)
+    }
+
+    /// Resolves a command name by searching the shell's current PATH.
+    ///
+    /// Unlike [`Self::find_first_executable_in_path`], a non-executable entry in the PATH
+    /// resolves as the command; the shell reports it as the command and then fails to run it.
+    /// See [`pathsearch::resolve_command`].
+    ///
+    /// # Arguments
+    ///
+    /// * `candidate_name` - The name of the command to resolve.
+    pub fn resolve_command_in_path<S: AsRef<str>>(&self, candidate_name: S) -> Option<PathBuf> {
+        self.search_command_path(candidate_name.as_ref(), true).0
+    }
+
+    /// Like [`Self::resolve_command_in_path`], but consults the shell's hash-based path cache
+    /// first and caches whatever a search turns up.
+    ///
+    /// # Arguments
+    ///
+    /// * `candidate_name` - The name of the command to resolve.
+    pub fn resolve_command_in_path_using_cache<S: AsRef<str>>(
+        &mut self,
+        candidate_name: S,
+    ) -> Option<PathBuf>
+    where
+        String: From<S>,
+    {
+        self.search_command_path_using_cache(candidate_name, true)
+    }
+
+    fn command_search_dirs<'a>(
+        &'a self,
+        path: &'a str,
+    ) -> impl Iterator<Item = (PathBuf, bool)> + 'a {
+        crate::sys::fs::split_paths(path).map(|dir| {
+            if dir.is_relative() {
+                (self.working_dir().join(dir), true)
+            } else {
+                (dir, false)
+            }
+        })
+    }
+
+    fn search_command_path(
+        &self,
+        name: &str,
+        allow_non_executable: bool,
+    ) -> (Option<PathBuf>, bool) {
+        let path = self.env.get_str("PATH", self).unwrap_or_default();
+        let mut directory_dependent = false;
+        // A relative directory searched before an absolute match may contain
+        // a higher-priority executable after the next cd.
+        let dirs = self
+            .command_search_dirs(path.as_ref())
+            .map(|(dir, relative)| {
+                directory_dependent |= relative;
+                dir
+            });
+        let found = pathsearch::resolve_command_in_dirs(dirs, name, allow_non_executable);
+        (found, directory_dependent)
+    }
+
+    fn search_command_path_using_cache<S: AsRef<str>>(
+        &mut self,
+        candidate_name: S,
+        allow_non_executable: bool,
+    ) -> Option<PathBuf>
+    where
+        String: From<S>,
+    {
         if let Some(cached_path) = self.program_location_cache.get(&candidate_name) {
-            Some(cached_path)
-        } else if let Some(found_path) = self.find_first_executable_in_path(&candidate_name) {
-            self.program_location_cache
-                .set(candidate_name, found_path.clone());
-            Some(found_path)
+            return Some(cached_path);
+        }
+
+        let (found_path, dependent) =
+            self.search_command_path(candidate_name.as_ref(), allow_non_executable);
+        let found_path = found_path?;
+        self.program_location_cache.remember_search(
+            String::from(candidate_name),
+            found_path.clone(),
+            dependent,
+        );
+
+        Some(found_path)
+    }
+
+    /// Resolves the name of an external command to the program to run, as running
+    /// the command would: a name with a path separator is a path, relative to the
+    /// working directory; any other is looked up in `PATH`, as
+    /// [`Self::resolve_command_in_path_using_cache`] does.
+    ///
+    /// # Arguments
+    ///
+    /// * `name` - The name of the command.
+    pub fn resolve_external_command(&mut self, name: &str) -> Option<PathBuf> {
+        if crate::sys::fs::contains_path_separator(name) {
+            Some(crate::sys::fs::resolve_executable_path(
+                PathBuf::from(name),
+                self.working_dir(),
+            ))
         } else {
-            None
+            self.resolve_command_in_path_using_cache(name)
         }
     }
 
@@ -195,16 +294,13 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
 
         let path_to_open = self.absolute_path(path.as_ref());
 
-        // See if this is a reference to a file descriptor, in which case the actual
-        // /dev/fd* file path for this process may not match with what's in the execution
-        // parameters.
-        if let Some(parent) = path_to_open.parent()
-            && parent == Path::new("/dev/fd")
-            && let Some(filename) = path_to_open.file_name()
-            && let Ok(fd_num) = filename.to_string_lossy().to_string().parse::<ShellFd>()
+        // See if this is a reference to a file descriptor. These paths should
+        // reflect the shell's current execution fds, which can differ from the
+        // host process fds after redirections like here-docs.
+        if let Some(fd_num) = shell_fd_path_to_fd(&path_to_open)
             && let Some(open_file) = params.try_fd(self, fd_num)
         {
-            return open_file.try_clone();
+            return Ok(open_file);
         }
 
         Ok(options.open(path_to_open)?.into())
@@ -225,5 +321,23 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
 
     pub(crate) const fn persistent_open_files(&self) -> &openfiles::OpenFiles {
         &self.open_files
+    }
+}
+
+fn shell_fd_path_to_fd(path: &Path) -> Option<ShellFd> {
+    match path.to_str()? {
+        "/dev/stdin" => return Some(openfiles::OpenFiles::STDIN_FD),
+        "/dev/stdout" => return Some(openfiles::OpenFiles::STDOUT_FD),
+        "/dev/stderr" => return Some(openfiles::OpenFiles::STDERR_FD),
+        _ => {}
+    }
+
+    if let Some(parent) = path.parent()
+        && parent == Path::new("/dev/fd")
+        && let Some(filename) = path.file_name()
+    {
+        filename.to_string_lossy().parse::<ShellFd>().ok()
+    } else {
+        None
     }
 }

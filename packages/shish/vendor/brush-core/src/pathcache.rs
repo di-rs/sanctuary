@@ -9,12 +9,22 @@ use std::path::PathBuf;
 pub struct PathCache {
     /// The cache itself.
     cache: std::collections::HashMap<String, PathBuf>,
+    /// Search results that depended on the shell's working directory.
+    #[cfg_attr(feature = "serde", serde(default))]
+    directory_dependent: std::collections::HashSet<String>,
 }
 
 impl PathCache {
     /// Clears all elements from the cache.
     pub fn reset(&mut self) {
         self.cache.clear();
+        self.directory_dependent.clear();
+    }
+
+    pub(crate) fn directory_changed(&mut self) {
+        for name in self.directory_dependent.drain() {
+            self.cache.remove(&name);
+        }
     }
 
     /// Returns the path associated with the given name.
@@ -33,7 +43,21 @@ impl PathCache {
     /// * `name` - The name to set.
     /// * `path` - The path to associate with the name.
     pub fn set<T: Into<String>>(&mut self, name: T, path: PathBuf) {
-        self.cache.insert(name.into(), path);
+        let name = name.into();
+        self.directory_dependent.remove(&name);
+        self.cache.insert(name, path);
+    }
+
+    pub(crate) fn remember_search(
+        &mut self,
+        name: String,
+        path: PathBuf,
+        directory_dependent: bool,
+    ) {
+        if directory_dependent {
+            self.directory_dependent.insert(name.clone());
+        }
+        self.cache.insert(name, path);
     }
 
     /// Projects the cache into a shell value.
@@ -54,6 +78,7 @@ impl PathCache {
     ///
     /// * `name` - The name to remove.
     pub fn unset<S: AsRef<str>>(&mut self, name: S) -> bool {
+        self.directory_dependent.remove(name.as_ref());
         self.cache.remove(name.as_ref()).is_some()
     }
 }

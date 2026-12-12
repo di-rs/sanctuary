@@ -30,12 +30,16 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
             brush_builtins::BuiltinSet::ShMode
         }))
         .builtin(
+            "exec",
+            brush_core::builtins::Registration::of::<crate::exec::ExecCommand>().special(),
+        )
+        .builtin(
             "true",
-            brush_core::builtins::simple_builtin::<crate::builtins::Status<true>, _>(),
+            brush_core::builtins::Registration::of::<crate::builtins::Status<true>>(),
         )
         .builtin(
             "false",
-            brush_core::builtins::simple_builtin::<crate::builtins::Status<false>, _>(),
+            brush_core::builtins::Registration::of::<crate::builtins::Status<false>>(),
         )
         .shell_name(shell_name.to_owned())
         .shell_args(shell_args.to_vec())
@@ -54,6 +58,15 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         )
         .build()
         .await?;
+
+    if interactive {
+        shell
+            .load_config(
+                &brush_core::ProfileLoadBehavior::Skip,
+                &brush_core::RcLoadBehavior::Skip,
+            )
+            .await?;
+    }
 
     // The REPL acquires the terminal itself. With -i and a command or script,
     // foreground children need the same job-control setup before they exec.

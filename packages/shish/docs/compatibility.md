@@ -8,7 +8,7 @@ It does not claim operating-system-wide or complete utility conformance.
 - [Evidence and environments](#reading-the-evidence)
 - [POSIX coverage](#posix-scope-audit)
 - [POSIX gaps](compatibility-gaps.md#confirmed-posix-gaps)
-- [Input and command lookup gaps](compatibility-gaps.md#input-and-command-lookup-gaps)
+- [Multiline input](compatibility-gaps.md#multiline-input)
 - [Interactive gaps](compatibility-gaps.md#interactive-compatibility-gaps)
 - [Feature coverage](#feature-coverage)
 
@@ -46,10 +46,14 @@ See [audit tests](../tests/audit.rs), [invocation tests](../tests/runtime.rs), a
 [utility tests](../tests/builtins.rs). The
 [test guide](testing.md) explains reproducibility and the terminal driver.
 
-The feature table records 76 cases: 68 verified, five partial, and three missing.
-The audit suite has 13 ignored acceptance cases: five POSIX cases and eight
-interactive cases. P05 is a separately tested startup policy. Two additional
-ignored CLI cases cover [multiline input and PATH lookup](compatibility-gaps.md#input-and-command-lookup-gaps).
+The 2026-12-11 check on Darwin 27.2.0 arm64 used Brush core 0.6.0. Six earlier
+acceptance cases now pass in the default suite. They cover empty fields with
+non-whitespace `IFS`, function names in `command -v`, executable lookup past
+directories, and Enter after an empty command, filename or programmable completion.
+
+The table covers 76 features. It records 71 verified, two partial and three
+missing. Nine [acceptance tests](testing.md#known-failing-acceptance-cases)
+remain ignored.
 
 ## POSIX scope audit
 
@@ -60,9 +64,9 @@ have their own utility reference pages. Each broad area retains untested edges.
 | --- | --- | --- |
 | Quoting | §2.2 | Verified cases include unterminated quotes and the quote/escape boundaries in tasks 13–18; full locale and nesting combinations remain unverified. |
 | Parameters and expansion | §2.5–2.6 | Quoted `$@`, command-substitution newline removal, arithmetic, and dollar-single-quotes manually matched reference. P03 affects `$!`; full parameter operator matrix unverified. |
-| Field splitting | §2.6.5 | Partial; P01 reproduces loss of empty non-whitespace IFS fields. |
+| Field splitting | §2.6.5 | Verified empty fields with a non-whitespace IFS delimiter. |
 | Pathname expansion | §2.6.6 | Unverified: glob sorting, locale, dotfiles, and unmatched patterns need separate cases. |
-| Lookup and statuses | §2.8, §2.9.1 | Verified missing command 127, nonexecutable 126, parse error 2, and ordinary status propagation. Function/builtin/PATH precedence and caching need broader coverage. |
+| Lookup and statuses | §2.8, §2.9.1 | Verified missing command 127, nonexecutable 126, parse error 2, and ordinary status propagation. PATH lookup skips directories and nonexecutable files. More precedence and caching combinations need verification. |
 | Pipelines | §2.9.2 | Tasks 55–57 verify two/multiple commands, builtins, output, and final status. Negation and pipefail matrix unverified. |
 | Redirections and here-documents | §2.7 | Verified failure has no output/file effect; quoted/unquoted here-doc delimiters. Descriptor ordering manually matched. Descriptor closing, tab stripping, noclobber, and mixed redirections unverified. |
 | Assignments and special builtins | §2.9.1, §2.15 | Partial; P02 affects assignment persistence. Readonly assignment failure aborts execution, with implementation-specific nonzero status. Full special-builtin error/lookup matrix unverified. |
@@ -94,7 +98,7 @@ require Bash mode; completion UI and prompt appearance are product behavior.
 | 03 | Basics: REPL | sh; invocation/§2.9.1 | Verified: multiline interactive loop and persistent variables; [task_03](../tests/audit.rs) |
 | 04 | Basics: exit | sh; invocation/§2.9.1 | Verified: exit stops later commands and inherits the last status; [task_04](../tests/audit.rs) |
 | 05 | Basics: echo | sh; invocation/§2.9.1 | Verified: ordinary echo in sh/PATH and Bash builtin modes; option extensions excluded; [task_05](../tests/audit.rs) |
-| 06 | Basics: type | sh; invocation/§2.9.1 | Verified: builtin/external type and function type via -t extension; missing type diagnostic. P06 tracks command -v separately; [task_06](../tests/audit.rs) |
+| 06 | Basics: type | sh; invocation/§2.9.1 | Verified: builtin/external type and function type via -t extension; missing type diagnostic. `command -v` reports shell functions; [task_06](../tests/audit.rs) |
 | 07 | Basics: executable lookup | sh; invocation/§2.9.1 | Verified: custom PATH, executable permission, and missing lookup; [task_07](../tests/audit.rs) |
 | 08 | Basics: program execution | sh; invocation/§2.9.1 | Verified: argv boundaries, stdout/stderr, and external status; [task_08](../tests/audit.rs) |
 | 09 | Navigation: pwd | sh; pwd/cd | Verified: initial and changed working directories; [task_09](../tests/audit.rs) |
@@ -113,14 +117,14 @@ require Bash mode; completion UI and prompt appearance are product behavior.
 | 22 | Redirection: append stderr | sh; §2.7 | Verified: exact file contents, unaffected output stream, and success status; [task_22](../tests/audit.rs) |
 | 23 | Command completion: builtins | interactive; product UI | Verified: bounded PTY Tab interaction with isolated PATH; [task_23](../tests/audit.rs) |
 | 24 | Command completion: arguments | interactive; product UI | Verified: bounded PTY Tab interaction with isolated PATH; [task_24](../tests/audit.rs) |
-| 25 | Command completion: no matches | interactive; product UI | Partial: unmatched input is preserved and cancellation works; Enter handling remains missing (C25); [task_25](../tests/audit.rs) |
+| 25 | Command completion: no matches | interactive; product UI | Verified: Enter executes the unmatched command after Tab; [task_25](../tests/audit.rs) |
 | 26 | Command completion: executables | interactive; product UI | Verified: custom PATH executable is completed and executed; [task_26](../tests/audit.rs) |
 | 27 | Command completion: multiple matches | interactive; product UI | Verified: completion menu lists both executable candidates and can be cancelled; [task_27](../tests/audit.rs) |
 | 28 | Command completion: partial matches | interactive; product UI | Missing: multiple candidates are listed but the common prefix is not inserted (C28); [task_28](../tests/audit.rs) |
 | 29 | Filename completion: files | interactive; product UI | Verified: a completed filename containing a space opens the intended file; [task_29](../tests/audit.rs) |
 | 30 | Filename completion: nested files | interactive; product UI | Verified: directory continuation and a nested file are completed and opened; [task_30](../tests/audit.rs) |
 | 31 | Filename completion: directories | interactive; product UI | Verified: completion appends a directory separator and cd enters the result; [task_31](../tests/audit.rs) |
-| 32 | Filename completion: no matches | interactive; product UI | Partial: unmatched filename is preserved; first Enter is consumed by the empty menu (C32); [task_32](../tests/audit.rs) |
+| 32 | Filename completion: no matches | interactive; product UI | Verified: Enter accepts the unmatched filename after Tab; [task_32](../tests/audit.rs) |
 | 33 | Filename completion: multiple matches | interactive; product UI | Verified: both filename candidates appear in the completion menu; [task_33](../tests/audit.rs) |
 | 34 | Filename completion: partial matches | interactive; product UI | Missing: filename candidates are displayed without insertion of their common prefix (C34); [task_34](../tests/audit.rs) |
 | 35 | Filename completion: multiple arguments | interactive; product UI | Verified: completing the next argument preserves an already completed filename; [task_35](../tests/audit.rs) |
@@ -128,7 +132,7 @@ require Bash mode; completion UI and prompt appearance are product behavior.
 | 37 | Programmable completion: missing specifications | bash; Bash §8.6–8.7 | Verified: Bash-mode specification state, exact output/diagnostic, and status; diagnostic wording is Brush-specific; [task_37](../tests/audit.rs) |
 | 38 | Programmable completion: display specifications | bash; Bash §8.6–8.7 | Verified: Bash-mode specification state, exact output/diagnostic, and status; diagnostic wording is Brush-specific; [task_38](../tests/audit.rs) |
 | 39 | Programmable completion: single candidate | bash; Bash §8.6–8.7 | Verified: COMPREPLY supplies one candidate that is completed and passed to the command; [task_39](../tests/audit.rs) |
-| 40 | Programmable completion: no candidates | bash; Bash §8.6–8.7 | Partial: empty COMPREPLY leaves input unchanged; Enter handling remains missing (C40); [task_40](../tests/audit.rs) |
+| 40 | Programmable completion: no candidates | bash; Bash §8.6–8.7 | Verified: Enter accepts input when COMPREPLY is empty; [task_40](../tests/audit.rs) |
 | 41 | Programmable completion: command-line arguments | bash; Bash §8.6–8.7 | Verified: completer receives command name, current word, and previous word in Bash mode; [task_41](../tests/audit.rs) |
 | 42 | Programmable completion: environment variables | bash; Bash §8.6–8.7 | Verified: external completer receives COMP_LINE, COMP_POINT, and exported environment; [task_42](../tests/audit.rs) |
 | 43 | Programmable completion: multiple candidates | bash; Bash §8.6–8.7 | Verified: registered word-list candidates appear in the terminal menu; [task_43](../tests/audit.rs) |

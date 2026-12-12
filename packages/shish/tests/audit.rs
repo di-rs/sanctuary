@@ -57,6 +57,72 @@ fn heredoc_expansion_and_quoted_delimiter() {
 }
 
 #[test]
+fn exec_replaces_the_subshell_and_preserves_its_status() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let worker = home.child("true");
+    worker.write_str(
+        "#!/bin/sh\nprintf 'worker:%s\\n' \"$1\"\nprintf 'diagnostic\\n' >&2\nexit 23\n",
+    )?;
+    std::fs::set_permissions(worker.path(), std::fs::Permissions::from_mode(0o755))?;
+    for mode in ["--posix", "--bash"] {
+        command(home.path())
+            .env("PATH", format!("{}:/usr/bin:/bin", home.path().display()))
+            .args([
+                mode,
+                "-c",
+                "(exec > captured; exec -- true argument 2> diagnostic; echo unreachable); \
+                 printf 'parent:%s\\n' \"$?\"",
+            ])
+            .assert()
+            .code(0)
+            .stdout("parent:23\n")
+            .stderr("");
+        home.child("captured").assert("worker:argument\n");
+        home.child("diagnostic").assert("diagnostic\n");
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_exec_exits_noninteractive_shells_unless_execfail_is_set() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("noexec").write_str("echo unavailable\n")?;
+    for mode in ["--posix", "--bash"] {
+        for (program, status) in [("missing-exec-operand", 127), ("./noexec", 126)] {
+            command(home.path())
+                .args([mode, "-c", &format!("exec {program}; echo unreachable")])
+                .assert()
+                .code(status)
+                .stdout("")
+                .stderr(predicates::str::contains(program));
+        }
+    }
+    command(home.path())
+        .args(["--bash", "-c", "shopt -s execfail; exec missing-exec-operand; echo top:$?; (exec missing-exec-operand; echo unreachable); echo parent:$?"])
+        .assert()
+        .code(0)
+        .stdout("top:127\nparent:127\n")
+        .stderr(predicates::str::contains("missing-exec-operand").count(2));
+    Ok(())
+}
+
+#[test]
+fn exec_options_reach_the_external_program_in_a_subshell() {
+    let home = assert_fs::TempDir::new().unwrap();
+    command(home.path())
+        .args([
+            "--bash",
+            "-c",
+            "(exec -a worker /bin/sh -c 'echo \"$0\"'; echo unreachable); \
+             (exec -c /usr/bin/env; echo unreachable); echo parent",
+        ])
+        .assert()
+        .code(0)
+        .stdout("worker\nparent\n")
+        .stderr("");
+}
+
+#[test]
 fn functions_control_flow_and_subshell_state() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path()).args(["-c", "f() { for x in a b; do case $x in a) continue;; b) printf '<%s>\\n' \"$1\";; esac; done; }; v=outer; (v=inner); f \"$v\""])
@@ -89,7 +155,6 @@ fn pty_session_accepts_input_and_eof() -> anyhow::Result<()> {
 // independently tracked POSIX gap is fixed. They assert the required result,
 // never the current defect. See docs/compatibility.md.
 #[test]
-#[ignore = "P01: Brush loses empty non-whitespace IFS fields"]
 fn posix_ifs_preserves_empty_fields() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -412,7 +477,6 @@ fn task_06_type_classifies_commands() {
 }
 
 #[test]
-#[ignore = "P06: command -v does not report shell functions"]
 fn posix_command_v_reports_functions() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -421,6 +485,46 @@ fn posix_command_v_reports_functions() {
         .code(0)
         .stdout("f\n")
         .stderr("");
+}
+
+#[test]
+fn relative_path_search_follows_cd_and_subshells() -> anyhow::Result<()> {
+    for relative in ["bin", ".", ""] {
+        let home = assert_fs::TempDir::new()?;
+        home.child("empty").create_dir_all()?;
+        for directory in ["first", "second", "stable"] {
+            let parent = home.child(directory);
+            let tool = if directory == "stable" {
+                parent.child("location")
+            } else {
+                parent.child(relative).child("location")
+            };
+            tool.write_str(&format!("#!/bin/sh\nprintf '%s\\n' {directory}\n"))?;
+            std::fs::set_permissions(tool.path(), std::fs::Permissions::from_mode(0o755))?;
+        }
+        let stable = home.child("stable");
+        for mode in ["--posix", "--bash"] {
+            command(home.path())
+                .env(
+                    "PATH",
+                    format!("{relative}:{}:/bin", stable.path().display()),
+                )
+                .env("PINNED", stable.child("location").path())
+                .args([
+                    mode,
+                    "-c",
+                    "cd first && test -x \"$(command -v location)\" && location && \
+                     (cd ../second && location) && location && \
+                     cd ../empty && location && cd ../second && location && \
+                     hash -p \"$PINNED\" location && cd ../first && location",
+                ])
+                .assert()
+                .code(0)
+                .stdout("first\nsecond\nfirst\nstable\nsecond\nstable\n")
+                .stderr("");
+        }
+    }
+    Ok(())
 }
 
 #[test]
@@ -925,7 +1029,6 @@ fn task_25_unmatched_input_can_be_cancelled() -> anyhow::Result<()> {
 }
 
 #[test]
-#[ignore = "C25: an empty Reedline completion menu consumes the first Enter"]
 fn task_25_enter_executes_after_no_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal =
@@ -987,7 +1090,7 @@ fn task_37_missing_completion_spec() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("no completion found for command\n");
+        .stderr("complete: shish_missing_spec: no completion specification\n");
 }
 
 #[test]
@@ -1097,11 +1200,10 @@ fn task_45_unregister_completion() {
         .assert()
         .code(1)
         .stdout("")
-        .stderr("no completion found for command\n");
+        .stderr("complete: pick: no completion specification\n");
 }
 
 #[test]
-#[ignore = "C32: an empty filename-completion menu consumes Enter"]
 fn task_32_missing_file_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["-i"], &[])?;
@@ -1132,7 +1234,6 @@ fn task_34_file_common_prefix() -> anyhow::Result<()> {
 }
 
 #[test]
-#[ignore = "C40: empty programmable-completion menu consumes Enter"]
 fn task_40_empty_programmed_completion() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
@@ -1475,6 +1576,60 @@ fn task_63_recalled_execution() -> anyhow::Result<()> {
 }
 
 #[test]
+fn history_file_operations_accept_an_option_terminator() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("sub/-incoming").write_str("restored\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args([
+            "--bash",
+            "-i",
+            "-c",
+            "cd sub && history -r -- -incoming && history -w -- -saved && \
+             history -s appended && history -a -- -saved && \
+             HISTFILE=-default && history -w -- && unset HISTFILE",
+        ])
+        .assert()
+        .code(0)
+        .stdout("")
+        .stderr("");
+    home.child("sub/-saved").assert("restored\nappended\n");
+    home.child("-saved").assert(predicates::path::missing());
+    home.child("sub/-default").assert("restored\nappended\n");
+    home.child("-default").assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
+fn history_clear_and_file_operations_follow_the_shell_directory() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("sub/-incoming").write_str("restored\n")?;
+    home.child("sub/-saved").write_str("replace me\n")?;
+    home.child("sub/-append").write_str("keep me\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args([
+            "--bash",
+            "-i",
+            "-c",
+            "cd sub && history -s obsolete && history -cr -- -incoming && history && \
+             history -w -c -- -saved ignored && history && history -s obsolete && \
+             HISTFILE=-append && history -ca && history && unset HISTFILE",
+        ])
+        .assert()
+        .code(0)
+        .stdout("    1  restored\n")
+        .stderr("");
+    home.child("sub/-saved").assert("");
+    home.child("sub/-append").assert("keep me\n");
+    home.child("-saved").assert(predicates::path::missing());
+    home.child("-append").assert(predicates::path::missing());
+    home.child("sub/ignored")
+        .assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
 fn task_64_read_history_file() -> anyhow::Result<()> {
     for default_file in [false, true] {
         let home = assert_fs::TempDir::new()?;
@@ -1649,18 +1804,19 @@ fn task_69_exit_history_append() -> anyhow::Result<()> {
 
 #[test]
 fn history_conflicting_operations_keep_brush_validation() -> anyhow::Result<()> {
-    for options in ["-r -w", "-w -a", "-a -w"] {
+    for options in ["-r -w", "-w -a", "-a -w", "-cw -a"] {
         let home = assert_fs::TempDir::new()?;
         let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
         terminal.expect("shish-test> ")?;
         terminal.send(&format!(
-            "history {options} > output 2> errors; printf '%s' \"$?\" > status; exit 0\n"
+            "history -c; history -s kept; history {options} > output 2> errors; printf '%s' \"$?\" > status; history > listing; exit 0\n"
         ))?;
         terminal.finish(0)?;
         home.child("status").assert("2");
         home.child("output").assert("");
+        home.child("listing").assert("    1  kept\n");
         home.child("errors")
-            .assert(predicates::str::contains("cannot be used with"));
+            .assert("history: error: cannot use more than one of -anrw\nusage: history [-canrwps] [-d offset] [args ...]\n");
         home.child("-a").assert(predicates::path::missing());
         home.child("-w").assert(predicates::path::missing());
     }
