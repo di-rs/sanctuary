@@ -15,7 +15,7 @@ workspace = true
 anyhow.workspace = true
 brush-builtins = "0.3"
 brush-core = "0.6"
-brush-interactive = { version = "0.5", features = ["reedline", "minimal"] }
+brush-interactive = { version = "0.5", features = ["reedline"] }
 brush-parser = "0.5"
 brush-winnow-args-adapter = "0.1"
 clap = { workspace = true, features = ["derive"] }
