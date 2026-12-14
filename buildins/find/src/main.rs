@@ -2,7 +2,7 @@ use std::io::{BufWriter, Write};
 use walkdir::WalkDir;
 
 mod cli;
-use crate::cli::{Cli, CliError};
+use self::cli::{Cli, CliError};
 use find::{is_name_matches, is_type_matches};
 
 fn main() -> std::process::ExitCode {

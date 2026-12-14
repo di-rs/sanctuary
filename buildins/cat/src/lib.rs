@@ -58,3 +58,5 @@ fn write_numbered(
     *num = num.saturating_add(1);
     write!(writer, "{num:>6}\t{line}")
 }
+
+cli_schema::export_cli!(cat);

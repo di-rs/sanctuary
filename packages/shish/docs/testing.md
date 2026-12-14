@@ -10,6 +10,13 @@ cargo test -p true -p false --doc
 uv run cli-check -p shish -p true -p false
 ```
 
+The [utility tests](../tests/builtins.rs) read package names from the checkout
+independently of the [dispatch table](../src/commands.rs). Each registered
+parser must identify the matching command. The tests also exercise precedence,
+temporary assignments, directory changes, pipes larger than the pipe buffer,
+early reader exit, binary input and diagnostics. Run them with
+`cargo test --locked -p shish --test builtins`.
+
 Normal tests assert exact status and both output streams; filesystem cases use
 isolated temporary directories. Diagnostics containing temporary absolute paths
 use narrowly scoped predicates. [The shared command helper](../tests/support/mod.rs)

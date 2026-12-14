@@ -4,7 +4,7 @@ use std::{
     io::{BufRead, BufReader, BufWriter, IsTerminal, Write, stdin},
 };
 
-use crate::cli::{Args, CliError};
+use self::cli::{Args, CliError};
 use cat::write_lines;
 
 mod cli;

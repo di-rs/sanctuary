@@ -44,11 +44,27 @@ printf 'echo hello\n' | cargo run -p shish -- -s
 
 Noninteractive execution prints no prompt. Interactive sessions use `PS1` when
 provided, otherwise the current directory's basename (`~` at HOME) followed by ` > `.
-Builtin commands include `cd`, `exit`, and `jobs`; external programs use
-ordinary `PATH` lookup. There is no discovery of repository build directories.
-`true` and `false` use Sanctuary's implementations in process, ignore arguments,
-and return status without terminating shish or creating standalone utility logs.
-They are the only Sanctuary utilities integrated as shell builtins.
+
+Both shell modes register every utility in [buildins](../../buildins/) as
+a builtin. The Shish binary contains their implementations. This example
+prints `builtin`, then `apple` and `pear`, even with no utilities on `PATH`.
+
+```sh
+shish --bash -c "PATH=/missing; type -t sort; printf 'pear\napple\npear\n' | sort | uniq"
+```
+
+A shell function can override a utility. Use `command cat` to skip a
+function or `/bin/cat` to select the system program. In Bash mode,
+`time` is a keyword. Use `command time` to invoke the Sanctuary utility.
+The builtins follow their standalone command contracts, including
+[option differences](docs/compatibility.md#sanctuary-utilities).
+
+`true` and `false` ignore arguments and return status in the current shell.
+Other utilities run in a separate process using the same Shish executable.
+They preserve the command's working directory, exported variables, redirections
+and [logging settings](../../utils/cli-log/README.md). Programs started by
+a utility, such as a command passed to `xargs`, still need to be executable
+by path or discoverable through `PATH`.
 
 Use absolute directories in `PATH` or explicit paths such as `./bin/tool`.
 After `cd`, [relative PATH lookup](docs/compatibility-gaps.md#p06-relative-path-after-cd)

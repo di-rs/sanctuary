@@ -12,3 +12,5 @@ pub fn create_directory(path: &Path, with_parent: bool) -> Result<()> {
 
     res.wrap_err_with(|| format!("{}: failed to create directory", path.display()))
 }
+
+cli_schema::export_cli!(mkdir);

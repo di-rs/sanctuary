@@ -58,3 +58,5 @@ mod tests {
         assert_eq!(std::fs::read(&path).expect("read target"), b"keep contents");
     }
 }
+
+cli_schema::export_cli!(touch);

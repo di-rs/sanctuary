@@ -1,4 +1,5 @@
 mod builtins;
+mod commands;
 mod exec;
 mod history;
 mod interactive;
@@ -68,6 +69,9 @@ impl Input<'_> {
 }
 
 fn main() -> anyhow::Result<ExitCode> {
+    if let Some(status) = builtins::run_utility() {
+        return Ok(status);
+    }
     <Args as cli_schema::Schema>::run(|| {
         let args = Args::parse();
         let input = args.input();

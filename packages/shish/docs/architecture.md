@@ -26,7 +26,7 @@ Interactive input uses a terminal editor. All execution paths preserve command
 statuses and delegate shell exit handling to the runtime.
 
 Explicit `--bash` selects Bash behavior for both syntax inspection and execution.
-Sanctuary status builtins are available in either mode.
+Both modes use the same Sanctuary utilities.
 
 ## History and builtins
 
@@ -36,9 +36,25 @@ a size limit and never execute entries. Unknown history options are rejected
 before file operations.
 Appending saves only unsaved entries, so repeated appends do not duplicate them.
 
-The `true` and `false` builtins call Sanctuary's utility libraries and return
-status without terminating the shell. Their standalone CLIs own logging and
-process termination.
+## Utility dispatch
+
+The [registration adapter](../src/builtins.rs) installs Sanctuary utilities
+after Brush builds each mode's default command set. This replaces overlapping
+names such as `echo`, `printf`, `pwd` and `test`. Brush still handles functions,
+the `command` builtin and explicit executable paths.
+
+`true` and `false` call their status functions directly. For every other
+utility the adapter starts the current Shish executable with the command's
+arguments, descriptors, working directory and environment. The child selects a
+[compiled entry point](../src/commands.rs) from `argv[0]` before initializing a
+shell. Only exact `shish-builtin/NAME` matches in the table select a utility.
+The adapter passes arguments directly to the child without shell expansion
+a second time. No sibling executables or repository paths are required.
+
+A separate process lets the CLI own standard streams, logging, signal handling
+and process exit without changing the parent shell. Each such invocation costs
+a process launch, and the Shish binary includes all the utility code. The child
+runs with the caller's permissions. Boxie remains responsible for isolation.
 
 ## Dependencies and origin
 

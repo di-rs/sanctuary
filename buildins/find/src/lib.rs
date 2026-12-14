@@ -46,3 +46,5 @@ pub fn is_name_matches(entry: &DirEntry, names: &[Regex]) -> bool {
 
     names.iter().any(|r| r.is_match(&file_name))
 }
+
+cli_schema::export_cli!(find);

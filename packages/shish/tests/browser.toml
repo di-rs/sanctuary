@@ -40,3 +40,7 @@ args = ["-c", "cd first && ./bin/where && (cd ../second && ./bin/where) && ./bin
 [[cases]]
 name = "exec-in-subshell"
 args = ["-c", '(exec /bin/sh -c "echo worker; exit 23"; echo unreachable); echo parent:$?']
+
+[[cases]]
+name = "sanctuary-builtins"
+args = ["--bash", "-c", "PATH=/missing; type -t sort; printf 'pear\\napple\\npear\\n' | sort | uniq"]

@@ -189,6 +189,32 @@ fn argument(arg: &Arg, owner: &[String]) -> Value {
     })
 }
 
+/// Expose a standalone CLI entry point to a multicall executable.
+///
+/// Call the resulting function only at process startup. It uses the process
+/// arguments, descriptors, environment and exit behavior of the original CLI.
+#[macro_export]
+macro_rules! export_cli {
+    () => {
+        include!("main.rs");
+
+        #[must_use]
+        pub fn run_cli() -> ::std::process::ExitCode {
+            ::std::process::Termination::report(main())
+        }
+    };
+    ($library:ident) => {
+        #[cfg(not(doctest))]
+        extern crate self as $library;
+
+        mod entrypoint {
+            $crate::export_cli!();
+        }
+
+        pub use entrypoint::run_cli;
+    };
+}
+
 #[cfg(test)]
 mod empty_tests {
     use super::{Command, empty_schema, schema};

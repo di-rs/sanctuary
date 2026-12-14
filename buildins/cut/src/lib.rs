@@ -227,3 +227,5 @@ mod tests {
         assert_eq!(res, expected);
     }
 }
+
+cli_schema::export_cli!(cut);
