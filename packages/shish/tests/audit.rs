@@ -1626,6 +1626,28 @@ fn history_file_operations_accept_an_option_terminator() -> anyhow::Result<()> {
 }
 
 #[test]
+fn history_operands_are_never_file_targets_for_print_or_store() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("target").write_str("keep me\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args([
+            "--bash",
+            "-i",
+            "-c",
+            "history -c && history -s -w target second && history -p -w target && \
+             history -as -- -missing && history -wp -- -missing && history",
+        ])
+        .assert()
+        .code(0)
+        .stdout("target\n-missing\n    1  target second\n    2  -missing\n")
+        .stderr("");
+    home.child("target").assert("keep me\n");
+    home.child("-missing").assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
 fn history_clear_and_file_operations_follow_the_shell_directory() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     home.child("sub/-incoming").write_str("restored\n")?;

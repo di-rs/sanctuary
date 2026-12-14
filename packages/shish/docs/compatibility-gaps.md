@@ -94,14 +94,20 @@ the latter workaround in [audit.rs](../tests/audit.rs).
 
 ## Brush 0.6.0 integration
 
-Switching from the local patch to the registry release exposed two other
-differences on macOS arm64. Shish handles both at the shell boundary.
+The registry releases of Brush core 0.6.0 and Brush builtins 0.3.0 have
+these additional differences on macOS arm64.
 
 - Under `umask 000`, the upstream history writer created new files with
   mode `0666` during explicit writes and interactive exit. Shish requests
   `0600` at creation for both paths and preserves existing file modes.
   The tests `history_builtin_creates_private_files` and
   `history_exit_creates_private_file` cover explicit writes, exit and EOF.
+- Brush processes a file write before `history -s` or `history -p` in a
+  combined invocation. In Shish, `history -s -w target` adds an entry and
+  `history -p -w target` prints the word. Both leave the file alone, as in
+  Bash 5.3. The test `history_operands_are_never_file_targets_for_print_or_store`
+  covers both. Brush lacks history expansion, so Shish rejects `-p` operands
+  containing `!` or starting with `^`. Use literal command text instead.
 - With a background job running, Brush printed `[1]+Running`. Plain `jobs`
   in Shish separates the marker and state as `[1]+ Running`. Tasks 49 and 50
   check one and two active jobs. Option forms still use Brush formatting.

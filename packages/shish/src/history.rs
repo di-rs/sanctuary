@@ -62,7 +62,7 @@ impl Builtin<DefaultShellExtensions> for HistoryCommand {
         mut context: ExecutionContext<'_, DefaultShellExtensions>,
     ) -> Result<ExecutionResult, Error> {
         let args = self.0;
-        let Some(operation) = file_operation(&args) else {
+        let Some(operation) = history_operation(&args) else {
             return original()?.execute(context, args).await;
         };
         if operation.clear {
@@ -72,37 +72,71 @@ impl Builtin<DefaultShellExtensions> for HistoryCommand {
                 .ok_or(brush_core::ErrorKind::HistoryNotEnabled)?
                 .clear()?;
         }
+        let operands = operation.operands;
         match operation.action {
-            FileAction::Read => read_history(&mut context, operation.filename),
-            FileAction::Write | FileAction::Append => {
+            Action::Store => {
+                let entry = operands
+                    .iter()
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                context
+                    .shell
+                    .history_mut()
+                    .ok_or(brush_core::ErrorKind::HistoryNotEnabled)?
+                    .add(brush_core::history::Item::new(entry))?;
+            }
+            Action::Print => {
+                if context.shell.history().is_none() {
+                    return Err(brush_core::ErrorKind::HistoryNotEnabled.into());
+                }
+                let words = operands.iter().map(ToString::to_string).collect::<Vec<_>>();
+                if words
+                    .iter()
+                    .any(|word| word.contains('!') || word.starts_with('^'))
+                {
+                    return brush_core::error::unimp("history expansion is not yet implemented");
+                }
+                for word in words {
+                    writeln!(context.stdout(), "{word}")?;
+                }
+            }
+            Action::Read | Action::Write | Action::Append => {
+                let filename = operands.first().map(ToString::to_string);
+                if operation.action == Action::Read {
+                    return read_history(&mut context, filename.as_deref());
+                }
                 save(
                     context.shell,
-                    operation.filename,
-                    operation.action == FileAction::Append,
+                    filename.as_deref(),
+                    operation.action == Action::Append,
                 )?;
-                Ok(ExecutionResult::success())
             }
         }
+        Ok(ExecutionResult::success())
     }
 }
 
 #[derive(PartialEq)]
-enum FileAction {
+enum Action {
+    Print,
+    Store,
     Read,
     Write,
     Append,
 }
 
-struct FileOperation<'a> {
-    action: FileAction,
+struct HistoryOperation<'a> {
+    action: Action,
     clear: bool,
-    filename: Option<&'a str>,
+    operands: &'a [CommandArg],
 }
 
-fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
+fn history_operation(args: &[CommandArg]) -> Option<HistoryOperation<'_>> {
     let (_, mut operands) = args.split_first()?;
     let mut action = None;
     let mut clear = false;
+    let mut words = None;
     while let [CommandArg::String(word), rest @ ..] = operands {
         if word == "--" {
             operands = rest;
@@ -117,10 +151,19 @@ fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
                     clear = true;
                     continue;
                 }
-                'p' | 's' => continue,
-                'r' => FileAction::Read,
-                'w' => FileAction::Write,
-                'a' => FileAction::Append,
+                'p' | 's' => {
+                    if flag == 's' || words.is_none() {
+                        words = Some(if flag == 's' {
+                            Action::Store
+                        } else {
+                            Action::Print
+                        });
+                    }
+                    continue;
+                }
+                'r' => Action::Read,
+                'w' => Action::Write,
+                'a' => Action::Append,
                 _ => return None,
             };
             if action.as_ref().is_some_and(|old| *old != next) {
@@ -130,16 +173,10 @@ fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
         }
         operands = rest;
     }
-    // Bash and Brush use only the first operand as the history filename.
-    let filename = match operands {
-        [] => None,
-        [CommandArg::String(path), ..] => Some(path.as_str()),
-        _ => return None,
-    };
-    Some(FileOperation {
-        action: action?,
+    Some(HistoryOperation {
+        action: words.or(action)?,
         clear,
-        filename,
+        operands,
     })
 }
 
@@ -233,14 +270,13 @@ fn invalid_option(args: &[CommandArg]) -> Option<&str> {
         flags.next();
         while let Some(flag) = flags.next() {
             match flag {
-                'a' | 'n' | 'r' | 'w' | 'c' | 'h' => {}
+                'a' | 'n' | 'r' | 'w' | 'c' | 'p' | 's' => {}
                 'd' => {
                     if flags.as_str().is_empty() {
                         args.next();
                     }
                     break;
                 }
-                'p' | 's' => return None,
                 _ => return Some(arg),
             }
         }
