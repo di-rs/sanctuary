@@ -158,10 +158,7 @@ fn checkout_debug_programs_do_not_override_trusted_commands() {
         .stderr("");
 }
 
-// Acceptance tests for documented published-Brush limitations. See
-// docs/compatibility-gaps.md.
 #[test]
-#[ignore = "Brush 0.5.0 cached PATH lookup selects directories; awaiting a published fix"]
 fn path_lookup_skips_directories_and_nonexecutable_files() {
     use std::os::unix::fs::PermissionsExt as _;
     let directory = assert_fs::TempDir::new().unwrap();

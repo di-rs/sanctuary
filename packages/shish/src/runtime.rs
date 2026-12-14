@@ -4,10 +4,8 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead as _, IsTerminal as _};
 use std::os::fd::AsFd as _;
-use std::sync::Arc;
 
 use brush_core::{ExecutionControlFlow, Shell, ShellVariable, SourceInfo};
-use brush_interactive::{InteractiveOptions, InteractiveShell, ReedlineInputBackend, UIOptions};
 
 use crate::{Args, Input};
 
@@ -23,19 +21,25 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
     // Use an unbuffered descriptor for builtins too: Rust's shared stdin buffer
     // must not consume bytes intended for the next shell command.
     let stdin = File::from(io::stdin().as_fd().try_clone_to_owned()?);
+    let mut builtins = crate::history::builtins(if args.bash {
+        brush_builtins::BuiltinSet::BashMode
+    } else {
+        brush_builtins::BuiltinSet::ShMode
+    });
+    crate::jobs::register(&mut builtins);
     let mut shell = Shell::builder()
-        .builtins(crate::history::builtins(if args.bash {
-            brush_builtins::BuiltinSet::BashMode
-        } else {
-            brush_builtins::BuiltinSet::ShMode
-        }))
+        .builtins(builtins)
+        .builtin(
+            "exec",
+            brush_core::builtins::Registration::of::<crate::exec::ExecCommand>().special(),
+        )
         .builtin(
             "true",
-            brush_core::builtins::simple_builtin::<crate::builtins::Status<true>, _>(),
+            brush_core::builtins::Registration::of::<crate::builtins::Status<true>>(),
         )
         .builtin(
             "false",
-            brush_core::builtins::simple_builtin::<crate::builtins::Status<false>, _>(),
+            brush_core::builtins::Registration::of::<crate::builtins::Status<false>>(),
         )
         .shell_name(shell_name.to_owned())
         .shell_args(shell_args.to_vec())
@@ -55,9 +59,16 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         .build()
         .await?;
 
-    // The REPL acquires the terminal itself. With -i and a command or script,
-    // foreground children need the same job-control setup before they exec.
-    let _terminal = (interactive_terminal && !from_stdin)
+    if interactive {
+        shell
+            .load_config(
+                &brush_core::ProfileLoadBehavior::Skip,
+                &brush_core::RcLoadBehavior::Skip,
+            )
+            .await?;
+    }
+
+    let _terminal = interactive_terminal
         .then(brush_core::terminal::TerminalControl::acquire)
         .transpose()?;
     match input {
@@ -71,15 +82,7 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
             .await?
             .exit_code
             .into()),
-        Input::Stdin if interactive_terminal => {
-            let shell = Arc::new(tokio::sync::Mutex::new(shell));
-            let options = UIOptions::default();
-            let mut backend = ReedlineInputBackend::new(&options, &shell)?;
-            InteractiveShell::new(&shell, &mut backend, &InteractiveOptions::from(&options))?
-                .run_interactively()
-                .await?;
-            Ok(shell.lock().await.last_exit_status())
-        }
+        Input::Stdin if interactive_terminal => crate::interactive::run(shell).await,
         Input::Stdin => run_stdin(&mut shell).await,
     }
 }
