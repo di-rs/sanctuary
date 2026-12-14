@@ -1,5 +1,5 @@
 // Argument syntax adapted from brush-builtins 0.3.0, copyright (c) 2024
-// reuben olinsky, under the MIT license in ../vendor/brush-core/LICENSE.
+// reuben olinsky, under the MIT license in ../THIRD-PARTY-NOTICES.md.
 
 use brush_core::extensions::ProcessLauncher as _;
 use brush_core::processes::ProcessWaitResult;

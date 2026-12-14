@@ -1,6 +1,8 @@
 mod builtins;
 mod exec;
 mod history;
+mod interactive;
+mod jobs;
 mod runtime;
 mod syntax;
 

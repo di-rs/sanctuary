@@ -37,8 +37,8 @@ queued beyond the command it has just returned.
 
 ## Known-failing acceptance cases
 
-Nine ignored cases capture the remaining [known gaps](compatibility-gaps.md).
-Three cover POSIX behavior (P02–P04), five cover interactive behavior
+Ten ignored cases capture the remaining [known gaps](compatibility-gaps.md).
+Four cover POSIX behavior (P02–P04 and P06), five cover interactive behavior
 (C28, C34, C44, J54 and H68), and one covers the multiline stdin time budget.
 Run these cases from the repository root.
 

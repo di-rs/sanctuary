@@ -52,7 +52,7 @@ non-whitespace `IFS`, function names in `command -v`, executable lookup past
 directories, and Enter after an empty command, filename or programmable completion.
 
 The table covers 76 features. It records 71 verified, two partial and three
-missing. Nine [acceptance tests](testing.md#known-failing-acceptance-cases)
+missing. Ten [acceptance tests](testing.md#known-failing-acceptance-cases)
 remain ignored.
 
 ## POSIX scope audit
@@ -66,7 +66,7 @@ have their own utility reference pages. Each broad area retains untested edges.
 | Parameters and expansion | §2.5–2.6 | Quoted `$@`, command-substitution newline removal, arithmetic, and dollar-single-quotes manually matched reference. P03 affects `$!`; full parameter operator matrix unverified. |
 | Field splitting | §2.6.5 | Verified empty fields with a non-whitespace IFS delimiter. |
 | Pathname expansion | §2.6.6 | Unverified: glob sorting, locale, dotfiles, and unmatched patterns need separate cases. |
-| Lookup and statuses | §2.8, §2.9.1 | Verified missing command 127, nonexecutable 126, parse error 2, and ordinary status propagation. PATH lookup skips directories and nonexecutable files. More precedence and caching combinations need verification. |
+| Lookup and statuses | §2.8, §2.9.1 | Verified missing command 127, nonexecutable 126, parse error 2, and ordinary status propagation. PATH lookup skips directories and nonexecutable files. P06 records relative PATH lookup after a directory change. |
 | Pipelines | §2.9.2 | Tasks 55–57 verify two/multiple commands, builtins, output, and final status. Negation and pipefail matrix unverified. |
 | Redirections and here-documents | §2.7 | Verified failure has no output/file effect; quoted/unquoted here-doc delimiters. Descriptor ordering manually matched. Descriptor closing, tab stripping, noclobber, and mixed redirections unverified. |
 | Assignments and special builtins | §2.9.1, §2.15 | Partial; P02 affects assignment persistence. Readonly assignment failure aborts execution, with implementation-specific nonzero status. Full special-builtin error/lookup matrix unverified. |

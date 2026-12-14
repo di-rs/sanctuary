@@ -7,6 +7,7 @@ coverage labels and records the audit environments. Ignored acceptance tests
 assert the intended behavior and are not passing support claims.
 
 - [POSIX gaps](#confirmed-posix-gaps)
+- [Brush 0.6.0 integration](#brush-060-integration)
 - [Multiline input](#multiline-input)
 - [Interactive gaps](#interactive-compatibility-gaps)
 
@@ -71,6 +72,39 @@ MARK unset. Owner: intentional shish integration policy (`ProfileLoadBehavior`
 and `RcLoadBehavior` are Skip), verified by the PTY test
 `startup_policy_skips_interactive_env` in [audit.rs](../tests/audit.rs).
 Impact: users must source configuration explicitly. Workaround: `. /absolute/startup`.
+
+### P06 Relative PATH after cd
+
+With the registry release of `brush-core` 0.6.0, an external command search can
+resolve `bin`, `.` or an empty `PATH` component against the launch directory
+after `cd`. Cached results can also survive the directory change. This can run
+a different executable than the script intended in either shell mode.
+
+Run the acceptance test from the repository root.
+
+```sh
+cargo test -p shish --test audit relative_path_search_follows_cd_and_subshells -- --ignored --exact
+```
+
+On macOS arm64, `PATH=bin:<absolute fallback>:/bin` selected the fallback
+six times. The expected sequence was `first`, `second`, `first`, `stable`,
+`second`, `stable`. Use absolute `PATH` entries or invoke `./bin/location`
+directly. The active `explicit_paths_follow_cd_and_subshells` test covers
+the latter workaround in [audit.rs](../tests/audit.rs).
+
+## Brush 0.6.0 integration
+
+Switching from the local patch to the registry release exposed two other
+differences on macOS arm64. Shish handles both at the shell boundary.
+
+- Under `umask 000`, the upstream history writer created new files with
+  mode `0666` during explicit writes and interactive exit. Shish requests
+  `0600` at creation for both paths and preserves existing file modes.
+  The tests `history_builtin_creates_private_files` and
+  `history_exit_creates_private_file` cover explicit writes, exit and EOF.
+- With a background job running, Brush printed `[1]+Running`. Plain `jobs`
+  in Shish separates the marker and state as `[1]+ Running`. Tasks 49 and 50
+  check one and two active jobs. Option forms still use Brush formatting.
 
 ## Multiline input
 
@@ -171,9 +205,8 @@ shopt -u histappend; history -c; history -s replacement; exit 0
 ```
 
 Expected `replacement\n`; observed `obsolete\nreplacement\n`. Fresh-file saving
-works, but cleared entries remain on disk. Owner: Brush core's exit-history save
-always appends dirty entries; the interactive loop invokes it internally regardless
-of the option. Workaround: explicitly run `history -w && unset HISTFILE` before exit
+works, but cleared entries remain on disk. Shish keeps Brush's append-only
+exit policy for unsaved entries. Run `history -w && unset HISTFILE` before exit
 when replacement is required. This also disables the later automatic save.
 
 Acceptance: `task_68_exit_history_overwrite` in [audit.rs](../tests/audit.rs),

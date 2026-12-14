@@ -50,6 +50,10 @@ ordinary `PATH` lookup. There is no discovery of repository build directories.
 and return status without terminating shish or creating standalone utility logs.
 They are the only Sanctuary utilities integrated as shell builtins.
 
+Use absolute directories in `PATH` or explicit paths such as `./bin/tool`.
+After `cd`, [relative PATH lookup](docs/compatibility-gaps.md#p06-relative-path-after-cd)
+can select an executable from the launch directory.
+
 EOF returns the last command's status. `false` returns 1 and does not itself stop
 the shell; `exit` ends execution. Missing commands return 127. Syntax errors return
 2 and write a diagnostic to stderr; successful syntax checks are silent.

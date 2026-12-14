@@ -12,9 +12,9 @@ Brush for parsing, expansion, command lookup, shell state, execution, and termin
 editing. Keeping that boundary in one package avoids a second evaluator or an API
 that no other component needs yet.
 
-Each shell tracks its own working directory. Relative entries in `PATH` use
-that directory, so a subshell can change directories and run a different
-executable without changing command lookup in the parent.
+Each shell tracks its own working directory. Explicit paths such as
+`./bin/tool` follow `cd` in a subshell. Use absolute entries in `PATH` to
+avoid [relative lookup errors](compatibility-gaps.md#p06-relative-path-after-cd).
 
 `exec` replaces the top-level process. A Brush subshell shares that process
 with its parent, so Shish starts the external program with the subshell's
@@ -42,11 +42,14 @@ process termination.
 
 ## Dependencies and origin
 
-Brush core 0.6.0 supplies the writer shared by history commands, editor sync
-and interactive exit. Shish's [vendored copy](../vendor/brush-core/README.md)
-sets owner-only permissions at file creation and preserves the separator between
-a job number and its state in `jobs` output. The crate's Windows dependency
-uses the version covered by Sanctuary's [license notices](../THIRD-PARTY-NOTICES.md).
+Shish uses [brush-core 0.6.0](https://crates.io/crates/brush-core/0.6.0)
+from crates.io. The [interactive loop](../src/interactive.rs) uses Brush's
+Reedline input backend and runs the same [private history writer](../src/history.rs)
+as `history -w` and `history -a`. Opening the destination once with mode `0600`
+keeps new files private even under `umask 000`. The writer marks entries as
+saved only after a successful append. Shish formats the default `jobs` listing
+and delegates options to Brush. See [registry differences](compatibility-gaps.md#brush-060-integration)
+and [third-party notices](../THIRD-PARTY-NOTICES.md).
 
 Known limitations live in [known gaps](compatibility-gaps.md). Test evidence
 lives in the [compatibility reference](compatibility.md). See the

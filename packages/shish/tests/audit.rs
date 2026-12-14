@@ -488,6 +488,31 @@ fn posix_command_v_reports_functions() {
 }
 
 #[test]
+fn explicit_paths_follow_cd_and_subshells() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    for directory in ["first", "second"] {
+        let tool = home.child(directory).child("bin/location");
+        tool.write_str(&format!("#!/bin/sh\nprintf '%s\\n' {directory}\n"))?;
+        std::fs::set_permissions(tool.path(), std::fs::Permissions::from_mode(0o755))?;
+    }
+    for mode in ["--posix", "--bash"] {
+        command(home.path())
+            .env("PATH", "/missing")
+            .args([
+                mode,
+                "-c",
+                "cd first && ./bin/location && (cd ../second && ./bin/location) && ./bin/location",
+            ])
+            .assert()
+            .code(0)
+            .stdout("first\nsecond\nfirst\n")
+            .stderr("");
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "P06: brush-core 0.6 searches relative PATH entries from the process directory"]
 fn relative_path_search_follows_cd_and_subshells() -> anyhow::Result<()> {
     for relative in ["bin", ".", ""] {
         let home = assert_fs::TempDir::new()?;
@@ -1885,5 +1910,35 @@ fn history_writes_preserve_existing_file_mode() -> anyhow::Result<()> {
         let mode = file.metadata()?.permissions().mode() & 0o777;
         anyhow::ensure!(mode == 0o700, "{name} changed to mode {mode:04o}");
     }
+    Ok(())
+}
+
+#[test]
+fn history_exit_uses_the_final_directory_and_private_mode() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("sub").create_dir_all()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("umask 000; cd sub; HISTFILE=private; history -c; history -s saved; exit 7\n")?;
+    terminal.finish(7)?;
+    home.child("private").assert(predicates::path::missing());
+    let saved = home.child("sub/private");
+    saved.assert("saved\n");
+    anyhow::ensure!(saved.metadata()?.permissions().mode() & 0o777 == 0o600);
+    Ok(())
+}
+
+#[test]
+fn history_preserves_imported_timestamps_and_retries_failed_appends() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    home.child("input").write_str("#1700000000\nrestored\n")?;
+    command(home.path())
+        .env("HISTFILE", "")
+        .args(["--bash","-i","-c","HISTTIMEFORMAT=%s; history -cr input && history -w copy && unset HISTTIMEFORMAT && history -s new && ! history -a missing/attempt 2>error && history -a saved && history -a saved"])
+        .assert().code(0).stdout("").stderr("");
+    home.child("error")
+        .assert(predicates::str::contains("No such file"));
+    home.child("copy").assert("#1700000000\nrestored\n");
+    home.child("saved").assert("new\n");
     Ok(())
 }

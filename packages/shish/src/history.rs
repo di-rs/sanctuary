@@ -2,6 +2,8 @@
 
 use std::collections::HashMap;
 use std::fs::File;
+use std::io::{BufWriter, Write as _};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -72,8 +74,14 @@ impl Builtin<DefaultShellExtensions> for HistoryCommand {
         }
         match operation.action {
             FileAction::Read => read_history(&mut context, operation.filename),
-            FileAction::Write => write_history(&mut context, operation.filename, false),
-            FileAction::Append => write_history(&mut context, operation.filename, true),
+            FileAction::Write | FileAction::Append => {
+                save(
+                    context.shell,
+                    operation.filename,
+                    operation.action == FileAction::Append,
+                )?;
+                Ok(ExecutionResult::success())
+            }
         }
     }
 }
@@ -109,6 +117,7 @@ fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
                     clear = true;
                     continue;
                 }
+                'p' | 's' => continue,
                 'r' => FileAction::Read,
                 'w' => FileAction::Write,
                 'a' => FileAction::Append,
@@ -135,13 +144,13 @@ fn file_operation(args: &[CommandArg]) -> Option<FileOperation<'_>> {
 }
 
 fn history_path<SE: ShellExtensions>(
-    context: &ExecutionContext<'_, SE>,
+    shell: &brush_core::Shell<SE>,
     filename: Option<&str>,
 ) -> Option<PathBuf> {
     filename
         .map(PathBuf::from)
-        .or_else(|| context.shell.history_file_path())
-        .map(|path| context.shell.working_dir().join(path))
+        .or_else(|| shell.history_file_path())
+        .map(|path| shell.working_dir().join(path))
 }
 
 fn read_history<SE: ShellExtensions>(
@@ -151,7 +160,7 @@ fn read_history<SE: ShellExtensions>(
     if context.shell.history().is_none() {
         return Err(brush_core::ErrorKind::HistoryNotEnabled.into());
     }
-    let Some(path) = history_path(context, filename) else {
+    let Some(path) = history_path(context.shell, filename) else {
         return Ok(ExecutionResult::success());
     };
     let file = File::open(path)?;
@@ -171,21 +180,41 @@ fn read_history<SE: ShellExtensions>(
     Ok(ExecutionResult::success())
 }
 
-fn write_history<SE: ShellExtensions>(
-    context: &mut ExecutionContext<'_, SE>,
+pub fn save<SE: ShellExtensions>(
+    shell: &mut brush_core::Shell<SE>,
     filename: Option<&str>,
     append: bool,
-) -> Result<ExecutionResult, Error> {
-    let path = history_path(context, filename);
-    let timestamps = context.shell.history_time_format().is_some();
-    let history = context
-        .shell
+) -> Result<(), Error> {
+    let Some(path) = history_path(shell, filename) else {
+        return Ok(());
+    };
+    let timestamps = shell.history_time_format().is_some();
+    let history = shell
         .history_mut()
         .ok_or(brush_core::ErrorKind::HistoryNotEnabled)?;
-    if let Some(path) = path {
-        history.flush(path, append, append, timestamps)?;
+    let file = File::options()
+        .write(true)
+        .create(true)
+        .append(append)
+        .truncate(!append)
+        .mode(0o600)
+        .open(path)?;
+    let mut writer = BufWriter::new(file);
+    for item in history.iter().filter(|item| !append || item.dirty) {
+        if timestamps && let Some(timestamp) = item.timestamp {
+            writeln!(writer, "#{}", timestamp.format_local("%s"))?;
+        }
+        writeln!(writer, "{}", item.command_line)?;
     }
-    Ok(ExecutionResult::success())
+    writer.flush()?;
+    if append {
+        for item in history.clone().iter().filter(|item| item.dirty) {
+            let mut saved = item.clone();
+            saved.dirty = false;
+            history.update_by_id(item.id, saved)?;
+        }
+    }
+    Ok(())
 }
 
 // Brush treats unknown flags as positional arguments and may ignore them when
