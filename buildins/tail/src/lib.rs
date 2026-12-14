@@ -234,3 +234,5 @@ fn print_last_lines(
     }
     Ok(())
 }
+
+cli_schema::export_cli!(tail);

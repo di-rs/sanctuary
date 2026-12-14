@@ -27,19 +27,12 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         brush_builtins::BuiltinSet::ShMode
     });
     crate::jobs::register(&mut builtins);
+    crate::builtins::register(&mut builtins);
     let mut shell = Shell::builder()
         .builtins(builtins)
         .builtin(
             "exec",
             brush_core::builtins::Registration::of::<crate::exec::ExecCommand>().special(),
-        )
-        .builtin(
-            "true",
-            brush_core::builtins::Registration::of::<crate::builtins::Status<true>>(),
-        )
-        .builtin(
-            "false",
-            brush_core::builtins::Registration::of::<crate::builtins::Status<false>>(),
         )
         .shell_name(shell_name.to_owned())
         .shell_args(shell_args.to_vec())

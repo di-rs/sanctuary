@@ -3,7 +3,7 @@ use std::io::IsTerminal;
 use std::io::{BufWriter, Write};
 
 mod cli;
-use crate::cli::{Cli, CliError};
+use self::cli::{Cli, CliError};
 
 use cal::{CalendarDate, Month, format_month_with_highlight, get_today};
 

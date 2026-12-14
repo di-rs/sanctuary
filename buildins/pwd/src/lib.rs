@@ -26,3 +26,5 @@ pub fn logical_path() -> Result<PathBuf> {
         _ => Ok(cwd),
     }
 }
+
+cli_schema::export_cli!(pwd);

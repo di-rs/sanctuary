@@ -138,3 +138,5 @@ fn format_full_path(path: &Path, is_symlink: bool) -> String {
         path_str.to_string()
     }
 }
+
+cli_schema::export_cli!(ls);

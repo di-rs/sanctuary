@@ -6,7 +6,7 @@ use std::{
 };
 
 mod cli;
-use crate::cli::{Cli, CliError};
+use self::cli::{Cli, CliError};
 use cut::Extract;
 
 fn main() -> std::process::ExitCode {

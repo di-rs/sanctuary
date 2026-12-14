@@ -75,3 +75,5 @@ pub fn report_unique_lines(
 
     Ok(())
 }
+
+cli_schema::export_cli!(uniq);

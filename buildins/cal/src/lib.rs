@@ -161,3 +161,5 @@ mod tests {
         Ok(())
     }
 }
+
+cli_schema::export_cli!(cal);

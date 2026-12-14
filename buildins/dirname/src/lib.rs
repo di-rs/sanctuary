@@ -20,3 +20,5 @@ pub fn dirname(path: &[u8]) -> &[u8] {
     let parent = trim_slashes(parent);
     if parent.is_empty() { b"/" } else { parent }
 }
+
+cli_schema::export_cli!(dirname);

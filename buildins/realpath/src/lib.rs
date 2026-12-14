@@ -40,3 +40,5 @@ pub fn resolve(path: &Path, require_existing: bool) -> io::Result<PathBuf> {
     }
     Err(io::Error::other("too many symbolic links"))
 }
+
+cli_schema::export_cli!(realpath);

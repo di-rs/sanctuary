@@ -84,3 +84,5 @@ fn next_line(
     }
     Ok(true)
 }
+
+cli_schema::export_cli!(comm);

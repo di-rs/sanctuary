@@ -5,6 +5,9 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 
+[lib]
+name = "sanctuary_test"
+
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true

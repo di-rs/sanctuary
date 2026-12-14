@@ -8,7 +8,7 @@ use clap::CommandFactory;
 use head::{write_bytes, write_file_header, write_lines};
 
 mod cli;
-use crate::cli::{Args, CliError};
+use self::cli::{Args, CliError};
 
 fn main() -> std::process::ExitCode {
     cli_log::run("head", |cli| match run(&cli) {

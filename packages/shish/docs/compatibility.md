@@ -38,9 +38,8 @@ requirements need specification-derived expectations or another suitable referen
 Expected bytes are written from the specification/reference, never regenerated
 from shish. Explicit `--bash` uses the same dependency versions; mode-selection,
 parse-only, registry, and conflict tests are in [audit.rs](../tests/audit.rs).
-This does not verify the entire Bash feature set. External utility output depends
-on the image's tools: Brush's default
-sh registry does not include `echo` or `printf`, so those names currently use PATH.
+This does not verify the entire Bash feature set. Utility behavior follows
+the [Sanctuary command contracts](#sanctuary-utilities).
 
 See [audit tests](../tests/audit.rs), [invocation tests](../tests/runtime.rs), and
 [utility tests](../tests/builtins.rs). The
@@ -54,6 +53,20 @@ directories, and Enter after an empty command, filename or programmable completi
 The table covers 76 features. It records 71 verified, two partial and three
 missing. Ten [acceptance tests](testing.md#known-failing-acceptance-cases)
 remain ignored.
+
+## Sanctuary utilities
+
+[The builtin suite](../tests/builtins.rs) checks every package in `buildins/`
+with `type -at` in both modes, then checks each parser's metadata with
+`PATH=/missing`. The two status-only builtins ignore all arguments.
+In Bash mode, use `command time` to bypass the shell keyword.
+
+The registered utilities take precedence over external programs. In
+particular, [echo](../../../buildins/echo/README.md) rejects `-e` and
+[test](../../../buildins/test/README.md) lacks the `-x` predicate.
+Use `printf` for escape sequences and `[ -x path ]` for executable checks.
+[Cat](../../../buildins/cat/README.md) reads text. For arbitrary bytes use
+`tee` without a destination, or use an explicit path to a system utility.
 
 ## POSIX scope audit
 
@@ -97,7 +110,7 @@ require Bash mode; completion UI and prompt appearance are product behavior.
 | 02 | Basics: invalid commands | sh; invocation/§2.9.1 | Verified: status 127, diagnostic, and continued stdin execution; [task_02](../tests/audit.rs) |
 | 03 | Basics: REPL | sh; invocation/§2.9.1 | Verified: multiline interactive loop and persistent variables; [task_03](../tests/audit.rs) |
 | 04 | Basics: exit | sh; invocation/§2.9.1 | Verified: exit stops later commands and inherits the last status; [task_04](../tests/audit.rs) |
-| 05 | Basics: echo | sh; invocation/§2.9.1 | Verified: ordinary echo in sh/PATH and Bash builtin modes; option extensions excluded; [task_05](../tests/audit.rs) |
+| 05 | Basics: echo | sh; invocation/§2.9.1 | Verified: ordinary Sanctuary echo in both shell modes; option extensions excluded; [task_05](../tests/audit.rs) |
 | 06 | Basics: type | sh; invocation/§2.9.1 | Verified: builtin/external type and function type via -t extension; missing type diagnostic. `command -v` reports shell functions; [task_06](../tests/audit.rs) |
 | 07 | Basics: executable lookup | sh; invocation/§2.9.1 | Verified: custom PATH, executable permission, and missing lookup; [task_07](../tests/audit.rs) |
 | 08 | Basics: program execution | sh; invocation/§2.9.1 | Verified: argv boundaries, stdout/stderr, and external status; [task_08](../tests/audit.rs) |
