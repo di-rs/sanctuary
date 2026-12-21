@@ -11,6 +11,9 @@ runs isolated processes for the optional browser playground.
 passing test that hid a bug in `tail`. Trace [one byte through a TOML test](https://sanctuary-docs.vercel.app/testing/)
 or see how [the tools](https://sanctuary-docs.vercel.app/tools/) turn a change
 into a reproducible check, benchmark and browser demo.
+The [Sanctuary architecture guide](https://sanctuary-docs.vercel.app/architecture/)
+explains how the commands, Shish, the playground and Boxie fit together.
+
 Use the [command index](#commands) to find a package in this checkout or the
 [Linux command roadmap](docs/cli-roadmap.md) to choose work.
 
