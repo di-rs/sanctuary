@@ -1,6 +1,6 @@
 # Sanctuary documentation site
 
-[How I build CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
+[Building CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
 `tail` review, a TOML test for `cut` and the tools behind a CLI change. Edit
 the walkthroughs in [src/pages](src/pages/). The byte comparison reads the
 checked-in `cut` fixtures at build time. Readers can switch between two

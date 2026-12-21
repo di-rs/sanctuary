@@ -17,7 +17,7 @@ if (!recipe || !customTest) throw new Error("Missing cut byte selection examples
   <article class="prose">
     <p class="eyebrow">02 / TOML tests</p>
     <h1>What should the eighth byte be?</h1>
-    <p class="lead">If I ask an agent to write a command and save its output as the expected answer, a bug can pass every test. For <a href="/commands/cut/">cut</a>, I start with an independent program and make each deliberate difference visible in review.</p>
+    <p class="lead">An agent that saves its own command’s output as the expected answer can turn a bug into a passing test. Sanctuary’s <a href="/commands/cut/">cut</a> tests start with output from an independent program. The TOML catalog records where the two programs deliberately differ and why.</p>
 
     <h2 id="eighth-byte">Where a character splits</h2>
     <p>The third line of <a href={repositoryFile(movies)}>movies1.tsv</a> starts with <code>{title}</code>. The first seven bytes spell <code>{prefix}</code>. The next two, <code>c3 a9</code>, encode <code>é</code> in UTF-8. Asking for byte eight selects only <code>c3</code>.</p>
@@ -28,10 +28,10 @@ if (!recipe || !customTest) throw new Error("Missing cut byte selection examples
         <tr><td>Sanctuary <code>cut -b 8</code></td><td><code>ef bf bd 0a</code></td><td>The replacement character <code>�</code> and a newline</td></tr>
       </tbody>
     </table>
-    <p>A terminal can display both lines as <code>�</code>. I check the bytes before deciding whether the command behaves as intended.</p>
+    <p>A terminal can display both lines as <code>�</code>. Comparing the bytes reveals the difference.</p>
 
     <h2 id="recipe">Explain the difference in TOML</h2>
-    <p>I ask the agent to put the invocation and the reason for the difference together in the <a href={repositoryFile(catalog)}>TOML catalog</a>. This case runs against all three rows.</p>
+    <p>The <a href={repositoryFile(catalog)}>TOML catalog</a> keeps the arguments and the reason for the difference in the same case. The command runs against all three rows.</p>
     <pre><code>{recipe}</code></pre>
     <p>The catalog maps <code>movies_tsv</code> to the input file. The case name selects <a href={repositoryFile("buildins/cut/tests/expected/tsv_b8.out")}>tests/expected/tsv_b8.out</a>. That fixture keeps the raw bytes from BSD. The harness applies <code>utf8-lossy</code> to the expected output alone, then checks the executable’s stdout byte for byte, empty stderr and exit code zero.</p>
     <p>Follow the <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>checkout setup</a> and activate the uv environment. Run these commands from the repository root. The checkout’s <code>sdev test</code> builds the matching fixture tool.</p>
@@ -40,30 +40,30 @@ sdev test --suite "$suite" explain tsv_b8
 sdev test --suite "$suite" validate`} client:idle />
 
     <h2 id="runner">How TOML becomes a Rust test</h2>
-    <p>Cargo starts the <a href={repositoryFile("buildins/cut/tests/catalog.rs")}>catalog runner</a> as a separate test target. Its entry point passes the package context to <code>cli_testing::run_catalog</code>. The <a href={repositoryFile("tools/cli-testing/src/harness.rs")}>runner</a> validates the catalog and registers each automatic case by name through <code>libtest-mimic</code>. That gives Cargo and nextest a test I can run on its own.</p>
+    <p>Cargo starts the <a href={repositoryFile("buildins/cut/tests/catalog.rs")}>catalog runner</a> as a separate test target. Its entry point passes the package context to <code>cli_testing::run_catalog</code>. The <a href={repositoryFile("tools/cli-testing/src/harness.rs")}>runner</a> validates the catalog and registers each automatic case by name through <code>libtest-mimic</code>. Cargo and nextest can run each case on its own.</p>
     <CommandExample title="Replay the committed bytes on any supported host" value="cargo test --locked -p cut --test catalog tsv_b8 -- --exact" client:idle />
-    <p>The runner launches the built binary from the package directory with <code>-b 8 tests/inputs/movies1.tsv</code> and stdin closed. It reads the saved expectation locally. An agent on Linux can replay this macOS case without installing BSD cut. If an argument changes, I can see the same change in the recipe the recorder uses.</p>
+    <p>The runner launches the built binary from the package directory with <code>-b 8 tests/inputs/movies1.tsv</code> and stdin closed. It reads the saved expectation locally. An agent on Linux can replay this macOS case without installing BSD cut. The runner and the recorder read the arguments from the same recipe.</p>
 
     <h2 id="capture">Review the independent output</h2>
-    <p>Ordinary tests read the committed files. To refresh them, I first review the reference recipes because they run with my permissions. This catalog requires macOS <code>/usr/bin/cut</code> with <code>LC_ALL=en_US.UTF-8</code>. On Linux, skip to the <a href="#rust">native tests</a>.</p>
+    <p>Ordinary tests read the committed files. Before refreshing them, review the reference recipes. They run with your permissions. This catalog requires macOS <code>/usr/bin/cut</code> with <code>LC_ALL=en_US.UTF-8</code>. On Linux, skip to the <a href="#rust">native tests</a>.</p>
     <CommandExample title="Stage a fresh capture on macOS" value={`suite=${catalog}
 capture=$(mktemp -d)/cut
 sdev test --suite "$suite" record --output "$capture"
 od -An -tx1 "$capture/tsv_b8.stdout"
 sdev test --suite "$suite" apply "$capture" --dry-run`} client:idle />
-    <p>Look for <code>65 0a 65 0a c3 0a</code>. The capture includes every reference recipe, including those checked in Rust. I review the program identity, arguments and locale in <code>recording.json</code> and compare the staged stdout and stderr files with their expectations. A dry run lists proposed changes and leaves the fixtures untouched.</p>
+    <p>Look for <code>65 0a 65 0a c3 0a</code>. The capture includes every reference recipe, including those checked in Rust. Check the program identity, arguments and locale in <code>recording.json</code> and compare the staged stdout and stderr files with their expectations. A dry run lists proposed changes and leaves the fixtures untouched.</p>
     <p>If a change is intentional, repeat the last command without <code>--dry-run</code> in the same shell. If the fixture already matches, there is nothing to apply. Then compare the local build with both the fixture and the live reference.</p>
     <CommandExample title="Compare a single case on macOS" value={`cargo build --locked -p cut
 sdev test --suite ${catalog} compare \\
   --candidate target/debug/cut --case tsv_b8`} client:idle />
 
     <h2 id="rust">When a case needs Rust</h2>
-    <p>For a custom assertion I keep the arguments and input in TOML and set <code>execution = "rust"</code>. The neighboring case <code>tsv_b1_8</code> selects bytes one through eight. Its <a href={repositoryFile(tests)}>Rust test</a> shows how to make the same adjustment in code.</p>
+    <p>For a custom assertion, keep the arguments and input in TOML and set <code>execution = "rust"</code>. The neighboring case <code>tsv_b1_8</code> selects bytes one through eight. Its <a href={repositoryFile(tests)}>Rust test</a> shows how to make the same adjustment in code.</p>
     <pre><code>{customTest}</code></pre>
-    <p>The attribute runs the usual checks after the function returns. The third line should read <code>{prefix}�</code>. A live comparison alone would report that this case requires a native test, so I run it directly before checking the whole package.</p>
+    <p>The attribute runs the usual checks after the function returns. The third line should read <code>{prefix}�</code>. A live comparison reports that this case requires a native test. Run it directly before checking the whole package.</p>
     <CommandExample title="Run the custom case and the package checks" value={`cargo test --locked -p cut --test cli tsv_b1_8 -- --exact
 sdev check cut`} client:idle />
-    <p>If an agent changes both the implementation and a fixture, I ask which reference command produced the new bytes. The <a href={repositoryFile("tools/cli-testing/docs/testing.md")}>test authoring guide</a> covers stdin, files and more complex process interactions.</p>
+    <p>If an agent changes both the implementation and a fixture, check which reference command produced the new bytes. The <a href={repositoryFile("tools/cli-testing/docs/testing.md")}>test authoring guide</a> covers stdin, files and more complex process interactions.</p>
     <p class="flex flex-wrap justify-between gap-4"><a href="/harness/">← 01 / The tail investigation</a><a href="/tools/">03 / Toolchain →</a></p>
   </article>
 </Layout>

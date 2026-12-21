@@ -39,7 +39,7 @@ of 138,488 observation commands. The same study counted `mkdir`, `chmod` and
 `cp` among the most frequent actions. These figures describe a particular
 terminal-agent benchmark. The remaining choices reflect how well a command
 fits a coding workflow, how widely its interface is available on Linux, and
-whether we can test it in isolation. Their order within a row is editorial.
+whether the command can be tested in isolation. The order within a row is editorial.
 [Terminal-Lego, appendix D, tables 19–20](https://arxiv.org/html/2606.03461v1#A4.SS2)
 
 Git, Bash, Python, Cargo and package managers matter to those workflows too.
