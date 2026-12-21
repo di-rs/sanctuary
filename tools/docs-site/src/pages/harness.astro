@@ -1,5 +1,6 @@
 ---
-import Layout from "../components/Layout.astro"
+import Guide from "../components/Guide.astro"
+import SourceBlock from "../components/SourceBlock.astro"
 import CommandExample from "../components/CommandExample"
 import { homeExample, read, repositoryFile } from "../lib/repository"
 const example = homeExample()
@@ -7,13 +8,22 @@ const catalog = "buildins/tail/tests/cases.toml"
 const regression = read(catalog).split("\n\n").find(block => block.startsWith('[[cases]]\nname = "default_stdin"'))
 if (!regression) throw new Error("Missing tail stdin regression")
 ---
-<Layout title="A passing test was wrong" description="How a verification agent caught a bad assumption in tail and how the fix changed both the parser and the tests.">
-  <div class="breadcrumbs"><a href="/">Sanctuary</a> / Agent workflow</div>
-  <article class="prose">
-    <p class="eyebrow">01 / Agent workflow</p>
-    <h1>A passing test was wrong</h1>
+<Guide sections={[
+  ["assignment", "Agent roles"], ["regression", "Correct the test"], ["review", "Review the fix"],
+  ["cost", "Measure the cost"], ["try-echo", "Try it locally"],
+]} title="A passing test was wrong" description="How a verification agent caught a bad assumption in tail and how the fix changed both the parser and the tests.">
     <p class="lead">Sanctuary’s <a href="/commands/tail/">tail</a> passed its tests. Then a verification agent redirected a file into <code>tail -n 1</code> on Linux. GNU tail printed the last line. Sanctuary’s version asked for a filename and exited with status 2.</p>
 
+    <figure class="replay">
+      <figcaption>Same input file <span aria-hidden="true">·</span> <samp>first\nlast\n</samp></figcaption>
+      <table>
+        <thead><tr><th>Input</th><th>Original tail</th><th>GNU tail</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">tail -n 1 file</th><td>last</td><td>last</td></tr>
+          <tr><th scope="row">tail -n 1 &lt; file</th><td class="failure">exit 2</td><td>last</td></tr>
+        </tbody>
+      </table>
+    </figure>
     <h2 id="assignment">How agents divide the work</h2>
     <p>Unix commands give verification agents a way to challenge a patch. An agent can feed the same input to two implementations and compare their output down to the last newline.</p>
     <p>The goal for <code>tail</code> was to read the end of a large file without scanning every line. The workflow separates implementation, verification and review.</p>
@@ -29,7 +39,7 @@ if (!regression) throw new Error("Missing tail stdin regression")
     <h2 id="regression">Correct the expectation first</h2>
     <p>The <a href="https://github.com/di-rs/sanctuary/commit/7ebfe292de27d77583c48d2bc52865e3d89983f9">original diff</a> shows why the tests passed. A case called <code>requires_operands</code> required tail to reject an empty argument list with status 2. A correct parser would have failed that test.</p>
     <p>The implementation agent let the parser accept zero filenames and replaced that expectation with a pipe in the <a href={repositoryFile(catalog)}>case catalog</a>.</p>
-    <pre><code>{regression}</code></pre>
+    <SourceBlock title={catalog} code={regression} lang="toml" />
     <p>From a <a href="#try-echo">local checkout</a>, try the pipe and the original redirected file. Both should print <code>last</code> followed by a newline. A pipe only moves forward. A regular file lets the program seek backward from the end.</p>
     <CommandExample title="Exercise both input paths" value={`printf 'first\\nlast\\n' | cargo run -q --locked -p tail -- -n 1
 (
@@ -53,7 +63,19 @@ if (!regression) throw new Error("Missing tail stdin regression")
     <CommandExample title="Set up a checkout" value={`git clone https://github.com/di-rs/sanctuary.git
 cd sanctuary
 ${example.command}`} client:idle />
-    <p>Look for <code>{example.stdout.trimEnd()}</code> followed by a newline. After the <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>developer setup</a>, run <code>sdev check echo</code> to exercise the <a href={repositoryFile(example.file)}>catalog</a> and README example.</p>
-    <p><a href="/testing/">02 / How a TOML test preserves a single byte →</a></p>
-  </article>
-</Layout>
+    <p>Look for <code>{example.stdout.trimEnd()}</code> followed by a newline. After the <a href="/tools/#setup">developer setup</a>, run <code>sdev check echo</code> to exercise the <a href={repositoryFile(example.file)}>catalog</a> and README example.</p>
+    <p><a href="/testing/">Inspect a TOML test case →</a></p>
+</Guide>
+<style>
+  .replay { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: .75rem; overflow: hidden; }
+  .replay figcaption { padding: .8rem 1rem; color: var(--copy); font-size: .9rem; }
+  .replay samp { color: var(--amber); }
+  .replay table { display: table; width: 100%; margin: 0; }
+  .replay th, .replay td { padding: .75rem 1rem; border-bottom: 0; border-top: 1px solid var(--line); font: .9rem/1.6 var(--font-mono); color: var(--ink); }
+  .replay thead th { font: .86rem var(--font-sans); background: var(--panel-light); color: var(--muted); }
+  .replay .failure { color: #ffabb7; }
+  @media(max-width: 32rem) {
+    .replay th, .replay td { padding: .62rem .5rem; font-size: .75rem; }
+    .replay thead th { font-size: .78rem; }
+  }
+</style>

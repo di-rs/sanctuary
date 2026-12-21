@@ -4,6 +4,10 @@ on:
     paths:
       - README.md
       - buildins/*/README.md
+      - buildins/cut/Cargo.toml
+      - buildins/cut/benches/cli-bench.toml
+      - buildins/cut/tests/browser.toml
+      - buildins/cut/tests/catalog.rs
       - buildins/cut/tests/cases.toml
       - buildins/cut/tests/cli.rs
       - buildins/cut/tests/inputs/movies1.tsv
@@ -12,6 +16,7 @@ on:
       - buildins/tail/tests/cases.toml
       - buildins/echo/tests/cases.toml
       - buildins/echo/tests/expected/**
+      - packages/boxie/sandbox/fixtures/people.csv
       - packages/*/README.md
       - tools/cli-testing/README.md
       - docs/cli-roadmap.md
@@ -20,6 +25,7 @@ on:
       - docs/measurements/**
       - tools/docs-site/**
       - tools/cli-playground/frontend/biome.json
+      - .github/rulesets/gitmoji-commits.json
       - .github/workflows/docs-site.yml
 permissions:
   contents: read

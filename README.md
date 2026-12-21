@@ -8,9 +8,11 @@ maintainer compare a built command with an independent implementation. Boxie
 runs isolated processes for the optional browser playground.
 
 [Building CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
-passing test that hid a bug in `tail`. Trace [one byte through a TOML test](https://sanctuary-docs.vercel.app/testing/)
-or see how [the tools](https://sanctuary-docs.vercel.app/tools/) turn a change
-into a reproducible check, benchmark and browser demo.
+passing test that hid a bug in `tail`. Explore the [TOML test framework](https://sanctuary-docs.vercel.app/testing/)
+and the [development tools](https://sanctuary-docs.vercel.app/tools/).
+Trace [which checks a patch triggers](https://sanctuary-docs.vercel.app/tools/checks/),
+[compare benchmark samples](https://sanctuary-docs.vercel.app/tools/bench/)
+or [record a browser demo](https://sanctuary-docs.vercel.app/tools/record/).
 The [Sanctuary architecture guide](https://sanctuary-docs.vercel.app/architecture/)
 explains how the commands, Shish, the playground and Boxie fit together.
 

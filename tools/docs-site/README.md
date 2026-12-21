@@ -2,9 +2,14 @@
 
 [Building CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
 `tail` review, a TOML test for `cut` and the tools behind a CLI change. Edit
-the walkthroughs in [src/pages](src/pages/). The byte comparison reads the
-checked-in `cut` fixtures at build time. Readers can switch between two
-recorded cases without executing commands in the browser.
+the walkthroughs in [src/pages](src/pages/). The [tool guides](src/pages/tools/)
+read the `cut` test and benchmark catalogs, playground CSV fixture, published
+timings and GitHub ruleset at build time. Readers can compare the saved
+examples without running commands or connecting to the playground.
+
+When an input changes, verify the illustrated results against the command
+and update the affected guide. Add new build inputs to the path filters in
+[the site workflow](../../.github/workflows/docs-site.yml).
 
 To correct a manual, edit the README in the command’s package. Astro reads the
 [generated command index](../../README.md#commands) and renders each linked

@@ -61,3 +61,29 @@ test("the workflow connects the tail regression, cut recipe and benchmark", () =
   assert.ok(page(".").includes('href="/testing/#recipe"'))
   assert.ok(page("testing").includes('id="recipe"'))
 })
+
+test("every guide is reachable and its section links resolve in the published HTML", () => {
+  const routes = ["harness", "testing", "tools", "tools/bench", "tools/checks", "tools/record"]
+  for (const route of routes) {
+    const html = page(route)
+    assert.ok(page(".").includes(`href="/${route}/"`), route)
+    for (const target of routes) assert.ok(html.includes(`href="/${target}/"`), target)
+    const sections = [...html.matchAll(/href="#([^"]+)"/gu)].map(match => match[1])
+    assert.ok(sections.length > 1, route)
+    for (const id of sections) assert.ok(html.includes(`id="${id}"`), `${route}#${id}`)
+  }
+})
+
+test("all guide examples ship with the static page before the tab script runs", () => {
+  const examples = {
+    testing: ["--test catalog tsv_b8", "--test catalog rejects_positions_zero", "--test cli tsv_b1_8", "native_required"],
+    "tools/bench": ["24.001 ms", "173.072 ms", "--baseline"],
+    "tools/checks": ["buildins/cut/src/lib.rs", "buildins/cut/README.md", "cli_check/command.py"],
+    "tools/record": ["cut --fields 2", "cut --bytes 1-4", "sdev record cut fields bytes"],
+  }
+  for (const [route, snippets] of Object.entries(examples)) {
+    const html = page(route)
+    assert.ok(html.includes('role="tablist"'), route)
+    for (const text of snippets) assert.ok(html.includes(text), text)
+  }
+})
