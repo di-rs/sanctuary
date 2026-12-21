@@ -1,3 +1,4 @@
+#!/bin/sh
 set -eu
 
 manager=$(node -p 'require("./package.json").packageManager')
