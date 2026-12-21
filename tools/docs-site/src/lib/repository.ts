@@ -32,7 +32,7 @@ export function homeExample() {
   if (typeof binary !== "string") throw new Error(`Missing binary in ${file}`)
   const quote = (arg: string) => `'${arg.replaceAll("'", "'\"'\"'")}'`
   return {
-    command: ["cargo run -q -p", quote(binary), "--", ...args.map(quote)].join(" "),
+    command: ["cargo run -q --locked -p", quote(binary), "--", ...args.map(quote)].join(" "),
     stdout: exact ?? read(`buildins/echo/tests/expected/${filename}`),
     file,
   }
