@@ -67,6 +67,7 @@ async def ready(client: httpx.AsyncClient, identifier: str, state: str = "ready"
         response = await client.get(f"/v1/sandboxes/{identifier}")
         assert response.status_code == 200, response.text
         value = response.json()
+        assert isinstance(value, dict)
         if value["state"] == state:
             return value
         await asyncio.sleep(0.01)
