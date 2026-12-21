@@ -10,7 +10,7 @@ ansiterm = "0.12.2"
 chrono = "0.4.45"
 clap = { workspace = true }
 exitcode = { workspace = true }
-itertools = "0.15.0"
+itertools = "0.16.0"
 thiserror = { workspace = true }
 cli-schema.workspace = true
 
