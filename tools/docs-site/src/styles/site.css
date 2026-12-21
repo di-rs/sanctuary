@@ -34,9 +34,9 @@ a:hover { color: var(--accent); }
 .bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .wordmark { font-size: 1.4rem; font-weight: 720; letter-spacing: -.055em; color: var(--ink); }
 .wordmark span { font-size: 1.6rem; color: var(--accent); }
-.prompt, .eyebrow, nav [aria-current] { color: var(--accent); }
+.prompt, .eyebrow, .bar nav [aria-current] { color: var(--accent); }
 nav, footer, .github, .breadcrumbs, .source { color: var(--copy); font-size: .88rem; }
-nav [aria-current] { text-decoration: underline; text-underline-offset: .55em; }
+.bar nav [aria-current] { text-decoration: underline; text-underline-offset: .55em; }
 .github { border: 1px solid var(--line); border-radius: .45rem; padding: .38rem .8rem; }
 .github span { margin-left: .35rem; }
 footer.frame { margin-top: 5rem; padding-block: 1.8rem; border-top: 1px solid var(--line); }
@@ -122,14 +122,14 @@ fieldset:has([value="character"]:checked) .byte, fieldset:has([value="byte"]:che
 .prose th { color: var(--ink); font-weight: 600; }
 .source { display: block; margin-top: 1.5rem; }
 @media (width < 64rem) {
-  nav { order: 3; width: 100%; }
+  .bar nav { order: 3; width: 100%; }
   .hero h1 { font-size: clamp(2.8rem, 10.6vw, 5.5rem); }
   .hero .lead { max-width: 52ch; }
   .cut { width: min(100%, 38rem); }
 }
 @media (max-width: 36rem) {
   .masthead { padding-block: 1rem; }
-  nav { column-gap: 1.15rem; font-size: .82rem; }
+  .bar nav { column-gap: 1.15rem; font-size: .82rem; }
   .bar nav { max-width: 20rem; }
   .cut fieldset { padding: 1rem 1rem 0; }
   .cut .text-link { margin: .8rem 1rem 1.25rem; }

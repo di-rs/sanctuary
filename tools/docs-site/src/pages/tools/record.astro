@@ -1,0 +1,139 @@
+---
+import { isDeepStrictEqual } from "node:util"
+import { parse } from "smol-toml"
+import CommandExample from "../../components/CommandExample"
+import Guide from "../../components/Guide.astro"
+import SourceBlock from "../../components/SourceBlock.astro"
+import Tabs from "../../components/Tabs.astro"
+import { read, repositoryFile } from "../../lib/repository"
+
+const catalog = "buildins/cut/tests/browser.toml"
+const fixture = "packages/boxie/sandbox/fixtures/people.csv"
+const source = read(catalog)
+const { cases } = parse(source)
+const lines = read(fixture).trimEnd().split(/\r?\n/u)
+const demos = [
+  {
+    name: "fields",
+    args: ["--fields", "2", "--delimiter", ",", "people.csv"],
+    output: ["language", "Rust", "Python", "C"],
+    detail: "Field 2 starts after the first comma. The header counts as a row, so language appears first.",
+  },
+  {
+    name: "bytes",
+    args: ["--bytes", "1-4", "people.csv"],
+    output: ["name", "Ada,", "Grac", "Linu"],
+    detail: "The fourth byte of Ada’s row is the comma. On the next row the same selection stops at the c in Grace.",
+  },
+].map(({ name, args, output, detail }) => {
+  if (!Array.isArray(cases) || !cases.some(entry => isDeepStrictEqual(entry, { name, args }, { skipPrototype: true }))) {
+    throw new Error(`Update the ${name} example to match ${catalog}`)
+  }
+  const rows = lines.map((line, i) => {
+    const start = name === "fields" ? line.indexOf(",") + 1 : 0
+    const end = name === "fields" ? line.indexOf(",", start) : 4
+    const selected = line.slice(start, end)
+    if (selected !== output[i] || lines.length !== output.length) {
+      throw new Error(`Update the ${name} example to match ${fixture}`)
+    }
+    return { before: line.slice(0, start), selected, after: line.slice(end) }
+  })
+  return { name, command: ["cut", ...args].join(" "), rows, detail }
+})
+---
+<Guide
+  title="Preview and record a CLI change"
+  description="Choose a cut demo, record a local WebM for a pull request and try the published commit in Sanctuary’s Playground."
+  sections={[
+    ["demo", "Choose a demo"],
+    ["record", "Record locally"],
+    ["evidence", "Attach the WebM"],
+    ["preview", "Hosted previews"],
+    ["terminal", "Try the commit"],
+  ]}
+>
+  <p class="lead">A short WebM shows reviewers what changed in your checkout. When a hosted Playground is available, reviewers can also try their own inputs against a published PR commit.</p>
+
+  <h2 id="demo">Choose a demo that shows the change</h2>
+  <p>Should <a href="/commands/cut/">cut</a> keep the comma after Ada? Switch between the two demos to see how the selection changes. This illustration uses the playground’s <a href={repositoryFile(fixture)}>synthetic CSV file</a> without running a command.</p>
+  <Tabs label="Compare cut demos" labels={demos.map(demo => demo.name)}>
+    {demos.map(demo => <div>
+      <figure class="selection">
+        <figcaption><span aria-hidden="true">$ </span>{demo.command}</figcaption>
+        <dl>
+          <div>
+            <dt>people.csv</dt>
+            <dd>{demo.rows.map(row => <div>{row.before}<mark>{row.selected}</mark>{row.after}</div>)}</dd>
+          </div>
+          <div>
+            <dt>Expected stdout</dt>
+            <dd>{demo.rows.map(row => <div>{row.selected}</div>)}</dd>
+          </div>
+        </dl>
+      </figure>
+      <p>{demo.detail}</p>
+    </div>)}
+  </Tabs>
+  <p>Each entry in the CLI’s <a href={repositoryFile(catalog)}>demo catalog</a> gives the recorder a unique name and a list of arguments for one invocation.</p>
+  <SourceBlock title={catalog} code={source} lang="toml" />
+  <p>A quoting fix needs a different example. Add a case with a comma inside the name. Omit the filename so <code>cut</code> reads the text the recorder pipes to <code>stdin</code>.</p>
+  <SourceBlock title="Proposed demo for a quoting fix" lang="toml" code={`[[cases]]
+name = "quoted-name"
+args = ["--fields", "2", "--delimiter", ","]
+stdin = "\\"Ada,Lovelace\\",Rust\\n"`} />
+  <p>With this case, look for <code>Rust</code> in the video. Keep the exact output, exit status and failure cases in <a href="/testing/">native tests</a>. Use only inputs suitable for a public PR.</p>
+  <p>The <a href={repositoryFile("tools/cli-check/src/cli_check/browser.py")}>demo format</a> also accepts shell commands in <code>setup</code> and <code>after</code>. For an interactive program, pair <code>ready</code> with <code>keys</code> so Playwright waits for the prompt before typing.</p>
+
+  <h2 id="record">Record the working tree</h2>
+  <p>From the root of an <a href="/tools/#setup">activated checkout</a>, list the demos first. This reads the catalog without starting Docker. An unchanged checkout lists <code>fields</code>, <code>bytes</code> and <code>characters</code>. If you added the quoting example, look for <code>quoted-name</code> too.</p>
+  <CommandExample title="List the available demos" value="sdev record cut --list" client:idle />
+  <p>For capture, start Docker with Compose and BuildKit. Use the <a href={repositoryFile("tools/cli-playground/frontend/package.json")}>playground’s Node and pnpm versions</a> and install Chromium once.</p>
+  <CommandExample title="Prepare the local playground" value={`pnpm --dir tools/cli-playground/frontend install --frozen-lockfile
+pnpm --dir tools/cli-playground/frontend exec playwright install chromium
+sdev local doctor`} client:idle />
+  <p>Use <code>sdev record cut bytes</code> to show the fourth byte. For the proposed quoting case, run <code>sdev record cut quoted-name</code>. To compare the two checked-in modes, give both names in playback order.</p>
+  <CommandExample title="Film both commands in one WebM" value="sdev record cut fields bytes" client:idle />
+  <p>The <a href={repositoryFile("tools/cli-record/src/cli_record/command.py")}>recorder</a> validates the names, builds the selected binary and starts a disposable Compose project on a loopback port. The local playground uses Bash and PostgreSQL with a development substitute for the Boxie service. It skips production scheduling and gVisor isolation.</p>
+  <p><a href={repositoryFile("tools/cli-playground/frontend/e2e-record/commands.spec.ts")}>Playwright</a> pastes each command into Chromium, presses Enter and waits for the next Bash prompt. The recorder prints the output directory under <code>target/cli-recordings/</code> and tears down its temporary project. To choose a destination, pass <code>--output DIR</code> with a directory that doesn’t exist yet.</p>
+  <p>Watch the WebM before attaching it. Check that the command stays legible and that the byte demo prints <code>Ada,</code> with the comma. A command that prints an error can also return to the prompt and finish recording.</p>
+
+  <h2 id="evidence">Attach the WebM to the pull request</h2>
+  <p>Edit the PR description under <strong>Testing/Validation</strong>. Type <code>#### `cut`</code>, leave a blank line and drag in the WebM. Wait for GitHub to insert the attachment URL on its own line, then save. Repeat with a distinct video for each directly changed CLI.</p>
+  <p>The <a href={repositoryFile("tools/cli-check/src/cli_check/recordings.py")}>Local CLI recordings check</a> looks for each CLI with changes under <code>src/</code> or to <code>build.rs</code>. It reads the headings and attachment URLs in the PR body. Reviewers judge what the footage shows. For an internal change, put a reason beneath the heading instead.</p>
+  <SourceBlock title="PR description for an internal change" lang="text" code={"#### `cut`\n\nInternal change — Reuse the CSV buffer without changing field selection."} />
+  <p>For a visible change in a shared library, record a representative consumer. To catch a misplaced heading or a duplicate URL, save the <a href={repositoryFile("docs/cli-development.md#attach-a-demo-to-the-pull-request")}>published PR description</a> as <code>pr.md</code> and check it against the PR’s base branch.</p>
+  <CommandExample title="Check a PR targeting master" value="sdev check-pr --base origin/master --body-file pr.md" client:idle />
+
+  <h2 id="preview">When a hosted preview appears</h2>
+  <p>The <a href={repositoryFile("infra/docs/deployment-direction.md#restore-the-interactive-service")}>hosting plan</a> records a retired Playground host. The static documentation and local recorder work independently. If the commit has no <strong>Sanctuary / Playground</strong> link, review the WebM or use <code>sdev local up</code> to try a local terminal. Use <code>sdev local url</code> for the address. When finished, <code>sdev local down</code> removes the local stack and its disposable data.</p>
+  <p>Changing only <code>buildins/cut/tests/browser.toml</code> can qualify a PR for a hosted preview without requiring a recording. Conversely, adding <code>run-ci</code> to a draft can start the <a href={repositoryFile(".github/workflows/git-policy.yml")}>recording check</a> while the preview waits for review readiness.</p>
+  <ol>
+    <li><strong>Check the PR.</strong> Opening, updating or marking a PR ready triggers the <a href={repositoryFile(".github/workflows/cli-playground.yml")}>Playground PR event</a>. When it finishes, the <a href={repositoryFile(".github/workflows/cli-playground-preview.yml")}>workflow on master</a> checks eligibility. It repeats the check every six hours. The PR must be open, ready for review and from this repository.</li>
+    <li><strong>Find a relevant change.</strong> The <a href={repositoryFile("infra/control/preview.py")}>eligibility check</a> compares the PR head to its common ancestor with the base branch. A change anywhere in a CLI package, a shared utility under <code>utils/</code>, <code>.cargo/</code>, the root Cargo manifest or lockfile, or <code>rust-toolchain.toml</code> qualifies.</li>
+    <li><strong>Publish the current commit.</strong> A <a href={repositoryFile("infra/control/build.sh")}>disposable builder</a> compiles the PR binaries without publishing credentials. A separate <a href={repositoryFile("infra/control/publish.py")}>publisher</a> checks the bundle digest in private R2 storage and rechecks eligibility and the head commit before requesting deployment.</li>
+  </ol>
+  <p>Open <strong>Sanctuary / Playground</strong> on the commit under review. The <a href={repositoryFile("infra/control/preview_status.py")}>status link</a> appears once the public gateway reports the matching PR number and commit. The address stays the same across pushes. A failed build can leave an earlier revision online, so check the commit before interpreting the result.</p>
+
+  <h2 id="terminal">Try another input in the hosted terminal</h2>
+  <p>Opening a terminal asks <a href="/boxie/">Boxie</a> for a disposable Bash workspace. Each preview has its own hostname, database and service key. The gateway keeps the key on the server. Hosted sandboxes have no network access.</p>
+  <CommandExample title="Try the quoted name in Playground" value={`printf '"Ada,Lovelace",Rust\\n' | cut --fields 2 --delimiter ,`} client:idle />
+  <p>Press Enter and check for <code>Rust</code>. The explorer hides suggestions for pipelines. Type <code>cut</code> at a new prompt to inspect the flags. When a baseline is available, the playground’s <a href={repositoryFile("tools/cli-playground/docs/previews.md")}>flag badges</a> compare parser declarations with the merge base. A quoting fix can change this result without changing a single flag.</p>
+  <p>The tab stays on its original build. <strong>Switch to latest build</strong> starts a fresh workspace and discards the session’s files. <a href={repositoryFile("tools/cli-playground/README.md#use-a-preview")}>Sessions expire</a> after an hour, ten minutes idle or two minutes disconnected, whichever comes first.</p>
+  <p>Closing the PR, converting it to a draft or reverting the last qualifying change <a href={repositoryFile("infra/docs/releases.md#pr-previews")}>requests preview removal</a>. The WebM remains in the PR for later review.</p>
+</Guide>
+<style>
+  .selection { border: 1px solid var(--line); background: var(--paper); border-radius: .55rem; overflow: hidden; }
+  .selection figcaption { padding: .8rem 1rem; border-bottom: 1px solid var(--line); color: var(--ink); font: .9rem/1.6 var(--font-mono); }
+  .selection figcaption span { color: var(--accent); }
+  .selection dl { display: grid; grid-template-columns: 3fr 2fr; }
+  .selection dl > div { padding: 1rem; }
+  .selection dl > div + div { border-left: 1px solid var(--line); color: var(--amber); }
+  .selection dt { color: var(--muted); font-size: .79rem; margin-bottom: .5rem; }
+  .selection dd { font: .91rem/1.85 var(--font-mono); }
+  .selection mark { background: #443626; border-radius: .18rem; }
+  @media (max-width: 35rem) {
+    .selection dl { grid-template-columns: 1fr; }
+    .selection dl > div { padding-block: .7rem; }
+    .selection dl > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  }
+</style>

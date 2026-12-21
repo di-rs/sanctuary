@@ -1,0 +1,161 @@
+---
+import Guide from "../../components/Guide.astro"
+import CommandExample from "../../components/CommandExample"
+import SourceBlock from "../../components/SourceBlock.astro"
+import Tabs from "../../components/Tabs.astro"
+import { cutSuite, cutTimings } from "../../lib/cut-bench"
+import { read, repositoryFile } from "../../lib/repository"
+
+const charts = [cutTimings("select-fields"), cutTimings("select-bytes")]
+const sections = [
+  ["results", "Two comparisons"],
+  ["suite", "Design the workload"],
+  ["run", "Run the suite"],
+  ["baseline", "Measure a patch"],
+  ["reports", "Read the reports"],
+  ["ci", "What CI checks"],
+]
+---
+<Guide title="Benchmark a CLI change" description="Use Biggie, cli-bench and Hyperfine to time cut, check its output and compare two builds of the same command." sections={sections}>
+  <p class="lead">On the same Mac, Sanctuary’s <a href="/commands/cut/">cut</a> selected fields faster than the macOS command and slower than GNU cut. How can a reviewer tell whether an agent’s patch made the command faster?</p>
+
+  <h2 id="results">One command, two comparisons</h2>
+  <p>Switch between the two workloads. Each bar shows the median wall time for one executable. The dots show individual runs, including process startup. Shorter bars mean less time.</p>
+  <Tabs label="Choose a cut workload" labels={["Select fields", "Select bytes"]}>
+    {charts.map(({ workload, comparisons, limit }) => (
+      <div>
+        <figure class="timings">
+          <figcaption>
+            <span class="selection">{workload === "select-fields" ? "Fields 2, 4–6" : "Bytes 2–12, 40–60"}</span>
+            <span>100,000 rows · Median time</span>
+          </figcaption>
+          {comparisons.map(({ build, file, runs, programs }) => (
+            <div class="comparison">
+              <div class="context">
+                <strong>{build}</strong>
+                <span>{runs} runs each</span>
+                <a href={`/measurements/${file}`} download aria-label={`Download ${build} samples (CSV)`}>CSV ↓</a>
+              </div>
+              <dl>
+                {programs.map(({ name, median, samples }) => (
+                  <div class="program">
+                    <dt>{name}</dt>
+                    <dd>
+                      {median.toFixed(3)} ms
+                      <span class="sr-only"> median, {Math.min(...samples).toFixed(3)} to {Math.max(...samples).toFixed(3)} ms</span>
+                    </dd>
+                    <dd class="track" aria-hidden="true">
+                      <span class="duration" style={{ width: `${100 * median / limit}%` }}></span>
+                      {samples.map(time => <span class="observation" style={{ left: `${100 * time / limit}%` }}></span>)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+          <div class="axis" aria-hidden="true">
+            {[0, 1, 2, 3, 4, 5].map(tick => <span style={{ left: `${tick * 20}%` }}>{limit * tick / 5}</span>)}
+          </div>
+          <div class="conditions">Wall time in milliseconds · 9 December 2026<br />Apple M5 Max · macOS ARM64 · 3 warmups per program</div>
+        </figure>
+      </div>
+    ))}
+  </Tabs>
+  <p>The <a href="/measurements/#first-27-commands">first run</a> paired a development checkout built in release mode with <code>/usr/bin/cut</code>. The <a href="/measurements/#locked-workspace-repeat">second</a> paired a locked release build at <code>ab167349</code> with GNU cut. Both the reference and the Sanctuary executable changed. To isolate a patch, <a href="#baseline">compare the builds from before and after the edit</a> on identical inputs.</p>
+
+  <h2 id="suite">Design a workload both programs can do</h2>
+  <p>Consider the row <code>"Ada,Lovelace",Rust</code>. Sanctuary’s CSV parser reads <code>Rust</code> as field two. The macOS command splits at the comma inside the quotes and returns <code>Lovelace"</code>. Keep this difference in the <a href="/testing/">behavior tests</a>. For a fair timing comparison, the suite uses unquoted ASCII fields.</p>
+  <figure class="field-example">
+    <figcaption>cut -d , -f 2,4-6</figcaption>
+    <div class="cells" aria-hidden="true">
+      {Array.from("abcdefgh", (letter, index) => (
+        <div class:list={{ selected: "bdef".includes(letter) }}>
+          <small>{index + 1}</small><span>{letter}</span>
+        </div>
+      ))}
+    </div>
+    <div class="field-output"><span class="sr-only">Input a,b,c,d,e,f,g,h. </span>Output <span aria-hidden="true">→</span> <b>b,d,e,f</b></div>
+  </figure>
+  <p>The <a href={repositoryFile(cutSuite)}>suite</a> lives beside the command. Each <code>generate</code> array supplies arguments to <a href="/commands/biggie/">Biggie</a>. Seed 42 makes the data repeatable with the same generator. The first recipe creates eight fields per row. The second creates a single 128-byte word per line for the byte selection case.</p>
+  <SourceBlock title={cutSuite} code={read(cutSuite)} lang="toml" />
+  <p>When adding a benchmark, match <code>binary</code> to the Cargo package name. Give each case a short name and a finite workload. Put setup in <code>generate</code> so the measured command spends its time processing the input.</p>
+
+  <h2 id="run">Run the suite</h2>
+  <p>Follow the <a href="/tools/#setup">checkout setup</a> and activate the uv environment. Install Hyperfine 2.x on your path. From the repository root, build both release binaries. The commands below use the macOS system reference.</p>
+  <CommandExample title="Check the tools and time field selection" value={`cargo build --release --locked -p cut -p biggie
+suite=${cutSuite}
+sdev bench "$suite" --list
+sdev bench "$suite" --doctor --reference /usr/bin/cut
+sdev bench "$suite" --case select-fields \\
+  --reference /usr/bin/cut --warmup 3 --runs 20`} client:idle />
+  <p><code>--list</code> prints the case names. <code>--doctor</code> shows the resolved executables. If several versions of <code>cut</code> are installed, check which one the run will use. Omit <code>--case</code> to time both workloads.</p>
+  <ol>
+    <li><strong>Generate inputs.</strong> The <a href="/tools/">sdev launcher</a> starts <a href={repositoryFile("tools/cli-bench/src/cli_bench/command.py")}>cli-bench</a>. It runs both Biggie recipes once in a temporary directory, even when timing just one case.</li>
+    <li><strong>Check the answers.</strong> Before timing, the runner expects both programs to exit with status zero and compares stdout byte for byte. A mismatch stops the run. The <a href="/tools/checks/">package tests</a> cover stderr and error cases separately.</li>
+    <li><strong>Time the commands.</strong> Hyperfine launches each executable directly with output piped. The runner sets the C locale and UTC and disables Sanctuary logging. After the warmups, it checks that the report contains the requested samples with the expected exit codes.</li>
+  </ol>
+
+  <h2 id="baseline">Measure a patch</h2>
+  <p>Use <code>--reference</code> to compare against an independent program. Use <code>--baseline</code> to compare the patch with the previous version of the same command. Save the original binary before the agent edits the code.</p>
+  <CommandExample title="Before the change" value={`cargo build --release --locked -p cut &&
+previous=$(mktemp -d) &&
+cp target/release/cut "$previous/cut"`} client:idle />
+  <p>After the edit, use the same shell so <code>$previous</code> still points to the saved copy. Keep the toolchain, build profile, suite and generator fixed. Run the tests first to catch mistakes outside the benchmark’s input.</p>
+  <CommandExample title="After the change" value={`sdev check cut &&
+cargo build --release --locked -p cut -p biggie &&
+sdev bench ${cutSuite} \\
+  --case select-fields --baseline "$previous/cut" \\
+  --warmup 3 --runs 20`} client:idle />
+  <p>The baseline receives the same arguments as the candidate. A suite can set <code>reference_args</code> for a system tool with a different interface. The runner rejects a comparison that points both commands at the same file.</p>
+
+  <h2 id="reports">Read the reports</h2>
+  <p>Open the directory printed under <code>target/benchmarks/</code>. The generated inputs disappear at the end of the run. Keep these files together so another agent can check the result.</p>
+  <dl class="reports">
+    <div><dt>metadata.json</dt><dd>Check for <code>complete</code>, the platform, executable paths, sizes, run counts and completed cases.</dd></div>
+    <div><dt>suite.toml</dt><dd>Review the exact generator recipes and command arguments used for this run.</dd></div>
+    <div><dt>select-fields.json</dt><dd>Read the individual wall times and exit codes. The chart above uses the median of each program’s samples.</dd></div>
+    <div><dt>select-fields.md</dt><dd>Inspect Hyperfine’s summary. Its mean can move more than the median when a few runs take longer.</dd></div>
+  </dl>
+  <p>In the pull request, name both revisions, the platform, workload and sample count. Link the raw reports and explain what the inputs leave out. If a small difference could be noise, repeat the comparison with two copies of the unchanged program to see how much the timings vary.</p>
+
+  <h2 id="ci">What CI checks</h2>
+  <p>The <a href={repositoryFile("tools/cli-bench/select_suites.py")}>suite selector</a> compares the PR head with the merge base. A change to a CLI’s <code>src/**/*.rs</code> or <code>build.rs</code> selects its suites. Edits confined to a benchmark, manifest or shared library leave those suites unselected. Run affected cases locally in that situation.</p>
+  <p>The <a href={repositoryFile(".github/workflows/cli-bench.yml")}>benchmark workflow</a> runs <code>cut</code> on Ubuntu 24.04 and macOS 15 with one sample and zero warmups. The macOS runner uses Homebrew GNU cut. This smoke check catches broken comparisons. Use repeated local runs for a performance claim.</p>
+  <p><a href="/measurements/">Explore the raw measurements</a> · <a href={repositoryFile("tools/cli-bench/README.md")}>Runner options</a> · <a href="/tools/record/">Record a visible change →</a></p>
+</Guide>
+
+<style>
+  .timings { font-size: .88rem; font-variant-numeric: tabular-nums; line-height: 1.45; }
+  .timings figcaption, .context { display: flex; align-items: baseline; flex-wrap: wrap; }
+  .timings figcaption { justify-content: space-between; gap: .22rem .7rem; color: var(--muted); }
+  .selection { font-size: 1.08rem; font-weight: 630; color: var(--ink); letter-spacing: -.025em; }
+  .comparison { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: .9rem; }
+  .context { gap: .25rem .7rem; }
+  .context span, .context a { font-size: .8rem; }
+  .context span, .conditions, .axis { color: var(--muted); }
+  .context a { margin-left: auto; }
+  .program { display: grid; grid-template-columns: 1fr auto; margin-top: .75rem; align-items: baseline; color: var(--accent); }
+  .program + .program { color: var(--amber); }
+  .program dt { font-weight: 560; }
+  .program dd { font: .88rem var(--font-mono); }
+  .track { grid-column: 1 / -1; height: .85rem; margin-top: .35rem; position: relative; border-radius: .18rem; background: repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 20%), var(--paper); }
+  .duration { display: block; height: 100%; background: currentColor; border-radius: inherit; }
+  .observation { position: absolute; top: 50%; transform: translate(-50%, -50%); width: .38rem; height: .38rem; border-radius: 50%; background: var(--paper); border: 1px solid currentColor; }
+  .axis { position: relative; font: .75rem var(--font-mono); margin-top: .6rem; height: 1rem; }
+  .axis span { position: absolute; transform: translateX(-50%); }
+  .axis :first-child { transform: none; }
+  .axis :last-child { transform: translateX(-100%); }
+  .conditions { margin-top: 1rem; font-size: .8rem; line-height: 1.65; }
+  .field-example { margin: 1.35rem 0; border-block: 1px solid var(--line); padding: 1.15rem 0; font: .95rem/1.5 var(--font-mono); }
+  .field-example figcaption { color: var(--accent); }
+  .cells { display: grid; grid-template-columns: repeat(8, 1fr); gap: clamp(.2rem, 1vw, .6rem); margin-block: .7rem; text-align: center; }
+  .cells small { color: var(--muted); font-size: .77rem; }
+  .cells span { display: block; border: 1px solid var(--line); border-radius: .3rem; padding-block: .38rem; margin-top: .3rem; }
+  .selected span { border-color: var(--amber); color: var(--amber); background: #443626; font-weight: 650; }
+  .field-output { color: var(--muted); }
+  .field-output b { color: var(--amber); }
+  .reports { font-size: .94rem; line-height: 1.6; }
+  .reports > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .3rem 1rem; padding: .8rem 0; border-top: 1px solid var(--line); }
+  .reports > div:last-child { border-bottom: 1px solid var(--line); }
+  .reports dt { font: .9rem/1.7 var(--font-mono); color: var(--accent); }
+</style>

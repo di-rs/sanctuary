@@ -1,0 +1,59 @@
+---
+interface Props { label: string; labels: readonly string[] }
+const {label, labels} = Astro.props
+---
+<div class="examples" data-examples>
+  <div class="example-tabs" role="tablist" aria-label={label} hidden>
+    {labels.map(name => <button type="button" role="tab" aria-selected="false">{name}</button>)}
+  </div>
+  <div class="examples-body"><slot /></div>
+</div>
+<script>
+  for (const [group, root] of document.querySelectorAll("[data-examples]").entries()) {
+    const list = root.querySelector<HTMLElement>(":scope > [role=tablist]")
+    const buttons = list?.querySelectorAll<HTMLButtonElement>("[role=tab]")
+    const panels = root.querySelectorAll<HTMLElement>(":scope > .examples-body > div")
+    if (!list || !buttons || buttons.length !== panels.length) continue
+    const select = (index: number) => {
+      buttons.forEach((button, i) => {
+        button.setAttribute("aria-selected", String(index === i))
+        button.tabIndex = index === i ? 0 : -1
+        panels.item(i).hidden = index !== i
+      })
+    }
+    buttons.forEach((button, i) => {
+      const panel = panels.item(i)
+      button.id = `example-${group}-tab-${i}`
+      panel.id = `example-${group}-panel-${i}`
+      panel.setAttribute("role", "tabpanel")
+      panel.setAttribute("aria-labelledby", button.id)
+      panel.tabIndex = 0
+      button.setAttribute("aria-controls", panel.id)
+      button.addEventListener("click", () => select(i))
+      button.addEventListener("keydown", event => {
+        const last = buttons.length - 1
+        const positions = new Map([["ArrowRight", (i + 1) % buttons.length], ["ArrowLeft", (i + last) % buttons.length], ["Home", 0], ["End", last]])
+        const next = positions.get(event.key)
+        if (next === undefined) return
+        event.preventDefault()
+        select(next)
+        buttons.item(next).focus()
+      })
+    })
+    select(0)
+    list.hidden = false
+  }
+</script>
+<style>
+  .examples { margin: 1.5rem 0; min-width: 0; border: 1px solid var(--panel-edge); border-radius: .8rem; background: var(--panel); }
+  .example-tabs:not([hidden]) { display: flex; align-items: stretch; flex-wrap: wrap; gap: .1rem 1.25rem; padding-inline: 1.1rem; border-bottom: 1px solid var(--line); }
+  button { font-size: .89rem; font-weight: 550; color: var(--muted); padding: .8rem 0 .7rem; cursor: pointer; border-bottom: 2px solid transparent; }
+  button:hover { color: var(--ink); }
+  button[aria-selected="true"] { border-color: currentColor; color: var(--accent); }
+  button:focus-visible, .examples-body :global([role="tabpanel"]:focus-visible) { outline-offset: -2px; }
+  .examples-body { padding: clamp(.85rem, 2vw, 1.25rem); }
+  .examples-body > :global(div[hidden]) { display: none; }
+  .examples-body > :global(div > * + *) { margin-top: 1rem; }
+  .examples-body :global(.source-block) { background: var(--paper); margin-block: 0; }
+  .examples-body :global(.source-block + *) { margin-top: 1rem; }
+</style>

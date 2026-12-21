@@ -1,69 +1,234 @@
 ---
-import Layout from "../components/Layout.astro"
+import Guide from "../components/Guide.astro"
 import CommandExample from "../components/CommandExample"
+import SourceBlock from "../components/SourceBlock.astro"
+import Tabs from "../components/Tabs.astro"
 import { cutExample, read, repositoryFile } from "../lib/repository"
 
 const catalog = "buildins/cut/tests/cases.toml"
 const tests = "buildins/cut/tests/cli.rs"
+const runner = "buildins/cut/tests/catalog.rs"
 const movies = "buildins/cut/tests/inputs/movies1.tsv"
-const { title } = cutExample()
-const prefix = title.slice(0, 7)
-const recipe = read(catalog).split("\n\n").find((block) => block.startsWith('[[cases]]\nname = "tsv_b8"'))
-const customTest = read(tests).split("\n\n").find((block) => block.startsWith('#[cli_testing::test_case("tsv_b1_8")]'))
-if (!recipe || !customTest) throw new Error("Missing cut byte selection examples")
+const { title, byte, character } = cutExample()
+const source = read(catalog)
+const header = source.split("[[cases]]")[0]
+const manifest = read("buildins/cut/Cargo.toml").split("\n\n").find(block => block.startsWith('[[test]]\nname = "catalog"'))
+const customTest = read(tests).split("\n\n").find(block => block.startsWith('#[cli_testing::test_case("tsv_b1_8")]'))
+if (!header || !manifest || !customTest) throw new Error("Missing cut catalog examples")
+function recipe(name: string) {
+  const block = source.split("\n\n").find(entry => entry.startsWith(`[[cases]]\nname = "${name}"\n`))
+  if (!block) throw new Error(`Missing ${name} in ${catalog}`)
+  return block
+}
+
+const cases = [
+  {
+    label: "Reference", name: "tsv_b8", target: "catalog",
+    command: "cut -b 8 tests/inputs/movies1.tsv", stdin: "closed",
+    stdout: "tsv_b8.out → utf8-lossy", stderr: "empty", exit: 0,
+    detail: "The recorder saves the raw bytes from macOS cut. On every host the test converts incomplete UTF-8 in the saved answer to � before comparing it with Sanctuary’s output.",
+  },
+  {
+    label: "Error case", name: "rejects_positions_zero", target: "catalog",
+    command: "cut -c 0", stdin: "pipe · abc (no newline)",
+    stdout: "empty", stderr: "contains illegal list value: `0`", exit: 65,
+    detail: "Positions start at one. Sanctuary defines the diagnostic and status, so this case gives a manual reason and checks just the relevant part of stderr. It needs no reference program or output file.",
+  },
+  {
+    label: "Rust hook", name: "tsv_b1_8", target: "cli",
+    command: "cut -b 1-8 tests/inputs/movies1.tsv", stdin: "closed",
+    stdout: "tsv_b1_8.out → Rust hook", stderr: "empty", exit: 0,
+    detail: `The recorder still captures the independent answer. The Rust test owns the comparison, so the automatic runner skips this recipe. The third line should read ${title.slice(0,7)}${byte.output}.`,
+  },
+]
+const sections = [
+  ["recipe", "Inspect a case"], ["author", "Write a recipe"], ["fields", "Inputs and assertions"],
+  ["runner", "How Cargo runs it"], ["eighth-byte", "Compare the bytes"], ["capture", "Record and review"],
+  ["compare", "Live comparison"], ["rust", "Custom Rust tests"],
+]
 ---
-<Layout title="Testing cut one byte at a time" description="Follow a real cut test from a TOML recipe to raw BSD output, a reviewed fixture and a Rust assertion.">
-  <div class="breadcrumbs"><a href="/">Sanctuary</a> / TOML tests</div>
-  <article class="prose">
-    <p class="eyebrow">02 / TOML tests</p>
-    <h1>What should the eighth byte be?</h1>
-    <p class="lead">An agent that saves its own command’s output as the expected answer can turn a bug into a passing test. Sanctuary’s <a href="/commands/cut/">cut</a> tests start with output from an independent program. The TOML catalog records where the two programs deliberately differ and why.</p>
+<Guide title="The TOML test framework" description="Write a CLI test, trace its arguments and assertions, compare raw bytes and review a reference recording before changing a fixture." sections={sections}>
+  <p class="lead">If an agent saves its own program’s output as the answer, a bug can become a passing test. Sanctuary’s <a href="/commands/cut/">cut</a> catalog records who supplied the answer, how to reproduce it and where the two programs should differ.</p>
 
-    <h2 id="eighth-byte">Where a character splits</h2>
-    <p>The third line of <a href={repositoryFile(movies)}>movies1.tsv</a> starts with <code>{title}</code>. The first seven bytes spell <code>{prefix}</code>. The next two, <code>c3 a9</code>, encode <code>é</code> in UTF-8. Asking for byte eight selects only <code>c3</code>.</p>
-    <table>
-      <thead><tr><th>Command</th><th>Third output line in hex</th><th>What it writes</th></tr></thead>
-      <tbody>
-        <tr><td>macOS <code>/usr/bin/cut -b 8</code></td><td><code>c3 0a</code></td><td>The selected byte and a newline</td></tr>
-        <tr><td>Sanctuary <code>cut -b 8</code></td><td><code>ef bf bd 0a</code></td><td>The replacement character <code>�</code> and a newline</td></tr>
-      </tbody>
-    </table>
-    <p>A terminal can display both lines as <code>�</code>. Comparing the bytes reveals the difference.</p>
+  <h2 id="recipe">Inspect a case</h2>
+  <p>Choose a recipe from <a href={repositoryFile(catalog)}>tests/cases.toml</a>. Follow it from the declaration to the process the harness starts and the three results it checks.</p>
+  <Tabs label="Test case" labels={cases.map(c => c.label)}>
+    {cases.map(entry => <div>
+      <SourceBlock title={catalog} lang="toml" code={recipe(entry.name)} />
+      <dl class="trace">
+        <div><dt>Command</dt><dd>{entry.command}</dd></div>
+        <div><dt>Stdin</dt><dd>{entry.stdin}</dd></div>
+        <div><dt>Stdout</dt><dd>{entry.stdout}</dd></div>
+        <div><dt>Stderr</dt><dd>{entry.stderr}</dd></div>
+        <div><dt>Exit status</dt><dd>{entry.exit}</dd></div>
+      </dl>
+      <p>{entry.detail}</p>
+      <CommandExample title="Replay from the repository root" value={`cargo test --locked -p cut --test ${entry.target} ${entry.name} -- --exact`} client:idle />
+    </div>)}
+  </Tabs>
+  <p>Start with a <a href="/tools/#setup">local checkout</a>. A replay uses the built binary and committed files. A Linux agent can run the macOS example above without installing BSD cut.</p>
 
-    <h2 id="recipe">Explain the difference in TOML</h2>
-    <p>The <a href={repositoryFile(catalog)}>TOML catalog</a> keeps the arguments and the reason for the difference in the same case. The command runs against all three rows.</p>
-    <pre><code>{recipe}</code></pre>
-    <p>The catalog maps <code>movies_tsv</code> to the input file. The case name selects <a href={repositoryFile("buildins/cut/tests/expected/tsv_b8.out")}>tests/expected/tsv_b8.out</a>. That fixture keeps the raw bytes from BSD. The harness applies <code>utf8-lossy</code> to the expected output alone, then checks the executable’s stdout byte for byte, empty stderr and exit code zero.</p>
-    <p>Follow the <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>checkout setup</a> and activate the uv environment. Run these commands from the repository root. The checkout’s <code>sdev test</code> builds the matching fixture tool.</p>
-    <CommandExample title="Inspect the recipe and check fixture ownership" value={`suite=${catalog}
+  <h2 id="author">Write a recipe</h2>
+  <p>Suppose a patch changes how <code>cut</code> counts characters. A useful test needs input where a character takes more than one byte. The third row of <a href={repositoryFile(movies)}>movies1.tsv</a> starts with <code>{title}</code>. Character eight is <code>é</code>.</p>
+  <p>Start with the suite header. It names the binary, maps short IDs to files under <code>tests/inputs/</code> and selects an independent program by ID. The reference has an explicit path, platform and locale.</p>
+  <SourceBlock title="tests/cases.toml · suite defaults" lang="toml" code={header} />
+  <p>Add one named case for the behavior. Here is the existing character test. The case inherits the suite reference. Both programs get the same arguments.</p>
+  <SourceBlock title="tests/cases.toml · character eight" lang="toml" code={recipe("tsv_c8")} />
+  <div class="mapping">
+    <div><span>Fixture ID</span><samp>movies_tsv</samp><span aria-hidden="true">→</span><samp>tests/inputs/movies1.tsv</samp></div>
+    <div><span>Case name</span><samp>tsv_c8</samp><span aria-hidden="true">→</span><samp>tests/expected/tsv_c8.out</samp></div>
+  </div>
+  <p>The case name is also the test filter. Renaming the input only changes its mapping. Renaming the case changes the default output path. For a new case, create the expected file before validation. An empty placeholder lets the <a href="#capture">recorder</a> load the suite while the answer is still under review.</p>
+
+  <h2 id="fields">Inputs and assertions</h2>
+  <p>Most cases need only a unique name and arguments. Open a field below to see when the defaults stop working.</p>
+  <div class="fields">
+    <details open>
+      <summary>Arguments and file operands</summary>
+      <p>The runner passes each string in <code>args</code> literally, without a shell. A fixture becomes one path. A list expands to separate arguments in order, including repeated IDs. The runner tracks both forms as dependencies. Use <code>inputs</code> for other files the command reads indirectly.</p>
+      <SourceBlock title="Three file operands" lang="toml" code={'args = ["-c", "8", { fixtures = ["books", "movies_tsv", "books"] }]'} />
+    </details>
+    <details>
+      <summary>Closed stdin, a pipe or a regular file</summary>
+      <p>Omit <code>stdin</code> to close it. A pipe can carry literal text or concatenate raw files without separators. A regular file lets the program seek. Both paths need tests, as the <a href="/harness/#regression">tail review</a> illustrates.</p>
+      <SourceBlock title="Literal text with a final newline" lang="toml" code={String.raw`stdin = { mode = "pipe", text = "abc\n" }`} />
+      <SourceBlock title="Two files in sequence" lang="toml" code={'stdin = { mode = "pipe", files = ["books", "books"] }'} />
+      <SourceBlock title="A seekable file" lang="toml" code={'stdin = { mode = "file", path = "books" }'} />
+    </details>
+    <details>
+      <summary>Exit status, stdout and stderr</summary>
+      <p>Defaults are exit zero, exact stdout from the named file and empty stderr. Omitted fields keep their defaults. Specify a nonzero exit explicitly. Each stream has one matching mode. Inline text and files compare every byte, including the final newline.</p>
+      <SourceBlock title="Exact expectations" lang="toml" code={'expect = { exit = 1, stdout = "", stderr_file = "error.err" }'} />
+      <p>Paths in <code>stdout_file</code> and <code>stderr_file</code> are relative to the expected directory. A manual case may instead use <code>stdout_contains</code> or <code>stderr_contains</code> for a nonempty literal substring. Reference cases require exact comparisons.</p>
+    </details>
+    <details>
+      <summary>Reference selection and manual rules</summary>
+      <p>Use <code>origin.reference</code> to choose a different declared reference. The ID selects a configuration. The runner never substitutes GNU cut for BSD cut. When argument syntax differs, give the reference its own arguments and explain why.</p>
+      <p>Use <code>origin.manual</code> to state Sanctuary’s own rule. It stops reference inheritance. A manual case still runs automatically unless it delegates execution to Rust. The recorder skips manual cases.</p>
+    </details>
+    <details>
+      <summary>Commands that write files</summary>
+      <p>The default working directory is the package. Put <code>isolated = true</code> at the top of the suite to give each invocation its own temporary directory. The harness copies declared operands to their original relative paths and cleans up afterwards. The process still has the user’s permissions.</p>
+      <p>For a different fixture layout, set <code>inputs</code> and <code>expected</code> under <code>[paths]</code>. Use separate directories below <code>tests/</code> without symlinks or parent traversal.</p>
+    </details>
+  </div>
+
+  <h2 id="runner">How Cargo finds a TOML test</h2>
+  <p>For a new package, add <code>cli-testing.workspace = true</code> under <code>[dev-dependencies]</code> and register a separate test target. Turning off Cargo’s default harness lets this target supply its own entry point.</p>
+  <SourceBlock title="buildins/cut/Cargo.toml" lang="toml" code={manifest} />
+  <SourceBlock title={runner} lang="rust" code={read(runner)} />
+  <p>The <a href={repositoryFile("tools/cli-testing/src/harness.rs")}>runner</a> reads the catalog at runtime and registers each automatic case by name with <code>libtest-mimic</code>. Editing TOML needs no Rust code generation. If loading fails, look for a failed <code>catalog_is_valid</code> test.</p>
+  <CommandExample title="List the tests and select one" value={`cargo test --locked -p cut --test catalog -- --list
+cargo test --locked -p cut --test catalog tsv_c8 -- --exact`} client:idle />
+  <p>The header’s <code>checks</code> array adds three more tests. Reusing any of their names in the catalog fails validation.</p>
+  <dl class="contracts">
+    <div><dt>help_short<br/>help_long</dt><dd>Run <code>-h</code> and <code>--help</code>. Both must exit zero with <code>Usage</code> on stdout and empty stderr.</dd></div>
+    <div><dt>schema_export</dt><dd>Set <code>SANCTUARY_CLI_SCHEMA=1</code> and run <code>--help</code>. Check the JSON version, binary name, argument and subcommand arrays, successful exit, empty stderr and no log files. The <a href="/tools/#schema">playground</a> uses this parser description.</dd></div>
+  </dl>
+
+  <h2 id="eighth-byte">Why a passing test needs different bytes</h2>
+  <p>The first seven bytes of <code>{title}</code> spell <code>{title.slice(0,7)}</code>. Character eight occupies two bytes, <code>{character.hex}</code>. Selecting byte eight alone leaves an incomplete UTF-8 sequence. A terminal can display both programs’ answers as <code>�</code>.</p>
+  <p>Switch off the adaptation in this replay of <code>tsv_b8</code>. Watch which row changes. Each <code>0a</code> ends a line.</p>
+  <figure class="comparison">
+    <figcaption><span>cut -b 8</span> <span>stdout · hex</span></figcaption>
+    <label><input type="checkbox" checked /> Apply <code>utf8-lossy</code> to the expectation</label>
+    <dl>
+      <div><dt>Saved reference</dt><dd>65 0a 65 0a <b>{byte.hex}</b> 0a</dd></div>
+      <div><dt>Expected</dt><dd>65 0a 65 0a <b><span class="adapted">{byte.expected}</span><span class="raw">{byte.hex}</span></b> 0a</dd></div>
+      <div><dt>Sanctuary</dt><dd>65 0a 65 0a <b>ef bf bd</b> 0a</dd></div>
+    </dl>
+    <div class="verdict" aria-live="polite">
+      <span class="adapted">Match · The third line contains the replacement character.</span>
+      <span class="raw">Mismatch · Expected {byte.hex}, received ef bf bd on line 3.</span>
+    </div>
+  </figure>
+  <CommandExample title="Inspect the saved and actual bytes" value={`od -An -tx1 buildins/cut/tests/expected/tsv_b8.out
+cargo run -q --locked -p cut -- -b 8 \\
+  buildins/cut/tests/inputs/movies1.tsv | od -An -tx1`} client:idle />
+  <p>The <a href={repositoryFile("buildins/cut/tests/expected/tsv_b8.out")}>saved file</a> keeps the raw BSD bytes. Only the expected stream passes through the declared conversion. A patch that starts writing the raw byte would now fail. Review the reason for every adaptation alongside the implementation.</p>
+
+  <h2 id="capture">Record and review an independent answer</h2>
+  <p>Use <code>sdev test</code> to refresh expected files. The separate <a href="/tools/record/"><code>sdev record</code></a> command films a browser demo. Review reference recipes first because they run with your permissions.</p>
+  <h3>1. Inspect the resolved case</h3>
+  <CommandExample title="In an activated checkout" value={`suite=${catalog}
+sdev test --suite "$suite" --json doctor
+sdev test --suite "$suite" validate
 sdev test --suite "$suite" explain tsv_b8
-sdev test --suite "$suite" validate`} client:idle />
-
-    <h2 id="runner">How TOML becomes a Rust test</h2>
-    <p>Cargo starts the <a href={repositoryFile("buildins/cut/tests/catalog.rs")}>catalog runner</a> as a separate test target. Its entry point passes the package context to <code>cli_testing::run_catalog</code>. The <a href={repositoryFile("tools/cli-testing/src/harness.rs")}>runner</a> validates the catalog and registers each automatic case by name through <code>libtest-mimic</code>. Cargo and nextest can run each case on its own.</p>
-    <CommandExample title="Replay the committed bytes on any supported host" value="cargo test --locked -p cut --test catalog tsv_b8 -- --exact" client:idle />
-    <p>The runner launches the built binary from the package directory with <code>-b 8 tests/inputs/movies1.tsv</code> and stdin closed. It reads the saved expectation locally. An agent on Linux can replay this macOS case without installing BSD cut. The runner and the recorder read the arguments from the same recipe.</p>
-
-    <h2 id="capture">Review the independent output</h2>
-    <p>Ordinary tests read the committed files. Before refreshing them, review the reference recipes. They run with your permissions. This catalog requires macOS <code>/usr/bin/cut</code> with <code>LC_ALL=en_US.UTF-8</code>. On Linux, skip to the <a href="#rust">native tests</a>.</p>
-    <CommandExample title="Stage a fresh capture on macOS" value={`suite=${catalog}
+sdev test --suite "$suite" --json resolve tsv_b1_8`} client:idle />
+  <p><code>doctor</code> reports whether the platform matches and the executable exists. <code>validate</code> also catches expected files that no case owns. <code>explain</code> prints the arguments, working directory, inputs, environment, expectations and reason. An agent can read <code>data.execution</code> from <code>resolve</code> to route a Rust case to Cargo.</p>
+  <h3>2. Stage the raw streams</h3>
+  <p>This suite requires macOS <code>/usr/bin/cut</code> with <code>LC_ALL=en_US.UTF-8</code>. On another host, replay the committed fixtures and run the <a href="#rust">Rust test</a>.</p>
+  <CommandExample title="Use a fresh destination on macOS" value={`suite=${catalog}
 capture=$(mktemp -d)/cut
 sdev test --suite "$suite" record --output "$capture"
-od -An -tx1 "$capture/tsv_b8.stdout"
-sdev test --suite "$suite" apply "$capture" --dry-run`} client:idle />
-    <p>Look for <code>65 0a 65 0a c3 0a</code>. The capture includes every reference recipe, including those checked in Rust. Check the program identity, arguments and locale in <code>recording.json</code> and compare the staged stdout and stderr files with their expectations. A dry run lists proposed changes and leaves the fixtures untouched.</p>
-    <p>If a change is intentional, repeat the last command without <code>--dry-run</code> in the same shell. If the fixture already matches, there is nothing to apply. Then compare the local build with both the fixture and the live reference.</p>
-    <CommandExample title="Compare a single case on macOS" value={`cargo build --locked -p cut
+od -An -tx1 "$capture/tsv_b8.stdout"`} client:idle />
+  <p>Look for <code>65 0a 65 0a c3 0a</code>. Recording covers every reference recipe, including Rust cases. Check the executable path and digest, OS, arguments and locale in <code>recording.json</code>. Inspect both streams for each change.</p>
+  <h3>3. Preview the changes</h3>
+  <CommandExample title="Keep the same shell and capture" value={'sdev test --suite "$suite" apply "$capture" --dry-run'} client:idle />
+  <p>The dry run lists proposed changes and leaves expected files untouched. If everything matches, stop here. After reviewing intentional differences, repeat the command without <code>--dry-run</code>. Applying rechecks the catalog, input and expected files, executable identity and staged artifacts. If any are stale, record again.</p>
+  <p>Review the resulting diff before committing. A filesystem error can leave some files updated. Keep the staging directory until the tests pass.</p>
+
+  <h2 id="compare">Compare with a live program</h2>
+  <CommandExample title="Compare one case on macOS" value={`cargo build --locked -p cut
 sdev test --suite ${catalog} compare \\
   --candidate target/debug/cut --case tsv_b8`} client:idle />
+  <p>The candidate must satisfy the committed expectation. The reference must meet its declared status and stderr. The tool then compares stdout using the same expected-side adaptation.</p>
+  <p>Replace <code>--case tsv_b8</code> with <code>--host-references --require-match</code> to select all automatic reference cases for this OS and fail an empty selection.</p>
+  <h3>What an agent should check</h3>
+  <p>Request the neighboring Rust case by name. The comparison command exits successfully, yet the test still needs to run.</p>
+  <CommandExample title="Ask who owns the comparison" value={`sdev test --suite ${catalog} --json compare \\
+  --candidate target/debug/cut --case tsv_b1_8`} client:idle />
+  <SourceBlock title="Selected fields from the JSON response" lang="json" code={`{
+  "ok": true,
+  "data": {
+    "cases": [{ "id": "tsv_b1_8", "status": "native_required" }],
+    "selection": { "matched": 0, "selected": 1, "skipped": 44 }
+  }
+}`} />
+  <p><code>ok</code> describes the tool invocation. Read the status of each case. Here the tool selected one case and compared zero. Route <code>native_required</code> to the Rust test before reporting a pass.</p>
 
-    <h2 id="rust">When a case needs Rust</h2>
-    <p>For a custom assertion, keep the arguments and input in TOML and set <code>execution = "rust"</code>. The neighboring case <code>tsv_b1_8</code> selects bytes one through eight. Its <a href={repositoryFile(tests)}>Rust test</a> shows how to make the same adjustment in code.</p>
-    <pre><code>{customTest}</code></pre>
-    <p>The attribute runs the usual checks after the function returns. The third line should read <code>{prefix}�</code>. A live comparison reports that this case requires a native test. Run it directly before checking the whole package.</p>
-    <CommandExample title="Run the custom case and the package checks" value={`cargo test --locked -p cut --test cli tsv_b1_8 -- --exact
+  <h2 id="rust">When a case needs Rust</h2>
+  <p>The neighboring <code>tsv_b1_8</code> case selects bytes one through eight. It sets <code>execution = "rust"</code> and keeps the recording recipe in TOML. Its <a href={repositoryFile(tests)}>test function</a> changes the expectation in code.</p>
+  <SourceBlock title={tests} lang="rust" code={customTest} />
+  <p>The attribute loads the fixtures, calls the function, then runs the command and checks all three results. For an early assertion, <code>cx.run()?</code> captures the output once. Subsequent checks reuse it. The arguments and expectations freeze at the first attempt.</p>
+  <p>Use <code>#[cli_test]</code> for a scenario that needs its own process setup, such as a sequence of commands or a check on a newly created file. The function owns the assertions and needs no catalog entry.</p>
+  <CommandExample title="Run the Rust case and package checks" value={`cargo test --locked -p cut --test cli tsv_b1_8 -- --exact
 sdev check cut`} client:idle />
-    <p>If an agent changes both the implementation and a fixture, check which reference command produced the new bytes. The <a href={repositoryFile("tools/cli-testing/docs/testing.md")}>test authoring guide</a> covers stdin, files and more complex process interactions.</p>
-    <p class="flex flex-wrap justify-between gap-4"><a href="/harness/">← 01 / The tail investigation</a><a href="/tools/">03 / Toolchain →</a></p>
-  </article>
-</Layout>
+  <p><a href="/tools/checks/">Follow the package through linting and CI →</a></p>
+</Guide>
+<style>
+  .trace, .contracts { display: grid; }
+  .trace > div, .contracts > div { display: grid; grid-template-columns: 8rem 1fr; gap: .35rem; padding: .3rem 0; align-items: baseline; }
+  .trace dt { display: flex; align-items: center; gap: .85rem; font-size: .86rem; color: var(--muted); }
+  .trace dt::before { content: ""; height: .48rem; width: .48rem; border-radius: 50%; background: var(--accent); }
+  .trace > div:nth-child(n+3) dt::before { background: var(--amber); }
+  .trace dd, .contracts dt { color: var(--ink); font: .9rem/1.6 var(--font-mono); }
+  .mapping, .fields, .comparison { background: var(--panel); border: 1px solid var(--panel-edge); border-radius: .75rem; overflow: hidden; }
+  .mapping > div { display: grid; grid-template-columns: 1fr 1.15fr auto 2.4fr; gap: .8rem; align-items: baseline; padding: .95rem 1rem; font-size: .85rem; }
+  .mapping samp { color: var(--accent); }
+  .fields details { padding: .85rem 1.1rem; }
+  .fields summary { font-weight: 580; color: var(--ink); cursor: pointer; }
+  .fields p { margin-top: .75rem; font-size: .94rem; }
+  .contracts > div { padding: 1rem 0; font-size: .94rem; }
+  .contracts > div, .mapping > div + div, .fields details + details { border-top: 1px solid var(--line); }
+  .comparison { margin: 1.5rem 0; }
+  .comparison figcaption, .comparison dl div { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: .25rem .7rem; }
+  .comparison figcaption { background: var(--panel-light); padding: .75rem 1.2rem; font: .9rem/1.6 var(--font-mono); }
+  .comparison label { display: block; padding: 1rem 1.2rem; cursor: pointer; }
+  .comparison input { width: 1rem; height: 1rem; accent-color: var(--accent); margin-right: .4rem; vertical-align: middle; }
+  .comparison dl { background: var(--paper); padding: .8rem 1.2rem; }
+  .comparison dl div { padding: .3rem 0; }
+  .comparison dt { font-size: .89rem; }
+  .comparison dd { font: .94rem/1.6 var(--font-mono); color: var(--ink); }
+  .comparison b, .fields summary::marker { color: var(--amber); }
+  .verdict .raw { color: #ffabb7; }
+  .comparison:has(:checked) .raw, .comparison:has(input:not(:checked)) .adapted { display: none; }
+  .verdict { padding: .9rem 1.2rem; color: var(--accent); font-size: .9rem; }
+  @media(max-width: 40rem) {
+    .mapping > div, .trace > div, .contracts > div { grid-template-columns: 1fr; gap: .12rem; }
+    .mapping span[aria-hidden] { display: none; }
+    .trace dd { padding-left: 1.33rem; }
+    .comparison dt { width: 100%; }
+    .comparison dd { font-size: .84rem; }
+  }
+</style>

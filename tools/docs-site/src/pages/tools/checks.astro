@@ -1,0 +1,201 @@
+---
+import CommandExample from "../../components/CommandExample"
+import Guide from "../../components/Guide.astro"
+import SourceBlock from "../../components/SourceBlock.astro"
+import Tabs from "../../components/Tabs.astro"
+import { read, repositoryFile } from "../../lib/repository"
+
+const manifest = "buildins/cut/Cargo.toml"
+const catalog = read(manifest).split("\n\n").find(block => block.startsWith('[[test]]\nname = "catalog"'))
+if (!catalog) throw new Error(`Missing catalog test in ${manifest}`)
+
+const policyFile = ".github/rulesets/gitmoji-commits.json"
+const policy: { rules: { type: string, parameters: { required_status_checks?: { context: string }[] } }[] } =
+  JSON.parse(read(policyFile))
+const required = policy.rules.find(rule => rule.type === "required_status_checks")?.parameters.required_status_checks
+if (!required?.length) throw new Error(`Missing required checks in ${policyFile}`)
+const explanations: Record<string, string> = {
+  "Local CLI recordings": "Checks the PR description for a recording link or an internal change explanation for each directly changed CLI.",
+  "Production persistence risk assessment": "Checks changes to production data paths for a high risk rating, production impact, existing-data validation and recovery steps.",
+  "Sanctuary validation": "Requires the common jobs and every selected job to succeed. Jobs outside the selected groups must be skipped.",
+  "git-policy": "Checks the proposed squash title against a pinned Gitmoji policy. A valid local commit can still have an invalid PR title.",
+}
+for (const {context} of required) {
+  if (!explanations[context]) throw new Error(`Missing guide for required check ${context}`)
+}
+---
+<Guide
+  title="Checks from checkout to merge"
+  description="Run sdev check, trace a file change through Git hooks and CI, and diagnose the checks required to merge a Sanctuary pull request."
+  sections={[
+    ["local", "Check one CLI"],
+    ["selection", "What runs"],
+    ["rules", "Package rules"],
+    ["hooks", "Commit hooks"],
+    ["ci", "CI and merge"],
+    ["failures", "Fix a failure"],
+  ]}
+>
+  <p class="lead">Change one line in the <a href="/commands/cut/">cut</a> manual and CI runs Rust tests on Linux and macOS. Change its parser and the PR also needs a demonstration or an explanation. The difference comes from which files each check reads.</p>
+
+  <h2 id="local">Check one CLI</h2>
+  <p>After <a href="/tools/#setup">setting up a checkout</a>, run the <a href="/tools/">development launcher</a> from the repository root. Start here when a patch changes how <code>cut</code> handles quoted fields.</p>
+  <CommandExample title="Check the working tree" value="uv run --locked sdev check cut" client:idle />
+  <p>The launcher calls <a href={repositoryFile("tools/cli-check/src/cli_check/command.py")}><code>cli-check verify cut</code></a>. It checks the package rules together, then runs the Rust commands in order. A failure stops the sequence.</p>
+  <dl class="sequence">
+    <div><dt>Package rules</dt><dd>Read Cargo metadata, the manifest, tests, README and benchmark declarations. Report every violation with a path and rule name.</dd></div>
+    <div><dt>Formatting</dt><dd><code>cargo fmt -p cut -- --check</code> shows the changes rustfmt would make and leaves the files untouched.</dd></div>
+    <div><dt>Linting</dt><dd>Clippy checks all targets and features, including test code. <code>-D warnings</code> makes warnings fail the run. <code>-F unsafe_code</code> forbids unsafe code.</dd></div>
+    <div><dt>Rust tests</dt><dd>Nextest runs the package with all features and the <code>ci</code> profile. This includes the <a href="/testing/">catalog</a>, native integration tests and the first example in the manual.</dd></div>
+  </dl>
+  <p>Look for <code>CLI checks passed (verify)</code>. Nextest leaves Rust documentation tests to Cargo. For a library change, also test the affected consumers. <a href="/commands/shish/">Shish</a> compiles <code>cut</code> into the shell.</p>
+  <CommandExample title="Check cut’s library and its shell integration" value={`cargo test --locked -p cut --all-features --doc
+cargo nextest run --locked -p shish --test builtins --profile ci`} client:idle />
+
+  <h2 id="selection">Which checks does a file select?</h2>
+  <p>Choose the only file changed in a ready PR to <code>master</code>. Each example shows the extra work selected by that path. The <a href="#ci">common checks</a> apply to all three.</p>
+  <Tabs label="Changed file" labels={["CLI source", "Manual", "Python tool"]}>
+    <div class="scope">
+      <a href={repositoryFile("buildins/cut/src/lib.rs")}>buildins/cut/src/lib.rs</a>
+      <p>A change to field selection also reaches Shish through its dependency on <code>cut</code>.</p>
+      <dl>
+        <div><dt>Commit</dt><dd>Formatting and CLI rules for <code>cut</code>. Clippy includes Shish.</dd></div>
+        <div><dt>Validation</dt><dd>Rust workspace checks, tests, feature combinations and dependency audit.</dd></div>
+        <div><dt>PR evidence</dt><dd>A recording or internal change explanation for <code>cut</code>. The benchmark selects <code>cut</code>. Linux size measurements include both <code>cut</code> and <code>shish</code>.</dd></div>
+      </dl>
+    </div>
+    <div class="scope">
+      <a href={repositoryFile("buildins/cut/README.md")}>buildins/cut/README.md</a>
+      <p>The first shell example is executable test input. The documentation site also builds the manual from this file.</p>
+      <dl>
+        <div><dt>Commit</dt><dd>The README selects workspace CLI policy. Rust formatting and Clippy stay idle.</dd></div>
+        <div><dt>Validation</dt><dd>The <code>buildins/**</code> rule selects the full Rust group. The separate documentation site workflow rebuilds the site.</dd></div>
+        <div><dt>PR evidence</dt><dd>This edit alone selects no recording, benchmark or size measurement.</dd></div>
+      </dl>
+    </div>
+    <div class="scope">
+      <a href={repositoryFile("tools/cli-check/src/cli_check/command.py")}>tools/cli-check/src/cli_check/command.py</a>
+      <p>The checker itself can affect every CLI. Changing its Python implementation selects a different set of tests.</p>
+      <dl>
+        <div><dt>Commit</dt><dd>Ruff lint and format checks, mypy for the tool and its consumers, and CLI rules across Cargo packages.</dd></div>
+        <div><dt>Validation</dt><dd>Python checks and pytest, including a separate integration test of the size collector. This path skips the Rust workspace group.</dd></div>
+        <div><dt>PR evidence</dt><dd>The collector test exercises real builds. A Python-only edit produces no CLI size comparison, benchmark or recording requirement.</dd></div>
+      </dl>
+    </div>
+  </Tabs>
+  <p>The <a href={repositoryFile(".github/ci-paths.yml")}>path filters</a> select whole job groups. A PR touching several paths can select several groups. Changes to <code>prek.toml</code>, the filters themselves or the main validation workflow select all four groups, including the playground frontend and workflow checks.</p>
+
+  <h2 id="rules">What a package must provide</h2>
+  <p>Use <code>cli-check</code> directly to isolate a rule. The first command checks the package structure without building it. The second prints only test policy results as JSON for an agent to inspect.</p>
+  <CommandExample title="Inspect package policy" value={`uv run --locked cli-check -p cut
+uv run --locked cli-check tests -p cut --json`} client:idle />
+  <dl class="reference">
+    <div><dt>layout</dt><dd>One binary named after its package and directory, with <code>src/main.rs</code>, workspace lints and <code>cli-schema.workspace = true</code> in dependencies.</dd></div>
+    <div><dt>tests</dt><dd>An enabled, nonempty <code>tests/cli.rs</code>, the shared test helper and at least one named demo in <code>tests/browser.toml</code>. A catalog also needs its own enabled runner.</dd></div>
+    <div><dt>docs</dt><dd>One title matching the CLI name, introductory prose and a marked shell example in the first section. Even a single package check compares the root command index with the workspace.</dd></div>
+    <div><dt>benches</dt><dd>A valid suite under <code>benches/</code> whose binary matches the package, or a reason in <code>package.metadata.cli-check.benchmark-exemption</code> when the package has no suite.</dd></div>
+  </dl>
+  <p>For example, the <a href={repositoryFile(manifest)}>cut manifest</a> registers a separate test executable. Setting <code>harness = false</code> lets the runner turn each automatic TOML case into a named test.</p>
+  <SourceBlock title={manifest} code={catalog.trim()} lang="toml" />
+  <p>The <a href={repositoryFile("tools/cli-check/docs/checks.md")}>package rules</a> verify registration. To find a malformed recipe or a saved output with no owner, ask the fixture tool to parse the catalog.</p>
+  <CommandExample title="Validate recipes and expected files" value="uv run --locked sdev test --suite buildins/cut/tests/cases.toml validate" client:idle />
+
+  <h2 id="hooks">What happens at commit time</h2>
+  <p>Install hooks once with <code>prek install</code> during setup. Install lychee and typos on your path, plus actionlint and zizmor for workflow edits. A normal commit runs the <a href={repositoryFile("prek.toml")}>configured hooks</a>. Staged paths select checks. Lychee always checks local Markdown links and anchors, so a deleted file can break a link in an untouched guide.</p>
+  <p>The <a href={repositoryFile("tools/cli-check/src/cli_check/hooks.py")}>package selector</a> follows dependencies in <code>Cargo.lock</code> for Clippy when production code changes. A test fixture alone keeps Clippy on its owner. Python edits select Ruff and mypy. Run the affected tests directly before committing, since these hooks leave nextest and pytest to the developer and CI.</p>
+  <CommandExample title="Check a change to the Python policy tool" value={`uv run --locked ruff check tools/cli-check
+uv run --locked ruff format --check tools/cli-check
+uv run --locked mypy
+uv run --locked pytest tools/cli-check/tests`} client:idle />
+  <p>The commit message hook expects a Gitmoji emoji or shortcode, a space and a summary. For example, <code>🐛 Preserve quoted fields in cut</code> also works as the PR title.</p>
+
+  <h2 id="ci">What must pass before merge</h2>
+  <p>The checked-in <a href={repositoryFile(policyFile)}>default branch ruleset</a> requires these GitHub Actions checks, resolved review threads and a squash merge. The main validation workflow normally waits for a draft to become ready. The <code>run-ci</code> label opts a draft into that workflow.</p>
+  <dl class="gates">
+    {required.map(({ context }) => <div><dt>{context}</dt><dd>{explanations[context]}</dd></div>)}
+  </dl>
+  <p>Every eligible <a href={repositoryFile(".github/workflows/pull-request-check.yml")}>validation run</a> requires successful job selection, documentation links, repository file and CLI policy, and Gitleaks secret scanning. Rust changes add Linux and macOS workspace tests and doctests. Linux also checks feature combinations, builds API documentation and runs <code>cargo audit</code>, <code>cargo deny</code> and <code>cargo machete</code>.</p>
+  <p>When workflow checks are selected, actionlint and zizmor check workflow syntax and security. The separate <a href={repositoryFile(".github/workflows/trufflehog.yml")}>TruffleHog evaluation</a> reports unverified candidates without validating credentials. The <a href={repositoryFile(".github/workflows/rust-coverage.yml")}>changed-line coverage report</a> has no minimum percentage. Both inform review.</p>
+  <p>The <a href="/tools/bench/">PR benchmark</a> selects a CLI’s suites for changes to its <code>src/**/*.rs</code> or <code>build.rs</code> since the merge base. One timed sample checks that the workload runs. Use <a href="/measurements/">repeated measurements</a> for speed claims. The <a href={repositoryFile("tools/cli-bench/collect_sizes.py")}>size collector</a> follows affected dependencies too, so a shared library edit can select several binaries.</p>
+
+  <h2 id="failures">Fix the first failure</h2>
+  <p>If <strong>Sanctuary validation</strong> fails, open the failed job in the same workflow run for the original diagnostic. For a local failure, start with the path and the rule in brackets.</p>
+  <div class="repairs">
+    <details open>
+      <summary>Catalog registration <code>[tests:catalog-harness]</code></summary>
+      <p>Check the <code>[[test]]</code> entry above. Confirm the runner and catalog both exist, then repeat <code>uv run --locked cli-check tests -p cut</code>. If a single case fails, replay it with <code>cargo test --locked -p cut --test catalog tsv_b8 -- --exact</code> and inspect the raw bytes before changing any expectation.</p>
+    </details>
+    <details>
+      <summary>Stale command index <code>[docs:index]</code></summary>
+      <p>After changing a command’s name or listed purpose, run <code>uv run --locked sdev index</code>. Review the generated README table and repeat the docs check. If <code>readme_example</code> fails instead, run the marked example and compare the result with its native assertion.</p>
+    </details>
+    <details>
+      <summary>Formatting or Clippy failed</summary>
+      <p>Run <code>cargo fmt -p cut</code> to apply the formatting, then review the diff. For a lint, fix the code at the reported location and repeat <code>uv run --locked sdev check cut</code>. If Clippy named a consumer, rerun that package’s checks too.</p>
+    </details>
+    <details>
+      <summary>Local CLI recordings failed</summary>
+      <p>For each CLI with a direct change under <code>src/</code> or to <code>build.rs</code>, put its name in a level-four heading such as <code>#### `cut`</code>. Add a distinct <a href="/tools/record/">WebM attachment link</a> beneath it for a visible change. For an internal change, use <code>Internal change — </code> followed by a concrete reason. The check reads the published description. A reviewer still needs to watch the clip.</p>
+      <p>With the current description saved in <code>pr.md</code>, run <code>uv run --locked sdev check-pr --base origin/master --body-file pr.md</code> on the PR branch. The comparison uses committed changes through <code>HEAD</code>.</p>
+    </details>
+  </div>
+</Guide>
+
+<style>
+  .sequence, .gates, .repairs {
+    margin-block: 1.25rem;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: .8rem;
+    font-size: .96rem;
+    line-height: 1.65;
+  }
+  .sequence { padding: 1.25rem; counter-reset: stage; }
+  .sequence > div { position: relative; padding-inline-start: 3rem; counter-increment: stage; }
+  .sequence > div:where(:not(:last-child)) { padding-bottom: 1.1rem; }
+  .sequence > div::before {
+    content: counter(stage, decimal-leading-zero);
+    position: absolute;
+    inset: 0 auto auto 0;
+    color: var(--accent);
+    background: var(--accent-surface);
+    border-radius: .5rem;
+    font: 600 .84rem/2rem var(--font-mono);
+    width: 2rem;
+    text-align: center;
+  }
+  .sequence > div:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    inset: 2rem auto 0 1rem;
+    border-inline-start: 1px solid var(--panel-edge);
+  }
+  dt, summary { color: var(--ink); font-weight: 600; }
+  dd { margin: .2rem 0 0; }
+  .scope { font-size: .96rem; line-height: 1.65; }
+  .scope + .scope { margin-top: 1.25rem; }
+  .scope[role="tabpanel"] { margin-top: 0; }
+  .scope > a { font: 500 .9rem/1.6 var(--font-mono); overflow-wrap: anywhere; }
+  .scope p { margin: .75rem 0 1rem; }
+  .reference > div, .scope :where(dl) > div {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    gap: .75rem;
+    border-top: 1px solid var(--line);
+    padding-block: .85rem;
+  }
+  .reference { margin-block: 1.3rem; }
+  .reference dt, .scope dt { font: 500 .88rem/1.9 var(--font-mono); color: var(--accent); }
+  .reference dd, .scope dd { margin-top: 0; }
+  .gates > div, .repairs details { padding: 1rem 1.25rem; }
+  .gates > div + div, .repairs details + details { border-top: 1px solid var(--line); }
+  .repairs summary { cursor: pointer; }
+  .repairs summary::marker { color: var(--amber); }
+  .repairs summary:hover { color: var(--accent); }
+  .repairs p { margin-top: .75rem; }
+  @media (max-width: 40rem) {
+    .reference > div, .scope :where(dl) > div { grid-template-columns: 1fr; gap: .2rem; }
+    .sequence, .gates > div, .repairs details { padding: 1rem; }
+    .sequence > div { padding-inline-start: 2.65rem; }
+  }
+</style>
