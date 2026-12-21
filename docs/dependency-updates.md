@@ -17,8 +17,28 @@ explicitly. See [releases and recovery](../infra/docs/releases.md).
 | Container images | Listed Dockerfile and Compose directories | Group application images and review production Compose updates separately |
 | Rust toolchain | `rust-toolchain.toml` | One open toolchain PR at a time |
 
-Temporal and its schema tool must use the same server version. Review major image upgrades for migration requirements before applying a release.
+## Review related updates together
 
+Keep Temporal Server and its schema tools on the same version in both the
+production and native test stacks. When Dependabot opens separate PRs, merge
+the schema tools first, refresh the server branches and check startup before
+releasing the pair. Even a minor server update can require a newer visibility
+schema. Record the migration, existing-data checks and recovery plan in the
+[PR risk assessment](../.github/pull_request_template.md#risk-assessment).
+
+Both JavaScript projects use `typescript` for their framework checker and
+`typescript-native` for a separate compiler check. When reviewing a major
+update, run `pnpm check` in each affected directory. If Astro or Svelte still
+requires the older compiler API, update the native alias independently.
+For Vite Plus updates, match the playground’s `vite` alias in
+[package.json](../tools/cli-playground/frontend/package.json) and
+[pnpm-workspace.yaml](../tools/cli-playground/frontend/pnpm-workspace.yaml)
+to the core version required by Vite Plus. Regenerate the lockfile and run
+`pnpm build` as well as the checks.
+
+## Maintain image pins
+
+Check migration requirements before releasing a major image upgrade.
 Keep upstream image versions beside their immutable digests as
 `image:version@sha256:digest`. Compose files and Dockerfiles own those pins;
 integration tests read them directly. Local image defaults and operator-selected

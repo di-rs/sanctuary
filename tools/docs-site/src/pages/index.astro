@@ -8,13 +8,13 @@ const example = homeExample()
   <section class="hero grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
     <div>
       <h1>A workshop for<br /><em>Rust CLIs.</em></h1>
-      <p class="lead">Sanctuary pairs small Unix commands with a harness that lets an engineer or a coding agent check the same contract. Each command comes with its source, examples and test evidence.</p>
+      <p class="lead">Sanctuary implements Unix commands in Rust. Look up supported flags, try an example, or see how each command’s output compares with an independent implementation.</p>
       <div class="mt-7 flex flex-wrap items-center gap-6"><a class="primary" href="/commands/">Browse {commands.length} commands <span aria-hidden="true">→</span></a><a class="text-link" href="/harness/">Inside the harness</a></div>
     </div>
     <figure class="specimen">
-      <CommandExample title="Run echo from the checkout" value={example.command} client:idle />
+      <CommandExample title="Run echo from the repository root" value={example.command} client:idle />
       <div class="output"><span>Expected stdout</span><pre>{example.stdout}</pre></div>
-      <figcaption><a href={repositoryFile(example.file)}>echo / hello1 fixture <span aria-hidden="true">↗</span></a></figcaption>
+      <figcaption><a href="/harness/#try-echo">Set up a checkout</a> · <a href={repositoryFile(example.file)}>View the test case <span aria-hidden="true">↗</span></a></figcaption>
     </figure>
   </section>
   <section class="overview" aria-labelledby="inside"><h2 id="inside">Inside the project</h2>

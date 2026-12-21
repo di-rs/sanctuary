@@ -1,18 +1,23 @@
 ---
 import Layout from "../components/Layout.astro"
 import CommandExample from "../components/CommandExample"
-import { repositoryFile } from "../lib/repository"
+import { homeExample, repositoryFile } from "../lib/repository"
+const example = homeExample()
 ---
-<Layout title="The CLI harness" description="See how an agent can turn a command's behavioral contract into independently checkable Rust code.">
+<Layout title="The CLI harness" description="Run Sanctuary’s echo, trace its expected output to a reference command and check the built executable.">
   <div class="breadcrumbs"><a href="/">Sanctuary</a> / Harness</div>
   <article class="prose">
     <h1>The CLI harness</h1>
-    <p class="lead">An agent can implement a command and still misunderstand what it should do. Sanctuary gives the reviewer an independent answer to compare with the resulting binary.</p>
+    <p class="lead">A command can print the right words and still break a pipeline by adding a newline. Sanctuary’s test harness compares the exact bytes a command writes with output recorded from an independent implementation.</p>
+    <h2 id="try-echo">Try echo</h2>
+    <p>Install Git and <a href="https://rustup.rs/">rustup</a>. Clone the repository and run the example from its root. Cargo uses the <a href={repositoryFile("rust-toolchain.toml")}>pinned Rust toolchain</a> and builds the workspace’s <code>echo</code>.</p>
+    <CommandExample title="Run a local command" value={`git clone https://github.com/di-rs/sanctuary.git\ncd sanctuary\n${example.command}`} client:idle />
+    <p>You should see <code>{example.stdout.replace(/\n$/u, "")}</code> followed by a newline. The example runs on your machine and needs no playground session or Boxie service.</p>
     <h2>Start with one observable behavior</h2>
     <p>For <a href="/commands/echo/">echo</a>, the <code>hello1</code> case passes one argument to the executable. The catalog names macOS <code>/bin/echo</code> as its reference. Its expected output includes a trailing newline. A separate case exercises <code>-n</code>, where that last byte must disappear.</p>
-    <p><a href={repositoryFile("buildins/echo/tests/cases.toml")}>Inspect the case catalog ↗</a></p>
+    <p><a href={repositoryFile(example.file)}>Inspect the case catalog ↗</a></p>
     <h2>Run it through the public entry point</h2>
-    <p>From a configured checkout, the developer and the agent run the same package check. Native cases launch the binary, send input and compare its output and exit status. The introductory README example is also executable.</p>
+    <p>Follow the <a href={repositoryFile("docs/cli-development.md") + "#set-up-a-checkout"}>development setup</a> to install the test tools. Run the package check from the repository root. Native cases launch the binary, send input and compare both output streams and the exit status. The tests also run the introductory README example.</p>
     <CommandExample title="Check echo" value="uv run --locked sdev check echo" client:idle />
     <h2>Measure the implementation</h2>
     <p>Each finite benchmark names its inputs and arguments. Build a release binary first, run the suite on the same host as the reference, and keep the raw measurements. For echo, the suite exercises a short list of operands with and without a final newline.</p>

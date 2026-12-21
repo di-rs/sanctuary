@@ -2,7 +2,8 @@ import assert from "node:assert/strict"
 import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
-import { commands, renderPage } from "../src/lib/repository.ts"
+import { renderToStaticMarkup } from "react-dom/server"
+import { commands, homeExample, renderPage } from "../src/lib/repository.ts"
 
 const dist = resolve("dist")
 const page = (route) => readFileSync(resolve(dist, route, "index.html"), "utf8")
@@ -24,5 +25,16 @@ test("the homepage ships the interactive command example and its client bundles"
     const asset = island.match(new RegExp(` ${attribute}="(/[^"]+)"`, "u"))?.[1]
     assert.ok(asset, attribute)
     assert.ok(statSync(resolve(dist, `.${asset}`)).size > 0, asset)
+  }
+})
+
+test("the setup link leads to the same runnable example as the homepage", () => {
+  const home = page(".")
+  const guide = page("harness")
+  assert.ok(home.includes('href="/harness/#try-echo"'))
+  assert.ok(guide.includes('id="try-echo"'))
+  const command = renderToStaticMarkup(homeExample().command)
+  for (const html of [home, guide]) {
+    assert.ok(html.includes(`${command}</code>`))
   }
 })

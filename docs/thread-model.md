@@ -115,6 +115,12 @@ Source badge generation runs with read-only access; its write-capable publisher 
 
 ## Deployment assumptions
 
+The public [documentation site](../tools/docs-site/README.md) runs separately
+on Vercel. Its static output includes package manuals, example output and
+benchmark data. Only publish reviewed content from the generated `dist/`
+directory. The build and the published pages require no access to the private
+services or their credentials.
+
 The single Hetzner host pulls desired releases from a private R2 bucket with a read-only credential. Protected release workflows alone select deployable images and service configuration. The preview build container mounts only PR source and disposable storage. The staging URL permits one object and stays outside the container. A fresh runner compares the staged bytes to the build digest and checks live eligibility before publishing. The host verifies every digest. A preview manifest selects an untrusted binary bundle and a bounded lease. The protected production gateway remains responsible for validating archive contents.
 
 PostgreSQL, Temporal, Boxie and observability use private networks. Each gateway has a distinct database login and bearer key; Boxie reads live key hashes from an operator-owned directory. Deployment and drain routes stay private. On preview removal the controller revokes the existing key, withdraws the route, drains outstanding operations and drops that preview's data. The daily database backup leaves the host encrypted with the operator's public key. [Service boundaries](../infra/docs/architecture.md)
@@ -143,7 +149,7 @@ rejects non-loopback hosts and duplicate authorities; production host validation
 is unchanged. Its runner lives outside the installed playground package and
 production images.
 
-The intended topology exposes only the playground. Confirm that Boxie,
+Only the playground should be public on the application host. Confirm that Boxie,
 Docker, PostgreSQL, Temporal, and metrics remain private; verify TLS, proxy/Host
 handling, authentication, and operator-only writes to profiles and storage.
 Confirm native Linux/gVisor enforcement rather than assuming container isolation.

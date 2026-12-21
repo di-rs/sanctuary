@@ -7,9 +7,10 @@ has its own Cargo package, manual and tests. The shared CLI harness lets a
 maintainer compare a built command with an independent implementation. Boxie
 runs isolated processes for the optional browser playground.
 
-Browse the [command index](#commands), choose work from the [Linux command
-roadmap](docs/cli-roadmap.md), or run the [documentation site](tools/docs-site/README.md)
-locally for a walkthrough of the harness.
+Open the [Sanctuary documentation](https://sanctuary-docs.vercel.app/) for
+command manuals, a walkthrough of the test harness and benchmark results.
+Use the [command index](#commands) to find a package in this checkout or the
+[Linux command roadmap](docs/cli-roadmap.md) to choose work.
 
 ## Try a command
 
@@ -282,6 +283,8 @@ Use the [operator dashboards](infra/docs/observability.md) to inspect production
 
 The [CLI development guide](docs/cli-development.md) covers package layout,
 test fixtures, local checks and browser recordings for pull requests.
+The [documentation site guide](tools/docs-site/README.md) explains how to
+preview changes to a manual.
 Deployment instructions live in the [shared-host guide](infra/README.md).
 See [dependency maintenance](docs/dependency-updates.md) for automated coverage
 and pins that need manual updates.
