@@ -112,12 +112,12 @@ RUN --mount=type=bind,target=/src \
     bash tools/cli-check/verify-gnu.sh /verify/target/debug && \
     rm -rf "$CARGO_TARGET_DIR"
 
-FROM ghcr.io/voidzero-dev/vite-plus:1.10.0@sha256:957b6ca9cd859e902b1f7ad41fc280dfeb9b7756f7c994fc7e75474cfa7c69bc AS frontend
+FROM ghcr.io/voidzero-dev/vite-plus:1.11.1@sha256:cea1da65890c421763de4bda5c91ee91ba874c8a31961ca775bf4fae4b3a0199 AS frontend
 WORKDIR /frontend
 COPY --chown=vp:vp tools/cli-playground/frontend/ ./
 RUN vp install --frozen-lockfile && vp build --outDir /frontend/dist
 
-FROM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
+FROM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 FROM python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS python
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
