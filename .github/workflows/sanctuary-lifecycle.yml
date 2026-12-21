@@ -42,7 +42,7 @@ jobs:
         run: |
           docker build -f infra/images/App.Dockerfile --target playground --build-arg PACKAGE=cli-playground -t cli-playground:lifecycle .
       - name: 🟢 Set up Node.js and frontend tooling
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           working-directory: tools/cli-playground/frontend
           node-version-file: .node-version
