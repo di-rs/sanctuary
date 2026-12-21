@@ -5,7 +5,7 @@ use std::{
     io::{BufRead, stdin},
 };
 
-use crate::cli::CliError;
+use super::CliError;
 
 pub fn get_reader(path: &Path) -> Result<Box<dyn BufRead>, CliError> {
     if path == Path::new("-") {

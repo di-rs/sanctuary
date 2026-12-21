@@ -1,7 +1,7 @@
 use std::io::{BufWriter, Write};
 
 mod cli;
-use crate::cli::{Cli, CliError};
+use self::cli::{Cli, CliError};
 use ls::{find_files, find_long_files, get_formatted_output};
 
 fn main() -> std::process::ExitCode {

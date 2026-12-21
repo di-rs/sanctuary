@@ -538,7 +538,7 @@ fn relative_path_search_follows_cd_and_subshells() -> anyhow::Result<()> {
                 .args([
                     mode,
                     "-c",
-                    "cd first && test -x \"$(command -v location)\" && location && \
+                    "cd first && [ -x \"$(command -v location)\" ] && location && \
                      (cd ../second && location) && location && \
                      cd ../empty && location && cd ../second && location && \
                      hash -p \"$PINNED\" location && cd ../first && location",

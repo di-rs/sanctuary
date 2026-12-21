@@ -4,7 +4,7 @@ use log::info;
 use std::io::Write;
 
 mod cli;
-use crate::cli::{Cli, CliError, get_reader, get_writer};
+use self::cli::{Cli, CliError, get_reader, get_writer};
 
 fn main() -> std::process::ExitCode {
     <Cli as cli_schema::Schema>::run(|| {

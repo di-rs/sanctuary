@@ -68,3 +68,5 @@ mod tests {
         assert_eq!(info.unwrap_or_default(), expected);
     }
 }
+
+cli_schema::export_cli!(wc);

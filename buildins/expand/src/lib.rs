@@ -149,3 +149,5 @@ pub fn filter_files(
         }
     }
 }
+
+cli_schema::export_cli!(cli_tabs);

@@ -36,6 +36,10 @@ struct Args {
 fn run(args: &Args) -> io::Result<u8> {
     if args.fork || getpgrp() == getpid() {
         let mut command = Command::new(std::env::current_exe()?);
+        // Shish selects the embedded utility by argv[0] on each launch.
+        if let Some(argv0) = std::env::args_os().next() {
+            command.arg0(argv0);
+        }
         if args.ctty {
             command.arg("--ctty");
         }

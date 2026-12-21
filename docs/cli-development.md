@@ -52,6 +52,12 @@ supported behavior and extend its tests alongside the implementation.
    Use [cli-log](../utils/cli-log/README.md) when the command needs structured
    logging. Keep stdout available to pipelines. Share library code when two
    commands have the same contract, including errors and byte handling.
+   For a utility in `buildins/`, expose its entry point with
+   `cli_schema::export_cli!();` in `src/lib.rs`. If it already has a library,
+   pass its Rust crate name as in [cat](../buildins/cat/src/lib.rs). Add a
+   path dependency to [Shish](../packages/shish/Cargo.toml) and a matching
+   entry in the [command table](../packages/shish/src/commands.rs).
+   Verify registration with `cargo test --locked -p shish --test builtins`.
 4. Add `cli-testing` as a workspace development dependency and register behavioral
    tests in `tests/cli.rs`. The [test authoring guide](../tools/cli-testing/docs/testing.md)
    covers independent byte fixtures, declarative cases and interactive scenarios.

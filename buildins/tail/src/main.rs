@@ -5,7 +5,7 @@ use std::{
 };
 
 mod cli;
-use crate::cli::Cli;
+use self::cli::Cli;
 use tail::{print_bytes, print_file_lines, print_stream_bytes, print_stream_lines};
 
 fn main() -> std::process::ExitCode {

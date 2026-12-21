@@ -120,3 +120,5 @@ pub fn user_name(id: u32) -> Option<OsString> {
 pub fn group_name(id: u32) -> Option<OsString> {
     uzers::get_group_by_gid(id).map(|group| group.name().to_owned())
 }
+
+cli_schema::export_cli!(id);

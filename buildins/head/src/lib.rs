@@ -47,3 +47,5 @@ pub fn write_file_header(mut writer: impl Write, filename: &Path) -> Result<(), 
     writeln!(writer, "{header}")?;
     Ok(())
 }
+
+cli_schema::export_cli!(head);
