@@ -116,10 +116,12 @@ Source badge generation runs with read-only access; its write-capable publisher 
 ## Deployment assumptions
 
 The public [documentation site](../tools/docs-site/README.md) runs separately
-on Vercel. Its static output includes package manuals, example output and
-benchmark data. Only publish reviewed content from the generated `dist/`
-directory. The build and the published pages require no access to the private
-services or their credentials.
+on Vercel. A push to `master` lets Vercel build the merged revision with read
+access to the full repository. Review build scripts, dependency changes and
+imports from outside the site directory before merge. The build runs the
+frontend audit and publishes only `tools/docs-site/dist/`, including package
+manuals, examples and benchmark data. Keep private service credentials out of
+this project. The site needs no access to Boxie or the shared host.
 
 The single Hetzner host pulls desired releases from a private R2 bucket with a read-only credential. Protected release workflows alone select deployable images and service configuration. The preview build container mounts only PR source and disposable storage. The staging URL permits one object and stays outside the container. A fresh runner compares the staged bytes to the build digest and checks live eligibility before publishing. The host verifies every digest. A preview manifest selects an untrusted binary bundle and a bounded lease. The protected production gateway remains responsible for validating archive contents.
 

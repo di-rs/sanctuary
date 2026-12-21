@@ -38,3 +38,17 @@ test("the setup link leads to the same runnable example as the homepage", () => 
     assert.ok(html.includes(`${command}</code>`))
   }
 })
+
+test("the workflow connects the tail regression, cut recipe and benchmark", () => {
+  const chapters = ["harness", "testing", "tools"]
+  for (const route of chapters) {
+    assert.ok(page(".").includes(`href="/${route}/"`))
+    assert.ok(page(route).includes('name="color-scheme" content="dark"'))
+  }
+  assert.ok(page("harness").includes("default_stdin"))
+  assert.ok(page("testing").includes("tsv_b8"))
+  assert.ok(page("testing").includes("tsv_b1_8"))
+  assert.ok(page("tools").includes("select-fields"))
+  assert.ok(page(".").includes('href="/testing/#recipe"'))
+  assert.ok(page("testing").includes('id="recipe"'))
+})

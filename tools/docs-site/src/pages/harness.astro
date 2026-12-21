@@ -1,43 +1,59 @@
 ---
 import Layout from "../components/Layout.astro"
 import CommandExample from "../components/CommandExample"
-import { homeExample, repositoryFile } from "../lib/repository"
+import { homeExample, read, repositoryFile } from "../lib/repository"
 const example = homeExample()
+const catalog = "buildins/tail/tests/cases.toml"
+const regression = read(catalog).split("\n\n").find(block => block.startsWith('[[cases]]\nname = "default_stdin"'))
+if (!regression) throw new Error("Missing tail stdin regression")
 ---
-<Layout title="The CLI harness" description="Run Sanctuary’s echo, trace its expected output to a reference command and check the built executable.">
-  <div class="breadcrumbs"><a href="/">Sanctuary</a> / Harness</div>
+<Layout title="A passing test was wrong" description="How an independent agent caught a bad assumption in tail, why the tests agreed with the bug and what I changed in review.">
+  <div class="breadcrumbs"><a href="/">Sanctuary</a> / Agent workflow</div>
   <article class="prose">
-    <h1>The CLI harness</h1>
-    <p class="lead">A command can print the right words and still break a pipeline by adding a newline. Sanctuary’s test harness compares the exact bytes a command writes with output recorded from an independent implementation.</p>
-    <h2 id="try-echo">Try echo</h2>
-    <p>Install Git and <a href="https://rustup.rs/">rustup</a>. Clone the repository and run the example from its root. Cargo uses the <a href={repositoryFile("rust-toolchain.toml")}>pinned Rust toolchain</a> and builds the workspace’s <code>echo</code>.</p>
-    <CommandExample title="Run a local command" value={`git clone https://github.com/di-rs/sanctuary.git\ncd sanctuary\n${example.command}`} client:idle />
-    <p>You should see <code>{example.stdout.replace(/\n$/u, "")}</code> followed by a newline. The example runs on your machine and needs no playground session or Boxie service.</p>
-    <h2>Start with one observable behavior</h2>
-    <p>For <a href="/commands/echo/">echo</a>, the <code>hello1</code> case passes one argument to the executable. The catalog names macOS <code>/bin/echo</code> as its reference. Its expected output includes a trailing newline. A separate case exercises <code>-n</code>, where that last byte must disappear.</p>
-    <p><a href={repositoryFile(example.file)}>Inspect the case catalog ↗</a></p>
-    <h2>Run it through the public entry point</h2>
-    <p>Follow the <a href={repositoryFile("docs/cli-development.md") + "#set-up-a-checkout"}>development setup</a> to install the test tools. Run the package check from the repository root. Native cases launch the binary, send input and compare both output streams and the exit status. The tests also run the introductory README example.</p>
-    <CommandExample title="Check echo" value="uv run --locked sdev check echo" client:idle />
-    <h2>Measure the implementation</h2>
-    <p>Each finite benchmark names its inputs and arguments. Build a release binary first, run the suite on the same host as the reference, and keep the raw measurements. For echo, the suite exercises a short list of operands with and without a final newline.</p>
-    <CommandExample title="Run echo’s benchmark" value={'cargo build --release --locked -p echo\nuv run --locked sdev bench buildins/echo/benches/cli-bench.toml'} client:idle />
-    <p>The <a href="/measurements/">macOS benchmark results and raw samples</a> show how Sanctuary compares with native and GNU executables, including commands that took longer or produced larger binaries.</p>
-    <p><a href={repositoryFile("buildins/echo/benches/cli-bench.toml")}>Echo benchmark suite</a> · <a href={repositoryFile("tools/cli-bench/README.md")}>Runner prerequisites</a> · <a href={repositoryFile(".github/workflows/cli-size.yml")}>Binary size workflow</a></p>
-    <h2>Review a change</h2>
-    <p>The contributor documents supported flags and deliberate differences. Package-owned browser cases give reviewers a reproducible demonstration of a visible change. The <a href={repositoryFile("docs/cli-development.md")}>CLI development guide</a> covers creating a crate, recording its first demo and running the independent checks.</p>
-    <h2>A review that changed <code>tail</code></h2>
-    <p>A Linux check redirected a file into <code>tail -n 1</code>. GNU tail printed its last line. Sanctuary’s argument parser required a filename and exited before reading stdin. The release binaries had already passed their catalog tests. The live comparison exposed a missing case.</p>
-    <p>Run the example from <a href="https://github.com/di-rs/sanctuary/tree/7ebfe292de27d77583c48d2bc52865e3d89983f9">the corrected tail revision</a>. It prints <code>last</code>.</p>
-    <CommandExample title="Check redirected input at the corrected revision" value={`(
+    <p class="eyebrow">01 / Agent workflow</p>
+    <h1>A passing test was wrong</h1>
+    <p class="lead">My <a href="/commands/tail/">tail</a> implementation passed its tests. Then a verification agent redirected a file into <code>tail -n 1</code> on Linux. GNU tail printed the last line. Mine asked for a filename and exited with status 2.</p>
+
+    <h2 id="assignment">How I divide the work</h2>
+    <p>I picked Unix commands because a second agent can usually run an independent implementation. That gives me a way to challenge the assumptions in a patch, right down to the last newline.</p>
+    <p>I start with a small assignment. For this change, the question was how to read the end of a large file without scanning every line. Here’s how I’d split that task today.</p>
+    <ul>
+      <li><strong>Implementation.</strong> Work in <code>buildins/tail</code>. Implement the algorithm in Rust. Keep pipes working, respect the caller’s file offset and add a case that would fail on the old binary.</li>
+      <li><strong>Verification.</strong> Run the resulting executable and GNU tail on identical inputs. Try files, pipes and redirected stdin. Return a failing command with its input, both output streams and the exit status.</li>
+      <li><strong>Review.</strong> I check whether the reference fits the behavior we want, then ask what the change could break. I want evidence I can replay outside the agent’s session.</li>
+    </ul>
+    <p>The <a href={repositoryFile("AGENTS.md")}>repository instructions</a> keep the rules available in every checkout. Each command owns its parser, manual, tests and benchmark. Libraries can supply primitives. Only the tests and measurements get to use another implementation as a reference.</p>
+
+    <p>For <a href="https://github.com/di-rs/sanctuary/pull/498">pull request #498</a>, the Linux check gave the implementation agent something more useful than a failing test count. It showed that the same file worked as an operand and failed when the shell opened it on stdin.</p>
+
+    <h2 id="regression">Correct the expectation first</h2>
+    <p>In the <a href="https://github.com/di-rs/sanctuary/commit/7ebfe292de27d77583c48d2bc52865e3d89983f9">original diff</a>, the deleted case is the most interesting part. It was called <code>requires_operands</code>. It explicitly required tail to reject an empty argument list with status 2. A correct parser would have failed that test.</p>
+    <p>The implementation agent let the parser accept zero filenames and replaced that expectation with a pipe in the <a href={repositoryFile(catalog)}>case catalog</a>.</p>
+    <pre><code>{regression}</code></pre>
+    <p>From a <a href="#try-echo">local checkout</a>, try the pipe and the original redirected file. Both should print <code>last</code> followed by a newline. A pipe only moves forward. A regular file lets the program seek backward from the end.</p>
+    <CommandExample title="Exercise both input paths" value={`printf 'first\\nlast\\n' | cargo run -q --locked -p tail -- -n 1
+(
   set -e
   input=$(mktemp)
   trap 'rm -f "$input"' EXIT
   printf 'first\\nlast\\n' > "$input"
-  cargo run --locked -q -p tail -- -n 1 < "$input"
+  cargo run -q --locked -p tail -- -n 1 < "$input"
 )`} client:idle />
-    <p>The verification agent reported the failing invocation. The implementation agent changed the public parser and the way tail reads regular files from the end. Review covered pipes, files already positioned partway through, binary input and newline boundaries. The patch passed 432 comparisons against GNU coreutils on the Mac, followed by a replay against Debian’s GNU tail in a local ARM64 Linux guest.</p>
-    <p>For the measured named-file workload, median time on macOS fell from 11.249 ms to 4.859 ms. The GNU implementation remained faster. The self-contained Linux release was about nine times the size of Debian’s dynamically linked executable. Those results stay alongside the change so reviewers can judge which trade-offs are worth pursuing.</p>
-    <p><a href="https://github.com/di-rs/sanctuary/pull/498">Review the implementation and regression coverage ↗</a> · <a href="/measurements/linux-tail/">Inspect the Linux inputs and timings</a></p>
+
+    <h2 id="review">What a second review caught</h2>
+    <p>The faster algorithm reads regular files in blocks from the end. A <a href="https://github.com/di-rs/sanctuary/pull/498#discussion_r4870262911">reviewer found a counterexample</a> on Linux. A sysfs file could report 4,096 bytes and return only a few. Seeking near its advertised end could lose the entire answer.</p>
+    <p>The <a href="https://github.com/di-rs/sanctuary/commit/e4e317b17c508daa64e0bebf00f6cfb4833dc264">follow-up patch</a> probes the last byte without moving the caller’s offset. If the byte is missing, tail reads the stream forward. The <a href="https://github.com/di-rs/sanctuary/pull/498#pullrequestreview-6279258132">reviewer replayed the case</a> on sysfs and checked a sparse file too. Four zero bytes at the end of a sparse file are real output. An empty read means something different.</p>
+
+    <h2 id="cost">Was the extra code worth it?</h2>
+    <p>In an emulated ARM64 Linux guest, reading the last 1,000 lines of a 100,000-line file took a median of 73.828 ms before the change and 11.903 ms after it. GNU tail took 13.047 ms. Each program ran 20 times after three warmups. The static Rust executable was about nine times the size of Debian’s dynamically linked one.</p>
+    <p>I keep the <a href="/measurements/#linux-arm64-tail-measurements">samples and file sizes</a> with the <a href="/measurements/linux-tail/">timing method</a>. A faster run on one guest tells me where the optimization helped. The input cases tell me whether I can keep it.</p>
+
+    <h2 id="try-echo">Try the harness locally</h2>
+    <p>Install Git and <a href="https://rustup.rs/">rustup</a>. Start with <a href="/commands/echo/">echo</a> to check your setup. Cargo builds the workspace binary using the <a href={repositoryFile("rust-toolchain.toml")}>pinned toolchain</a>.</p>
+    <CommandExample title="Set up a checkout" value={`git clone https://github.com/di-rs/sanctuary.git
+cd sanctuary
+${example.command}`} client:idle />
+    <p>Look for <code>{example.stdout.trimEnd()}</code> followed by a newline. After the <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>developer setup</a>, run <code>sdev check echo</code> to exercise the <a href={repositoryFile(example.file)}>catalog</a> and README example.</p>
+    <p><a href="/testing/">02 / How a TOML test preserves a single byte →</a></p>
   </article>
 </Layout>

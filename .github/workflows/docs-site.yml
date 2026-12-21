@@ -4,6 +4,12 @@ on:
     paths:
       - README.md
       - buildins/*/README.md
+      - buildins/cut/tests/cases.toml
+      - buildins/cut/tests/cli.rs
+      - buildins/cut/tests/inputs/movies1.tsv
+      - buildins/cut/tests/expected/tsv_b8.out
+      - buildins/cut/tests/expected/tsv_c8.out
+      - buildins/tail/tests/cases.toml
       - buildins/echo/tests/cases.toml
       - buildins/echo/tests/expected/**
       - packages/*/README.md

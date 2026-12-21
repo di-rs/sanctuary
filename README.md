@@ -7,8 +7,10 @@ has its own Cargo package, manual and tests. The shared CLI harness lets a
 maintainer compare a built command with an independent implementation. Boxie
 runs isolated processes for the optional browser playground.
 
-Open the [Sanctuary documentation](https://sanctuary-docs.vercel.app/) for
-command manuals, a walkthrough of the test harness and benchmark results.
+[How I build CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
+passing test that hid a bug in `tail`. Trace [one byte through a TOML test](https://sanctuary-docs.vercel.app/testing/)
+or see how [the tools](https://sanctuary-docs.vercel.app/tools/) turn a change
+into a reproducible check, benchmark and browser demo.
 Use the [command index](#commands) to find a package in this checkout or the
 [Linux command roadmap](docs/cli-roadmap.md) to choose work.
 

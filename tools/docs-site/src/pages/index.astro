@@ -1,27 +1,52 @@
 ---
 import Layout from "../components/Layout.astro"
 import CommandExample from "../components/CommandExample"
+import CutExample from "../components/CutExample.astro"
 import { commands, homeExample, repositoryFile } from "../lib/repository"
 const example = homeExample()
 ---
-<Layout title="A workshop for Rust CLIs" description="Explore Sanctuary's Rust command collection and the harness used to develop, test and measure it.">
-  <section class="hero grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+<Layout title="How I build CLIs with agents" description="Inside Sanctuary’s Rust CLI harness. Follow a bug in tail through independent review, inspect the bytes behind a TOML test and run the tools yourself.">
+  <section class="hero grid items-center gap-12 lg:grid-cols-2">
     <div>
-      <h1>A workshop for<br /><em>Rust CLIs.</em></h1>
-      <p class="lead">Sanctuary implements Unix commands in Rust. Look up supported flags, try an example, or see how each command’s output compares with an independent implementation.</p>
-      <div class="mt-7 flex flex-wrap items-center gap-6"><a class="primary" href="/commands/">Browse {commands.length} commands <span aria-hidden="true">→</span></a><a class="text-link" href="/harness/">Inside the harness</a></div>
+      <p class="eyebrow">Sanctuary / Engineering notes</p>
+      <h1>How I build CLIs<br /><em>with agents</em></h1>
+      <p class="lead">I’m rebuilding Unix commands in Rust. I built a test harness so one agent can implement a command, another can challenge it, and I can reproduce the result.</p>
+      <div class="mt-8 flex flex-wrap items-center gap-6">
+        <a class="primary" href="/harness/">Follow a bug in tail <span aria-hidden="true">→</span></a>
+        <a class="text-link" href="/commands/">{commands.length} commands</a>
+      </div>
     </div>
-    <figure class="specimen">
-      <CommandExample title="Run echo from the repository root" value={example.command} client:idle />
-      <div class="output"><span>Expected stdout</span><pre>{example.stdout}</pre></div>
-      <figcaption><a href="/harness/#try-echo">Set up a checkout</a> · <a href={repositoryFile(example.file)}>View the test case <span aria-hidden="true">↗</span></a></figcaption>
-    </figure>
+    <CutExample />
   </section>
-  <section class="overview" aria-labelledby="inside"><h2 id="inside">Inside the project</h2>
+  <section class="overview" aria-labelledby="inside">
+    <h2 id="inside">Inside the harness</h2>
     <div class="overview-grid grid gap-8 md:grid-cols-3">
-      <article><h3><a href="/harness/">The CLI harness <span aria-hidden="true">↗</span></a></h3><p>Follow one command from independently recorded outputs to native tests and a package-owned benchmark.</p></article>
-      <article><h3><a href="/architecture/">Workspace architecture <span aria-hidden="true">↗</span></a></h3><p>See how standalone Cargo binaries, Python development tools and the browser playground fit together.</p></article>
-      <article><h3><a href="/boxie/">Boxie <span aria-hidden="true">↗</span></a></h3><p>Trace a preview from its private execution request to an isolated process, and see what survives a restart.</p></article>
+      <a href="/harness/">
+        <span class="eyebrow">01 / Agent workflow</span>
+        <h3>A passing test was wrong <span aria-hidden="true">→</span></h3>
+        <p>The test suite required tail to reject input without a filename. A comparison with GNU tail exposed what the test had missed.</p>
+      </a>
+      <a href="/testing/">
+        <span class="eyebrow">02 / TOML tests</span>
+        <h3>The eighth byte <span aria-hidden="true">→</span></h3>
+        <p>Trace a single byte from macOS cut into a fixture. See how a test can explain a deliberate difference and preserve the original output.</p>
+      </a>
+      <a href="/tools/">
+        <span class="eyebrow">03 / Toolchain</span>
+        <h3>One command at a time <span aria-hidden="true">→</span></h3>
+        <p>Follow the same package through checks, benchmarks and a recorded browser demo. See what each tool gives the reviewer.</p>
+      </a>
     </div>
+  </section>
+  <section class="try grid items-center gap-8 lg:grid-cols-2">
+    <div>
+      <h2>Try a command</h2>
+      <p>Try a test case for <a href="/commands/echo/">echo</a>. Cargo builds Sanctuary’s executable from the checkout.</p>
+      <a class="text-link" href="/harness/#try-echo">Set up a checkout</a>
+    </div>
+    <figure class="specimen min-w-0">
+      <CommandExample title="From the repository root" value={example.command} client:idle />
+      <figcaption class="flex flex-wrap items-center justify-between gap-2"><span>Expected stdout  <code>{example.stdout}</code></span><a href={repositoryFile(example.file)}>Test case ↗</a></figcaption>
+    </figure>
   </section>
 </Layout>

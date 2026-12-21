@@ -1,0 +1,30 @@
+---
+import { cutExample } from "../lib/repository"
+const { title, cells, byte, character } = cutExample()
+---
+<figure class="specimen cut">
+  <figcaption><span class="prompt" aria-hidden="true">❯</span> cut <span class="filename">/ movies1.tsv</span><span class="row-number">Line 3</span></figcaption>
+  <fieldset>
+    <legend class="sr-only">Select byte eight or character eight</legend>
+    <div class="options">
+      <label><input class="sr-only" type="radio" name="selection" value="byte" checked />Byte 8</label>
+      <label><input class="sr-only" type="radio" name="selection" value="character" />Character 8</label>
+    </div>
+    <div class="input-line">
+      {title.slice(0,7)}<mark>{title[7]}</mark>{title.slice(8)}
+    </div>
+    <div class="bytes" aria-hidden="true">
+      {cells.map((hex, i) => <span><small>{i + 1}</small><code>{hex}</code></span>)}
+    </div>
+    {[byte, character].map((mode) =>
+      <div class:list={["reading", mode.name]}>
+        <dl>
+          <div><dt>macOS <code>cut {mode.flag} 8</code></dt><dd>{mode.hex}</dd></div>
+          <div><dt>Sanctuary expects</dt><dd>{mode.expected} <span>{mode.output}</span></dd></div>
+        </dl>
+        <p>{mode.name === "byte" ? "Byte 8 splits é in two. Sanctuary prints the Unicode replacement character (�) for the incomplete sequence." : "Character 8 keeps both bytes of é. The recorded output and Sanctuary’s expected output match."}</p>
+      </div>
+    )}
+  </fieldset>
+  <a class="text-link" href="/testing/#recipe">Read the TOML case <span aria-hidden="true">→</span></a>
+</figure>

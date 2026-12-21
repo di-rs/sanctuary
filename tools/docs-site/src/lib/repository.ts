@@ -14,6 +14,25 @@ const rawSource = new URL(`https://raw.githubusercontent.com/di-rs/sanctuary/${r
 export const repositoryFile = (file: string) => new URL(file, source).href
 export const read = (file: string) => readFileSync(resolve(root, file), "utf8")
 
+export function cutExample() {
+  const directory = "buildins/cut/tests"
+  const title = read(`${directory}/inputs/movies1.tsv`).split("\n")[2]?.split("\t")[0]
+  if (title !== "Les Misérables") throw new Error("Missing cut example title")
+  const bytes = (data: Buffer) => Array.from(data, byte => byte.toString(16).padStart(2, "0"))
+  const cells = bytes(Buffer.from(title))
+  function selection(name: "byte" | "character", flag: "-b" | "-c") {
+    const file = `${directory}/expected/tsv_${flag.slice(1)}8.out`
+    const line = readFileSync(resolve(root, file), "latin1").split("\n")[2]
+    if (!line) throw new Error(`Missing third output line in ${file}`)
+    const raw = Buffer.from(line, "latin1")
+    const output = raw.toString("utf8")
+    const hex = bytes(raw).join(" ")
+    const expected = bytes(Buffer.from(output)).join(" ")
+    return { name, flag, hex, output, expected }
+  }
+  return { title, cells, byte: selection("byte", "-b"), character: selection("character", "-c") }
+}
+
 export function homeExample() {
   const file = "buildins/echo/tests/cases.toml"
   const suite = parse(read(file))
