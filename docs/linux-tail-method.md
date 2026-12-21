@@ -11,7 +11,9 @@ biggie text --seed 42 --lines 100000 lines.txt
 biggie bytes --seed 42 --bytes 16777216 bytes.bin
 ```
 
-Build the `tail` package at commits `f8923cba` and `344b6809` with `cargo build --locked --offline --release -p tail` for the same target. The recorded builds used a locally available October nightly (`db8f076d2`) with `-Zbuild-std=std,panic_abort`, the `aarch64-unknown-linux-musl` target, and Zig's musl linker. The runner used Linux 7.0.14-linuxkit, two virtual CPUs, 768 MiB RAM and QEMU 11.1.4 with TCG. Debian GNU coreutils 9.1 provided `/usr/bin/tail` and `sha256sum`.
+The original measurements identify development builds `f8923cba` and `344b6809`. Those short IDs do not resolve in the merged history. The [raw samples](measurements/2026-12-10-linux-arm64-tail.csv) identify the executables by digest. For a fresh comparison, use [the backward scan change](https://github.com/di-rs/sanctuary/commit/7ebfe292de27d77583c48d2bc52865e3d89983f9) and its parent. Build both with `cargo build --locked --release -p tail` for the same target and record their revisions and digests separately.
+
+The recorded builds used a locally available October nightly (`db8f076d2`) with `-Zbuild-std=std,panic_abort`, the `aarch64-unknown-linux-musl` target, and Zig's musl linker. The runner used Linux 7.0.14-linuxkit, two virtual CPUs, 768 MiB RAM and QEMU 11.1.4 with TCG. Debian GNU coreutils 9.1 provided `/usr/bin/tail` and `sha256sum`.
 
 The disposable guest exposed the new and prior executables as `/candidate` and `/baseline` and the inputs as `/lines.txt` and `/bytes.bin`. It ran the driver as UID/GID 65532 with `LC_ALL=C`, `TZ=UTC`, and Sanctuary logging disabled. The first three rounds warm the file cache. Each timed round rotates execution order and checks the captured bytes after stopping the clock. The captured elapsed samples include process startup, reading and transporting stdout to the parent. The macOS Hyperfine figures use a separate output-capture path.
 

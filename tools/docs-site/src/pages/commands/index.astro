@@ -4,7 +4,28 @@ import { commands } from "../../lib/repository"
 ---
 <Layout title="Command reference" description="Usage, compatibility notes and independent test fixtures for Sanctuary's commands.">
   <header class="page-head"><h1>Command reference</h1><p class="lead">Each page comes from the README maintained beside the executable. Check its documented options and compatibility limits before substituting it in a script.</p></header>
-  <ul class="directory grid md:grid-cols-2">
+  <div class="filter">
+    <input type="search" aria-label="Filter commands by name or purpose" placeholder="Filter by name or purpose" aria-controls="commands" />
+    <output aria-live="polite">{commands.length} commands</output>
+  </div>
+  <ul id="commands" class="directory grid md:grid-cols-2">
     {commands.map(({ name, purpose }) => <li><a href={`/commands/${name}/`}><strong>{name}</strong><span>{purpose}</span></a></li>)}
   </ul>
+<script>
+  const search = document.querySelector<HTMLInputElement>(".filter input")
+  const count = document.querySelector<HTMLOutputElement>(".filter output")
+  const entries = Array.from(document.querySelectorAll<HTMLLIElement>("#commands li"))
+  function filterCommands() {
+    if (!search || !count) return
+    const term = search.value.toLowerCase().trim()
+    let matches = 0
+    for (const entry of entries) {
+      entry.hidden = !entry.textContent.toLowerCase().includes(term)
+      if (!entry.hidden) matches++
+    }
+    count.value = matches === 1 ? "1 command" : `${matches} commands`
+  }
+  search?.addEventListener("input", filterCommands)
+  window.addEventListener("pageshow", filterCommands)
+</script>
 </Layout>

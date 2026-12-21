@@ -70,7 +70,7 @@ vulnerability and license checks. Neither replaces reviewing dependency PRs.
 
 ## Verify Python and frontend audits before release
 
-For a release that ships Python or frontend dependencies, run the applicable
+For a manual release that ships Python or frontend dependencies, run the applicable
 dependency audits from the Actions tab and match each run's commit SHA to the
 release source. Open the job summary and require a **Clean** result. **Affected**
 means the scanner reported a known advisory. **Incomplete** means the scanner
@@ -85,5 +85,11 @@ The Python audit covers locked third-party packages across workspace groups and
 extras whose environment markers apply to the Ubuntu runner. The frontend audit
 reports a separate result for the Playground and the documentation site. Each
 job checks its project's pnpm lockfile, including the package manager and
-development dependencies. For a documentation release, check the
-`tools/docs-site` job. For a Playground release, check `tools/cli-playground/frontend`.
+development dependencies. For a Playground release, check `tools/cli-playground/frontend`.
+
+The [documentation site](../tools/docs-site/README.md) deploys automatically
+from `master`. Its [install step](../tools/docs-site/vercel-install.sh) runs
+the same audit against the exact checkout before installing site dependencies.
+Vercel stops the build unless the result is **Clean**. Check the build log
+for the commit and package count. To investigate a failure, run the frontend
+workflow on that revision and inspect the `tools/docs-site` job.

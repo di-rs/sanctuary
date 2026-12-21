@@ -4,10 +4,11 @@
 reference recipe in one named test case. Use TOML for straightforward cases,
 `#[test_case]` for a case with Rust customization, and ordinary Rust tests for
 multiple commands, signals, or custom pipes. These conventions apply to every CLI
-in the repository. The current interface-only catalogs are
-[cat](../../../buildins/cat/tests/cases.toml),
-[cut](../../../buildins/cut/tests/cases.toml), and
-[grep](../../../buildins/grep/tests/cases.toml).
+in the repository. See [cat](../../../buildins/cat/tests/cases.toml) for piped
+input, [cut](../../../buildins/cut/tests/cases.toml) for expected byte
+adaptations, and [grep](../../../buildins/grep/tests/cases.toml) for a nonzero
+exit status. [Shish](../../../packages/shish/tests/cases.toml) keeps only help
+and schema checks in its catalog.
 
 Add `cli-testing.workspace = true` under the consuming package's
 `[dev-dependencies]`. Ordinary tests use committed fixtures, never execute the

@@ -1,0 +1,52 @@
+---
+import Layout from "../components/Layout.astro"
+import CommandExample from "../components/CommandExample"
+import { repositoryFile } from "../lib/repository"
+---
+<Layout title="How I built the CLI toolchain" description="Follow a cut change through Sanctuary’s package checks, parser export, benchmarks and browser demos, and see what still needs human review.">
+  <div class="breadcrumbs"><a href="/">Sanctuary</a> / Toolchain</div>
+  <article class="prose">
+    <p class="eyebrow">03 / Toolchain</p>
+    <h1>How I made an agent’s work easy to check</h1>
+    <p class="lead">Should <a href="/testing/">cut replace an incomplete character</a> when someone asks for a single byte? That’s the kind of decision I want to spend my review time on. When several agents work on different commands, I need a quick way to repeat each agent’s checks and see where a decision is still open.</p>
+
+    <h2 id="shared-tools">How the tools grew together</h2>
+    <p>In <a href="https://github.com/di-rs/sanctuary/pull/33">#33</a> I introduced shared Rust helpers for running the built commands. Back then, <code>cut</code> was called <code>cutr</code>. Its <a href="https://github.com/di-rs/sanctuary/blob/d35cf48e42f75d895c7c3d1a64a2756f1e31b182/coreutils/cutr/tests/cli.rs#L226-L237">Rust tests</a> listed which fields to select. A separate <a href="https://github.com/di-rs/sanctuary/blob/d35cf48e42f75d895c7c3d1a64a2756f1e31b182/coreutils/cutr/mk-outputs.nu">Nushell script</a> repeated the selections to generate the expected files. Changing a case meant keeping both lists in sync.</p>
+    <p><a href="https://github.com/di-rs/sanctuary/pull/50">#50</a> gave agents a way to check package layout, tests, documentation and benchmarks themselves. The duplicate lists survived until <a href="https://github.com/di-rs/sanctuary/pull/202">#202</a> moved those cases into a catalog. Now the test runner and the tool that records reference output can read the same recipe.</p>
+    <p>As the tools multiplied, I added <a href="https://github.com/di-rs/sanctuary/commit/d1b50c9e1dc30af21c7d0696af16ad4e88e7b50c">a launcher called <code>sdev</code></a>. I can give two agents the same command in separate Git worktrees. Each runs the <a href={repositoryFile("tools/sanctuary-dev/src/sanctuary_dev/command.py")}>tools from its own checkout</a>, even if one agent is changing the harness itself.</p>
+
+    <h2 id="check">Give the agent a question it can answer</h2>
+    <p>Suppose I ask an agent to speed up field selection in <a href="/commands/cut/">cut</a>. I want it to preserve quoted fields. In the example below, the comma inside the name belongs to the first field. The second field is <code>Rust</code>.</p>
+    <p>Follow the <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>setup guide</a>, activate the uv environment and run these commands from the repository root.</p>
+    <CommandExample title="Check a quoted field" value={`printf '"Ada,Lovelace",Rust\\n' | cargo run -q --locked -p cut -- -d , -f 2
+sdev check cut`} client:idle />
+    <p><code>sdev check</code> runs the package rules, formatting checks, Clippy and native tests. One <a href={repositoryFile("buildins/cut/tests/cli.rs")}>Rust test</a> puts a quoted comma, an empty field and a multiline field in the same input. A shortcut that simply splits each line at every comma will fail that test.</p>
+    <p>The playground also needs to know which options the command accepts. I can ask the built program for the <a href={repositoryFile("utils/cli-schema/README.md")}>JSON description</a> of its parser.</p>
+    <CommandExample title="Inspect the interface the playground reads" value={`cargo build --locked -p cut
+SANCTUARY_CLI_SCHEMA=1 target/debug/cut --help`} client:idle />
+    <p>Look for <code>fields</code> and <code>delimiter</code>. The schema gives the playground the flag names and default delimiter. The quoted comma is a question about how the command reads data, so I keep that example in the tests.</p>
+
+    <h2 id="measure">Decide what a faster run would mean</h2>
+    <p>For timing, I deliberately leave out the quotes. The system <code>cut</code> treats that embedded comma as a separator. To give both programs the same work, the <a href={repositoryFile("buildins/cut/benches/cli-bench.toml")}>benchmark suite</a> asks <a href="/commands/biggie/">Biggie</a> to generate 100,000 rows of eight unquoted fields with seed 42. Each program selects fields 2, 4, 5 and 6.</p>
+    <CommandExample title="Time field selection on macOS with Hyperfine 2.x" value={`cargo build --release --locked -p cut -p biggie
+sdev bench buildins/cut/benches/cli-bench.toml \\
+  --case select-fields --reference /usr/bin/cut`} client:idle />
+    <p>Before timing, <a href={repositoryFile("tools/cli-bench/README.md")}>cli-bench</a> checks exit codes and compares stdout byte for byte. It saves the suite, settings and reports under <code>target/benchmarks/</code>. Two published runs show why I ask agents to name the reference.</p>
+    <table>
+      <thead><tr><th>Field selection on macOS ARM64</th><th>Runs per program</th><th>Sanctuary median</th><th>Reference median</th></tr></thead>
+      <tbody>
+        <tr><td><a href="/measurements/2026-12-09-macos-arm64.csv">Development build vs. macOS cut</a></td><td>20</td><td>24.001 ms</td><td>76.141 ms</td></tr>
+        <tr><td><a href="/measurements/2026-12-09-locked-workspace.csv">Locked build vs. GNU cut</a></td><td>10</td><td>33.826 ms</td><td>18.213 ms</td></tr>
+      </tbody>
+    </table>
+    <p>Sanctuary finished first in one comparison and second in the other. Both the build and the reference changed. To judge the agent’s optimization, I would rerun the same workload against the previous Sanctuary binary using <code>--baseline</code> in place of <code>--reference</code>.</p>
+
+    <h2 id="review">What I look for in a pull request</h2>
+    <p>When a change affects what users see, I ask for a short recording. After <a href={repositoryFile("docs/cli-development.md#set-up-a-checkout")}>setting up Docker and Chromium</a>, the agent can choose a <a href={repositoryFile("buildins/cut/tests/browser.toml")}>named demo</a> and film it in the local playground.</p>
+    <CommandExample title="Record the second column of people.csv" value="sdev record cut fields" client:idle />
+    <p>I open the WebM and look for the <code>language</code> heading followed by <code>Rust</code>, <code>Python</code> and <code>C</code>. CI checks the PR description for a recording link. I still need to see whether it shows the change. For example, <a href={repositoryFile("packages/boxie/sandbox/fixtures/people.csv")}>people.csv</a> has no quoted commas. If the change fixed quoting, I’d ask for a demo with a comma inside a name. For an internal optimization, I ask for an explanation and the measurements.</p>
+    <p>The <a href={repositoryFile(".github/workflows/cli-bench.yml")}>PR benchmark</a> runs one timed sample for a selected workload when the CLI’s Rust source or build script changes. That tells me the comparison still runs. I use repeated samples to judge speed, and the quoted-field test to decide whether the faster implementation still does the job.</p>
+    <p class="flex flex-wrap justify-between gap-4"><a href="/testing/">← 02 / TOML tests</a><a href="/measurements/">Explore the measurements →</a></p>
+    <p><a href="/architecture/">How the local tools, playground and Boxie fit together</a></p>
+  </article>
+</Layout>
