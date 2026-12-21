@@ -67,14 +67,14 @@ h1 em { color: var(--mint); }
 .cut fieldset { padding: 1.45rem 1.65rem 0; min-width: 0; }
 .options { display: inline-flex; gap: .25rem; padding: .22rem; background: var(--paper); border: 1px solid var(--line); border-radius: .55rem; }
 .options label { padding: .38rem .92rem; color: var(--copy); font-size: .82rem; font-weight: 550; border-radius: .36rem; cursor: pointer; }
-.options label:has(:checked) { background: #30493d; color: var(--mint); }
+.options label:has(:checked) { background: #30493d; color: var(--mint); text-decoration: underline; text-underline-offset: .24em; }
 .input-line { margin-block: 1.25rem .75rem; font: 1.6rem/1.35 var(--font-mono); }
 mark { color: var(--amber); background: transparent; text-decoration: underline; text-underline-offset: .19em; }
 .bytes { display: flex; gap: .24rem; margin-bottom: 1.3rem; }
 .bytes span { flex: 1; text-align: center; font: .9rem var(--font-mono); color: var(--copy); }
 .bytes small { color: var(--muted); }
 .bytes code { display: block; margin-top: .3rem; border: 1px solid var(--line); border-radius: .28rem; padding-block: .35rem; background: var(--paper); }
-.bytes :where(:nth-child(8)) code, :where(fieldset:has([value="character"]:checked)) .bytes :where(:nth-child(9)) code { border-color: var(--amber); color: var(--amber); background: #443626; }
+.bytes :where(:nth-child(8)) code, :where(fieldset:has([value="character"]:checked)) .bytes :where(:nth-child(9)) code { border-color: var(--amber); color: var(--amber); background: #443626; text-decoration: underline; text-underline-offset: .18em; }
 fieldset:has([value="character"]:checked) .byte, fieldset:has([value="byte"]:checked) .character { display: none; }
 .reading { border-top: 1px solid var(--line); padding-top: 1rem; }
 .reading :where(dl) > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; color: var(--copy); font-size: .9rem; }
