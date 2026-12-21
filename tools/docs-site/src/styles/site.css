@@ -126,8 +126,8 @@ fieldset:has([value="character"]:checked) .byte, fieldset:has([value="byte"]:che
   .bar nav { max-width: 20rem; }
   .cut fieldset { padding: 1rem 1rem 0; }
   .cut .text-link { margin: .8rem 1rem 1.25rem; }
-  .bytes { gap: 2px; }
-  .bytes span { font-size: .76rem; }
+  .bytes { gap: 1px; }
+  .bytes span { font-size: min(.76rem, 3.2vw); }
   .reading dd, .reading dt { font-size: .8rem; }
   .input-line { font-size: 1.35rem; }
   .prose { font-size: 1rem; }
