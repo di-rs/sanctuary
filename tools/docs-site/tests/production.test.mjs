@@ -3,10 +3,19 @@ import { readFileSync, statSync } from "node:fs"
 import { resolve } from "node:path"
 import test from "node:test"
 import { renderToStaticMarkup } from "react-dom/server"
-import { commands, homeExample, renderPage } from "../src/lib/repository.ts"
+import { commands, homeExample, renderPage, repositoryFile } from "../src/lib/repository.ts"
 
 const dist = resolve("dist")
 const page = (route) => readFileSync(resolve(dist, route, "index.html"), "utf8")
+
+test("the main navigation keeps the architecture guide and its source reachable", () => {
+  const nav = page(".").match(/<nav\b[^>]*>(.*?)<\/nav>/su)?.[1]
+  assert.ok(nav?.includes('href="/architecture/"'))
+  const guide = page("architecture")
+  assert.ok(guide.includes("<h1>Sanctuary architecture</h1>"))
+  assert.ok(guide.includes('href="/boxie/"'))
+  assert.ok(guide.includes(`href="${repositoryFile("docs/architecture.md")}"`))
+})
 
 test("the published directory links to every rendered command manual", () => {
   const directory = page("commands")

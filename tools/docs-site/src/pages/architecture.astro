@@ -2,19 +2,20 @@
 import Layout from "../components/Layout.astro"
 import { repositoryFile } from "../lib/repository"
 ---
-<Layout title="Workspace architecture" description="How Sanctuary's CLI packages, shared development tools and sandbox services fit together.">
+<Layout title="Sanctuary architecture" description="How standalone Rust commands, Shish, the CLI harness, the browser playground and Boxie fit together.">
   <div class="breadcrumbs"><a href="/">Sanctuary</a> / Architecture</div>
   <article class="prose">
-    <h1>Workspace architecture</h1>
+    <h1>Sanctuary architecture</h1>
     <p class="lead">A Rust command in Sanctuary can be built, inspected and run on its own. The harness and the playground are two consumers of that same executable.</p>
     <h2>Local commands</h2>
-    <p>Each utility lives under <code>buildins/</code> with a Cargo manifest, a main binary, tests and a README. Larger applications live in <code>packages/</code>. Shared <code>cli-schema</code> support exposes the command interface to tools. The <a href="/commands/">command index</a> follows Cargo workspace metadata.</p>
+    <p>Each utility lives under <code>buildins/</code> with a Cargo manifest, a main binary, tests and a README. Larger applications live in <code>packages/</code>. Shared <code>cli-schema</code> support exposes the command interface to tools. The site builds its <a href="/commands/">command index</a> from the generated table in the root README.</p>
     <p><a href="/commands/shish/">Shish</a> also uses the commands as shell builtins. The <a href={repositoryFile("packages/shish/src/commands.rs")}>command table</a> connects the shell to entries exported by the same crates. A <a href={repositoryFile("packages/shish/tests/builtins.rs")}>separate integration test</a> checks that registration.</p>
     <h2>The development loop</h2>
-    <p>The Python <code>sdev</code> launcher runs the checkout’s policy checks, fixture tools, benchmarks and recording workflow. Independent references capture the expected behavior. Tests invoke the built Rust binary to compare both output streams and the exit status.</p>
+    <p>The Python <a href="/tools/"><code>sdev</code> launcher</a> runs the checkout’s policy checks, fixture tools, benchmarks and recording workflow. Independent references capture the expected behavior. Tests invoke the built Rust binary to compare both output streams and the exit status.</p>
     <p><a href="/testing/">Trace a cut case from TOML to Rust →</a></p>
     <h2>Browser previews</h2>
-    <p>The playground manages previews and sessions. It asks <a href="/boxie/">Boxie</a> to execute an uploaded artifact through a private API. The supervisor owns container and terminal access. The documentation site builds static HTML from the repository and can be served independently of those services.</p>
-    <p><a href={repositoryFile("docs/architecture.md")}>Read the full architecture ↗</a></p>
+    <p>The <a href={repositoryFile("tools/cli-playground/docs/architecture.md")}>CLI playground</a> selects a build from a pull request and manages the browser session. Its gateway asks <a href="/boxie/">Boxie</a> to run the uploaded binaries through a private API. The Boxie supervisor owns container and terminal access. Approved sandboxes currently run Bash. Shish runs locally.</p>
+    <p>This documentation site serves static HTML independently of the playground and Boxie.</p>
+    <p><a href={repositoryFile("docs/architecture.md")}>View the full architecture and execution diagram on GitHub ↗</a></p>
   </article>
 </Layout>

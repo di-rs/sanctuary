@@ -3,7 +3,14 @@ import "../styles/site.css"
 import { repositoryFile } from "../lib/repository"
 interface Props { title: string; description: string }
 const { title, description } = Astro.props
-const nav = [["Agent workflow", "/harness/"], ["TOML tests", "/testing/"], ["Toolchain", "/tools/"], ["Commands", "/commands/"], ["Measurements", "/measurements/"]] as const
+const nav = [
+  ["Agent workflow", "/harness/"],
+  ["TOML tests", "/testing/"],
+  ["Toolchain", "/tools/"],
+  ["Architecture", "/architecture/"],
+  ["Commands", "/commands/"],
+  ["Measurements", "/measurements/"],
+] as const
 const path = Astro.url.pathname
 ---
 <!doctype html>
