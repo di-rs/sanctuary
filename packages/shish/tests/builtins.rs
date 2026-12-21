@@ -197,6 +197,24 @@ fn utility_pipeline_preserves_binary_data_and_handles_closed_readers() {
 }
 
 #[test]
+fn forked_setsid_executes_the_program_and_returns_its_status() {
+    for mode in ["--posix", "--bash"] {
+        cargo_bin_cmd!()
+            .env("PATH", "/missing")
+            .args([
+                mode,
+                "-c",
+                "setsid -f -w /bin/sh -c 'printf ready; exit 23'",
+            ])
+            .timeout(std::time::Duration::from_secs(8))
+            .assert()
+            .code(23)
+            .stdout("ready")
+            .stderr("");
+    }
+}
+
+#[test]
 fn a_utility_error_does_not_exit_the_shell() {
     cargo_bin_cmd!()
         .env("PATH", "/missing")
