@@ -31,10 +31,10 @@ a:hover { color: var(--accent); }
 .skip { position: absolute; transform: translateY(-150%); }
 .skip:focus { transform: none; background: var(--panel); z-index: 1; padding: 1rem; }
 .masthead { padding-block: 1.4rem; border-bottom: 1px solid var(--line); }
-.bar, .wordmark { display: flex; align-items: center; }
-.bar { justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
-.wordmark { gap: .65rem; font-size: 1.38rem; font-weight: 680; letter-spacing: -.055em; color: var(--ink); }
-.wordmark svg, .prompt, .eyebrow, nav [aria-current] { color: var(--accent); }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.wordmark { font-size: 1.4rem; font-weight: 720; letter-spacing: -.055em; color: var(--ink); }
+.wordmark span { font-size: 1.6rem; color: var(--accent); }
+.prompt, .eyebrow, nav [aria-current] { color: var(--accent); }
 nav, footer, .github, .breadcrumbs, .source { color: var(--copy); font-size: .88rem; }
 nav [aria-current] { text-decoration: underline; text-underline-offset: .55em; }
 .github { border: 1px solid var(--line); border-radius: .45rem; padding: .38rem .8rem; }

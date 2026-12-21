@@ -27,13 +27,7 @@ const path = Astro.url.pathname
     <a class="skip" href="#main">Skip to content</a>
     <header class="masthead">
       <div class="frame bar">
-        <a class="wordmark" href="/" aria-label="Sanctuary home">
-          <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none">
-            <rect width="30" height="30" rx="8" fill="currentColor" />
-            <path d="m7 9 6 6-6 6m8-1h8" stroke="var(--paper)" stroke-width="2.5" />
-          </svg>
-          Sanctuary
-        </a>
+        <a class="wordmark" href="/" aria-label="Sanctuary home"><span aria-hidden="true">⌁</span> Sanctuary</a>
         <nav class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Main navigation">
           {nav.map(([label, href]) => <a href={href} aria-current={path.startsWith(href) ? "location" : undefined}>{label}</a>)}
         </nav>
