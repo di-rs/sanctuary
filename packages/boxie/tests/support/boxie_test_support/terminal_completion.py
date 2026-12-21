@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi import WebSocket
 from starlette.types import Message
+from websockets.asyncio.client import ClientConnection
 
 
 class CompletionBarrier:
@@ -76,7 +77,7 @@ class CompletionBarrier:
         monkeypatch.setattr(WebSocket, "send_bytes", output)
         monkeypatch.setattr(peer_type, "send", control)
 
-    async def finish(self, socket: Any, epoch: int) -> str | bytes:
+    async def finish(self, socket: ClientConnection, epoch: int) -> str | bytes:
         if self.phase == "after":
             connection = getattr(self.peer, "socket", None) or self.peer._connection
             await asyncio.wait_for(connection.wait_closed(), 1)
