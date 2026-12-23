@@ -232,6 +232,11 @@ A detected disconnect retains the terminal for its two-minute grace, subject to
 the earlier absolute or idle deadline. A successful replacement
 attachment receives a new epoch; stale controls cannot affect it.
 
+A supervisor restart closes the WebSocket without a `status` frame. Until the
+replacement has rejoined the terminal, handshakes can fail or return 503. Retry
+with the same `resume_after`. The shell, its output sequence and its size are
+preserved, and the two-minute grace starts again when the replacement rejoins.
+
 The API provides output replay, not a saved screen snapshot. The
 [playground](../../../tools/cli-playground/README.md#terminal-recovery) describes
 how its browser client uses this protocol.

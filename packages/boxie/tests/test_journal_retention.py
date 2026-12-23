@@ -250,7 +250,7 @@ def test_final_reader_callback_settles_before_forgetting(tmp_path: Path) -> None
 
         terminal.terminate = delayed
         guard.receipt = True
-        next(iter(daemon.streams.values())).queue.put_nowait(b"")
+        daemon.exit(next(iter(daemon.streams)))
         await entered.wait()
         try:
             await supervisor.compact()

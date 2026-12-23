@@ -65,6 +65,16 @@ class ExecutionRecord(WireModel):
         )
 
     @property
+    def open_terminal(self) -> bool:
+        return (
+            not self.spec.is_job and not self.cleanup_pending and self.state == SandboxState.READY
+        )
+
+    @property
+    def outlives_supervisor(self) -> bool:
+        return self.started_job or self.open_terminal
+
+    @property
     def ref(self) -> SandboxRef:
         return SandboxRef(self.id, self.generation)
 

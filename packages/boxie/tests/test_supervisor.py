@@ -26,7 +26,9 @@ def test_provision_preserves_approved_isolation_and_entrypoint(tmp_path: Path) -
         assert daemon.creates == 1 and ready.container_id in daemon.streams
         payload = captured[0]
         assert payload["Image"] == IMAGE
-        assert payload["Cmd"] == ["/bin/sh"] and payload["Entrypoint"] == []
+        assert payload["Cmd"] == ["/bin/sh"] and payload["Tty"] is False
+        assert payload["Entrypoint"][0] == "/.boxie-terminal-holder"
+        assert float(payload["Entrypoint"][1]) >= request.absolute_deadline.timestamp()
         assert payload["User"] == "65534:65534"
         host = payload["HostConfig"]
         assert host["Runtime"] == "runsc" and host["NetworkMode"] == "none"

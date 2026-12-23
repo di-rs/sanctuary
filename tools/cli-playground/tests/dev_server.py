@@ -154,6 +154,7 @@ class LocalTerminal(FakeTerminal):
 
     async def resize(self, columns: int, rows: int) -> None:
         fcntl.ioctl(self.master, termios.TIOCSWINSZ, struct.pack("HHHH", rows, columns, 0, 0))
+        await super().resize(columns, rows)
 
     async def close(self) -> None:
         if self.closed:

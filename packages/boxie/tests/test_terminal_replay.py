@@ -14,21 +14,23 @@ from lifecycle_support import settled, setup
 
 def test_ring_retention_sequence_and_atomic_live_cursor() -> None:
     assert importlib.util.find_spec("boxie.sandbox.terminal.replay"), "sequenced replay missing"
-    from boxie.sandbox.terminal.replay import ReplayBuffer, StreamGap
+    from boxie.sandbox.terminal.replay import OutputFrame, ReplayBuffer, StreamGap
 
     ring = ReplayBuffer(capacity=32768)
-    ring.append(b"a" * 20000)
+    ring.append(OutputFrame(1, b"a" * 16384))
+    ring.append(OutputFrame(2, b"a" * 3616))
+    ring.append(OutputFrame(1, b"already received"))
     assert [(f.sequence, len(f.data)) for f in ring.after(0)] == [(1, 16384), (2, 3616)]
     assert ring.after(1)[0].wire() == (2).to_bytes(8, "big") + b"a" * 3616
-    ring.append(b"b" * 16384)
+    ring.append(OutputFrame(3, b"b" * 16384))
     assert ring.retained_bytes <= 32768
     with pytest.raises(StreamGap):
         ring.after(0)
     assert [f.sequence for f in ring.after(1)] == [2, 3]
     with pytest.raises(ValueError):
         ring.after(4)
-    ring.append(b"\xf0\x9f")
-    ring.append(b"\x99\x82")
+    ring.append(OutputFrame(4, b"\xf0\x9f"))
+    ring.append(OutputFrame(5, b"\x99\x82"))
     assert b"".join(f.data for f in ring.after(3)) == "🙂".encode()
 
 
@@ -290,13 +292,12 @@ def test_terminal_end_during_replay_does_not_wait_for_resize(
 
 
 def test_replay_retains_geometry_without_unbounded_resize_journal() -> None:
-    from boxie.sandbox.terminal.replay import ReplayBuffer, StreamGap
+    from boxie.sandbox.terminal.replay import OutputFrame, ReplayBuffer, StreamGap
 
     ring = ReplayBuffer()
     assert hasattr(ring, "geometry"), "replay geometry missing"
-    ring.append(b"old")
-    ring.resize(100, 30)
-    ring.append(b"new")
+    ring.append(OutputFrame(1, b"old"))
+    ring.append(OutputFrame(2, b"new", (100, 30)))
     assert [(f.data, f.geometry) for f in ring.after(0)] == [
         (b"old", (80, 24)),
         (b"new", (100, 30)),
@@ -304,8 +305,8 @@ def test_replay_retains_geometry_without_unbounded_resize_journal() -> None:
     for index in range(10000):
         ring.resize(80 + index % 20, 24)
     assert len(ring.frames) == 2 and ring.geometry == (99, 24)
-    for _ in range(4096):
-        ring.append(b"x")
+    for sequence in range(3, 4099):
+        ring.append(OutputFrame(sequence, b"x"))
     assert len(ring.frames) == 4096
     with pytest.raises(StreamGap):
         ring.after(0)
@@ -342,7 +343,9 @@ def test_failed_resize_releases_output_order_without_recording_unapplied_geometr
                     await supervisor.resize(request.ref, epoch, 100, 30)
             stream.queue.put_nowait(b"after")
             terminal = supervisor.executions[request.ref.id].pty
-            await asyncio.wait_for(terminal.replay.changed.wait(), 0.2)
+            async with asyncio.timeout(0.2):
+                while not terminal.replay.tail:
+                    await asyncio.sleep(0.001)
             assert terminal.replay.after(0)[0].geometry == (80, 24)
             assert await supervisor.attach(request.ref, attachment_order=2) == epoch + 1
         finally:

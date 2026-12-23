@@ -712,6 +712,32 @@ def test_start_guard_requires_retained_artifact_reference(
     asyncio.run(exercise())
 
 
+def test_terminal_adoption_moves_the_boot_fence_until_stop_is_requested(
+    postgres_dsn: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        from boxie.domain.lifecycle import EnsureRequest
+        from boxie.persistence.start_guard import PostgresStartGuard
+
+        async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
+            view = await life.submit(OWNER, "adopted", await upload(artifacts))
+            former, replacement = uuid4(), uuid4()
+            await life.bind_supervisor_boot(OWNER, config.identity, view.id, 1, None, former)
+            request = EnsureRequest.from_request(await life.load_request(view.id))
+            guard = PostgresStartGuard(sessions)
+            newer = replace(request, ref=replace(request.ref, generation=2))
+            assert not await guard.adopt_terminal(newer, replacement)
+            assert await guard.start_allowed(request, former)
+            assert await guard.adopt_terminal(request, replacement)
+            assert (await life.load_request(view.id)).supervisor_boot_id == replacement
+            assert await guard.start_allowed(request, replacement)
+            assert not await guard.start_allowed(request, former)
+            await life.terminate(OWNER, view.id, TerminationReason.REQUESTED)
+            assert not await guard.adopt_terminal(request, uuid4())
+
+    asyncio.run(exercise())
+
+
 def test_journal_outage_expires_container_but_retains_sql_accounting_until_journal_confirmation(
     postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

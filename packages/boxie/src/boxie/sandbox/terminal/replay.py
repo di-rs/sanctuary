@@ -18,6 +18,7 @@ class OutputFrame:
     sequence: int
     data: bytes
     geometry: tuple[int, int] = (80, 24)
+    end: int = 0
 
     def wire(self) -> bytes:
         return self.sequence.to_bytes(8, "big") + self.data
@@ -35,14 +36,14 @@ class ReplayBuffer:
         self.closed = False
         self.changed = asyncio.Event()
 
-    def append(self, data: bytes) -> None:
-        for offset in range(0, len(data), MAX_PAYLOAD):
-            payload = data[offset : offset + MAX_PAYLOAD]
-            self.tail += 1
-            self.frames.append(OutputFrame(self.tail, payload, self.geometry))
-            self.retained_bytes += len(payload)
-            while self.retained_bytes > self.capacity or len(self.frames) > MAX_FRAMES:
-                self.retained_bytes -= len(self.frames.popleft().data)
+    def append(self, frame: OutputFrame) -> None:
+        if frame.sequence <= self.tail:
+            return
+        self.tail, self.geometry = frame.sequence, frame.geometry
+        self.frames.append(frame)
+        self.retained_bytes += len(frame.data)
+        while self.retained_bytes > self.capacity or len(self.frames) > MAX_FRAMES:
+            self.retained_bytes -= len(self.frames.popleft().data)
         self.changed.set()
 
     def resize(self, cols: int, rows: int) -> None:

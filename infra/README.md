@@ -33,8 +33,9 @@ changes here wait for the next release. To roll back, revert the change to
 migration may not be reversible, so check the
 [database notes](../packages/boxie/docs/database.md) first.
 
-Running scripts continue through a release. Open terminals end, because they
-belong to the supervisor that is replaced.
+Running scripts and open terminals continue through a release. A terminal's client
+disconnects while the supervisor is replaced and can then reconnect. Terminals
+that were opened before Boxie supported this end at the next release.
 
 ## Set up a server
 
@@ -85,13 +86,13 @@ uv run --package boxie boxie run steps.sh
 
 A release does not touch Docker's settings, gVisor or the timer's own unit files.
 Run `bash /opt/sanctuary/infra/server/setup.sh` again after a release that changes
-[server/](server). Running scripts continue through it.
+[server/](server). Running scripts and open terminals continue through it.
 
 If PostgreSQL is killed in the first seconds of the very first start, it may never
 become healthy. Nothing is stored at that point, so run
 `docker compose -p sanctuary down --volumes` and apply the release again.
 
-A reboot ends every running script. To avoid that, stop the timer and the API,
+A reboot ends every running script and open terminal. To avoid that, stop the timer and the API,
 which stops new work, and wait until no sandbox is listed:
 
 ```sh
@@ -127,7 +128,8 @@ the key that signs certificates.
 - Only the supervisor has the Docker socket, which is equivalent to root on the
   host.
 - Docker's data directory holds the database, uploads, credentials and the
-  output of running scripts. Protect and dispose of it accordingly.
+  output of running scripts. Protect and dispose of it accordingly. Terminal output
+  stays in the sandbox's memory.
 
 Certificates are valid for ten years and are not rotated. The
 [threat model](../docs/thread-model.md) covers the boundaries in full.

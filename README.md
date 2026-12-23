@@ -13,8 +13,8 @@ its output, saved files and exit status later by job ID.
 - The [commands](#commands) are standalone Rust versions of Unix utilities. They
   come with a harness that compares each one with an independent implementation.
 
-A job survives a supervisor restart on the same host. Terminal sessions do not,
-and nothing yet recovers a job after its host is lost. The
+Jobs and open terminals survive a supervisor restart on the same host. Nothing yet
+recovers them after the host is lost. The
 [project direction](docs/platform-direction.md) says what comes next.
 
 ## Run a script that survives a crash

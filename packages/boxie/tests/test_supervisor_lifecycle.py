@@ -135,12 +135,14 @@ def test_lost_create_ack_and_unreachable_cleanup(tmp_path: Path) -> None:
     asyncio.run(exercise())
 
 
-def test_restart_does_not_adopt_pty_or_forget_unknown_create(tmp_path: Path) -> None:
+def test_restart_ends_a_terminal_whose_sandbox_has_no_holder(tmp_path: Path) -> None:
     async def exercise() -> None:
         supervisor, request, daemon, clock, guard = await setup(tmp_path)
         await settled(supervisor, request.ref, SandboxState.READY)
         from boxie.sandbox.execution.supervisor import Supervisor
 
+        name = supervisor.records[request.ref.id].name
+        daemon.resources[name] = daemon.resources[name].model_copy(update={"terminal_ready": False})
         replacement = Supervisor(
             supervisor.config, daemon, supervisor.artifact_path, guard, clock, clock.monotonic
         )
@@ -386,7 +388,7 @@ def test_delayed_request_uses_original_acceptance_and_approved_snapshot(tmp_path
     asyncio.run(exercise())
 
 
-def test_output_drain_is_active_before_start_acknowledgement(tmp_path: Path) -> None:
+def test_output_before_start_acknowledgement_is_delivered(tmp_path: Path) -> None:
     async def exercise() -> None:
         supervisor, request, daemon, _, _ = await setup(tmp_path)
         started, acknowledged = asyncio.Event(), asyncio.Event()
@@ -402,10 +404,10 @@ def test_output_drain_is_active_before_start_acknowledgement(tmp_path: Path) -> 
         await started.wait()
         terminal = supervisor.executions[request.ref.id].pty
         try:
-            await asyncio.wait_for(terminal.replay.changed.wait(), 0.05)
+            acknowledged.set()
+            await settled(supervisor, request.ref, SandboxState.READY)
             assert terminal.replay.after(0)[0].data == b"early output"
         finally:
-            acknowledged.set()
             await supervisor.close()
 
     asyncio.run(exercise())

@@ -39,8 +39,10 @@ A replacement supervisor finds the job through the journal and SQL, reads the lo
 from the start and records the result. Boxie never starts the command a second
 time. See [job recovery](execution.md#noninteractive-job-recovery) for each case.
 
-Terminals are different. Their PTY belongs to the supervisor process, so
-restarting it ends them. They run Bash; [script jobs](run-a-script.md) run Shish
+A terminal's PTY also lives in its container, held by a small program that keeps
+recent output. A replacement supervisor attaches to that program and continues
+from the same output sequence. See
+[terminal recovery](execution.md#terminal-recovery). Terminals run Bash; [script jobs](run-a-script.md) run Shish
 from the [job image](../sandbox/Job.Dockerfile). The
 [durability plan](../../shish/docs/durability.md) covers the remaining work.
 
@@ -60,7 +62,7 @@ The supervisor implementation is grouped by responsibility:
 
 - `sandbox/execution/`: coordination, one execution owner per sandbox, journal,
   provisioning, physical reconciliation and retention.
-- `sandbox/terminal/`: PTY reader, bounded replay and WebSocket session delivery.
+- `sandbox/terminal/`: in-container PTY protocol, bounded replay and WebSocket session delivery.
 - `sandbox/transport/`: authenticated supervisor client/server and terminal relay.
 - `bootstrap/`: configuration loading, dependency construction, readiness probes
   and background service startup/shutdown.

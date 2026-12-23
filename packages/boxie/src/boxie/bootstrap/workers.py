@@ -24,13 +24,13 @@ from boxie.temporal.maintenance import Maintenance, MaintenanceActivities
 from boxie.temporal.workflows import SandboxLifecycle
 
 
-async def _project_recovered_job(activities: LifecycleActivities, identifier: UUID) -> None:
+async def _project_recovered(activities: LifecycleActivities, identifier: UUID) -> None:
     try:
         async with asyncio.timeout(5):
             await activities.inspect_and_renew(str(identifier))
     except Exception:
         # Normal lifecycle inspection retries when PostgreSQL is available again.
-        logging.getLogger(__name__).warning("job recovery projection pending for %s", identifier)
+        logging.getLogger(__name__).warning("recovery projection pending for %s", identifier)
 
 
 @asynccontextmanager
@@ -41,13 +41,12 @@ async def lifecycle_worker(
     task_queue: str = TASK_QUEUE,
     context_resolver: ActivityContextResolver | None = None,
 ) -> AsyncIterator[None]:
-    # Bind retained jobs to this boot and report what startup found in Docker,
+    # Bind retained sandboxes to this boot and report what startup found in Docker,
     # even when Temporal has no task to deliver to the replacement worker yet.
     await asyncio.gather(
         *(
-            _project_recovered_job(activities, record.id)
+            _project_recovered(activities, record.id)
             for record in activities.supervisor.records.values()
-            if record.spec.is_job
         )
     )
     async with Worker(

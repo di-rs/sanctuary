@@ -5,7 +5,7 @@ from collections.abc import Awaitable, Callable
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func
+from sqlalchemy import delete, func
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -19,6 +19,7 @@ from boxie.persistence.models import (
     CapacitySlot,
     Sandbox,
     SandboxArtifactRef,
+    SupervisorObservationRecord,
     select_owned_sandbox_for_update,
 )
 
@@ -132,6 +133,29 @@ class PostgresStartGuard:
             and not reserved
             and not retained
         )
+
+    async def adopt_terminal(self, request: EnsureRequest, boot_id: UUID) -> bool:
+        """Move a running terminal to the supervisor holding the owner lock."""
+        async with asyncio.timeout(self.timeout), self.sessions() as session, session.begin():
+            row = (
+                await session.exec(
+                    select_owned_sandbox_for_update(
+                        request.ref.id, request.principal, request.identity, request.ref.generation
+                    ).where(
+                        col(Sandbox.desired_stop).is_(False),
+                        col(Sandbox.cleaned_at).is_(None),
+                    )
+                )
+            ).one_or_none()
+            if row is None or not matches(row, request):
+                return False
+            row.supervisor_boot_id = boot_id
+            await session.exec(
+                delete(SupervisorObservationRecord).where(
+                    col(SupervisorObservationRecord.sandbox_id) == request.ref.id
+                )
+            )
+            return True
 
     async def start_allowed(self, request: EnsureRequest, boot_id: UUID) -> bool:
         async with asyncio.timeout(self.timeout), self.sessions() as session, session.begin():

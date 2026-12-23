@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from aiodocker import Docker
-from aiodocker.containers import DockerContainer
 from aiodocker.exceptions import DockerError
 from aiodocker.stream import Stream
 from aiohttp import ClientTimeout
@@ -18,8 +17,12 @@ from boxie.domain.models import ProfileSnapshot
 from boxie.sandbox.capture_binary import (
     JOB_CAPTURE_PATH,
     JOB_OUTPUT_DIRECTORY,
+    TERMINAL_HOLDER_PATH,
     job_capture_mount,
+    terminal_holder_mount,
 )
+from boxie.sandbox.terminal.holder import HeldTerminal
+from boxie.sandbox.terminal.replay import OutputFrame
 
 
 class CreateRejected(Exception):
@@ -27,7 +30,8 @@ class CreateRejected(Exception):
 
 
 class TerminalPort(Protocol):
-    async def read(self) -> bytes: ...
+    async def sync(self, cursor: int) -> tuple[int, tuple[int, int]]: ...
+    async def read(self) -> OutputFrame | None: ...
     async def write(self, data: bytes) -> None: ...
     async def resize(self, columns: int, rows: int) -> None: ...
     async def close(self) -> None: ...
@@ -40,6 +44,7 @@ class ContainerInfo(BaseModel):
     labels: dict[str, str]
     running: StrictBool
     capture_ready: StrictBool = False
+    terminal_ready: StrictBool = False
     started: StrictBool = False
 
 
@@ -60,6 +65,16 @@ def _has_job_capture(data: dict[str, Any]) -> bool:
     )
 
 
+def _has_terminal_holder(data: dict[str, Any]) -> bool:
+    entrypoint = data["Config"].get("Entrypoint") or []
+    return entrypoint[:1] == [TERMINAL_HOLDER_PATH] and any(
+        mount.get("Type") == "bind"
+        and mount.get("Destination") == TERMINAL_HOLDER_PATH
+        and mount.get("RW") is False
+        for mount in data.get("Mounts", ())
+    )
+
+
 class ExecutionDocker(Protocol):
     async def ready(self) -> bool: ...
 
@@ -71,9 +86,9 @@ class ExecutionDocker(Protocol):
     async def close(self) -> None: ...
 
 
-class DockerTerminal:
-    def __init__(self, container: DockerContainer, stream: Stream) -> None:
-        self.container, self.stream = container, stream
+class DockerStream:
+    def __init__(self, stream: Stream) -> None:
+        self.stream = stream
 
     async def read(self) -> bytes:
         message = await self.stream.read_out()
@@ -81,9 +96,6 @@ class DockerTerminal:
 
     async def write(self, data: bytes) -> None:
         await self.stream.write_in(data)
-
-    async def resize(self, columns: int, rows: int) -> None:
-        await self.container.resize(w=columns, h=rows)
 
     async def close(self) -> None:
         await self.stream.close()
@@ -111,11 +123,11 @@ class DockerBackend:
                 raise CreateRejected from error
             raise
 
-    async def attach(self, name: str) -> DockerTerminal:
+    async def attach(self, name: str) -> TerminalPort:
         container = self._client().containers.container(name)
         stream = container.attach(stdin=True, stdout=True, stderr=True)
         await stream.__aenter__()
-        return DockerTerminal(container, stream)
+        return HeldTerminal(DockerStream(stream))
 
     async def start(self, name: str) -> None:
         await self._client().containers.container(name).start()
@@ -145,6 +157,7 @@ class DockerBackend:
             labels=labels,
             running=data["State"]["Running"],
             capture_ready=_has_job_capture(data),
+            terminal_ready=_has_terminal_holder(data),
             started=data["State"].get("Status") != "created",
         )
 
@@ -186,7 +199,7 @@ def container_config(
         "WorkingDir": "/workspace",
         "Env": [f"{key}={value}" for key, value in sorted(snapshot.env.items())],
         "Labels": labels,
-        "Tty": terminal,
+        "Tty": False,
         "OpenStdin": terminal,
         "AttachStdin": terminal,
         "AttachStdout": True,
@@ -218,13 +231,16 @@ def container_config(
             ],
         },
     }
-    if not terminal:
-        if capture_root is None or deadline is None:
-            raise ValueError("job capture requires the supervisor data directory and a deadline")
-        expires = math.ceil(deadline.timestamp())
+    if capture_root is None or deadline is None:
+        raise ValueError("a sandbox requires the supervisor data directory and a deadline")
+    expires = math.ceil(deadline.timestamp())
+    config["HostConfig"]["Init"] = False
+    if terminal:
+        config["Entrypoint"] = [TERMINAL_HOLDER_PATH, str(expires), "--"]
+        config["HostConfig"]["Mounts"].append(terminal_holder_mount(capture_root))
+    else:
         config["Entrypoint"] = [JOB_CAPTURE_PATH, str(limits.output_bytes), str(expires), "--"]
         config["Env"].append(f"BOXIE_OUTPUT={JOB_OUTPUT_DIRECTORY}")
-        config["HostConfig"]["Init"] = False
         # Docker keeps the log until the container is deleted, so a later supervisor
         # can read all of it. Capture bounds the bytes; rotation must never drop any.
         config["HostConfig"]["LogConfig"] = {
