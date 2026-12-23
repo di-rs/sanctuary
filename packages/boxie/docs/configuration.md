@@ -46,6 +46,13 @@ bytes, in a private regular file (mode `0600`). Consumer API credentials must no
 be reused here. Access logging is disabled by the entry point; credentials are
 never accepted in URLs.
 
+### Sandbox runtime
+
+Sandboxes run under gVisor. For local development on a Docker engine without
+`runsc`, set `container_runtime` to `runc` in the supervisor JSON. Sandboxes then
+share the host kernel, so run only code you trust. The supervisor logs a warning
+at startup. Never use this setting on a deployed host.
+
 ### Artifact storage budgets
 
 Set `artifact_quota` in the supervisor JSON to limit ZIP staging and retained

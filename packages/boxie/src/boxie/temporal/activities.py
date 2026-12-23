@@ -209,6 +209,11 @@ class LifecycleActivities:
     @activity.defn
     async def request_stop(self, request: StopRequest) -> None:
         sandbox = await self._request(request.sandbox_id)
+        if request.reason == TerminationReason.EXPIRED.value and sandbox.spec.is_job:
+            # A job that ended in time keeps its result, even if nobody was watching.
+            await self.supervisor.recover(sandbox.sandbox_id)
+            if self.supervisor.collecting(sandbox.sandbox_id):
+                raise ApplicationError("job result pending", type="CleanupPending")
         await self.repository.terminate(
             sandbox.principal,
             sandbox.sandbox_id,

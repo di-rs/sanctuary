@@ -35,6 +35,7 @@ services:
       - state:/state
   postgres:
     image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    restart: unless-stopped
     depends_on:
       setup: {condition: service_completed_successfully}
     environment:
@@ -59,6 +60,7 @@ services:
       - state:/state:ro
   temporal:
     image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
+    restart: unless-stopped
     depends_on:
       temporal-schema: {condition: service_completed_successfully}
     entrypoint: [/bin/sh, -c, 'POSTGRES_PWD=$$(cat /state/temporal/postgres) exec /etc/temporal/entrypoint.sh']

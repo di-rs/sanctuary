@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from aiodocker.exceptions import DockerError
+from aiohttp import ClientError
 from sqlalchemy.exc import InterfaceError, OperationalError
 
 from boxie.domain.models import TerminationReason
@@ -203,7 +204,7 @@ class JobRunner:
             except CaptureInterrupted:
                 if reads_after_exit >= MAX_READS_AFTER_EXIT:
                     raise
-            except OSError, DockerError, TimeoutError:
+            except OSError, DockerError, ClientError, TimeoutError:
                 pass
             await asyncio.sleep(RETRY_SECONDS)
 

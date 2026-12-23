@@ -3,7 +3,7 @@
 import asyncio
 import math
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -221,8 +221,8 @@ def container_config(
     if not terminal:
         if capture_root is None or deadline is None:
             raise ValueError("job capture requires the supervisor data directory and a deadline")
-        seconds = max(1, math.ceil((deadline - datetime.now(UTC)).total_seconds()))
-        config["Entrypoint"] = [JOB_CAPTURE_PATH, str(limits.output_bytes), str(seconds), "--"]
+        expires = math.ceil(deadline.timestamp())
+        config["Entrypoint"] = [JOB_CAPTURE_PATH, str(limits.output_bytes), str(expires), "--"]
         config["Env"].append(f"BOXIE_OUTPUT={JOB_OUTPUT_DIRECTORY}")
         config["HostConfig"]["Init"] = False
         # Docker keeps the log until the container is deleted, so a later supervisor

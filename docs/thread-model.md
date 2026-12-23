@@ -129,6 +129,13 @@ The single Hetzner host pulls desired releases from a private R2 bucket with a r
 
 PostgreSQL, Temporal, Boxie and observability use private networks. Each gateway has a distinct database login and bearer key; Boxie reads live key hashes from an operator-owned directory. Deployment and drain routes stay private. On preview removal the controller revokes the existing key, withdraws the route, drains outstanding operations and drops that preview's data. The daily database backup leaves the host encrypted with the operator's public key. [Service boundaries](../infra/docs/architecture.md)
 
+The opt-in [local Boxie Compose stack](../packages/boxie/compose.dev.yml) is for
+trusted scripts and disposable data on a developer's own machine. Its supervisor
+runs as root and holds the Docker socket, so a compromise of it is a compromise of
+that machine. Without `runsc`, sandboxes fall back to `runc` and share the host
+kernel. The stack publishes only its API, on loopback, and generates its own
+credentials. Never use its configuration on a shared or deployed host.
+
 The opt-in [playground development Compose stack](../tools/cli-playground/compose.dev.yml)
 uses real CLI binaries and PTYs inside one non-root container, backed by the
 terminal transport test harness. It is for trusted local code and disposable data,

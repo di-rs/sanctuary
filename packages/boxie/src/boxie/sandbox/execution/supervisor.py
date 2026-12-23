@@ -564,6 +564,16 @@ class Supervisor:
             execution.timers.absolute, self.monotonic() + COLLECTION_SECONDS
         )
 
+    def collecting(self, identifier: UUID) -> bool:
+        """Whether a job may still publish its result within the local deadlines."""
+        execution = self.executions.get(identifier)
+        return (
+            execution is not None
+            and execution.job_task is not None
+            and not execution.job_task.done()
+            and self._expiry(execution.record) is None
+        )
+
     async def recover(self, identifier: UUID) -> bool:
         """Take over a job that an earlier supervisor started. Never start it again."""
 
@@ -585,16 +595,17 @@ class Supervisor:
             if info is not None and info.running and expired:
                 await self.remove(record.ref, expired)
                 return False
-            if (
-                self.jobs is None
-                or info is None
-                or not info.started
-                or not info.capture_ready
-                or not await self.jobs.receipts.adopt(record.ref, self.boot_id)
-            ):
+            adopted = False
+            if self.jobs and info and info.started and info.capture_ready:
+                async with asyncio.timeout(self.config.docker_timeout):
+                    adopted = await self.jobs.receipts.adopt(record.ref, self.boot_id)
+            if self.jobs is None or info is None or not adopted:
                 await self.remove(record.ref, TerminationReason.SUPERVISOR_RESTART)
                 return False
             async with execution.lock:
+                if not recoverable(record):
+                    # A deadline ended the job while the receipt was being adopted.
+                    return False
                 if not info.running:
                     self._allow_collection(execution)
                 self._adopt(record)

@@ -80,7 +80,8 @@ count. A lower budget blocks new jobs until enough bytes are available.
 Apply migrations through `0011_job_files` before starting a supervisor that saves
 job files. The files are stored in `job_results` and share the output reservation
 and the seven-day window. The previous release can run against the migrated
-schema. Downgrading past this revision drops the saved files.
+schema. Downgrading past this revision drops the saved files
+and releases the budget they held.
 
 ## Artifact storage and collection
 

@@ -2,6 +2,7 @@
 
 import asyncio
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
@@ -11,10 +12,14 @@ from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import TerminationReason
 from boxie.sandbox import capture_binary
 from boxie.sandbox.execution.job import JobRunner
+from boxie.sandbox.execution.sandbox import SandboxExecution
 from boxie.sandbox.execution.supervisor import Supervisor
+from boxie.temporal.activities import LifecycleActivities
+from boxie.temporal.contracts import StopRequest
 from boxie_test_support.execution import Daemon
 from boxie_test_support.supervisor import Clock
 from lifecycle_support import setup
+from temporalio.exceptions import ApplicationError
 
 
 @pytest.mark.parametrize("limits", [{"pids": 1}, {"nofile": 8}])
@@ -193,10 +198,10 @@ def test_lost_prestart_delete_ack_is_reconciled_before_new_create(
 
 
 async def left_running(
-    root: Path, *, running: bool
+    root: Path, *, running: bool, **changes: Any
 ) -> tuple[Supervisor, EnsureRequest, Daemon, Clock, AsyncMock]:
     """Return the replacement for a supervisor that stopped after starting a job."""
-    old, request, docker, clock, guard = await setup(root, is_job=True)
+    old, request, docker, clock, guard = await setup(root, is_job=True, **changes)
     old.jobs = AsyncMock(spec=JobRunner)
     activity = old.executions[request.ref.id].activity
     assert activity is not None
@@ -265,6 +270,101 @@ def test_an_outage_at_startup_keeps_a_finished_job_past_its_deadline(
             assert await replacement.recover(request.ref.id) is not running
             assert bool(docker.deleted_ids) is running
             assert runner.collect.called is not running
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())
+
+
+def test_an_expired_workflow_waits_for_the_result_of_a_finished_job(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        replacement, request, _, clock, runner = await left_running(tmp_path, running=False)
+        clock.advance_wall(3601)
+        finished = asyncio.Event()
+
+        async def publish() -> None:
+            await finished.wait()
+
+        def collect(execution: SandboxExecution, _: str) -> None:
+            execution.job_task = asyncio.create_task(publish())
+
+        runner.collect.side_effect = collect
+        repository = AsyncMock()
+        repository.load_request.return_value = SimpleNamespace(
+            sandbox_id=request.ref.id, principal=request.principal, spec=request.spec
+        )
+        activities = LifecycleActivities(repository, replacement)
+        expired = StopRequest(sandbox_id=str(request.ref.id), reason="expired")
+        await replacement.start()
+        try:
+            for _ in range(2):
+                with pytest.raises(ApplicationError, match="result pending"):
+                    await activities.request_stop(expired)
+            repository.terminate.assert_not_awaited()
+            runner.collect.assert_called_once()
+            finished.set()
+            await asyncio.sleep(0)
+            await activities.request_stop(expired)
+            repository.terminate.assert_awaited_once()
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())
+
+
+def test_an_expired_workflow_stops_waiting_for_an_unreadable_result(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        replacement, request, _, clock, runner = await left_running(tmp_path, running=False)
+        runner.collect.side_effect = lambda execution, _: setattr(
+            execution, "job_task", asyncio.create_task(asyncio.Event().wait())
+        )
+        await replacement.start()
+        try:
+            assert replacement.collecting(request.ref.id)
+            clock.advance(3601)
+            assert not replacement.collecting(request.ref.id)
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())
+
+
+def test_a_job_stopped_during_adoption_is_not_collected(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        replacement, request, docker, _, runner = await left_running(tmp_path, running=True)
+
+        async def expire(*_: object) -> bool:
+            await replacement.remove(request.ref, TerminationReason.EXPIRED)
+            return True
+
+        runner.receipts.adopt.side_effect = expire
+        await replacement.start()
+        try:
+            runner.receipts.adopt.assert_awaited_once()
+            runner.collect.assert_not_called()
+            assert not docker.resources
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())
+
+
+def test_a_stalled_database_cannot_block_startup(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        replacement, request, docker, _, runner = await left_running(
+            tmp_path, running=True, docker_timeout=0.05
+        )
+
+        async def stall(*_: object) -> None:
+            await asyncio.Event().wait()
+
+        runner.receipts.adopt.side_effect = stall
+        async with asyncio.timeout(5):
+            await replacement.start()
+        try:
+            assert docker.resources
+            runner.receipts.adopt.side_effect = None
+            assert await replacement.recover(request.ref.id)
         finally:
             await replacement.close()
 

@@ -235,9 +235,9 @@ static uint64_t parse_count(const char *text) {
     return value;
 }
 
-static int64_t monotonic_seconds(void) {
+static int64_t seconds(clockid_t clock) {
     struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) < 0) _exit(FAILURE);
+    if (clock_gettime(clock, &now) < 0) _exit(FAILURE);
     return now.tv_sec;
 }
 
@@ -245,8 +245,9 @@ int main(int argc, char **argv) {
     if (getpid() != 1 || argc < 5 || strcmp(argv[3], "--") || argv[4][0] != '/') return FAILURE;
     remaining = parse_count(argv[1]);
     /* The supervisor enforces the exact deadline. This bounds a job whose
-     * supervisor never comes back. */
-    int64_t deadline = monotonic_seconds() + (int64_t)parse_count(argv[2]);
+     * supervisor never comes back, however long it queued before it started. */
+    int64_t deadline =
+        seconds(CLOCK_MONOTONIC) + (int64_t)parse_count(argv[2]) - seconds(CLOCK_REALTIME);
     /* Block the same-UID workload from reopening PID 1's Docker output via procfs. */
     if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) < 0) return FAILURE;
     close_inherited();
@@ -303,7 +304,7 @@ int main(int argc, char **argv) {
             if (kill(-1, SIGKILL) < 0 && errno != ESRCH) return FAILURE;
         }
         if (code >= 0 && fds[0].fd < 0 && fds[1].fd < 0) break;
-        struct timespec timeout = {.tv_sec = deadline - monotonic_seconds()};
+        struct timespec timeout = {.tv_sec = deadline - seconds(CLOCK_MONOTONIC)};
         if (timeout.tv_sec <= 0) return FAILURE;
         if (ppoll(fds, 2, &timeout, &wait_mask) < 0) {
             if (errno == EINTR) continue;

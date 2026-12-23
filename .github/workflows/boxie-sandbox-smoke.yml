@@ -7,19 +7,16 @@ on:
     paths:
       - '.github/scripts/install-gvisor.sh'
       - '.github/workflows/boxie-sandbox-smoke.yml'
-      - 'packages/boxie/sandbox/Dockerfile'
-      - 'packages/boxie/sandbox/Dockerfile.dockerignore'
-      - 'packages/boxie/sandbox/shell.sh'
-      - 'packages/boxie/sandbox/artifact-builtins.bash'
-      - 'packages/boxie/sandbox/fixtures/**'
-      - 'packages/boxie/sandbox/Job.Dockerfile'
-      - 'packages/boxie/sandbox/Job.Dockerfile.dockerignore'
-      - 'packages/boxie/compose.dev.yml'
-      - 'packages/boxie/dev/**'
-      - 'packages/boxie/src/boxie/client/**'
-      - 'packages/boxie/src/boxie/sandbox/execution/**'
-      - 'packages/shish/src/**'
-      - 'tools/local-dev/src/local_dev/boxie.py'
+      - 'packages/boxie/**'
+      - 'packages/shish/**'
+      - 'tools/local-dev/**'
+      - 'tools/sanctuary-dev/**'
+      - 'infra/images/App.Dockerfile'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'rust-toolchain.toml'
+      - 'pyproject.toml'
+      - 'uv.lock'
 
 permissions:
   contents: read
@@ -96,6 +93,7 @@ jobs:
           exit 3
           SCRIPT
           job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/steps.sh" --key crash --detach | tail -n 1)
+          until [[ -n $(docker ps --quiet --filter label=boxie.host) ]]; do sleep 1; done
           sleep 5
           uv run --locked sdev boxie restart --crash
           status=0

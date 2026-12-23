@@ -67,7 +67,8 @@ the script ran once.
 
 Submitting `steps.sh` again with `--key first-run` returns the same job without
 running the script again. A changed script under that key is refused. Omit `--key`
-to run a script afresh.
+to run a script afresh. If a submission is interrupted, the client prints the key
+that returns the same job.
 
 ## What a script can use
 

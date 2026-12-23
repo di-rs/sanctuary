@@ -8,7 +8,14 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from boxie.client.jobs import JobClient, JobError, JobOutcome, pack, save_files
+from boxie.client.jobs import (
+    JobClient,
+    JobError,
+    JobOutcome,
+    pack,
+    prepare_directory,
+    save_files,
+)
 
 FAILURE = 125
 
@@ -57,12 +64,22 @@ def report(job: UUID, outcome: JobOutcome, files: Path | None) -> int:
         if files is None:
             print(f"boxie: get the saved files with: boxie wait {job} --files DIR", file=sys.stderr)
         else:
-            for name in save_files(outcome.files, files):
+            try:
+                saved = save_files(outcome.files, files)
+            except JobError, OSError:
+                print(
+                    f"boxie: try another directory with: boxie wait {job} --files DIR",
+                    file=sys.stderr,
+                )
+                raise
+            for name in saved:
                 print(f"boxie: saved {files / name}", file=sys.stderr)
     return outcome.exit_code
 
 
 def execute(args: argparse.Namespace, client: JobClient) -> int:
+    if args.files is not None:
+        prepare_directory(args.files)
     if args.action == "run":
         inputs = {path.name: path.read_bytes() for path in args.input}
         if len(inputs) != len(args.input):
@@ -71,8 +88,8 @@ def execute(args: argparse.Namespace, client: JobClient) -> int:
         key = args.key or str(uuid4())
         try:
             job = client.submit(archive, key)
-        except JobError as error:
-            if error.status is None:
+        except BaseException as error:
+            if not (isinstance(error, JobError) and error.refused):
                 print(
                     f"boxie: Boxie may have the job; retry safely with --key {key}", file=sys.stderr
                 )
@@ -102,6 +119,10 @@ def main() -> int:
             base_url=url, headers={"Authorization": f"Bearer {token}"}, timeout=30
         ) as http:
             return execute(args, JobClient(http))
+    except KeyboardInterrupt:
+        return 130
     except (JobError, OSError, httpx.HTTPError) as error:
         print(f"boxie: {error}", file=sys.stderr)
-        return FAILURE
+    except Exception as error:
+        print(f"boxie: unexpected reply from Boxie: {error!r}", file=sys.stderr)
+    return FAILURE
