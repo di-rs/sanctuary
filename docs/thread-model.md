@@ -140,6 +140,10 @@ The signing key stays in the installation's private volume, which only the setup
 container mounts whole. Certificates last ten years and are not rotated. No backup
 exists yet.
 
+On a developer's machine the same file is for trusted scripts and disposable data. Without
+`runsc`, `sdev boxie` falls back to `runc`, so sandboxes share the host kernel. The server
+script never falls back.
+
 The opt-in [playground development Compose stack](../tools/cli-playground/compose.dev.yml)
 uses real CLI binaries and PTYs inside one non-root container, backed by the
 terminal transport test harness. It is for trusted local code and disposable data,

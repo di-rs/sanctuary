@@ -13,9 +13,15 @@ on:
       - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - '.cargo/**'
-      - 'tools/cli-check/src/cli_check/boxie*'
-      - '.github/workflows/boxie-cli-tests.yml'
       - '!packages/boxie/**'
+      - 'packages/boxie/sandbox/**'
+      - 'infra/compose.yml'
+      - 'infra/stack/**'
+      - 'tools/cli-testing/**'
+      - 'tools/cli-check/src/**'
+      - 'tools/local-dev/src/**'
+      - '.github/scripts/install-gvisor.sh'
+      - '.github/workflows/boxie-cli-tests.yml'
       - '!**/*.md'
 
 permissions:
@@ -55,39 +61,32 @@ jobs:
           cache-dependency-glob: uv.lock
           cache-suffix: ${{ github.job }}
       - name: 🔎 Select changed commands
-        id: select
         run: |
           uv run --locked cli-check boxie --base "$BASE_SHA" --head "$HEAD_SHA" --list-packages | tee "$RUNNER_TEMP/commands"
-          if [[ ! -s $RUNNER_TEMP/commands && $(git diff --name-only "$BASE_SHA...$HEAD_SHA" -- 'tools/cli-check/src/cli_check/boxie*' .github/workflows/boxie-cli-tests.yml) ]]; then
-            echo 'Only the check itself changed, so test it on a sample.'
+          if [[ ! -s $RUNNER_TEMP/commands ]]; then
+            echo 'No command changed, so test the check itself on a sample.'
             printf '%s\n' head sort jq > "$RUNNER_TEMP/commands"
           fi
-          echo "count=$(wc -l < "$RUNNER_TEMP/commands")" >> "$GITHUB_OUTPUT"
       - name: 🛡️ Install signed gVisor and configure sandbox runtime
-        if: steps.select.outputs.count != '0'
         run: bash .github/scripts/install-gvisor.sh
       - name: 📌 Put the checkout where sandboxes see it
-        if: steps.select.outputs.count != '0'
         run: |
           sudo mkdir -p /opt/artifact
           sudo mount --bind "$PWD" /opt/artifact
       - name: ♻️ Cache Rust dependencies and build artifacts
-        if: steps.select.outputs.count != '0'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-bin: false
       - name: 🏗️ Build and start Boxie
-        if: steps.select.outputs.count != '0'
         timeout-minutes: 25
         run: uv run --locked sdev boxie up
       - name: 🧪 Test the commands in sandboxes
-        if: steps.select.outputs.count != '0'
         run: |
           mapfile -t commands < "$RUNNER_TEMP/commands"
           uv run --locked cli-check boxie "${commands[@]}"
       - name: 🧾 Show service logs after a failure
-        if: failure() && steps.select.outputs.count != '0'
+        if: failure()
         run: uv run --locked sdev boxie logs --no-follow
       - name: 🧹 Remove the stack
-        if: always() && steps.select.outputs.count != '0'
+        if: always()
         run: uv run --locked sdev boxie down

@@ -24,10 +24,12 @@ lost host.
    digests in the run summary.
 2. The first time, open each new package on GitHub and make it public. The
    server has no registry credentials.
-3. Copy the three lines into [release.env](release.env) and merge that change.
+3. Copy the four lines into [release.env](release.env) and merge that change.
 
-The server applies any change to `infra/` that reaches `master`. To roll back,
-revert the change to `release.env`. A release that includes a database
+The server acts only when `release.env` changes on `master`. It takes the rest of
+`infra/` from `BOXIE_SOURCE`, the commit its images were built from, so other
+changes here wait for the next release. To roll back, revert the change to
+`release.env`. A release that includes a database
 migration may not be reversible, so check the
 [database notes](../packages/boxie/docs/database.md) first.
 
@@ -77,8 +79,17 @@ uv run --package boxie boxie run steps.sh
 | --- | --- |
 | See the services | `docker compose -p sanctuary ps` |
 | Read their logs | `docker compose -p sanctuary logs api supervisor` |
-| Apply `master` now | `systemctl start sanctuary-update` |
+| Check for a release now | `systemctl start sanctuary-update` |
+| Apply the same release again | `rm /opt/sanctuary/.git/sanctuary-applied`, then the command above |
 | List running sandboxes | `docker ps --filter label=boxie.host=sanctuary` |
+
+A release does not touch Docker's settings, gVisor or the timer's own unit files.
+Run `bash /opt/sanctuary/infra/server/setup.sh` again after a release that changes
+[server/](server). Running scripts continue through it.
+
+If PostgreSQL is killed in the first seconds of the very first start, it may never
+become healthy. Nothing is stored at that point, so run
+`docker compose -p sanctuary down --volumes` and apply the release again.
 
 A reboot ends every running script. To avoid that, stop the timer and the API,
 which stops new work, and wait until no sandbox is listed:

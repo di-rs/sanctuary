@@ -30,6 +30,11 @@ class JobError(Exception):
         super().__init__(message)
         self.status = status
 
+    @property
+    def refused(self) -> bool:
+        """Whether Boxie answered that it did not accept the request."""
+        return self.status is not None and self.status < 500
+
 
 @dataclass(frozen=True)
 class JobOutcome:
@@ -55,22 +60,33 @@ def read_tree(directory: Path) -> dict[str, bytes]:
     return files
 
 
+def detail(response: httpx.Response) -> str:
+    try:
+        return f"HTTP {response.status_code}: {response.json()['detail']}"
+    except ValueError, KeyError, TypeError:
+        return f"HTTP {response.status_code}"
+
+
 def pack(script: bytes, inputs: dict[str, bytes]) -> bytes:
     """Build the same ZIP for the same content, so a retry is an exact retry."""
     if SCRIPT_NAME in inputs:
         raise JobError(f"an input cannot be named {SCRIPT_NAME}; Boxie stores the script there")
     buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+    with zipfile.ZipFile(buffer, "w") as archive:
         for name, content in sorted({SCRIPT_NAME: script, **inputs}.items()):
-            archive.writestr(zipfile.ZipInfo(name), content, zipfile.ZIP_DEFLATED)
+            archive.writestr(zipfile.ZipInfo(name), content)
     return buffer.getvalue()
+
+
+def prepare_directory(directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    if any(directory.iterdir()):
+        raise JobError(f"{directory} is not empty")
 
 
 def save_files(archive: bytes, directory: Path) -> list[str]:
     """Extract into a new or empty directory. The names came from the job."""
-    directory.mkdir(parents=True, exist_ok=True)
-    if any(directory.iterdir()):
-        raise JobError(f"{directory} is not empty")
+    prepare_directory(directory)
     with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
         entries = bundle.infolist()
         for entry in entries:
@@ -102,10 +118,10 @@ class JobClient:
         while response is None:
             try:
                 attempt = request()
-                if attempt.status_code not in (429, 502, 503, 504):
+                if attempt.status_code not in (429, 500, 502, 503, 504):
                     response = attempt
                     continue
-                problem = f"HTTP {attempt.status_code}"
+                problem = detail(attempt)
             except httpx.TransportError as error:
                 problem = type(error).__name__
             if self.monotonic() + delay > deadline:
@@ -113,11 +129,7 @@ class JobClient:
             self.sleep(delay)
             delay = min(10, delay * 2)
         if response.is_error:
-            try:
-                detail = response.json()["detail"]
-            except ValueError, KeyError, TypeError:
-                detail = "request rejected"
-            raise JobError(f"HTTP {response.status_code}: {detail}", response.status_code)
+            raise JobError(detail(response), response.status_code)
         return response
 
     def submit(self, archive: bytes, key: str) -> UUID:
@@ -139,19 +151,32 @@ class JobClient:
         except JobError as error:
             if error.status != 404:
                 raise
-            self._send(
-                lambda: self.http.put(
-                    f"/v1/artifacts/{artifact}",
-                    content=archive,
-                    headers={"X-Content-SHA256": digest},
+            try:
+                self._send(
+                    lambda: self.http.put(
+                        f"/v1/artifacts/{artifact}",
+                        content=archive,
+                        headers={"X-Content-SHA256": digest},
+                    )
                 )
-            )
-            response = create()
+            except JobError as conflict:
+                # Another run of this same submission got here first. Its job answers the key.
+                if conflict.status != 409:
+                    raise
+            try:
+                response = create()
+            except JobError as error:
+                if error.refused:
+                    self._discard(artifact)
+                raise
         # An admitted job holds its own reference, so Boxie can delete the input after it.
-        # Try once: a failed clean-up must not hide or delay the ID of an accepted job.
+        self._discard(artifact)
+        return UUID(response.json()["id"])
+
+    def _discard(self, artifact: UUID) -> None:
+        """Try once: a failed clean-up must not hide or delay the answer to a submission."""
         with suppress(httpx.TransportError):
             self.http.delete(f"/v1/artifacts/{artifact}")
-        return UUID(response.json()["id"])
 
     def wait(self, job: UUID) -> JobOutcome:
         delay = POLL_SECONDS
@@ -169,10 +194,10 @@ class JobClient:
             raise JobError("the job was stopped before it started")
         result = self._send(lambda: self.http.get(f"/v1/jobs/{job}/result")).json()
         files = None
-        if result["files_bytes"]:
+        if result.get("files_bytes"):
             response = self._send(lambda: self.http.get(f"/v1/jobs/{job}/files"))
             files = response.content
-            if hashlib.sha256(files).hexdigest() != response.headers["X-Content-SHA256"]:
+            if hashlib.sha256(files).hexdigest() != response.headers.get("X-Content-SHA256"):
                 raise JobError("the saved files arrived damaged")
         return JobOutcome(
             result["exit_code"],
@@ -180,5 +205,5 @@ class JobClient:
             b64decode(result["stderr_base64"]),
             result["truncated"],
             files,
-            result["files_omitted"],
+            result.get("files_omitted", False),
         )

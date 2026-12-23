@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start or update Boxie from this checkout's infra/release.env. Running jobs are left alone.
+# Start or update Boxie from this checkout, with the images release.env names. Running jobs are left alone.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 export BOXIE_RELEASE=${1:?pass a release name}
@@ -7,7 +7,7 @@ project=${SANCTUARY_PROJECT:-sanctuary}
 
 set -a
 # shellcheck source=/dev/null
-. "${SANCTUARY_RELEASE_FILE:-release.env}"
+. "${SANCTUARY_RELEASE_FILE:-./release.env}"
 set +a
 for image in "${BOXIE_IMAGE:?release.env names no image}" "${BOXIE_JOB_IMAGE:?}" "${BOXIE_TERMINAL_IMAGE:?}"; do
     docker image inspect "$image" >/dev/null 2>&1 || docker pull --quiet "$image"

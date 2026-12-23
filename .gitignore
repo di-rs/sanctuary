@@ -13,6 +13,7 @@ node_modules/
 /utils/comp_macro/wip/
 .env
 *.env
+!/infra/release.env
 !/tools/cli-playground/infra/*.env.example
 /tools/cli-playground/infra/Pulumi.*.yaml
 !/tools/cli-playground/infra/Pulumi.example.yaml

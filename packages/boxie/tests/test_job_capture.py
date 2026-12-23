@@ -16,6 +16,7 @@ from uuid import uuid4
 import pytest
 from aiodocker import Docker
 from aiodocker.containers import DockerContainer
+from aiohttp import ClientPayloadError
 from boxie.domain.models import ProfileSnapshot, SandboxLimits, TerminationReason
 from boxie.persistence.models import JobResult
 from boxie.sandbox.docker import DockerBackend, container_config
@@ -178,9 +179,20 @@ def test_collector_rereads_the_log_and_retries_publication(
         docker = Mock(
             job_exit_code=AsyncMock(return_value=0),
             inspect=AsyncMock(
-                side_effect=[Mock(running=True), OSError("daemon restarting"), Mock(running=False)]
+                side_effect=[
+                    Mock(running=True),
+                    OSError("daemon restarting"),
+                    Mock(running=True),
+                    Mock(running=False),
+                ]
             ),
-            job_log=Mock(side_effect=[log([wire[:10]]), log([wire])]),
+            job_log=Mock(
+                side_effect=[
+                    log([wire[:10]]),
+                    ClientPayloadError("daemon died while sending the log"),
+                    log([wire]),
+                ]
+            ),
         )
         receipts = Mock(complete=AsyncMock(side_effect=[OSError("database restarting"), None]))
         execution = Mock()

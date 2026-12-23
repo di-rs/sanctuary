@@ -6,7 +6,7 @@ Only the provisioning credential is a PostgreSQL administrator.
 
 ## Start a fresh database
 
-The [Compose file](../../../infra/compose.yml) runs one cluster. Boxie and Temporal each own their databases through a separate login. The [first start](../../../infra/stack/databases.sh) creates both logins before the application migrations run.
+The [Compose file](../../../infra/compose.yml) runs one cluster. Boxie and Temporal each own their databases through a separate login. [databases.sh](../../../infra/stack/databases.sh) creates both logins on every start, before the application migrations run, if they are missing.
 
 ## Apply Boxie migrations
 
@@ -31,7 +31,7 @@ and artifact reconciliation.
 
 ## Preserve data
 
-The cluster is stored in the `database` volume. No backup exists yet. Take a dump and test restoring it before a major PostgreSQL upgrade, and use a fresh cluster with a tested upgrade or dump-and-restore procedure.
+The cluster is stored in the `database` volume. No backup exists yet. PostgreSQL keeps each major version's data in its own directory, so changing the major version of the image starts an empty cluster and leaves the old data unused on disk. Take a dump and test restoring it before a major PostgreSQL upgrade, and use a fresh cluster with a tested upgrade or dump-and-restore procedure.
 
 ## Boxie schema and retention
 
@@ -80,7 +80,8 @@ count. A lower budget blocks new jobs until enough bytes are available.
 Apply migrations through `0011_job_files` before starting a supervisor that saves
 job files. The files are stored in `job_results` and share the output reservation
 and the seven-day window. The previous release can run against the migrated
-schema. Downgrading past this revision drops the saved files.
+schema. Downgrading past this revision drops the saved files
+and releases the budget they held.
 
 ## Artifact storage and collection
 

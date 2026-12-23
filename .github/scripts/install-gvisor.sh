@@ -13,3 +13,5 @@ sudo apt-get install -y runsc
 sudo runsc install -- --platform=systrap --fdlimit=4096
 sudo systemctl restart docker
 runsc --version
+# Without this, sandboxes would quietly run on the ordinary runtime.
+docker info --format '{{json .Runtimes}}' | grep -q '"runsc"'

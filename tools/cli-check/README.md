@@ -69,7 +69,8 @@ your branch. Add `--list-packages` to print them without running anything.
 
 Sandboxes have no network, no Python and a workspace that cannot run programs, so
 a few tests cannot pass there. [boxie-skips.toml](src/cli_check/boxie-skips.toml)
-lists them with the reason. A test that is not listed must pass.
+lists them with the reason. A test that is not listed must pass. A command passes
+only when each of its test programs reports a result and at least one test ran.
 
 ## Develop the checker
 

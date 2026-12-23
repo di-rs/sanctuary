@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from local_dev import boxie, command
 from local_dev.boxie import BoxieStack
+from local_dev.stack import DevError
 
 
 @pytest.mark.parametrize(
@@ -79,3 +80,17 @@ def test_client_owns_run_arguments_and_exit_code(
     monkeypatch.setattr("sys.argv", ["local-dev", "boxie", "status", "--key"])
     with pytest.raises(SystemExit):
         command.main()
+
+
+def test_a_stopped_stack_is_explained_and_help_needs_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(_stack: BoxieStack, *args: str, **_: object) -> str:
+        raise subprocess.CalledProcessError(1, args)
+
+    monkeypatch.setattr(BoxieStack, "run", refuse)
+    stack = BoxieStack(tmp_path)
+    with pytest.raises(DevError, match="sdev boxie up"):
+        stack.client("run", "job.sh")
+    monkeypatch.setattr(subprocess, "run", lambda *_, **__: subprocess.CompletedProcess([], 0))
+    assert stack.client("run", "--help") == 0

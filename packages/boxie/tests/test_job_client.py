@@ -35,6 +35,7 @@ class Api:
     ) -> None:
         self.consumer = consumer
         self.artifacts: dict[str, bytes] = {}
+        self.uploads: list[bytes] = []
         self.jobs: dict[str, dict[str, object]] = {}
         self.outages: list[Callable[[httpx.Request], httpx.Response]] = []
         self.states = ["queued", "running", final]
@@ -54,6 +55,7 @@ class Api:
             content = request.read()
             assert request.headers["X-Content-SHA256"] == hashlib.sha256(content).hexdigest()
             self.artifacts[identifier] = content
+            self.uploads.append(content)
             return httpx.Response(201, json={})
         if path == "/v1/jobs":
             body, key = json.loads(request.read()), request.headers["Idempotency-Key"]
@@ -123,7 +125,7 @@ def test_run_reports_the_scripts_output_files_and_exit_code(
     assert captured.out == b"out\xff" and b"err\n" in captured.err
     assert (tmp_path / "saved/report/a.txt").read_bytes() == b"saved"
     assert (tmp_path / "saved/tool").stat().st_mode & 0o100
-    with zipfile.ZipFile(io.BytesIO(sent[0])) as archive:
+    with zipfile.ZipFile(io.BytesIO(api.uploads[0])) as archive:
         assert archive.namelist() == ["data.csv", "run.sh"]
     [body] = api.jobs.values()
     assert body["command"] == list(COMMAND) and not api.artifacts
@@ -177,7 +179,12 @@ def test_a_directory_is_sent_by_relative_name_without_links(tmp_path: Path) -> N
     api = Api()
     arguments = ["run", str(script), "--detach", "--directory", str(tree)]
     assert execute(parser().parse_args(arguments), api.client()) == 0
-    assert read_tree(tree) == {"a/b/data": b"\0data", "top": b"top"}
+    with zipfile.ZipFile(io.BytesIO(api.uploads[0])) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    assert files == {"run.sh": b"true", "a/b/data": b"\0data", "top": b"top"}
+    (tmp_path / "top").write_text("other")
+    with pytest.raises(JobError, match="also in the directory"):
+        execute(parser().parse_args([*arguments, "--input", str(tmp_path / "top")]), api.client())
     (tree / "link").symlink_to("top")
     with pytest.raises(JobError, match="link is a link"):
         read_tree(tree)
@@ -195,6 +202,88 @@ def test_an_unconfirmed_submission_names_the_key_to_retry(
     with pytest.raises(JobError, match="stayed unavailable"):
         execute(parser().parse_args(["run", str(script)]), api.client())
     assert "retry safely with --key " in capfd.readouterr().err
+
+
+@pytest.mark.parametrize("failure", [KeyboardInterrupt, ValueError])
+def test_a_submission_cut_short_names_the_key_to_retry(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str], failure: type[BaseException]
+) -> None:
+    def cut_short(_: httpx.Request) -> httpx.Response:
+        raise failure
+
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    api = Api()
+    api.outages = [cut_short]
+    with pytest.raises(failure):
+        execute(parser().parse_args(["run", str(script)]), api.client())
+    assert "retry safely with --key " in capfd.readouterr().err
+
+
+def test_a_server_error_after_admission_does_not_run_the_script_again(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    api = Api()
+
+    def accept_then_fail(request: httpx.Request) -> httpx.Response:
+        response = api(request)
+        if request.url.path == "/v1/jobs" and response.status_code == 202:
+            replies.append(response)
+            return response if len(replies) > 1 else httpx.Response(500)
+        return response
+
+    replies: list[httpx.Response] = []
+    client = api.client()
+    client.http = httpx.Client(
+        transport=httpx.MockTransport(accept_then_fail), base_url="http://boxie"
+    )
+    assert execute(parser().parse_args(["run", str(script), "--detach"]), client) == 0
+    assert capfd.readouterr().out.strip() == str(JOB)
+    assert len(replies) == 2 and len(api.jobs) == 1
+
+
+def test_a_concurrent_run_of_the_same_key_returns_the_same_job() -> None:
+    api = Api()
+    first, second = api.client(), api.client()
+    archive = pack(b"echo hi\n", {})
+
+    def other_run_wins(request: httpx.Request) -> httpx.Response:
+        if request.method == "PUT":
+            assert first.submit(archive, "nightly") == JOB
+            return httpx.Response(409, json={"detail": "artifact ID is in use"})
+        return api(request)
+
+    second.http = httpx.Client(
+        transport=httpx.MockTransport(other_run_wins), base_url="http://boxie"
+    )
+    assert second.submit(archive, "nightly") == JOB
+    assert len(api.jobs) == 1
+
+
+def test_a_refused_job_leaves_no_uploaded_input() -> None:
+    api = Api()
+
+    def refuse_job(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/jobs" and api.artifacts:
+            return httpx.Response(422, json={"detail": "command is not allowed"})
+        return api(request)
+
+    client = api.client()
+    client.http = httpx.Client(transport=httpx.MockTransport(refuse_job), base_url="http://boxie")
+    with pytest.raises(JobError, match="HTTP 422: command is not allowed"):
+        client.submit(pack(b"echo hi\n", {}), "nightly")
+    assert not api.artifacts and not api.jobs
+
+
+def test_an_unusable_files_directory_is_refused_before_the_script_runs(tmp_path: Path) -> None:
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    api = Api()
+    with pytest.raises(JobError, match="not empty"):
+        execute(parser().parse_args(["run", str(script), "--files", str(tmp_path)]), api.client())
+    assert not api.jobs
 
 
 def test_consumers_sharing_a_key_and_script_use_separate_artifacts() -> None:

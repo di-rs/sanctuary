@@ -18,5 +18,21 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    sandboxes = sa.table("sandboxes", sa.column("id"), sa.column("reserved_result_bytes"))
+    results = sa.table(
+        "job_results",
+        sa.column("sandbox_id"),
+        sa.column("stdout"),
+        sa.column("stderr"),
+        sa.column("files"),
+    )
+    op.execute(
+        sandboxes.update()
+        .where(sandboxes.c.id == results.c.sandbox_id, results.c.files.is_not(None))
+        .values(
+            reserved_result_bytes=sa.func.octet_length(results.c.stdout)
+            + sa.func.octet_length(results.c.stderr)
+        )
+    )
     op.drop_column("job_results", "files_omitted")
     op.drop_column("job_results", "files")

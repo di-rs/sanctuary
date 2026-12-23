@@ -11,7 +11,7 @@ import socket
 import zipfile
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 from uuid import UUID
@@ -226,13 +226,18 @@ async def assert_expired_receipt(
         ("cancel_running", "outcome_unknown", 1),
         ("kill_running", "succeeded", 1),
         ("stop_running", "succeeded", 1),
+        ("past_deadline", "succeeded", 1),
     ],
 )
 def test_private_job_recovery(
     postgres_dsn: str, tmp_path: Path, boundary: str, expected: str, effects: int
 ) -> None:
     migrate(postgres_dsn)
-    policy = LifetimePolicy(max_seconds=900, idle_seconds=300, disconnect_seconds=60)
+    policy = LifetimePolicy(
+        max_seconds=40 if boundary == "past_deadline" else 900,
+        idle_seconds=30,
+        disconnect_seconds=30,
+    )
     config = configuration(tmp_path, policy_maximum=policy)
     replacement = config.model_copy(
         update={
@@ -251,7 +256,7 @@ def test_private_job_recovery(
         if boundary == "before_authorization"
         else "printf 'out\\377'; printf 'err' >&2"
     )
-    running = boundary in ("kill_running", "stop_running")
+    running = boundary in ("kill_running", "stop_running", "past_deadline")
     if running:
         output = f'/bin/sleep 8; {output}; printf saved > "$BOXIE_OUTPUT/file"'
     finish = "exec /bin/sleep 600" if boundary == "cancel_running" else f"exit {exit_code}"
@@ -367,6 +372,9 @@ def test_private_job_recovery(
                     assert original.exitcode is not None
             if running:
                 assert docker("ps", "-q", "--filter", installation_filter)
+            if boundary == "past_deadline":
+                await asyncio.sleep(max(0, (deadline - datetime.now(UTC)).total_seconds()) + 1)
+                assert not docker("ps", "-q", "--filter", installation_filter)
             if boundary == "cancel_running":
                 async with httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as stopped:
                     assert (await stopped.delete(route, headers=FOREIGN_AUTH)).status_code == 404

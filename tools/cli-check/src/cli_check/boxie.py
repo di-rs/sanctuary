@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -45,26 +46,33 @@ def affected(root: Path, packages: list[Package], base: str, head: str) -> list[
         for name, directory in commands.items()
         if any(path.startswith(directory + "/tests/") for path in paths)
     }
+    skips = SKIPS.relative_to(Path(__file__).parents[4]).as_posix()
+    if skips in paths:
+        merge_base = git(root, "merge-base", base, head).strip()
+        existed = git(root, "ls-tree", "--name-only", merge_base, "--", skips)
+        before = parse_skips(git(root, "show", f"{merge_base}:{skips}")) if existed else {}
+        after = parse_skips(git(root, "show", f"{head}:{skips}"))
+        selected |= {name for name in commands if before.get(name) != after.get(name)}
     return sorted(selected)
 
 
-def load_skips(path: Path = SKIPS) -> dict[str, list[str]]:
+def parse_skips(content: str) -> dict[str, list[str]]:
     skips: dict[str, list[str]] = {}
-    for group in tables(tomllib.loads(path.read_text())["skip"]):
+    for group in tables(tomllib.loads(content)["skip"]):
         string(group["reason"], "skip.reason")
         for entry in strings(group["tests"], "skip.tests"):
             package, separator, test = entry.partition("::")
             if not separator or not test or test in skips.get(package, []):
-                raise ValueError(f"{path.name}: expected one PACKAGE::TEST, got {entry}")
+                raise ValueError(f"{SKIPS.name}: expected one PACKAGE::TEST, got {entry}")
             skips.setdefault(package, []).append(test)
-    return skips
+    return {package: sorted(tests) for package, tests in skips.items()}
 
 
-def build(names: list[str], selectors: dict[str, str]) -> dict[str, Programs]:
-    if not (SANDBOX_ROOT / "Cargo.toml").is_file():
+def build(root: Path, names: list[str], selectors: dict[str, str]) -> dict[str, Programs]:
+    if not SANDBOX_ROOT.exists() or not SANDBOX_ROOT.samefile(root):
         raise ValueError(
             f"Mount this checkout at {SANDBOX_ROOT} first: "
-            f"sudo mkdir -p {SANDBOX_ROOT} && sudo mount --bind . {SANDBOX_ROOT}"
+            f"sudo mkdir -p {SANDBOX_ROOT} && sudo mount --bind {shlex.quote(str(root))} {SANDBOX_ROOT}"
         )
     command = ["cargo", "test", "--locked", "--no-run", "--message-format=json-render-diagnostics"]
     for name in names:
@@ -133,6 +141,12 @@ def stage(root: Path, directory: str, found: Programs, destination: Path) -> Non
             shutil.copyfile(source, target)
 
 
+def every_program_passed(output: str, programs: int) -> bool:
+    """Require each program's own summary, because the shell that reports the status is ours too."""
+    passed = re.findall(r"test result: ok\. (\d+) passed", output)
+    return len(passed) == programs and any(int(count) for count in passed)
+
+
 def run_job(root: Path, script_file: Path, inputs: Path) -> subprocess.CompletedProcess[str]:
     command = [
         *("uv", "run", "--quiet", "--locked", "--no-dev", "--project", str(root)),
@@ -147,13 +161,13 @@ def run_job(root: Path, script_file: Path, inputs: Path) -> subprocess.Completed
 def check(root: Path, packages: list[Package], names: list[str]) -> list[str]:
     """Return the packages whose tests failed or whose job has no result."""
     directories = {p.name: p.directory.relative_to(root).as_posix() for p in packages}
-    skips = load_skips()
+    skips = parse_skips(SKIPS.read_text())
     # Path selectors name the checkout, which Cargo sees at the sandbox's path here.
     selectors = {
         name: selector.replace(root.as_uri(), SANDBOX_ROOT.as_uri())
         for name, selector in cargo_selectors(root, packages).items()
     }
-    built = build(names, selectors)
+    built = build(root, names, selectors)
 
     def run(name: str) -> bool:
         started = time.monotonic()
@@ -163,12 +177,20 @@ def check(root: Path, packages: list[Package], names: list[str]) -> list[str]:
             job.write_text(script(directories[name], built[name].tests, skips.get(name, [])))
             result = run_job(root, job, inputs)
         elapsed = time.monotonic() - started
-        verdict = "passed" if result.returncode == 0 else f"failed ({result.returncode})"
+        passed = result.returncode == 0 and every_program_passed(
+            result.stdout, len(built[name].tests)
+        )
+        if passed:
+            verdict = "passed"
+        elif result.returncode:
+            verdict = f"failed ({result.returncode})"
+        else:
+            verdict = "failed (a test program reported no result)"
         note = f", {len(skips[name])} skipped" if name in skips else ""
         print(f"{name}: {verdict} in {elapsed:.0f} s{note}", file=sys.stderr, flush=True)
-        if result.returncode:
+        if not passed:
             print(result.stdout, file=sys.stderr, flush=True)
-        return result.returncode == 0
+        return passed
 
     with ThreadPoolExecutor(PARALLEL) as pool:
         return [

@@ -58,15 +58,21 @@ class BoxieStack:
         print(f"Ready: {self.url()}\nTry: sdev boxie run SCRIPT", flush=True)
 
     def url(self) -> str:
-        address = self.run("port", "api", "8090", capture=True).strip()
+        try:
+            address = self.run("port", "api", "8090", capture=True).strip()
+        except subprocess.CalledProcessError:
+            address = ""
         if not address.startswith("127.0.0.1:"):
             raise DevError("Boxie is not running. Start it with sdev boxie up.")
         return f"http://{address}"
 
     def client(self, *args: str) -> int:
         """Run the job client on the host, holding this stack's own consumer secret."""
-        token = self.run("exec", "-T", "api", "cat", "/state/consumer", capture=True).strip()
-        environment = {**os.environ, "BOXIE_URL": self.url(), "BOXIE_TOKEN": token}
+        environment = dict(os.environ)
+        if not {"-h", "--help"} & set(args):
+            environment["BOXIE_URL"] = self.url()
+            token = self.run("exec", "-T", "api", "cat", "/state/consumer", capture=True)
+            environment["BOXIE_TOKEN"] = token.strip()
         command = ["uv", "run", "--quiet", "--locked", "--no-dev", "--project", str(self.root)]
         command += ["--package", "boxie", "--", "boxie", *args]
         return subprocess.run(command, env=environment, check=False).returncode

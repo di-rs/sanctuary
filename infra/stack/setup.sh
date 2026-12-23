@@ -26,6 +26,10 @@ dsn() {
         "$(cat "$state/postgres/boxie")"
 }
 
+if [ -e "$state/ready" ] && [ ! -d "$state/ca" ]; then
+    echo 'This installation predates the current layout. Remove it first; on a laptop use: sdev boxie down' >&2
+    exit 1
+fi
 if [ ! -e "$state/ready" ]; then
     # An interrupted first start left nothing in use, so begin again.
     rm -rf "${state:?}"/*

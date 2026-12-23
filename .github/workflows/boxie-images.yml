@@ -35,6 +35,7 @@ jobs:
         run: |
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
           trap 'docker logout ghcr.io' EXIT
+          echo "BOXIE_SOURCE=$GITHUB_SHA" > "$RUNNER_TEMP/pins"
           for image in boxie boxie-job boxie-terminal; do
             docker tag "$image" "$REGISTRY/$image:$GITHUB_SHA"
             docker push --quiet "$REGISTRY/$image:$GITHUB_SHA"

@@ -132,7 +132,6 @@ labels:
           - ".github/actions/**"
           - ".github/rulesets/**"
           - ".github/dependabot.yml"
-          - ".github/actionlint.yaml"
           - "**/action.yml"
           - "**/action.yaml"
   - label: area:workspace

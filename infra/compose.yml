@@ -21,6 +21,12 @@ x-supervisor-state: &supervisor-state
   target: /state
   read_only: true
   volume: {subpath: supervisor}
+x-postgres-state: &postgres-state
+  type: volume
+  source: state
+  target: /state
+  read_only: true
+  volume: {subpath: postgres}
 x-temporal-state: &temporal-state
   type: volume
   source: state
@@ -66,19 +72,25 @@ services:
       interval: 1s
       retries: 60
     volumes:
-      - type: volume
-        source: state
-        target: /state
-        read_only: true
-        volume: {subpath: postgres}
+      - *postgres-state
       - database:/var/lib/postgresql
-      - ./stack/databases.sh:/docker-entrypoint-initdb.d/databases.sh:ro
+    networks: [internal]
+  # Runs on every start, so an interrupted first start repairs itself.
+  databases:
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    user: "999:999"
+    depends_on:
+      postgres: {condition: service_healthy}
+    entrypoint: [/bin/sh, /databases.sh]
+    volumes:
+      - ./stack/databases.sh:/databases.sh:ro
+      - *postgres-state
     networks: [internal]
   temporal-schema:
     image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
     user: "1000:1000"
     depends_on:
-      postgres: {condition: service_healthy}
+      databases: {condition: service_completed_successfully}
     entrypoint: [/bin/sh, /schema.sh]
     volumes:
       - ./stack/temporal-schema.sh:/schema.sh:ro
@@ -117,7 +129,7 @@ services:
   migrate:
     <<: *boxie
     depends_on:
-      postgres: {condition: service_healthy}
+      databases: {condition: service_completed_successfully}
     command: [python, -m, boxie.persistence.migrate, --dsn-file, /state/dsn]
     volumes: [*supervisor-state]
   namespace:

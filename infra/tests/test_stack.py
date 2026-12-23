@@ -55,6 +55,11 @@ def git(directory: Path, *args: str) -> str:
     ).stdout.strip()
 
 
+def write_script(path: Path, text: str) -> None:
+    path.write_text("#!/bin/sh\n" + text)
+    path.chmod(0o755)
+
+
 @pytest.fixture
 def server(tmp_path: Path) -> tuple[Path, Path]:
     """Return an upstream repository and the server's clone, with a recording apply script."""
@@ -62,7 +67,12 @@ def server(tmp_path: Path) -> tuple[Path, Path]:
     scripts = upstream / "infra/server"
     scripts.mkdir(parents=True)
     (scripts / "update.sh").write_bytes((INFRA / "server/update.sh").read_bytes())
-    (scripts / "apply.sh").write_text('echo "$1" >>"$APPLIED"\nexit "${APPLY_STATUS:-0}"\n')
+    (scripts / "apply.sh").write_text(
+        'echo "$(cat infra/version) $(grep IMAGE "$SANCTUARY_RELEASE_FILE")" >>"$APPLIED"\n'
+        'exit "${APPLY_STATUS:-0}"\n'
+    )
+    (upstream / "infra/version").write_text("one")
+    (upstream / "infra/release.env").write_text("BOXIE_SOURCE=\n")
     git(upstream, "init", "--quiet", "--initial-branch", "master")
     git(upstream, "add", ".")
     git(upstream, "commit", "--quiet", "--message", "first")
@@ -70,30 +80,78 @@ def server(tmp_path: Path) -> tuple[Path, Path]:
     return upstream, clone
 
 
-def test_update_applies_each_infra_change_until_it_succeeds(
+def test_update_applies_the_pinned_source_with_its_images_until_it_succeeds(
     server: tuple[Path, Path], tmp_path: Path
 ) -> None:
     upstream, clone = server
     log = tmp_path / "applied"
+    log.touch()
 
     def update(status: int = 0) -> int:
         environment = os.environ | {"APPLIED": str(log), "APPLY_STATUS": str(status)}
         command = ["bash", str(clone / "infra/server/update.sh")]
         return subprocess.run(command, env=environment, check=False).returncode
 
-    def commit(path: str) -> None:
-        (upstream / path).write_text("changed\n")
-        git(upstream, "add", ".")
-        git(upstream, "commit", "--quiet", "--message", path)
+    def commit(path: str, text: str) -> str:
+        (upstream / path).write_text(text)
+        git(upstream, "commit", "--quiet", "--all", "--message", path)
+        return git(upstream, "rev-parse", "HEAD")
 
+    def release(source: str, image: str) -> None:
+        commit("infra/release.env", f"BOXIE_SOURCE={source}\nBOXIE_IMAGE={image}\n")
+
+    first = git(upstream, "rev-parse", "HEAD")
+    assert update() == 1
+    second = commit("infra/version", "two")
+    release(first, "a")
     assert update(status=1) == 1
     assert update() == 0
     assert update() == 0
-    commit("README.md")
+    commit("infra/version", "three")
     assert update() == 0
-    assert len(log.read_text().splitlines()) == 2
-    commit("infra/release.env")
+    release(second, "b")
     assert update() == 0
-    first, second, third = log.read_text().splitlines()
-    assert first == second != third
-    assert third == git(upstream, "rev-parse", "HEAD:infra")
+    release(first, "a")
+    assert update() == 0
+    release("0" * 40, "c")
+    assert update() == 1
+    assert log.read_text().splitlines() == [
+        "one BOXIE_IMAGE=a",
+        "one BOXIE_IMAGE=a",
+        "two BOXIE_IMAGE=b",
+        "one BOXIE_IMAGE=a",
+    ]
+
+
+def test_apply_pulls_missing_images_and_starts_the_stack_with_their_ids(tmp_path: Path) -> None:
+    log, tools = tmp_path / "log", tmp_path / "bin"
+    tools.mkdir()
+    write_script(
+        tools / "docker",
+        """case "$*" in
+"image inspect --format"*) echo "sha256:$5" ;;
+"image inspect present") ;;
+"image inspect"*) exit 1 ;;
+info*) echo /docker ;;
+pull*) echo "$*" >>"$LOG" ;;
+compose*) echo "$* $BOXIE_JOB_IMAGE_ID $BOXIE_DATA_DIR $BOXIE_PORT" >>"$LOG" ;;
+esac
+""",
+    )
+    release = tmp_path / "release.env"
+    release.write_text("BOXIE_IMAGE=present\nBOXIE_JOB_IMAGE=job\nBOXIE_TERMINAL_IMAGE=present\n")
+    environment = os.environ | {
+        "PATH": f"{tools}:{os.environ['PATH']}",
+        "LOG": str(log),
+        "SANCTUARY_RELEASE_FILE": str(release),
+    }
+    command = ["bash", str(INFRA / "server/apply.sh"), "r1"]
+    subprocess.run(command, env=environment, check=True, capture_output=True)
+    pull, start = log.read_text().splitlines()
+    assert pull == "pull --quiet job"
+    assert start.startswith("compose --project-name sanctuary up --detach")
+    assert start.endswith("sha256:job /docker/volumes/sanctuary_data/_data 8090")
+    release.write_text("BOXIE_IMAGE=\n")
+    result = subprocess.run(command, env=environment, check=False, capture_output=True, text=True)
+    assert result.returncode
+    assert "names no image" in result.stderr

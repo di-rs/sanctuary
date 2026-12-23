@@ -1,4 +1,5 @@
 # Tests that cannot pass inside a Boxie sandbox. Every other test must pass there.
+# `catalog_is_valid` stands for a package's whole catalog, which cannot load without its fixtures.
 
 [[skip]]
 reason = "The sandbox image has no Python, which drives these terminals and processes."
