@@ -29,8 +29,7 @@ each case, and the [current architecture](architecture.md) maps the components.
 
 1. **Recover from losing a host.** Restore the databases, artifacts and
    installation identity on a fresh host and exercise a real job. The
-   [deployment review](../infra/docs/deployment-direction.md) describes that
-   rehearsal.
+   [infrastructure guide](../infra/README.md) describes the server this builds on.
 2. **Run Shish in terminals**, with the same isolation as jobs. Reconnecting to a
    terminal after a supervisor restart is a separate, later question.
 3. **Let users bring their own work.** Operators provision consumer identities,

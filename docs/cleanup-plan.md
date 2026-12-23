@@ -7,8 +7,8 @@ and [Boxie job cancellation](https://github.com/di-rs/sanctuary/pull/355).
 The queue and counts below describe the repository at the time of the review.
 
 For current work, use the [CLI roadmap](cli-roadmap.md), the
-[platform direction](platform-direction.md) or the operator's
-[deployment and recovery plan](../infra/docs/deployment-direction.md).
+[platform direction](platform-direction.md) or the
+[infrastructure guide](../infra/README.md).
 
 ## Review context
 
@@ -82,7 +82,7 @@ Boxie state. The next two belong to the preview publisher and gateway.
 | Priority and timing | Owner and change | Evidence to finish |
 | --- | --- | --- |
 | P1 before changing admission or persistence | Boxie, shared infrastructure and binary-size maintainers should assign the 47 Python integration cases that no workflow selects. Of 292 collected cases, the gap covers 44 Boxie cases, two shared-host observability cases and one binary-size case. It includes 33 of the 34 parametrized Boxie PostgreSQL cases. [CI selection](../.github/workflows/boxie-lifecycle.yml) · [Integration launcher](../packages/boxie/tests/run_integration.py) | Compare collected test IDs with the union selected by workflow jobs. Assign each to a runner with the needed services or document its operator-only prerequisite. Run admission, concurrency and migration cases on the production PostgreSQL major. |
-| P1 before admitting a second independent Boxie consumer | Boxie's artifact owner should reserve retained expanded bytes and object counts per consumer and across the installation. Each upload is bounded today, but valid active artifacts accumulate on the volume shared with Docker. [Artifact store](../packages/boxie/src/boxie/persistence/postgres_artifacts.py) · [Host storage](../infra/docs/architecture.md) | Use small test quotas. Account for staging and existing artifacts, charge exact retries once, preserve another consumer's capacity, and release the reservation after physical collection succeeds across restart. |
+| P1 before admitting a second independent Boxie consumer | Boxie's artifact owner should reserve retained expanded bytes and object counts per consumer and across the installation. Each upload is bounded today, but valid active artifacts accumulate on the volume shared with Docker. [Artifact store](../packages/boxie/src/boxie/persistence/postgres_artifacts.py) · [Host storage](../infra/README.md) | Use small test quotas. Account for staging and existing artifacts, charge exact retries once, preserve another consumer's capacity, and release the reservation after physical collection succeeds across restart. |
 | P1 before the next catalog-enabled playground rollout | Serve the revision catalog on the owning preview hostname. In a local PostgreSQL-backed test, the control hostname returned 200 and the returned PR hostname gave 404 for the same revision. [Host filter](../tools/cli-playground/src/cli_playground/transport.py) · [Catalog route](../tools/cli-playground/src/cli_playground/routes.py) | Cover the control host, the owning preview and a sibling in one test. The owner gets its catalog, the sibling gets 404, and a legacy binary-only revision returns JSON null on its own host. |
 | P2 with the publisher simplification, before expanding upload limits | Guard ZIP directory bytes and member count before the publisher or gateway opens a preview bundle. Both check the count after Python allocates the member table. Boxie already has a bounded preflight. [Preview reader](../tools/cli-playground/src/cli_playground/artifacts.py) · [Boxie preflight](../packages/boxie/src/boxie/persistence/zip_metadata.py) | With small configured limits, prove rejection occurs before the ordinary parser runs. Preserve support for valid executable bundles with and without a catalog, and keep each application's packaging independent. |
 

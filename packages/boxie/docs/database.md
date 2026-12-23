@@ -6,7 +6,7 @@ Only the provisioning credential is a PostgreSQL administrator.
 
 ## Start a fresh database
 
-The Sanctuary PostgreSQL project runs one cluster. Boxie owns its database through a dedicated login. Temporal and the gateways each use their own roles. The host controller provisions this ownership before running application migrations. [PostgreSQL deployment](../../../infra/services/compose.postgres.yml) · [First deployment](../../../infra/docs/setup.md)
+The [Compose file](../../../infra/compose.yml) runs one cluster. Boxie and Temporal each own their databases through a separate login. The [first start](../../../infra/stack/databases.sh) creates both logins before the application migrations run.
 
 ## Apply Boxie migrations
 
@@ -31,7 +31,7 @@ and artifact reconciliation.
 
 ## Preserve data
 
-The installation stores the cluster under the host's Sanctuary state directory. Snapshot the host and verify an off-host database restore before a major PostgreSQL upgrade. Use a fresh cluster and a tested upgrade or dump-and-restore procedure for a major-version change. [Backups and recovery](../../../infra/docs/releases.md#backups-and-recovery)
+The cluster is stored in the `database` volume. No backup exists yet. Take a dump and test restoring it before a major PostgreSQL upgrade, and use a fresh cluster with a tested upgrade or dump-and-restore procedure.
 
 ## Boxie schema and retention
 
@@ -39,7 +39,7 @@ Application tables are mapped SQLModel records. Each operation owns an async
 session and transaction; PostgreSQL still enforces constraints, row locks and
 advisory locks. Psycopg is the SQLAlchemy driver, with no separate driver pool.
 PostgreSQL role/database provisioning and Temporal's upstream schemas are managed
-by the Sanctuary infrastructure controller.
+by the Compose file.
 
 For development, review Alembic's generated Python revision before applying it:
 

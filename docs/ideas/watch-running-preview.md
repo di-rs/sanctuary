@@ -7,7 +7,7 @@ Opening the pull request's playground link gives the maintainer a fresh
 workspace in Boxie, Sanctuary's sandbox runtime.
 A proposed **Invite a viewer** action would let the maintainer copy the
 missing path from the engineer's terminal, watch the next comparison and
-cite the build they both saw. [How playground previews work](../../tools/cli-playground/README.md#use-a-preview)
+cite the build they both saw. [How playground previews work](../../tools/cli-playground/README.md#use-the-terminal)
 
 VS Code Live Share lets a host start a read-only shared terminal. A team
 already streaming to its own asciinema server can send its viewer link.

@@ -19,7 +19,7 @@ class BoxieStack:
     def __init__(self, root: Path) -> None:
         self.root = root
         self.project = project_name(root) + "-boxie"
-        self.manifest = root / "packages/boxie/compose.dev.yml"
+        self.manifest = root / "infra/compose.yml"
 
     def run(self, *args: str, capture: bool = False, env: dict[str, str] | None = None) -> str:
         return compose(self.root, self.project, self.manifest, *args, capture=capture, env=env)

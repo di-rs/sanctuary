@@ -136,14 +136,14 @@ requirement survives tuning and load tests inside the supervisor.
    gate and retain the matching-retry, status and terminal-stop paths during
    outages. Keep the API's `/healthz` and `/readyz` response contracts for release
    probes. [Readiness contract](consumer-api.md) · [Release probes](deployment.md)
-2. Move Temporal dependency gauges to the supervisor and update dashboards and
-   `BoxieWorkerUnavailable` together. Keep known/unknown status, all four poller
+2. Move Temporal dependency gauges to the supervisor and update anything
+   that reads them. Keep known/unknown status, all four poller
    labels, SQL outbox depth and oldest age, and private request correlation.
    Record commit-to-delivery latency for starts and stops. Compare a shorter poll
    or a wake-up against the baseline under concurrent acceptance and restart.
    Verify dropped wake-ups still drain, a paused scan fails new admission, and
    a lost acknowledgement preserves one workflow and one physical start.
-   [Observability](observability.md) · [Alert rules](../../../infra/services/monitoring/alerts.yml)
+   [Observability](observability.md)
 3. In a disposable deployment, switch off the API callback with both paths
    available for rollback. Exercise terminal create, attach, stop and job
    submission under native Linux/gVisor. Include Temporal outages, supervisor

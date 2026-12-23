@@ -10,7 +10,7 @@ Boxie already disables networking inside each job. The native test suite builds 
 production release, GitHub Actions publishes the API, supervisor and sandbox
 image to private storage for the host to fetch.
 [Native host setup](../../packages/boxie/docs/deployment.md#configure-a-disposable-native-linux-host)
-and [shared-host releases](../../infra/docs/releases.md)
+and [shared-host releases](https://github.com/di-rs/sanctuary/blob/1e93c53752ac3c721a3d235629ca5585a8d94e6b/infra/docs/releases.md)
 
 ## What E2B and Replicated ship
 
@@ -42,7 +42,7 @@ alongside the archive. [Hauler quickstart](https://docs.hauler.dev/docs/getting-
    Compose services alone would miss it. Pack the Compose definitions and
    bootstrap files for these services, offline instructions and a small job
    client with its sample ZIP.
-   [Temporal services](../../infra/services/compose.temporal.yml) and
+   [Temporal services](https://github.com/di-rs/sanctuary/blob/1e93c53752ac3c721a3d235629ca5585a8d94e6b/infra/services/compose.temporal.yml) and
    [sandbox container configuration](../../packages/boxie/src/boxie/sandbox/docker.py)
 2. On the target, use a previously trusted public key to verify the signed
    inventory for that release. Check the archive and Hauler binary against the

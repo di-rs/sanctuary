@@ -36,9 +36,6 @@ members = ["packages/boxie", "packages/boxie/tests/support", "tools/cli-playgrou
 target-version = "py315"
 line-length = 100
 
-[tool.ruff.per-file-target-version]
-"infra/control/*.py" = "py312"
-
 [tool.ruff.lint]
 allowed-confusables = ["×"]
 select = [

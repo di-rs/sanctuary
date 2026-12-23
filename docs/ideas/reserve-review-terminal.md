@@ -6,7 +6,7 @@ the changed command needs one of the host's eight sandbox slots. If CI has
 claimed all eight, Boxie turns away the request. An operator could reserve one
 slot for review terminals. That would leave seven slots for batch jobs even
 on an afternoon with no reviews.
-[Using a playground preview](../../tools/cli-playground/README.md#use-a-preview)
+[Using a playground preview](../../tools/cli-playground/README.md#use-the-terminal)
 
 ## When a review has to wait
 

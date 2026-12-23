@@ -80,12 +80,12 @@ updates:
       - /packages/boxie/tests/integration
     patterns: ['*']
     multi-ecosystem-group: container-images
-    # Build native CLI bundles on the same Ubuntu release as the sandbox.
+    # CI builds the commands it tests in a sandbox on this Ubuntu release.
     ignore:
       - dependency-name: ubuntu
         versions: ['< 24.04', '>= 24.05']
   - package-ecosystem: docker-compose
-    directories: [/infra/services, /packages/boxie/native-test/temporal, /packages/boxie/native-test/postgres, /tools/cli-playground]
+    directories: [/infra, /packages/boxie/native-test/temporal, /packages/boxie/native-test/postgres, /tools/cli-playground]
     schedule:
       interval: weekly
     labels: ["dependencies", "type:dependencies", "docker", "risk:high", "impact:persistence"]

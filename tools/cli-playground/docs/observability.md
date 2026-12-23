@@ -2,8 +2,8 @@
 
 ## Diagnose a failed request
 
-Copy the `X-Request-ID` response header from the failed HTTP request and search
-`{service_name=~"playground.*"} | request_id="<UUID>"` in Grafana Explore's Loki data source. The public
+Copy the `X-Request-ID` response header from the failed HTTP request and search the
+gateway's and Boxie's logs for it. The public
 boundary always generates this ID, forwards it to Boxie and the supervisor, and
 includes it in bounded JSON service logs. Internal URLs, credentials, terminal
 content and exception text are omitted. Logging drops diagnostics under pressure
@@ -17,6 +17,4 @@ Saved admission, upload, stop and retirement operations retain their first
 request IDs in PostgreSQL so later retries can be traced to the action that
 started them. These optional diagnostic fields leave existing rows with an
 unknown origin. Apply the [schema upgrade](database.md#schema-changes)
-before starting the gateway. The
-[host guide](../../../infra/docs/observability.md#search-across-services)
-covers the optional collector extension and rollout order.
+before starting the gateway.
