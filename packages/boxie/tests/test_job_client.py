@@ -30,7 +30,10 @@ def bundle(files: dict[str, bytes], executable: str = "") -> bytes:
 class Api:
     """Remember accepted keys and artifacts as Boxie does, and fail when told to."""
 
-    def __init__(self, files: bytes | None = None, final: str = "failed") -> None:
+    def __init__(
+        self, files: bytes | None = None, final: str = "failed", consumer: str = "one"
+    ) -> None:
+        self.consumer = consumer
         self.artifacts: dict[str, bytes] = {}
         self.jobs: dict[str, dict[str, object]] = {}
         self.outages: list[Callable[[httpx.Request], httpx.Response]] = []
@@ -41,6 +44,8 @@ class Api:
         if self.outages:
             return self.outages.pop(0)(request)
         path = request.url.path
+        if path == "/v1/consumer":
+            return httpx.Response(200, json={"id": self.consumer})
         if path.startswith("/v1/artifacts/"):
             identifier = path.rsplit("/", 1)[1]
             if request.method == "DELETE":
@@ -134,6 +139,15 @@ def test_a_repeated_key_and_lost_replies_create_one_job() -> None:
     assert len(api.jobs) == 1 and archive == pack(b"echo hi\n", {})
     with pytest.raises(JobError, match="HTTP 409"):
         client.submit(pack(b"echo changed\n", {}), "nightly")
+
+
+def test_consumers_sharing_a_key_and_script_use_separate_artifacts() -> None:
+    artifacts = []
+    for consumer in ("one", "two", "one"):
+        api = Api(consumer=consumer)
+        api.client().submit(pack(b"echo hi\n", {}), "nightly")
+        artifacts.append(api.jobs["nightly"]["artifact_id"])
+    assert artifacts[0] == artifacts[2] != artifacts[1]
 
 
 @pytest.mark.parametrize(

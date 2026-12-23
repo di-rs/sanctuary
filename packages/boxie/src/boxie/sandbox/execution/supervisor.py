@@ -596,8 +596,9 @@ class Supervisor:
                 record.container_id = info.id
                 record.state = SandboxState.READY
                 record.ready_at = record.ready_at or self.clock()
+                # Collect even if the journal cannot be written: a retry sees this boot as owner.
+                self.jobs.collect(execution, info.id)
                 self._changed(record)
-            self.jobs.collect(execution, info.id)
         logger.info("job recovered after supervisor restart: %s", identifier)
         return True
 

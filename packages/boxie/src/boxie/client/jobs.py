@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import json
 import time
 import zipfile
 from base64 import b64decode
@@ -107,8 +108,10 @@ class JobClient:
     def submit(self, archive: bytes, key: str) -> UUID:
         """Submit once per key. Repeating a key returns the job it already created."""
         digest = hashlib.sha256(archive).hexdigest()
-        # Different content under a used key must be a different request, which Boxie refuses.
-        artifact = uuid5(NAMESPACE_URL, f"boxie-job/{key}/{digest}")
+        consumer = self._send(lambda: self.http.get("/v1/consumer")).json()["id"]
+        # Artifact IDs are global but keys belong to a consumer. Different content under a used
+        # key must be a different request, which Boxie refuses.
+        artifact = uuid5(NAMESPACE_URL, json.dumps(["boxie-job", consumer, key, digest]))
         body = {"artifact_id": str(artifact), "profile_id": PROFILE, "command": COMMAND}
 
         def create() -> httpx.Response:

@@ -64,6 +64,10 @@ with the previously accepted specification.
 | 429 | Sandbox capacity is exhausted |
 | 503 | The supervisor is unavailable |
 
+Artifact UUIDs are unique across all consumers, while idempotency keys belong to
+one. If you derive an artifact UUID from your own key, include the consumer ID
+from `GET /v1/consumer`. It stays the same when your secret is rotated.
+
 An API restart preserves resource IDs, idempotency records, and capacity accounting.
 The supervisor continues draining terminal output independently.
 

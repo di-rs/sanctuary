@@ -187,3 +187,48 @@ def test_lost_prestart_delete_ack_is_reconciled_before_new_create(
             await replacement.close()
 
     asyncio.run(exercise())
+
+
+def test_a_journal_fault_during_recovery_still_collects_the_running_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise() -> None:
+        old, request, docker, clock, guard = await setup(tmp_path, is_job=True)
+        old.jobs = AsyncMock(spec=JobRunner)
+        activity = old.executions[request.ref.id].activity
+        assert activity is not None
+        await activity
+        record = old.records[request.ref.id]
+        record.start_uncertain = True
+        old.journal.save()
+        await old.close()
+        container = docker.resources[record.name]
+        docker.resources[record.name] = container.model_copy(
+            update={"running": True, "started": True}
+        )
+        runner = AsyncMock(spec=JobRunner)
+        runner.receipts = AsyncMock()
+        runner.receipts.adopt.return_value = True
+        replacement = Supervisor(
+            old.config, docker, old.artifact_path, guard, clock, clock.monotonic, jobs=runner
+        )
+        save = replacement.journal.save
+        faults = [OSError("journal write failed")]
+
+        def fail_once() -> None:
+            if faults:
+                raise faults.pop()
+            save()
+
+        monkeypatch.setattr(replacement.journal, "save", fail_once)
+        await replacement.start()
+        try:
+            await replacement.recover(request.ref.id)
+            await replacement.ensure_ready(request)
+            execution = replacement.executions[request.ref.id]
+            runner.collect.assert_called_once_with(execution, record.container_id)
+            assert not docker.deleted_ids and not faults
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())

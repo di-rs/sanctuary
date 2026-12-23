@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from boxie.api.downloads import JobDownloads
 from boxie.application.ports import ArtifactAccess, JobAccess, Lifecycle
-from boxie.contracts.consumer import CreateSandboxWire, ViewWire
+from boxie.contracts.consumer import ConsumerView, CreateSandboxWire, ViewWire
 from boxie.contracts.jobs import CreateJob, JobCancellationView, JobResultView, JobState, JobView
 from boxie.domain.models import Principal, TerminationReason
 
@@ -27,6 +27,10 @@ def routes(
     deliver: Callable[[UUID], Awaitable[None]] | None = None,
 ) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/v1/consumer")
+    async def consumer(request: Request) -> ConsumerView:
+        return ConsumerView(id=principal(request).consumer_id)
 
     @router.put("/v1/artifacts/{artifact_id}")
     async def put(
