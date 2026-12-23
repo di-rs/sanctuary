@@ -77,6 +77,11 @@ before enabling the job API. The migration accounts for already admitted jobs
 at their pinned output limit and for committed results at their stored byte
 count. A lower budget blocks new jobs until enough bytes are available.
 
+Apply migrations through `0011_job_files` before starting a supervisor that saves
+job files. The files are stored in `job_results` and share the output reservation
+and the seven-day window. The previous release can run against the migrated
+schema. Downgrading past this revision drops the saved files.
+
 ## Artifact storage and collection
 
 Apply migrations through `0010_artifact_orphan_retry` with the old supervisor stopped,

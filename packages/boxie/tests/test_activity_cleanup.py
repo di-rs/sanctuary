@@ -107,6 +107,7 @@ def test_removal_activity_retries_until_terminal_report_is_persisted(
                 config=config,
                 records={},
                 initialize=AsyncMock(),
+                recover=AsyncMock(return_value=False),
                 remove=AsyncMock(side_effect=[stale, replace(stale, event_version=3)]),
             )
             activities = LifecycleActivities(life, cast(Supervisor, control))

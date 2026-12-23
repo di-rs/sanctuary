@@ -71,8 +71,10 @@ Advisory secret scans must not publish credential values and run without credent
   user, disabled network, read-only root and artifacts, dropped capabilities,
   and resource limits, including during recovery. The supervisor supplies the
   read-only job capture executable. The workload can write to its output pipes.
-  Only the capture process should be able to publish the completion record on
-  the Docker stream.
+  Only the capture process should be able to publish the completion record in
+  the Docker log. That log and `job_results` hold consumer output, so protect
+  Docker's data directory like the database. Names in a job's saved files are
+  untrusted at every reader, including the client that extracts them.
 - **PR metadata to repository labels:** The pinned third-party label action reads
   trusted base-revision configuration with contents-read and PR-write permissions.
   Treat PR bodies, filenames, and event payloads as data; never execute PR code or

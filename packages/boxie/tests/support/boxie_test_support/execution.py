@@ -37,7 +37,7 @@ class Daemon:
             id=str(uuid4()),
             labels=config["Labels"],
             running=False,
-            capture_ready=config["Entrypoint"] == ["/.boxie-job-capture", "--"],
+            capture_ready=config["Entrypoint"][:1] == ["/.boxie-job-capture"],
         )
         if self.lost_ack:
             raise OSError("lost acknowledgement")

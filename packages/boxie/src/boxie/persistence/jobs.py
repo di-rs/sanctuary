@@ -2,18 +2,21 @@
 
 from base64 import b64encode
 from datetime import timedelta
+from typing import cast
 from uuid import UUID
 
-from sqlalchemy import case, func, or_, update
+from sqlalchemy import case, delete, func, or_, update
+from sqlalchemy.orm import QueryableAttribute, defer
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlmodel.sql.expression import SelectOfScalar
 
 from boxie.contracts.jobs import JobResultView, JobState, JobView
 from boxie.domain.errors import BoxieError
-from boxie.domain.lifecycle import EnsureRequest
+from boxie.domain.lifecycle import EnsureRequest, SandboxRef
 from boxie.domain.models import Principal
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.models import Job, JobResult, Sandbox
+from boxie.persistence.models import Job, JobResult, Sandbox, SupervisorObservationRecord
 
 RETENTION = timedelta(days=7)
 
@@ -27,15 +30,15 @@ async def job_view(session: AsyncSession, owner: Principal, identifier: UUID) ->
     return JobView(id=identifier, state=JobState(state))
 
 
-async def job_result(session: AsyncSession, owner: Principal, identifier: UUID) -> JobResultView:
+async def _retained[Row](
+    session: AsyncSession, owner: Principal, identifier: UUID, query: SelectOfScalar[Row]
+) -> Row:
     view = await job_view(session, owner, identifier)
     if view.state not in (JobState.SUCCEEDED, JobState.FAILED):
         raise BoxieError(409, "job has no committed result")
     row = (
         await session.exec(
-            select(JobResult)
-            .join(Sandbox)
-            .where(
+            query.join(Sandbox).where(
                 JobResult.sandbox_id == identifier,
                 or_(
                     col(Sandbox.cleaned_at).is_(None),
@@ -46,12 +49,31 @@ async def job_result(session: AsyncSession, owner: Principal, identifier: UUID) 
     ).one_or_none()
     if row is None:
         raise BoxieError(410, "job result expired")
+    return row
+
+
+async def job_result(session: AsyncSession, owner: Principal, identifier: UUID) -> JobResultView:
+    files = cast(QueryableAttribute[bytes | None], JobResult.files)
+    query = select(JobResult).options(defer(files))
+    row = await _retained(session, owner, identifier, query)
+    files_bytes = await session.scalar(
+        select(func.octet_length(JobResult.files)).where(JobResult.sandbox_id == identifier)
+    )
     return JobResultView(
         exit_code=row.exit_code,
         stdout_base64=b64encode(row.stdout).decode("ascii"),
         stderr_base64=b64encode(row.stderr).decode("ascii"),
         truncated=row.truncated,
+        files_bytes=files_bytes or 0,
+        files_omitted=row.files_omitted,
     )
+
+
+async def job_files(session: AsyncSession, owner: Principal, identifier: UUID) -> bytes:
+    row = await _retained(session, owner, identifier, select(JobResult))
+    if row.files is None:
+        raise BoxieError(404, "job saved no files")
+    return row.files
 
 
 async def settle_interrupted(session: AsyncSession, identifier: UUID) -> bool:
@@ -108,6 +130,36 @@ class JobReceipts:
                 .values(state="running")
             )
 
+    async def adopt(self, ref: SandboxRef, boot: UUID) -> bool:
+        """Move a job that Docker already started to the supervisor holding the owner lock."""
+        async with self.sessions.begin() as session:
+            current = await session.scalar(
+                select(Sandbox)
+                .where(
+                    Sandbox.id == ref.id,
+                    Sandbox.generation == ref.generation,
+                    col(Sandbox.desired_stop).is_(False),
+                    col(Sandbox.cleaned_at).is_(None),
+                )
+                .with_for_update()
+            )
+            if current is None:
+                return False
+            adopted = await session.exec(
+                update(Job)
+                .where(col(Job.id) == ref.id, col(Job.state).in_(("starting", "running")))
+                .values(state="running", authorized_boot=boot)
+            )
+            if adopted.rowcount != 1:
+                return False
+            current.supervisor_boot_id = boot
+            await session.exec(
+                delete(SupervisorObservationRecord).where(
+                    col(SupervisorObservationRecord.sandbox_id) == ref.id
+                )
+            )
+            return True
+
     async def complete(self, boot: UUID, result: JobResult) -> None:
         async with self.sessions.begin() as session:
             # Acquire locks in the same order as cleanup and boot handover.
@@ -133,7 +185,7 @@ class JobReceipts:
             )
             if published.rowcount != 1:
                 raise BoxieError(409, "job attempt no longer owns completion")
-            size = len(result.stdout) + len(result.stderr)
+            size = len(result.stdout) + len(result.stderr) + len(result.files or b"")
             if size > current.reserved_result_bytes:
                 raise BoxieError(409, "job result exceeds its reservation")
             current.reserved_result_bytes = size

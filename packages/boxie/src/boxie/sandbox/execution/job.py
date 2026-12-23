@@ -1,12 +1,17 @@
 """Run one authorized non-TTY command and publish its bounded result."""
 
 import asyncio
+import io
 import struct
-from contextlib import suppress
-from typing import TYPE_CHECKING, Protocol
+import zipfile
+from base64 import b64decode
+from collections.abc import AsyncIterator
+from pathlib import PurePosixPath
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-from aiodocker.stream import Message, Stream
+from aiodocker.exceptions import DockerError
+from sqlalchemy.exc import InterfaceError, OperationalError
 
 from boxie.domain.models import TerminationReason
 from boxie.persistence.jobs import JobReceipts
@@ -16,61 +21,130 @@ from boxie.sandbox.docker import DockerBackend
 if TYPE_CHECKING:
     from boxie.sandbox.execution.sandbox import SandboxExecution
 
+RETRY_SECONDS = 1
+MAX_READS_AFTER_EXIT = 3
+MAX_FRAME_BYTES = 32768
+COMPLETION = struct.Struct(">16sQQQQQIBB")
+FILE_HEADER = struct.Struct(">BQ")
 
-class CaptureStream(Protocol):
-    async def read_out(self) -> Message | None: ...
+
+class CaptureInterrupted(Exception):
+    """The log ended before its completion record."""
 
 
 class _CaptureReader:
-    """Docker may split or combine the helper's writes at any byte boundary."""
+    """Docker may split the base64 text at any character."""
 
-    def __init__(self, stream: CaptureStream) -> None:
-        self.stream = stream
+    def __init__(self, log: AsyncIterator[str]) -> None:
+        self.log = log
+        self.encoded = ""
         self.pending = bytearray()
 
     async def read(self, size: int) -> bytes:
         while len(self.pending) < size:
-            message = await self.stream.read_out()
-            if message is None or message.stream != 1:
-                raise RuntimeError("job output capture interrupted")
-            self.pending.extend(message.data)
+            text = await anext(self.log, None)
+            if text is None:
+                raise CaptureInterrupted
+            self.encoded += text.rstrip("\n")
+            usable = len(self.encoded) - len(self.encoded) % 4
+            self.pending.extend(b64decode(self.encoded[:usable], validate=True))
+            self.encoded = self.encoded[usable:]
         data = self.pending[:size]
         del self.pending[:size]
         return bytes(data)
 
 
-async def captured_result(stream: CaptureStream, job_id: UUID, limit: int) -> JobResult:
-    reader = _CaptureReader(stream)
-    if await reader.read(4) != b"BXJ1":
+class _SavedFiles:
+    """Rebuild the output directory as a ZIP. Its names came from an untrusted job."""
+
+    def __init__(self) -> None:
+        self.buffer = io.BytesIO()
+        self.archive = zipfile.ZipFile(self.buffer, "w")
+        self.count = self.size = self.missing = 0
+        self.unsupported_name = False
+        self.info = zipfile.ZipInfo()
+        self.content = bytearray()
+
+    def begin(self, header: bytes) -> None:
+        executable, self.missing = FILE_HEADER.unpack_from(header)
+        self.count += 1
+        self.size += self.missing
+        self.content.clear()
+        try:
+            name = header[FILE_HEADER.size :].decode()
+        except UnicodeDecodeError:
+            self.unsupported_name, name = True, "unsupported"
+        if PurePosixPath(name).is_absolute() or {"", ".", ".."} & set(name.split("/")):
+            raise RuntimeError("invalid job file name")
+        self.info = zipfile.ZipInfo(name)
+        self.info.external_attr = (0o100755 if executable else 0o100644) << 16
+        self._finish()
+
+    def append(self, chunk: bytes) -> None:
+        if len(chunk) > self.missing:
+            raise RuntimeError("invalid job file frame")
+        self.content.extend(chunk)
+        self.missing -= len(chunk)
+        self._finish()
+
+    def _finish(self) -> None:
+        if not self.missing:
+            self.archive.writestr(self.info, bytes(self.content))
+
+    def close(self) -> bytes | None:
+        self.archive.close()
+        return self.buffer.getvalue() if self.count and not self.unsupported_name else None
+
+
+async def captured_result(log: AsyncIterator[str], job_id: UUID, limit: int) -> JobResult:
+    reader = _CaptureReader(log)
+    if await reader.read(4) != b"BXJ2":
         raise RuntimeError("job output capture unavailable")
     nonce = await reader.read(16)
     outputs = (bytearray(), bytearray())
-    counts = [0, 0]
-    remaining = limit
+    saved = _SavedFiles()
     while True:
         kind, size = struct.unpack(">BI", await reader.read(5))
-        if kind == 3:
-            if size != 33:
-                raise RuntimeError("invalid job completion record")
-            token, stdout_count, stderr_count, code = struct.unpack(
-                ">16sQQB", await reader.read(33)
-            )
-            if token != nonce or (stdout_count, stderr_count) != tuple(counts):
-                raise RuntimeError("job output capture incomplete")
-            return JobResult(
-                sandbox_id=job_id,
-                exit_code=code,
-                stdout=bytes(outputs[0]),
-                stderr=bytes(outputs[1]),
-                truncated=sum(counts) > limit,
-            )
-        if kind not in (1, 2) or not 0 < size <= 32768:
+        if not 0 < size <= MAX_FRAME_BYTES or (saved.missing and kind != 5):
             raise RuntimeError("invalid job output frame")
-        chunk = await reader.read(size)
-        counts[kind - 1] += size
-        retained = min(remaining, size)
-        outputs[kind - 1].extend(chunk[:retained])
-        remaining -= retained
+        payload = await reader.read(size)
+        match kind:
+            case 1 | 2:
+                outputs[kind - 1].extend(payload)
+            case 3 if size == COMPLETION.size:
+                break
+            case 4 if size > FILE_HEADER.size:
+                saved.begin(payload)
+            case 5:
+                saved.append(payload)
+            case _:
+                raise RuntimeError("invalid job output frame")
+        if sum(map(len, outputs)) + saved.size > limit:
+            raise RuntimeError("job output exceeds its limit")
+    (
+        token,
+        stdout_total,
+        stderr_total,
+        stdout_size,
+        stderr_size,
+        files_size,
+        files,
+        omitted,
+        code,
+    ) = COMPLETION.unpack(payload)
+    received = (len(outputs[0]), len(outputs[1]), saved.size, saved.count)
+    if token != nonce or (stdout_size, stderr_size, files_size, files) != received:
+        raise RuntimeError("job output capture incomplete")
+    archive = saved.close()
+    return JobResult(
+        sandbox_id=job_id,
+        exit_code=code,
+        stdout=bytes(outputs[0]),
+        stderr=bytes(outputs[1]),
+        truncated=(stdout_total, stderr_total) != (stdout_size, stderr_size),
+        files=None if omitted else archive,
+        files_omitted=bool(omitted) or saved.unsupported_name,
+    )
 
 
 class JobRunner:
@@ -80,46 +154,62 @@ class JobRunner:
     async def launch(self, execution: SandboxExecution, identifier: str) -> None:
         record, owner = execution.record, execution.owner
         request, boot = record.request(), owner.boot_id
-        async with asyncio.timeout(owner.config.docker_timeout):
-            stream = await self.docker.attach_job(identifier)
-        try:
 
-            async def start() -> None:
-                async with execution.lock:
-                    if not owner._live(record):
-                        raise RuntimeError("job start fenced")
-                    # Survives a lost Docker start acknowledgement. SQL authorizes
-                    # only once, even if this subsequent journal write is lost.
-                    record.start_uncertain = True
-                    owner._changed(record)
-                    await self.docker.start(identifier)
+        async def start() -> None:
+            async with execution.lock:
+                if not owner._live(record):
+                    raise RuntimeError("job start fenced")
+                # Survives a lost Docker start acknowledgement. SQL authorizes
+                # only once, even if this subsequent journal write is lost.
+                record.start_uncertain = True
+                owner._changed(record)
+                await self.docker.start(identifier)
 
-            async with asyncio.timeout(owner.config.docker_timeout + 1):
-                authorized = await self.receipts.authorize(request, boot)
-                if not authorized or not await owner.guard.run_start_if_allowed(
-                    request, boot, start
-                ):
-                    raise RuntimeError("job start unavailable")
-                await self.receipts.started(record.id, boot)
-            if not await owner._ready(record):
-                raise RuntimeError("job stopped during start")
-            execution.job_task = asyncio.create_task(self._collect(execution, identifier, stream))
-        finally:
-            if execution.job_task is None:
-                with suppress(Exception):
-                    await stream.close()
+        async with asyncio.timeout(owner.config.docker_timeout + 1):
+            authorized = await self.receipts.authorize(request, boot)
+            if not authorized or not await owner.guard.run_start_if_allowed(request, boot, start):
+                raise RuntimeError("job start unavailable")
+            await self.receipts.started(record.id, boot)
+        if not await owner._ready(record):
+            raise RuntimeError("job stopped during start")
+        self.collect(execution, identifier)
 
-    async def _collect(self, execution: SandboxExecution, identifier: str, stream: Stream) -> None:
+    def collect(self, execution: SandboxExecution, identifier: str) -> None:
+        execution.job_task = asyncio.create_task(self._collect(execution, identifier))
+
+    async def _collect(self, execution: SandboxExecution, identifier: str) -> None:
         owner, record = execution.owner, execution.record
         reason = TerminationReason.EXITED
         try:
-            result = await captured_result(stream, record.id, record.snapshot.limits.output_bytes)
-            if await self.docker.job_exit_code(identifier) != result.exit_code:
-                raise RuntimeError("job exit status unconfirmed")
-            await self.receipts.complete(owner.boot_id, result)
+            result = await self._result(record.id, identifier, record.snapshot.limits.output_bytes)
+            await self._complete(owner.boot_id, result)
         except Exception:
             reason = TerminationReason.PROVISIONING_FAILED
-        finally:
-            with suppress(Exception):
-                await stream.close()
         await owner.remove(record.ref, reason)
+
+    async def _result(self, job_id: UUID, identifier: str, limit: int) -> JobResult:
+        reads_after_exit = 0
+        while True:
+            try:
+                info = await self.docker.inspect(identifier)
+                if info is None:
+                    raise RuntimeError("job container disappeared")
+                # The log of an exited container cannot grow, only fail to arrive.
+                reads_after_exit += not info.running
+                result = await captured_result(self.docker.job_log(identifier), job_id, limit)
+                if await self.docker.job_exit_code(identifier) != result.exit_code:
+                    raise RuntimeError("job exit status unconfirmed")
+                return result
+            except CaptureInterrupted:
+                if reads_after_exit >= MAX_READS_AFTER_EXIT:
+                    raise
+            except OSError, DockerError, TimeoutError:
+                pass
+            await asyncio.sleep(RETRY_SECONDS)
+
+    async def _complete(self, boot: UUID, result: JobResult) -> None:
+        while True:
+            try:
+                return await self.receipts.complete(boot, result)
+            except OSError, InterfaceError, OperationalError, TimeoutError:
+                await asyncio.sleep(RETRY_SECONDS)

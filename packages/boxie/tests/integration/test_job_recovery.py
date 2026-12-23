@@ -2,10 +2,13 @@
 
 import asyncio
 import base64
+import hashlib
+import io
 import json
 import multiprocessing
 import os
 import socket
+import zipfile
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager, nullcontext
 from datetime import timedelta
@@ -215,12 +218,14 @@ async def assert_expired_receipt(
     [
         ("before_authorization", "succeeded", 1),
         ("graceful_shutdown", "succeeded", 1),
-        ("cut_stream", "outcome_unknown", 1),
+        ("cut_log", "outcome_unknown", 1),
         ("before_start_journal", "outcome_unknown", 0),
         ("after_authorization", "outcome_unknown", 0),
-        ("after_effect", "outcome_unknown", 1),
+        ("after_effect", "succeeded", 1),
         ("after_result", "failed", 1),
         ("cancel_running", "outcome_unknown", 1),
+        ("kill_running", "succeeded", 1),
+        ("stop_running", "succeeded", 1),
     ],
 )
 def test_private_job_recovery(
@@ -246,6 +251,9 @@ def test_private_job_recovery(
         if boundary == "before_authorization"
         else "printf 'out\\377'; printf 'err' >&2"
     )
+    running = boundary in ("kill_running", "stop_running")
+    if running:
+        output = f'/bin/sleep 8; {output}; printf saved > "$BOXIE_OUTPUT/file"'
     finish = "exec /bin/sleep 600" if boundary == "cancel_running" else f"exit {exit_code}"
     command = ["/bin/sh", "-c", f"printf 'effect\\n' >> /evidence/effects; {output}; {finish}"]
     if boundary == "before_authorization":
@@ -267,7 +275,7 @@ def test_private_job_recovery(
                         "image", "inspect", "--format", "{{.Id}}", POSTGRES_IMAGE
                     ),
                     "commands": [command, ["/bin/true"]],
-                    "limits": {"output_bytes": 7},
+                    "limits": {"output_bytes": 512 if running else 7},
                 }
             }
         )
@@ -307,7 +315,7 @@ def test_private_job_recovery(
                 assert admitted.spec.command == admitted.snapshot.command == tuple(command)
                 deadline = admitted.accepted_at + timedelta(seconds=policy.max_seconds)
                 assert admitted.absolute_deadline == deadline
-                if boundary == "cancel_running":
+                if boundary == "cancel_running" or running:
                     await wait_for_provision_ack(env, identifier)
                     async with asyncio.timeout(20):
                         while not (counter / "effects").exists():
@@ -320,10 +328,10 @@ def test_private_job_recovery(
                             await asyncio.sleep(0.05)
                     assert (tmp_path / "barrier").read_text() == boundary
                     assert (counter / "effects").exists() == (
-                        boundary in ("after_effect", "after_result", "cut_stream")
+                        boundary in ("after_effect", "after_result", "cut_log")
                     )
-                if boundary == "cut_stream":
-                    # Classification must follow the interrupted stream before the supervisor exits.
+                if boundary == "cut_log":
+                    # Classification must follow the interrupted log before the supervisor exits.
                     await wait_for_cleanup(first, route, life, expected)
                     assert (await first.get(route + "/result")).status_code == 409
                 if boundary == "after_effect":
@@ -353,6 +361,12 @@ def test_private_job_recovery(
                         f"label=boxie.host={config.identity.host_id}",
                     )
                     assert (await counts(life.sessions))[1:3] == (1, 1)
+                if boundary == "stop_running":
+                    original.terminate()
+                    await asyncio.to_thread(original.join, 55)
+                    assert original.exitcode is not None
+            if running:
+                assert docker("ps", "-q", "--filter", installation_filter)
             if boundary == "cancel_running":
                 async with httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as stopped:
                     assert (await stopped.delete(route, headers=FOREIGN_AUTH)).status_code == 404
@@ -397,6 +411,19 @@ def test_private_job_recovery(
                     exit_code,
                     boundary == "before_authorization",
                 )
+                if running:
+                    files = await fresh.get(route + "/files")
+                    assert files.headers["content-type"] == "application/zip"
+                    assert (
+                        files.headers["x-content-sha256"]
+                        == hashlib.sha256(files.content).hexdigest()
+                    )
+                    with zipfile.ZipFile(io.BytesIO(files.content)) as archive:
+                        assert archive.read("file") == b"saved"
+                    foreign = await fresh.get(route + "/files", headers=FOREIGN_AUTH)
+                    assert foreign.status_code == 404
+                elif expected != "outcome_unknown":
+                    assert (await fresh.get(route + "/files")).status_code == 404
                 history = await env.client.get_workflow_handle(
                     f"boxie/sandbox/{identifier}"
                 ).fetch_history()

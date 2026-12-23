@@ -49,3 +49,5 @@ class JobResultView(WireModel):
     stdout_base64: str
     stderr_base64: str
     truncated: bool
+    files_bytes: int = 0
+    files_omitted: bool = False

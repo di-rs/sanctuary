@@ -38,7 +38,7 @@ from boxie.domain.models import (
 from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import current_request_id
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.jobs import RETENTION, job_result, job_view, settle_interrupted
+from boxie.persistence.jobs import RETENTION, job_files, job_result, job_view, settle_interrupted
 from boxie.persistence.models import (
     Artifact,
     CapacitySlot,
@@ -179,6 +179,10 @@ class PostgresLifecycle:
     async def get_result(self, principal: Principal, identifier: UUID) -> JobResultView:
         async with consumer_session(self.sessions) as session:
             return await job_result(session, principal, identifier)
+
+    async def get_files(self, principal: Principal, identifier: UUID) -> bytes:
+        async with consumer_session(self.sessions) as session:
+            return await job_files(session, principal, identifier)
 
     async def _admit(self, principal: Principal, idempotency_key: str, spec: SandboxSpec) -> UUID:
         if not 1 <= len(idempotency_key) <= 200:

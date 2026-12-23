@@ -1,6 +1,9 @@
 """The only production adapter allowed to open the Docker socket."""
 
 import asyncio
+import math
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -12,7 +15,11 @@ from aiohttp import ClientTimeout
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from boxie.domain.models import ProfileSnapshot
-from boxie.sandbox.capture_binary import JOB_CAPTURE_PATH, job_capture_mount
+from boxie.sandbox.capture_binary import (
+    JOB_CAPTURE_PATH,
+    JOB_OUTPUT_DIRECTORY,
+    job_capture_mount,
+)
 
 
 class CreateRejected(Exception):
@@ -33,12 +40,17 @@ class ContainerInfo(BaseModel):
     labels: dict[str, str]
     running: StrictBool
     capture_ready: StrictBool = False
+    started: StrictBool = False
 
 
 def _has_job_capture(data: dict[str, Any]) -> bool:
+    entrypoint = data["Config"].get("Entrypoint") or []
+    host = data.get("HostConfig", {})
     return (
-        data["Config"].get("Entrypoint") == [JOB_CAPTURE_PATH, "--"]
-        and data.get("HostConfig", {}).get("Init") is False
+        len(entrypoint) == 4
+        and (entrypoint[0], entrypoint[3]) == (JOB_CAPTURE_PATH, "--")
+        and host.get("Init") is False
+        and host.get("LogConfig", {}).get("Type") == "local"
         and any(
             mount.get("Type") == "bind"
             and mount.get("Destination") == JOB_CAPTURE_PATH
@@ -108,12 +120,10 @@ class DockerBackend:
     async def start(self, name: str) -> None:
         await self._client().containers.container(name).start()
 
-    async def attach_job(self, identifier: str) -> Stream:
+    def job_log(self, identifier: str) -> AsyncIterator[str]:
+        """Read a job's whole log from its first byte, then follow it until the job ends."""
         container = self._client().containers.container(identifier)
-        if not _has_job_capture(await container.show()):
-            raise RuntimeError("job container lacks the required capture program")
-        stream = container.attach(stdout=True, stderr=True)
-        return await stream.__aenter__()
+        return container.log(stdout=True, follow=True)
 
     async def job_exit_code(self, identifier: str) -> int:
         result = await self._client().containers.container(identifier).wait()
@@ -135,6 +145,7 @@ class DockerBackend:
             labels=labels,
             running=data["State"]["Running"],
             capture_ready=_has_job_capture(data),
+            started=data["State"].get("Status") != "created",
         )
 
     async def delete(self, name: str) -> None:
@@ -163,6 +174,8 @@ def container_config(
     *,
     terminal: bool = True,
     capture_root: Path | None = None,
+    deadline: datetime | None = None,
+    runtime: str = "runsc",
 ) -> dict[str, Any]:
     limits = snapshot.limits
     config: dict[str, Any] = {
@@ -180,7 +193,7 @@ def container_config(
         "AttachStderr": True,
         "HostConfig": {
             "AutoRemove": False,
-            "Runtime": "runsc",
+            "Runtime": runtime,
             "LogConfig": {"Type": "none"},
             "NetworkMode": "none",
             "ReadonlyRootfs": True,
@@ -206,9 +219,21 @@ def container_config(
         },
     }
     if not terminal:
-        if capture_root is None:
-            raise ValueError("job capture requires the shared supervisor data directory")
-        config["Entrypoint"] = [JOB_CAPTURE_PATH, "--"]
+        if capture_root is None or deadline is None:
+            raise ValueError("job capture requires the supervisor data directory and a deadline")
+        seconds = max(1, math.ceil((deadline - datetime.now(UTC)).total_seconds()))
+        config["Entrypoint"] = [JOB_CAPTURE_PATH, str(limits.output_bytes), str(seconds), "--"]
+        config["Env"].append(f"BOXIE_OUTPUT={JOB_OUTPUT_DIRECTORY}")
         config["HostConfig"]["Init"] = False
+        # Docker keeps the log until the container is deleted, so a later supervisor
+        # can read all of it. Capture bounds the bytes; rotation must never drop any.
+        config["HostConfig"]["LogConfig"] = {
+            "Type": "local",
+            "Config": {
+                "max-size": str(limits.output_bytes * 2 + 1024 * 1024),
+                "max-file": "1",
+                "compress": "false",
+            },
+        }
         config["HostConfig"]["Mounts"].append(job_capture_mount(capture_root))
     return config

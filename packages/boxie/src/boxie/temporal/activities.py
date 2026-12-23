@@ -118,6 +118,9 @@ class LifecycleActivities:
         if request.identity != self.supervisor.config.identity:
             raise BoxieError(404, "supervisor identity not found")
         boot = self.supervisor.boot_id
+        # Binding a new boot settles unowned running jobs, so take them over first.
+        if await self.supervisor.recover(request.sandbox_id):
+            request = await self._request(str(request.sandbox_id))
         if not await self.repository.bind_supervisor_boot(
             request.principal,
             request.identity,
