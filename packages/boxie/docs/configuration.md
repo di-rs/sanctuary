@@ -172,13 +172,30 @@ are exact argument-vector allowlists; environment keys and values are allowlists
 The artifact mount must be a normalized path under `/opt/`. Optional `limits`
 may lower the defaults but cannot increase them.
 
-For a noninteractive job, add a profile such as `batch` using an approved image
-digest and an exact command entry such as
-`["/usr/bin/wc", "-c", "/opt/artifact/input.txt"]`. Grant `batch` in the API
+To let consumers run shell scripts, build the [job image](../sandbox/Job.Dockerfile)
+and add a `shell` profile with its digest. The `boxie` client submits exactly this
+command:
+
+```json
+{
+  "shell": {
+    "image_digest": "registry.example/boxie-job@sha256:2222222222222222222222222222222222222222222222222222222222222222",
+    "commands": [["/usr/local/bin/shish", "--bash", "--system-utilities", "/opt/artifact/run.sh"]],
+    "env": {},
+    "artifact_target": "/opt/artifact"
+  }
+}
+```
+
+A consumer granted this profile can run any script it uploads, within the
+sandbox and its limits. For a single fixed program, use a profile such as `batch`
+with an exact command entry such as
+`["/usr/bin/wc", "-c", "/opt/artifact/input.txt"]`. Grant the profile in the API
 configuration and give the consumer the profile ID and argument vector.
 Job requests supply an owned artifact and use
 the approved image environment. The profile's `limits.output_bytes` caps the
-combined stored stdout and stderr before base64 encoding.
+combined stored stdout, stderr and [saved files](execution.md#files-a-job-saves)
+before base64 encoding.
 Job profiles need `limits.pids` of at least 2 and `limits.nofile` of at least 9.
 The capture program runs alongside the command and opens three pipes before launch.
 Boxie rejects new jobs below either minimum with HTTP 422.

@@ -21,6 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
+boxie = "boxie.client.command:main"
 boxie-supervisor = "boxie.bootstrap.supervisor:main"
 boxie-api = "boxie.bootstrap.api:main"
 

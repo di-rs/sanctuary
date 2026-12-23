@@ -22,6 +22,7 @@ name is `sanctuary-dev`.
 | `sdev bench buildins/echo/benches/cli-bench.toml --list` | `cli-bench` lists the benchmark suite's cases. |
 | `sdev record echo no-newline` | `cli-record` films the selected demo for the PR. |
 | `sdev local start` | `local-dev` starts the worktree playground. |
+| `sdev boxie run script.sh` | `local-dev boxie` runs a script on this worktree's Boxie. Start it with `sdev boxie up`. |
 | `sdev check-pr --body-file pr.md` | `cli-check check-pr` checks the recording evidence in a PR description. |
 
 Use `sdev COMMAND --help` for the delegate's options. Cargo runs the fixture

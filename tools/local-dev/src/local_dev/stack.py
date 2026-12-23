@@ -1,6 +1,7 @@
 """Compose lifecycle and port discovery for a Sanctuary worktree."""
 
 import hashlib
+import os
 import re
 import shlex
 import shutil
@@ -31,32 +32,37 @@ def project_name(root: Path) -> str:
     return f"sanctuary-dev-{slug}-{digest}"
 
 
+def compose(
+    root: Path,
+    project: str,
+    manifest: Path,
+    *args: str,
+    capture: bool = False,
+    env: dict[str, str] | None = None,
+) -> str:
+    command = ["docker", "compose", "--project-name", project]
+    command += ["--project-directory", str(manifest.parent), "-f", str(manifest), *args]
+    if not capture:
+        print(f"+ {shlex.join(command)}", file=sys.stderr, flush=True)
+    result = subprocess.run(
+        command,
+        cwd=root,
+        check=True,
+        text=True,
+        stdout=subprocess.PIPE if capture else None,
+        env={**os.environ, **(env or {})},
+    )
+    return result.stdout if capture else ""
+
+
 class Stack:
     def __init__(self, root: Path, *, suffix: str = "") -> None:
         self.root = root
         self.project = project_name(root) + suffix
-        self.base = [
-            "docker",
-            "compose",
-            "--project-name",
-            self.project,
-            "--project-directory",
-            str(root / "tools/cli-playground"),
-            "-f",
-            str(root / "tools/cli-playground/compose.dev.yml"),
-        ]
+        self.manifest = root / "tools/cli-playground/compose.dev.yml"
 
     def run(self, *args: str, capture: bool = False) -> str:
-        command = [*self.base, *args]
-        print(f"+ {shlex.join(command)}", file=sys.stderr, flush=True)
-        result = subprocess.run(
-            command,
-            cwd=self.root,
-            check=True,
-            text=True,
-            stdout=subprocess.PIPE if capture else None,
-        )
-        return result.stdout if capture else ""
+        return compose(self.root, self.project, self.manifest, *args, capture=capture)
 
     def url(self) -> str:
         address = self.run("port", "playground", "8765", capture=True).strip()

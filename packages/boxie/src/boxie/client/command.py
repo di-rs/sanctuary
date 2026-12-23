@@ -1,0 +1,98 @@
+"""Run a shell script as a Boxie job and collect its output, files and exit code."""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import httpx
+
+from boxie.client.jobs import JobClient, JobError, JobOutcome, pack, save_files
+
+FAILURE = 125
+
+
+def parser() -> argparse.ArgumentParser:
+    command = argparse.ArgumentParser(
+        prog="boxie",
+        description=__doc__,
+        epilog="BOXIE_URL and BOXIE_TOKEN name the API and the consumer secret. The exit code is "
+        f"the script's own, or {FAILURE} if Boxie has no result to report.",
+    )
+    actions = command.add_subparsers(dest="action", required=True)
+    run = actions.add_parser("run", help="submit a script, wait for it and print its output")
+    run.add_argument("script", type=Path, help="script for Shish in Bash mode")
+    run.add_argument(
+        "--input",
+        action="append",
+        default=[],
+        type=Path,
+        metavar="FILE",
+        help="also send FILE; the script reads it at /opt/artifact/NAME",
+    )
+    run.add_argument("--key", help="name this submission; repeating it never runs the script twice")
+    run.add_argument("--detach", action="store_true", help="print the job ID and return")
+    wait = actions.add_parser("wait", help="wait for a submitted job and print its output")
+    wait.add_argument("job", type=UUID)
+    for action in (run, wait):
+        action.add_argument(
+            "--files",
+            type=Path,
+            metavar="DIR",
+            help="save what the job wrote to $BOXIE_OUTPUT into this new or empty directory",
+        )
+    return command
+
+
+def report(job: UUID, outcome: JobOutcome, files: Path | None) -> int:
+    for stream, content in ((sys.stdout, outcome.stdout), (sys.stderr, outcome.stderr)):
+        stream.buffer.write(content)
+        stream.buffer.flush()
+    if outcome.truncated:
+        print("boxie: output passed the limit; the rest was dropped", file=sys.stderr)
+    if outcome.files_omitted:
+        print("boxie: the job's files could not be saved; see the output limit", file=sys.stderr)
+    if outcome.files is not None:
+        if files is None:
+            print(f"boxie: get the saved files with: boxie wait {job} --files DIR", file=sys.stderr)
+        else:
+            for name in save_files(outcome.files, files):
+                print(f"boxie: saved {files / name}", file=sys.stderr)
+    return outcome.exit_code
+
+
+def execute(args: argparse.Namespace, client: JobClient) -> int:
+    if args.action == "run":
+        archive = pack(
+            args.script.read_bytes(), {path.name: path.read_bytes() for path in args.input}
+        )
+        job = client.submit(archive, args.key or str(uuid4()))
+        if args.detach:
+            print(job)
+            return 0
+        print(f"boxie: job {job}", file=sys.stderr, flush=True)
+    else:
+        job = args.job
+    try:
+        return report(job, client.wait(job), args.files)
+    except KeyboardInterrupt:
+        print(f"boxie: the job continues; rejoin it with: boxie wait {job}", file=sys.stderr)
+        return 130
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        url, token = os.environ["BOXIE_URL"], os.environ["BOXIE_TOKEN"]
+    except KeyError as missing:
+        print(f"boxie: set {missing.args[0]}", file=sys.stderr)
+        return FAILURE
+    try:
+        with httpx.Client(
+            base_url=url, headers={"Authorization": f"Bearer {token}"}, timeout=30
+        ) as http:
+            return execute(args, JobClient(http))
+    except (JobError, OSError, httpx.HTTPError) as error:
+        print(f"boxie: {error}", file=sys.stderr)
+        return FAILURE

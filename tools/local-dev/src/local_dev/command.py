@@ -1,10 +1,11 @@
-"""Manage the playground and PostgreSQL for one Sanctuary worktree."""
+"""Manage the playground, or a real Boxie, for one Sanctuary worktree."""
 
 import argparse
 import subprocess
 import sys
 from pathlib import Path
 
+from .boxie import BoxieStack
 from .stack import DevError, Stack, docker_ready, repository
 
 
@@ -28,16 +29,58 @@ def parser() -> argparse.ArgumentParser:
         ("doctor", "check Docker, context, and Compose configuration"),
     ]:
         sub.add_parser(name, help=help_text)
+    boxie_parser(sub.add_parser("boxie", help="run jobs in a real local Boxie"))
     return command
+
+
+def boxie_parser(command: argparse.ArgumentParser) -> None:
+    sub = command.add_subparsers(dest="boxie", required=True)
+    start = sub.add_parser("up", help="build and start Boxie, PostgreSQL and Temporal")
+    start.add_argument("--no-build", action="store_true", help="reuse existing images")
+    for name, help_text in [
+        ("run", "run a script as a job; see run --help"),
+        ("wait", "rejoin a job by ID; see wait --help"),
+    ]:
+        # The Boxie client owns every argument, including --help.
+        sub.add_parser(name, help=help_text, add_help=False)
+    restart = sub.add_parser("restart", help="restart the supervisor while jobs keep running")
+    restart.add_argument("--crash", action="store_true", help="kill it instead of stopping it")
+    logs = sub.add_parser("logs", help="follow the API and supervisor logs")
+    logs.add_argument("--no-follow", action="store_true")
+    sub.add_parser("status", help="show services, health, and ports")
+    sub.add_parser("down", help="stop everything and delete this stack's jobs and data")
+
+
+def boxie(root: Path, args: argparse.Namespace, client: list[str]) -> int:
+    stack = BoxieStack(root)
+    match args.boxie:
+        case "up":
+            stack.start(build=not args.no_build)
+        case "run" | "wait":
+            return stack.client(args.boxie, *client)
+        case "restart":
+            stack.restart(crash=args.crash)
+        case "logs":
+            follow = [] if args.no_follow else ["--follow"]
+            stack.run("logs", *follow, "--tail", "100", "api", "supervisor")
+        case "status":
+            stack.run("ps", "--all")
+        case _:
+            stack.down()
+    return 0
 
 
 def main() -> int:
     cli = parser()
-    args = cli.parse_args()
+    args, client = cli.parse_known_args()
+    if client and not (args.action == "boxie" and args.boxie in {"run", "wait"}):
+        cli.error("unrecognized arguments: " + " ".join(client))
     try:
         root = repository(args.root)
-        stack = Stack(root)
         docker_ready(daemon=args.action != "config")
+        if args.action == "boxie":
+            return boxie(root, args, client)
+        stack = Stack(root)
         match args.action:
             case "up" | "start":
                 stack.start(build=not args.no_build)

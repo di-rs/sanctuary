@@ -1,0 +1,170 @@
+"""The command-line consumer retries safely, never resubmits work and extracts carefully."""
+
+import hashlib
+import io
+import json
+import zipfile
+from base64 import b64encode
+from collections.abc import Callable
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from boxie.client.command import FAILURE, execute, parser
+from boxie.client.jobs import COMMAND, JobClient, JobError, pack, save_files
+
+JOB = UUID("11111111-1111-4111-8111-111111111111")
+
+
+def bundle(files: dict[str, bytes], executable: str = "") -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        for name, content in files.items():
+            info = zipfile.ZipInfo(name)
+            info.external_attr = (0o100755 if name == executable else 0o100644) << 16
+            archive.writestr(info, content)
+    return buffer.getvalue()
+
+
+class Api:
+    """Remember accepted keys and artifacts as Boxie does, and fail when told to."""
+
+    def __init__(self, files: bytes | None = None, final: str = "failed") -> None:
+        self.artifacts: dict[str, bytes] = {}
+        self.jobs: dict[str, dict[str, object]] = {}
+        self.outages: list[Callable[[httpx.Request], httpx.Response]] = []
+        self.states = ["queued", "running", final]
+        self.files = files
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.outages:
+            return self.outages.pop(0)(request)
+        path = request.url.path
+        if path.startswith("/v1/artifacts/"):
+            identifier = path.rsplit("/", 1)[1]
+            if request.method == "DELETE":
+                self.artifacts.pop(identifier, None)
+                return httpx.Response(204)
+            content = request.read()
+            assert request.headers["X-Content-SHA256"] == hashlib.sha256(content).hexdigest()
+            self.artifacts[identifier] = content
+            return httpx.Response(201, json={})
+        if path == "/v1/jobs":
+            body, key = json.loads(request.read()), request.headers["Idempotency-Key"]
+            if key not in self.jobs:
+                if body["artifact_id"] not in self.artifacts:
+                    return httpx.Response(404, json={"detail": "artifact not found"})
+                self.jobs[key] = body
+            elif self.jobs[key] != body:
+                return httpx.Response(409, json={"detail": "idempotency key reused"})
+            return httpx.Response(202, json={"id": str(JOB), "state": "queued"})
+        if path.endswith("/files"):
+            assert self.files is not None
+            digest = hashlib.sha256(self.files).hexdigest()
+            return httpx.Response(200, content=self.files, headers={"X-Content-SHA256": digest})
+        if path.endswith("/result"):
+            return httpx.Response(
+                200,
+                json={
+                    "exit_code": 7,
+                    "stdout_base64": b64encode(b"out\xff").decode(),
+                    "stderr_base64": b64encode(b"err\n").decode(),
+                    "truncated": False,
+                    "files_bytes": len(self.files or b""),
+                    "files_omitted": False,
+                },
+            )
+        state = self.states.pop(0) if len(self.states) > 1 else self.states[0]
+        return httpx.Response(200, json={"id": str(JOB), "state": state})
+
+    def client(self) -> JobClient:
+        clock = [0.0]
+
+        def sleep(seconds: float) -> None:
+            clock[0] += seconds
+
+        http = httpx.Client(transport=httpx.MockTransport(self), base_url="http://boxie")
+        return JobClient(http, sleep=sleep, monotonic=lambda: clock[0])
+
+
+def lost(request: httpx.Request) -> httpx.Response:
+    raise httpx.ReadError("connection lost", request=request)
+
+
+def test_run_reports_the_scripts_output_files_and_exit_code(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfdbinary: pytest.CaptureFixture[bytes],
+) -> None:
+    script, data = tmp_path / "job.sh", tmp_path / "data.csv"
+    script.write_text("wc -l /opt/artifact/data.csv\n")
+    data.write_text("a\n")
+    api = Api(files=bundle({"report/a.txt": b"saved", "tool": b"#!"}, executable="tool"))
+    args = parser().parse_args(
+        ["run", str(script), "--input", str(data), "--files", str(tmp_path / "saved")]
+    )
+    sent: list[bytes] = []
+    client = api.client()
+    submit = client.submit
+
+    def recording(archive: bytes, key: str) -> UUID:
+        sent.append(archive)
+        return submit(archive, key)
+
+    monkeypatch.setattr(client, "submit", recording)
+    assert execute(args, client) == 7
+    captured = capfdbinary.readouterr()
+    assert captured.out == b"out\xff" and b"err\n" in captured.err
+    assert (tmp_path / "saved/report/a.txt").read_bytes() == b"saved"
+    assert (tmp_path / "saved/tool").stat().st_mode & 0o100
+    with zipfile.ZipFile(io.BytesIO(sent[0])) as archive:
+        assert archive.namelist() == ["data.csv", "run.sh"]
+    [body] = api.jobs.values()
+    assert body["command"] == list(COMMAND) and not api.artifacts
+
+
+def test_a_repeated_key_and_lost_replies_create_one_job() -> None:
+    api = Api()
+    client = api.client()
+    archive = pack(b"echo hi\n", {})
+    api.outages = [lost, lambda _: httpx.Response(503, json={"detail": "restarting"})]
+    assert client.submit(archive, "nightly") == JOB
+    assert client.submit(archive, "nightly") == JOB
+    assert len(api.jobs) == 1 and archive == pack(b"echo hi\n", {})
+    with pytest.raises(JobError, match="HTTP 409"):
+        client.submit(pack(b"echo changed\n", {}), "nightly")
+
+
+@pytest.mark.parametrize(
+    ("final", "message"),
+    [("outcome_unknown", "Check its effects"), ("not_started", "stopped before it started")],
+)
+def test_jobs_without_a_result_are_not_reported_as_failures_of_the_script(
+    final: str, message: str
+) -> None:
+    with pytest.raises(JobError, match=message):
+        Api(final=final).client().wait(uuid4())
+
+
+def test_permanent_errors_and_long_outages_stop() -> None:
+    api = Api()
+    api.outages = [lambda _: httpx.Response(403, json={"detail": "job profile not granted"})]
+    with pytest.raises(JobError, match="HTTP 403: job profile not granted"):
+        api.client().submit(pack(b"", {}), "key")
+    api.outages = [lost] * 1000
+    with pytest.raises(JobError, match="stayed unavailable"):
+        api.client().wait(JOB)
+
+
+def test_unsafe_inputs_and_saved_names_are_rejected(tmp_path: Path) -> None:
+    with pytest.raises(JobError, match=r"cannot be named run\.sh"):
+        pack(b"", {"run.sh": b""})
+    for name in ("../escape", "/etc/escape"):
+        with pytest.raises(JobError, match="outside"):
+            save_files(bundle({name: b"x"}), tmp_path / "out")
+    assert not (tmp_path / "escape").exists()
+    (tmp_path / "out/existing").write_text("keep")
+    with pytest.raises(JobError, match="not empty"):
+        save_files(bundle({"new": b"x"}), tmp_path / "out")
+    assert FAILURE == 125

@@ -33,12 +33,16 @@ lifecycle contract, limits, and maintenance behavior.
 
 ## Durability boundary
 
-Temporal survives worker retries, but terminal processes are not durable shell
-workflows. Restarting the supervisor ends PTYs. Today's sandbox runs Bash with
-operator-owned profiles. Shish runs locally but is not yet packaged into Boxie's
-approved profiles. The [durability plan](../../shish/docs/durability.md) describes
-the proposed shell integration. The [job API](execution.md#noninteractive-job-recovery)
-provides single-attempt recovery for approved noninteractive commands.
+A noninteractive job runs in its own container and writes its output to that
+container's Docker log, so it does not depend on a connection to the supervisor.
+A replacement supervisor finds the job through the journal and SQL, reads the log
+from the start and records the result. Boxie never starts the command a second
+time. See [job recovery](execution.md#noninteractive-job-recovery) for each case.
+
+Terminals are different. Their PTY belongs to the supervisor process, so
+restarting it ends them. They run Bash; [script jobs](run-a-script.md) run Shish
+from the [job image](../sandbox/Job.Dockerfile). The
+[durability plan](../../shish/docs/durability.md) covers the remaining work.
 
 Database migrations and retention belong to [database operations](database.md).
 Temporal server maintenance is a [separate operating task](temporal.md), independent

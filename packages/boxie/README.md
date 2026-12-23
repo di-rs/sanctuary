@@ -1,8 +1,23 @@
 # Boxie
 
-Boxie is Sanctuary's sandbox runtime. It runs uploaded files in short-lived Linux
-sandboxes through a private API; the browser playground is one consumer.
+Boxie runs shell scripts and terminals in isolated Linux sandboxes. A running
+script keeps going when Boxie's supervisor restarts or crashes, and its output,
+saved files and exit status are stored for collection by job ID.
+
+Boxie works through a private API. The browser playground is one consumer, and
 Boxie can also run independently.
+
+## Try it
+
+From the repository root, with uv and Docker Compose:
+
+```sh
+uv run --locked sdev boxie up
+uv run --locked sdev boxie run script.sh
+```
+
+[Run a script as a durable job](docs/run-a-script.md) goes on to crash the
+supervisor partway through a script and collect the result.
 
 ## Use the API
 
@@ -12,11 +27,12 @@ terminal, then stops the sandbox when finished. Start with the
 protocol. You need a private API URL and consumer credential from the operator.
 
 For batch work, [submit a job](docs/consumer-api.md#submit-a-job-and-retrieve-its-result)
-with an approved command and artifact. Save the job ID to retrieve the outcome
-and bounded output after a supervisor restart.
+with an approved command and artifact. Save the job ID to retrieve the outcome,
+bounded output and saved files later.
 
-The default sandbox provides Bash and sample files. It has no network and limits
-CPU, memory, disk, and lifetime. Consumers select uploaded files; they cannot
+Terminals run Bash with sample files. Script jobs run
+[Shish](../shish/README.md) with Ubuntu's utilities. Neither has a network, and
+Boxie limits their CPU, memory, disk, and lifetime. Consumers select uploaded files; they cannot
 choose arbitrary commands, environment settings, or isolation profiles.
 
 ## Run a deployment
@@ -45,6 +61,7 @@ Passing local tests does not establish production readiness.
 
 ## Documentation
 
+- [Run a script as a durable job](docs/run-a-script.md)
 - [Architecture](docs/architecture.md)
 - [Consumer API](docs/consumer-api.md)
 - [Configuration](docs/configuration.md)

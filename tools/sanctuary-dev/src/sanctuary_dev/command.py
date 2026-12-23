@@ -1,4 +1,4 @@
-"""Run a checkout's CLI checks, fixture tools, benchmarks and playground."""
+"""Run a checkout's CLI checks, fixture tools, benchmarks, playground and Boxie."""
 
 import argparse
 import os
@@ -12,6 +12,7 @@ ROUTES = {
     "bench": ("cli-bench",),
     "record": ("cli-record",),
     "local": ("local-dev",),
+    "boxie": ("local-dev", "boxie"),
     "check-pr": ("cli-check", "check-pr"),
 }
 
