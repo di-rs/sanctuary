@@ -27,7 +27,7 @@
     "@types/node": "26.6.12",
     "svelte-check": "4.8.1",
     "tailwindcss": "4.3.5",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "typescript-native": "npm:typescript@7.1.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
     "vite-plus": "1.11.0"
