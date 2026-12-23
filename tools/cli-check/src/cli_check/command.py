@@ -7,12 +7,12 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
-from cli_check import index
+from cli_check import boxie, index
 from cli_check.checks import benches, docs, layout, tests
 from cli_check.diagnostics import Diagnostic
 from cli_check.output import ArgumentParser, emit, failure
 from cli_check.recordings import changed_clis, check_pr_recordings
-from cli_check.workspace import cargo_selectors, discover, find_root, select_cli
+from cli_check.workspace import Package, cargo_selectors, discover, find_root, select_cli
 
 CHECKS = {
     "layout": layout.check,
@@ -53,7 +53,17 @@ def arguments() -> argparse.Namespace:
     review.add_argument("--base", default="origin/master", help="base revision")
     review.add_argument("--head", default="HEAD", help="head revision")
     review.add_argument("--body-file", type=Path, required=True)
+    sandboxed = sub.add_parser(
+        "boxie", help="run CLIs' own tests as jobs in the running Boxie", epilog=shared_help
+    )
+    sandboxed.add_argument("cli", nargs="*", help="CLIs to test; omit to use --base")
+    sandboxed.add_argument("--base", help="test the CLIs affected since this revision")
+    sandboxed.add_argument("--head", default="HEAD", help="head revision")
     args = parser.parse_args(rest, namespace=options)
+    if args.group == "boxie" and bool(args.cli) == bool(args.base):
+        parser.error("name CLIs or pass --base REVISION")
+    if args.group == "boxie" and args.package:
+        parser.error("name CLIs without --package")
     if args.group in {"verify", "check-pr", "index"} and (args.package or args.list_packages):
         parser.error("--package and --list-packages select workspace policy checks")
     return args
@@ -92,6 +102,26 @@ def native_checks(root: Path, name: str, selector: str, *, json_output: bool) ->
         subprocess.run(command, cwd=root, check=True, stdout=sys.stderr if json_output else None)
 
 
+def boxie_checks(root: Path, packages: list[Package], args: argparse.Namespace) -> int:
+    names = [select_cli(packages, name).name for name in args.cli] or boxie.affected(
+        root, packages, args.base, args.head
+    )
+    if args.list_packages:
+        if args.json:
+            emit({"packages": names})
+        elif names:
+            print("\n".join(names))
+        return 0
+    failed = boxie.check(root, packages, names) if names else []
+    if args.json:
+        emit({"packages": names, "failed": failed}, ok=not failed)
+    elif failed:
+        print("Failed in Boxie: " + ", ".join(failed), file=sys.stderr)
+    else:
+        print(f"{len(names)} CLIs passed their tests in Boxie" if names else "No CLI is affected")
+    return int(bool(failed))
+
+
 def main() -> int:
     args = arguments()
     try:
@@ -110,6 +140,8 @@ def main() -> int:
             else:
                 print("Updated README.md" if updated else "README.md is current")
             return 0
+        if args.group == "boxie":
+            return boxie_checks(root, inventory, args)
         verifying = args.group == "verify"
         packages = [select_cli(inventory, args.cli)] if verifying else inventory
         if args.package:

@@ -41,6 +41,20 @@ class JobOutcome:
     files_omitted: bool
 
 
+def read_tree(directory: Path) -> dict[str, bytes]:
+    """Read regular files by relative name. Boxie refuses links, so name the first one here."""
+    if not directory.is_dir():
+        raise JobError(f"{directory} is not a directory")
+    files = {}
+    for path in sorted(directory.rglob("*")):
+        name = path.relative_to(directory).as_posix()
+        if path.is_symlink():
+            raise JobError(f"{name} is a link; Boxie accepts only regular files")
+        if path.is_file():
+            files[name] = path.read_bytes()
+    return files
+
+
 def pack(script: bytes, inputs: dict[str, bytes]) -> bytes:
     """Build the same ZIP for the same content, so a retry is an exact retry."""
     if SCRIPT_NAME in inputs:

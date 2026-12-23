@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from boxie.client.command import FAILURE, execute, parser
-from boxie.client.jobs import COMMAND, JobClient, JobError, pack, save_files
+from boxie.client.jobs import COMMAND, JobClient, JobError, pack, read_tree, save_files
 
 JOB = UUID("11111111-1111-4111-8111-111111111111")
 
@@ -165,6 +165,24 @@ def test_inputs_with_the_same_name_are_refused(tmp_path: Path) -> None:
     with pytest.raises(JobError, match="same name"):
         execute(parser().parse_args(arguments), api.client())
     assert not api.jobs
+
+
+def test_a_directory_is_sent_by_relative_name_without_links(tmp_path: Path) -> None:
+    script = tmp_path / "script.sh"
+    script.write_text("true")
+    tree = tmp_path / "tree"
+    (tree / "a/b").mkdir(parents=True)
+    (tree / "a/b/data").write_bytes(b"\0data")
+    (tree / "top").write_text("top")
+    api = Api()
+    arguments = ["run", str(script), "--detach", "--directory", str(tree)]
+    assert execute(parser().parse_args(arguments), api.client()) == 0
+    assert read_tree(tree) == {"a/b/data": b"\0data", "top": b"top"}
+    (tree / "link").symlink_to("top")
+    with pytest.raises(JobError, match="link is a link"):
+        read_tree(tree)
+    with pytest.raises(JobError, match="not a directory"):
+        read_tree(script)
 
 
 def test_an_unconfirmed_submission_names_the_key_to_retry(
