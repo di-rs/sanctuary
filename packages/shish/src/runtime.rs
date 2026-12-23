@@ -27,7 +27,9 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         brush_builtins::BuiltinSet::ShMode
     });
     crate::jobs::register(&mut builtins);
-    crate::builtins::register(&mut builtins);
+    if !args.system_utilities {
+        crate::builtins::register(&mut builtins);
+    }
     let mut shell = Shell::builder()
         .builtins(builtins)
         .builtin(

@@ -39,6 +39,7 @@ printf 'echo hello\n' | cargo run -p shish -- -s
 | `-n` | Check the selected command, script, or stdin without execution or redirection effects. |
 | `--posix` | Explicitly select the default sh/POSIX settings. |
 | `--bash` | Opt into Brush's Bash settings and builtins such as `declare`, `complete`, and `history`; conflicts with `--posix`. |
+| `--system-utilities` | Leave Sanctuary's utilities out, so names such as `sort` and `head` resolve through `PATH`. |
 
 ## Commands and exit status
 
@@ -57,7 +58,8 @@ A shell function can override a utility. Use `command cat` to skip a
 function or `/bin/cat` to select the system program. In Bash mode,
 `time` is a keyword. Use `command time` to invoke the Sanctuary utility.
 The builtins follow their standalone command contracts, including
-[option differences](docs/compatibility.md#sanctuary-utilities).
+[option differences](docs/compatibility.md#sanctuary-utilities). To run scripts
+written for the system's own utilities, pass `--system-utilities`.
 
 `true` and `false` ignore arguments and return status in the current shell.
 Other utilities run in a separate process using the same Shish executable.
@@ -96,15 +98,16 @@ secrets, so keep the history location private.
 
 The integration targets Unix platforms. The
 [compatibility inventory](docs/compatibility.md#reading-the-evidence) records
-Linux and macOS CI evidence. gVisor integration remains unverified.
+Linux and macOS CI evidence.
 
 Shish runs with the invoking user's privileges. It supplies neither sandbox
-isolation nor recovery of interrupted processes. Boxie owns isolation and lifecycle
-recovery. Boxie currently runs Bash; shish is not included in its approved profiles.
+isolation nor recovery of interrupted processes. [Boxie](../boxie/docs/run-a-script.md)
+adds both for scripts, which it runs with `shish --bash --system-utilities`.
+Boxie's terminals still run Bash.
 
 - [Compatibility](docs/compatibility.md): tested features and evidence.
 - [Known gaps](docs/compatibility-gaps.md): limitations, reproducers, and workarounds.
-- [Durability](docs/durability.md): recovery limits and unimplemented durable-execution plans.
+- [Durability](docs/durability.md): recovery limits and the remaining durable-execution plans.
 - [Testing](docs/testing.md): package checks and terminal test conventions.
 - [Architecture](docs/architecture.md): runtime and adapter responsibilities.
 

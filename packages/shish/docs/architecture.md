@@ -2,7 +2,7 @@
 
 Shish is the shell application inside Sanctuary. It runs with the caller's
 privileges; sandbox isolation and recovery belong to Boxie.
-[Durability](durability.md) explains recovery limits and the proposed Boxie integration.
+[Durability](durability.md) explains recovery limits and the Boxie integration.
 
 ## Execution flow
 
@@ -26,7 +26,8 @@ Interactive input uses a terminal editor. All execution paths preserve command
 statuses and delegate shell exit handling to the runtime.
 
 Explicit `--bash` selects Bash behavior for both syntax inspection and execution.
-Both modes use the same Sanctuary utilities.
+Both modes use the same Sanctuary utilities unless `--system-utilities` skips their
+registration and leaves those names to Brush and `PATH`.
 
 ## History and builtins
 
