@@ -82,7 +82,7 @@ command's recorded outcome independently of the client connection.
 | Before start authorization | A worker can continue the queued job under its original deadline and pinned profile when it can account for the earlier Docker create. |
 | After authorization but before Docker starts the container | The client sees `outcome_unknown`. Boxie can issue start only once. |
 | While the command runs, or after it finishes but before result commit | The replacement supervisor reads the job's log from the first byte and records the result. The command is not started again. |
-| While no supervisor is available past the deadline | A command that finished keeps its result. A command still running is removed and settles as `outcome_unknown`. |
+| While no supervisor is available past the deadline | A command that finished keeps its result. If PostgreSQL or Docker is also unavailable when the supervisor returns, the job waits for them for up to 90 seconds. A command still running is removed and settles as `outcome_unknown`. |
 | The log ends without a completion record | Boxie reads it again up to three times after the container exits, then settles the job as `outcome_unknown`, even if Docker reports exit code zero. |
 | After result commit but before acknowledgement | The client can retrieve the recorded exit status and bounded output, including a nonzero exit. |
 

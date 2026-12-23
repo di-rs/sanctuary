@@ -44,7 +44,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-COLLECTION_SECONDS = 60
+COLLECTION_SECONDS = 90
 FINAL = {SandboxState.TERMINATED, SandboxState.FAILED}
 ArtifactPath = Callable[[Principal, UUID], Awaitable[Path]]
 
@@ -558,6 +558,12 @@ class Supervisor:
         record.container_boot_id = record.container_boot_id or record.boot_id
         record.boot_id = self.boot_id
 
+    def _allow_collection(self, execution: SandboxExecution) -> None:
+        """Keep a job that may have finished unwatched until its result can be read."""
+        execution.timers.absolute = max(
+            execution.timers.absolute, self.monotonic() + COLLECTION_SECONDS
+        )
+
     async def recover(self, identifier: UUID) -> bool:
         """Take over a job that an earlier supervisor started. Never start it again."""
 
@@ -574,6 +580,8 @@ class Supervisor:
             async with asyncio.timeout(self.config.docker_timeout):
                 info = await owned_container(self.docker, record)
             expired = self._expiry(record)
+            if self.clock() >= record.absolute_deadline:
+                expired = expired or TerminationReason.EXPIRED
             if info is not None and info.running and expired:
                 await self.remove(record.ref, expired)
                 return False
@@ -588,10 +596,7 @@ class Supervisor:
                 return False
             async with execution.lock:
                 if not info.running:
-                    # It finished while no supervisor was watching. Allow time to read the result.
-                    execution.timers.absolute = max(
-                        execution.timers.absolute, self.monotonic() + COLLECTION_SECONDS
-                    )
+                    self._allow_collection(execution)
                 self._adopt(record)
                 record.container_id = info.id
                 record.state = SandboxState.READY
@@ -607,6 +612,7 @@ class Supervisor:
             await self.recover(identifier)
         except Exception:
             # Workflow activities repeat this before they take over the SQL fence.
+            self._allow_collection(self.executions[identifier])
             logger.warning("job recovery failed; retry pending: %s", identifier)
 
     async def start(self) -> None:

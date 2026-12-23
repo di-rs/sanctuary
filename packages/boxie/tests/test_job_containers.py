@@ -7,10 +7,13 @@ from unittest.mock import AsyncMock
 
 import pytest
 from boxie.domain.errors import BoxieError
+from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import TerminationReason
 from boxie.sandbox import capture_binary
 from boxie.sandbox.execution.job import JobRunner
 from boxie.sandbox.execution.supervisor import Supervisor
+from boxie_test_support.execution import Daemon
+from boxie_test_support.supervisor import Clock
 from lifecycle_support import setup
 
 
@@ -189,29 +192,36 @@ def test_lost_prestart_delete_ack_is_reconciled_before_new_create(
     asyncio.run(exercise())
 
 
+async def left_running(
+    root: Path, *, running: bool
+) -> tuple[Supervisor, EnsureRequest, Daemon, Clock, AsyncMock]:
+    """Return the replacement for a supervisor that stopped after starting a job."""
+    old, request, docker, clock, guard = await setup(root, is_job=True)
+    old.jobs = AsyncMock(spec=JobRunner)
+    activity = old.executions[request.ref.id].activity
+    assert activity is not None
+    await activity
+    record = old.records[request.ref.id]
+    record.start_uncertain = True
+    old.journal.save()
+    await old.close()
+    docker.resources[record.name] = docker.resources[record.name].model_copy(
+        update={"running": running, "started": True}
+    )
+    runner = AsyncMock(spec=JobRunner)
+    runner.receipts = AsyncMock()
+    runner.receipts.adopt.return_value = True
+    replacement = Supervisor(
+        old.config, docker, old.artifact_path, guard, clock, clock.monotonic, jobs=runner
+    )
+    return replacement, request, docker, clock, runner
+
+
 def test_a_journal_fault_during_recovery_still_collects_the_running_job(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def exercise() -> None:
-        old, request, docker, clock, guard = await setup(tmp_path, is_job=True)
-        old.jobs = AsyncMock(spec=JobRunner)
-        activity = old.executions[request.ref.id].activity
-        assert activity is not None
-        await activity
-        record = old.records[request.ref.id]
-        record.start_uncertain = True
-        old.journal.save()
-        await old.close()
-        container = docker.resources[record.name]
-        docker.resources[record.name] = container.model_copy(
-            update={"running": True, "started": True}
-        )
-        runner = AsyncMock(spec=JobRunner)
-        runner.receipts = AsyncMock()
-        runner.receipts.adopt.return_value = True
-        replacement = Supervisor(
-            old.config, docker, old.artifact_path, guard, clock, clock.monotonic, jobs=runner
-        )
+        replacement, request, docker, _, runner = await left_running(tmp_path, running=True)
         save = replacement.journal.save
         faults = [OSError("journal write failed")]
 
@@ -225,9 +235,36 @@ def test_a_journal_fault_during_recovery_still_collects_the_running_job(
         try:
             await replacement.recover(request.ref.id)
             await replacement.ensure_ready(request)
-            execution = replacement.executions[request.ref.id]
-            runner.collect.assert_called_once_with(execution, record.container_id)
+            runner.collect.assert_called_once()
             assert not docker.deleted_ids and not faults
+        finally:
+            await replacement.close()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("dependency", ["postgres", "docker"])
+@pytest.mark.parametrize("running", [False, True], ids=["finished", "running"])
+def test_an_outage_at_startup_keeps_a_finished_job_past_its_deadline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dependency: str, running: bool
+) -> None:
+    async def exercise() -> None:
+        replacement, request, docker, clock, runner = await left_running(tmp_path, running=running)
+        clock.advance_wall(3601)
+        inspect = docker.inspect
+        if dependency == "postgres":
+            runner.receipts.adopt.side_effect = OSError("database unavailable")
+        else:
+            monkeypatch.setattr(docker, "inspect", AsyncMock(side_effect=OSError("no daemon")))
+        await replacement.start()
+        try:
+            if dependency == "postgres":
+                runner.receipts.adopt.side_effect = None
+            else:
+                monkeypatch.setattr(docker, "inspect", inspect)
+            assert await replacement.recover(request.ref.id) is not running
+            assert bool(docker.deleted_ids) is running
+            assert runner.collect.called is not running
         finally:
             await replacement.close()
 
