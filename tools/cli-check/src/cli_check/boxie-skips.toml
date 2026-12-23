@@ -1,0 +1,111 @@
+# Tests that cannot pass inside a Boxie sandbox. Every other test must pass there.
+# `catalog_is_valid` stands for a package's whole catalog, which cannot load without its fixtures.
+
+[[skip]]
+reason = "The sandbox image has no Python, which drives these terminals and processes."
+tests = [
+  "comm::terminal_receives_a_common_line_before_stdin_closes",
+  "getent::verifies_an_account_by_both_name_and_numeric_id",
+  "kara::editing_respects_grapheme_and_document_boundaries",
+  "kara::filenames_cannot_inject_terminal_commands",
+  "kara::modal_editing_preserves_keybindings_and_saved_bytes",
+  "kara::readme_example",
+  "kara::saves_preserve_completed_writes_from_other_processes",
+  "kara::saves_preserve_permissions_and_editor_state",
+  "kara::search_preserves_modal_interaction",
+  "kara::syntax_and_file_type_follow_saved_identity",
+  "kara::text_io_preserves_utf8_bytes_and_line_endings",
+  "timeout::directly_invoked_terminal_job_reads_input",
+  "timeout::external_alarm_triggers_the_configured_deadline",
+  "timeout::external_termination_reaches_a_stopped_command",
+  "timeout::forwards_the_configured_external_signal",
+  "timeout::regrouped_command_still_receives_both_deadline_signals",
+]
+
+[[skip]]
+reason = "The sandbox image lacks the reference command the test compares with."
+tests = [
+  "ar::readme_example",
+  "ar::update_and_delete_preserve_prior_data_on_failure",
+  "cpio::accepts_nul_separated_input_and_rejects_short_data",
+  "cpio::readme_example",
+  "diff::unified_output_applies_to_the_original_bytes",
+  "hexdump::default_words_cross_file_boundaries",
+  "nm::types_addresses_and_sort_match_native_nm",
+  "ranlib::native_nm_reads_member_offsets_and_indexing_is_repeatable",
+  "size::number_bases_and_totals_match_independent_size",
+]
+
+[[skip]]
+reason = "The sandbox image lacks time zone data or /etc/protocols."
+tests = [
+  "date::local_zone_labels",
+  "getent::alias",
+  "getent::number",
+  "getent::protocols",
+  "getent::readme_example",
+]
+
+[[skip]]
+reason = "Boxie mounts the workspace noexec, and the test runs a program it wrote there."
+tests = [
+  "shish::command_bypasses_a_function_and_explicit_paths_bypass_builtins",
+  "shish::exec_replaces_the_subshell_and_preserves_its_status",
+  "shish::explicit_paths_follow_cd_and_subshells",
+  "shish::path_lookup_skips_directories_and_nonexecutable_files",
+  "shish::runs_relative_executable_without_path_lookup",
+  "shish::system_utilities_come_from_path",
+  "shish::task_07_path_finds_executable_without_build_directory_discovery",
+  "shish::task_18_quoted_executable_path",
+  "shish::task_26_executable_completion",
+  "shish::task_42_completer_environment",
+]
+
+[[skip]]
+reason = "Boxie refuses links in an upload, and the fixtures contain some."
+tests = [
+  "find::name_csv",
+  "find::name_csv_mp3",
+  "find::path1",
+  "find::path_a_b_d",
+  "find::path_d",
+  "find::type_f_l",
+  "find::type_l",
+  "lsblk::devices",
+  "lsblk::disks",
+  "lsblk::pairs",
+  "lsns::headings",
+  "lsns::net",
+  "lsns::pid",
+  "pwdx::catalog_is_valid",
+]
+
+[[skip]]
+reason = "Boxie makes uploaded files read-only and executable."
+tests = [
+  "getfacl::fixture",
+  "setfattr::fixture",
+]
+
+[[skip]]
+reason = "gVisor does not implement file flags."
+tests = [
+  "chattr::readme_example",
+  "chattr::toggles_nodump_and_preserves_unrelated_flags",
+  "lsattr::readme_example",
+  "lsattr::reports_linux_flag_columns",
+]
+
+[[skip]]
+reason = "The test reads the whole workspace, not just its own package."
+tests = [
+  "shish::each_utility_dispatches_to_its_own_parser",
+  "shish::every_sanctuary_command_is_a_builtin",
+]
+
+[[skip]]
+reason = "Terminals behave differently under gVisor. Ctrl+C sometimes fails to end a foreground command."
+tests = [
+  "shish::foreground_interrupt_returns_control_to_shell",
+  "shish::pty_cursor_reply_backpressure_is_bounded",
+]

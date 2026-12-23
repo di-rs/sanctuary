@@ -1,5 +1,13 @@
 # Observe Boxie
 
-Use Sanctuary Grafana to inspect API and supervisor requests. Both processes accept an OTLP endpoint through the environment. Their private Prometheus listeners expose separate request, admission and lifecycle metrics. The supervisor emits provisioning outcomes when it observes committed transitions. A request ID can correlate a gateway request with Boxie events.
+Read the service logs with `sdev boxie logs` locally, or with
+`docker compose -p sanctuary logs` on a server. Both processes write bounded JSON
+events. A request ID correlates a gateway request with Boxie's events. Script
+output and credentials are not logged.
 
-For dashboard access, traces, retention and email notifications, use the [Sanctuary observability guide](../../../infra/docs/observability.md). Boxie's [metric definitions](../src/boxie/observability/metrics.py) and [event catalog](../src/boxie/observability/events.py) identify the process that produces each signal.
+No monitoring service is deployed. Boxie keeps the interfaces for one: private
+Prometheus listeners expose request, admission and lifecycle metrics, and both
+processes export traces and logs when an OTLP endpoint is set in their
+environment. The [metric definitions](../src/boxie/observability/metrics.py) and
+[event catalog](../src/boxie/observability/events.py) identify the process that
+produces each signal.

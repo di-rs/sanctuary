@@ -21,6 +21,7 @@ LAUNCHER = Path(sys.executable).with_name("sdev")
         ("record", "uv", ["cli-record"]),
         ("local", "uv", ["local-dev"]),
         ("check-pr", "uv", ["cli-check", "check-pr"]),
+        ("check-boxie", "uv", ["cli-check", "boxie"]),
     ],
 )
 def test_launch_from_worktree(tmp_path: Path, route: str, runner: str, delegate: list[str]) -> None:

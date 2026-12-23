@@ -14,6 +14,7 @@ from boxie.client.jobs import (
     JobOutcome,
     pack,
     prepare_directory,
+    read_tree,
     save_files,
 )
 
@@ -37,6 +38,12 @@ def parser() -> argparse.ArgumentParser:
         type=Path,
         metavar="FILE",
         help="also send FILE; the script reads it at /opt/artifact/NAME",
+    )
+    run.add_argument(
+        "--directory",
+        type=Path,
+        metavar="DIR",
+        help="also send every file under DIR; the script reads them under /opt/artifact",
     )
     run.add_argument("--key", help="name this submission; repeating it never runs the script twice")
     run.add_argument("--detach", action="store_true", help="print the job ID and return")
@@ -84,6 +91,11 @@ def execute(args: argparse.Namespace, client: JobClient) -> int:
         inputs = {path.name: path.read_bytes() for path in args.input}
         if len(inputs) != len(args.input):
             raise JobError("two input files have the same name; rename one")
+        if args.directory:
+            tree = read_tree(args.directory)
+            if inputs.keys() & tree.keys():
+                raise JobError("an input file is also in the directory; rename one")
+            inputs |= tree
         archive = pack(args.script.read_bytes(), inputs)
         key = args.key or str(uuid4())
         try:

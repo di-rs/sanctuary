@@ -23,6 +23,7 @@ name is `sanctuary-dev`.
 | `sdev record echo no-newline` | `cli-record` films the selected demo for the PR. |
 | `sdev local start` | `local-dev` starts the worktree playground. |
 | `sdev boxie run script.sh` | `local-dev boxie` runs a script on this worktree's Boxie. Start it with `sdev boxie up`. |
+| `sdev check-boxie echo` | `cli-check boxie` runs a CLI's own tests [in Boxie sandboxes](../cli-check/README.md#run-tests-in-boxie). |
 | `sdev check-pr --body-file pr.md` | `cli-check check-pr` checks the recording evidence in a PR description. |
 
 Use `sdev COMMAND --help` for the delegate's options. Cargo runs the fixture

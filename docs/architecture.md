@@ -12,10 +12,10 @@ what comes next. This page covers the system that exists today.
 | [Boxie](../packages/boxie/README.md) | Private consumer API, sandbox execution, isolation, job results, and lifecycle recovery. |
 | [Shish](../packages/shish/README.md) | The shell for script jobs, built on Brush. It also runs locally. |
 | [Builtins and applications](../README.md#commands) | Standalone commands and applications, with usage and limitations in each package. |
-| [CLI playground](../tools/cli-playground/README.md) | PR previews, browser terminals, and preview/session metadata. |
+| [CLI playground](../tools/cli-playground/README.md) | Browser terminals and session metadata. |
 | [Shared libraries](../README.md#shared-libraries) | Logging and CLI test support. |
-| [Development tools](../README.md#development-tools) | Package checks, benchmark execution, and preview workflows. |
-| [Infrastructure](../infra/README.md) | Host provisioning and composition of independently operated services. |
+| [Development tools](../README.md#development-tools) | Package checks, and benchmark execution. |
+| [Infrastructure](../infra/README.md) | The Compose file for Boxie, and the setup of a server that runs it. |
 
 Cargo manages Rust packages and uv manages Python services and tools. Commands
 can run locally without Boxie or the playground. A shared repository and lockfile
@@ -52,9 +52,9 @@ The [threat model](thread-model.md) records current trust boundaries.
 
 ## Deployment and development
 
-The current [shared-host deployment](../infra/docs/architecture.md) exposes the
-playground and keeps runtime dependencies private. Service releases and dependency
-maintenance have separate lifecycles.
+One [Compose file](../infra/README.md) runs Boxie and its dependencies on a
+laptop, in CI and on a server. The playground has its own local stack and is not
+deployed.
 
 Change commands inside their owning packages, shared support under `utils/`, and
 consumer behavior in the playground. Begin with the owner's README for usage,

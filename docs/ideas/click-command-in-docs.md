@@ -67,7 +67,7 @@ the Python package pinned to the release, the maintainer would inspect
 `insert` with Click's `Context.to_info_dict()` and export the arguments
 used in the example.
 The analyst would select the release printed by `sqlite-utils --version`.
-[Playground command builder](../../tools/cli-playground/README.md#use-a-preview),
+[Playground command builder](../../tools/cli-playground/README.md#use-the-terminal),
 [Sanctuary's command schema](../../utils/cli-schema/README.md)
 and [Click's documentation API](https://click.palletsprojects.com/en/stable/api/#click.Context.to_info_dict)
 

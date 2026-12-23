@@ -132,7 +132,6 @@ labels:
           - ".github/actions/**"
           - ".github/rulesets/**"
           - ".github/dependabot.yml"
-          - ".github/actionlint.yaml"
           - "**/action.yml"
           - "**/action.yaml"
   - label: area:workspace
@@ -175,11 +174,9 @@ labels:
     matcher:
       files:
         any: &production_persistence
-          - "infra/services/compose.postgres.yml"
-          - "infra/services/compose.temporal.yml"
-          - "infra/services/temporal-schema.sh"
+          - "infra/compose.yml"
+          - "infra/stack/**"
           - "packages/boxie/alembic/versions/**"
-          - "infra/control/runtime.py"
           - "tools/cli-playground/src/cli_playground/alembic/versions/**"
       body: '<!-- labels:risk -->\s*(?:- \[ \] [^\r\n]*\r?\n\s*)*- \[[xX]\] `risk:high`[^\r\n]*\r?\n\s*(?:- \[ \] [^\r\n]*\r?\n\s*)*<!-- /labels:risk -->'
   - label: impact:breaking

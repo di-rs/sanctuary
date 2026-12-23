@@ -181,7 +181,7 @@ def test_repository_tooling_and_shared_test_support_include_consumers() -> None:
     assert "packages/boxie/tests" in command
     assert "tools/cli-playground/tests" in command
     assert "tools/cli-bench/tests" not in command
-    command = plan(ROOT, "python-tests", "infra/control/host.py")[0]
+    command = plan(ROOT, "python-tests", "infra/tests/test_stack.py")[0]
     assert "infra/tests" in command
 
 

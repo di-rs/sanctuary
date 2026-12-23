@@ -3,8 +3,8 @@
 GitHub Dependabot opens weekly update pull requests using
 [the repository configuration](../.github/dependabot.yml). Review each diff and
 its CI results before merging. Merging image updates changes the committed
-deployment inputs; operators still run setup, releases, and database migrations
-explicitly. See [releases and recovery](../infra/docs/releases.md).
+deployment inputs; a server applies changes under `infra/`, including database
+migrations, within minutes of the merge. See [releases](../infra/README.md#publish-a-release).
 
 ## Automated coverage
 

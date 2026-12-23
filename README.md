@@ -63,11 +63,9 @@ benchmark, recording and playground tools.
 
 ## Try the browser playground
 
-When a pull request has a ready playground preview, open its link to try the
-commands without building them locally. The [playground guide](tools/cli-playground/README.md#use-a-preview)
-explains sessions, sample files, and switching builds.
-
-To run the playground and all CLIs locally with Docker Compose:
+The [playground guide](tools/cli-playground/README.md#use-the-terminal) explains
+sessions and sample files. To run the playground and all CLIs locally with Docker
+Compose:
 
 ```sh
 uv run --locked sdev local up
@@ -285,7 +283,7 @@ the other Rust applications.
 | [local-dev](tools/local-dev/README.md)           | Build and manage a worktree’s local playground stack                               |
 | [cli-bench](tools/cli-bench/README.md)           | Run per-CLI benchmark suites with Biggie and hyperfine                             |
 | [cli-check](tools/cli-check/README.md)           | Check CLI package boundaries, tests, documentation, and benchmark coverage         |
-| [cli-playground](tools/cli-playground/README.md) | Try Rust CLIs in a browser terminal with disposable files and a preview URL per PR |
+| [cli-playground](tools/cli-playground/README.md) | Try Rust CLIs in a browser terminal with disposable files |
 
 ## Shared libraries
 
@@ -302,15 +300,13 @@ and Boxie fit together. The [platform direction](docs/platform-direction.md)
 explains the CLI harness priorities and the longer-term goals for shell execution.
 The [threat model](docs/thread-model.md) describes security boundaries.
 
-Use the [operator dashboards](infra/docs/observability.md) to inspect production requests and workflows.
-
 | Directory   | Contents                                              |
 | ----------- | ----------------------------------------------------- |
 | `buildins/` | Small standalone Rust CLIs                            |
 | `packages/` | Larger applications and Boxie                         |
 | `utils/`    | Shared Rust libraries                                 |
 | `tools/`    | Repository checks, benchmarks, and browser playground |
-| `infra/`    | Host provisioning and service composition             |
+| `infra/`    | The Compose file for Boxie, and its server setup      |
 
 ## Make a change
 
@@ -318,7 +314,7 @@ The [CLI development guide](docs/cli-development.md) covers package layout,
 test fixtures, local checks and browser recordings for pull requests.
 The [documentation site guide](tools/docs-site/README.md) explains how to
 preview changes to a manual.
-Deployment instructions live in the [shared-host guide](infra/README.md).
+Deployment instructions live in the [infrastructure guide](infra/README.md).
 See [dependency maintenance](docs/dependency-updates.md) for automated coverage
 and pins that need manual updates.
 

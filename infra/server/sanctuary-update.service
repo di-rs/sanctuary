@@ -1,0 +1,10 @@
+[Unit]
+Description=Apply the Sanctuary release pinned on master
+After=docker.service network-online.target
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/sanctuary/infra/server/update.sh
+TimeoutStartSec=30min

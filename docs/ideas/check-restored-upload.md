@@ -81,7 +81,7 @@ each restore. Even the intact copy passed with the old workflow absent from
 Temporal. The result covers one upload. Boxie's full recovery rehearsal also
 requires restored Temporal persistence and visibility databases, workflow
 execution and application accounting.
-[Production recovery requirements](../../infra/docs/releases.md#backups-and-recovery)
+[Production recovery requirements](https://github.com/di-rs/sanctuary/blob/1e93c53752ac3c721a3d235629ca5585a8d94e6b/infra/docs/releases.md#backups-and-recovery)
 
 ## Would operators keep the check?
 

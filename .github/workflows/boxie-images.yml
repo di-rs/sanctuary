@@ -1,0 +1,51 @@
+name: 📦 Publish Boxie images
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: boxie-images
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    name: 📦 Build and push the server's images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🏗️ Build images
+        run: |
+          docker build --file infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie --tag boxie .
+          docker build --file packages/boxie/sandbox/Job.Dockerfile --tag boxie-job .
+          docker build --file packages/boxie/sandbox/Dockerfile --tag boxie-terminal .
+      - name: 📤 Push images and print their digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REGISTRY: ghcr.io/${{ github.repository }}
+        run: |
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          trap 'docker logout ghcr.io' EXIT
+          echo "BOXIE_SOURCE=$GITHUB_SHA" > "$RUNNER_TEMP/pins"
+          for image in boxie boxie-job boxie-terminal; do
+            docker tag "$image" "$REGISTRY/$image:$GITHUB_SHA"
+            docker push --quiet "$REGISTRY/$image:$GITHUB_SHA"
+            digest=$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$REGISTRY/$image:$GITHUB_SHA" | grep "^$REGISTRY/$image@")
+            name=${image//-/_}
+            echo "${name^^}_IMAGE=$digest" >> "$RUNNER_TEMP/pins"
+          done
+          {
+            echo 'Replace the values in infra/release.env with these and merge. The server then applies them.'
+            echo '~~~sh'
+            cat "$RUNNER_TEMP/pins"
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"

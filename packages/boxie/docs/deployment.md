@@ -1,8 +1,12 @@
 # Deploy Boxie
 
-Run **Deploy Boxie** from GitHub Actions to release the private API, supervisor and sandbox image. The workflow builds these from the protected branch and publishes them to private object storage. For the first installation, start PostgreSQL and Temporal before deploying Boxie. [First deployment](../../../infra/docs/setup.md) · [Release operations](../../../infra/docs/releases.md)
+The [infrastructure guide](../../../infra/README.md) covers starting Boxie on a
+laptop, in CI and on a server, and publishing a release. All three use one
+[Compose file](../../../infra/compose.yml).
 
-The supervisor owns Docker and the gVisor sandbox data directory. The API owns consumer authentication. Each process has a separately mounted Temporal identity. The application receives database credentials, Temporal connection settings and the OTLP endpoint through its deployment configuration. [Service boundaries](../../../infra/docs/architecture.md)
+The supervisor owns Docker and the gVisor sandbox data directory. The API owns
+consumer authentication. Each has its own Temporal client certificate and
+receives its database credential and Temporal address through private files.
 
 ## Configure a disposable native Linux host
 

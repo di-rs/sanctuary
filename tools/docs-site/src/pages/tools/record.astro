@@ -43,16 +43,15 @@ const demos = [
 ---
 <Guide
   title="Preview and record a CLI change"
-  description="Choose a cut demo, record a local WebM for a pull request and try the published commit in Sanctuary’s Playground."
+  description="Choose a cut demo, record a local WebM for a pull request and try your own input in the local Playground."
   sections={[
     ["demo", "Choose a demo"],
     ["record", "Record locally"],
     ["evidence", "Attach the WebM"],
-    ["preview", "Hosted previews"],
-    ["terminal", "Try the commit"],
+    ["terminal", "Try your own input"],
   ]}
 >
-  <p class="lead">A short WebM shows reviewers what changed in your checkout. When a hosted Playground is available, reviewers can also try their own inputs against a published PR commit.</p>
+  <p class="lead">A short WebM shows reviewers what changed in your checkout. Reviewers can check out the branch and try their own inputs in the local Playground.</p>
 
   <h2 id="demo">Choose a demo that shows the change</h2>
   <p>Should <a href="/commands/cut/">cut</a> keep the comma after Ada? Switch between the two demos to see how the selection changes. This illustration uses the playground’s <a href={repositoryFile(fixture)}>synthetic CSV file</a> without running a command.</p>
@@ -104,22 +103,11 @@ sdev local doctor`} client:idle />
   <p>For a visible change in a shared library, record a representative consumer. To catch a misplaced heading or a duplicate URL, save the <a href={repositoryFile("docs/cli-development.md#attach-a-demo-to-the-pull-request")}>published PR description</a> as <code>pr.md</code> and check it against the PR’s base branch.</p>
   <CommandExample title="Check a PR targeting master" value="sdev check-pr --base origin/master --body-file pr.md" client:idle />
 
-  <h2 id="preview">When a hosted preview appears</h2>
-  <p>The <a href={repositoryFile("infra/docs/deployment-direction.md#restore-the-interactive-service")}>hosting plan</a> records a retired Playground host. The static documentation and local recorder work independently. If the commit has no <strong>Sanctuary / Playground</strong> link, review the WebM or use <code>sdev local up</code> to try a local terminal. Use <code>sdev local url</code> for the address. When finished, <code>sdev local down</code> removes the local stack and its disposable data.</p>
-  <p>Changing only <code>buildins/cut/tests/browser.toml</code> can qualify a PR for a hosted preview without requiring a recording. Conversely, adding <code>run-ci</code> to a draft can start the <a href={repositoryFile(".github/workflows/git-policy.yml")}>recording check</a> while the preview waits for review readiness.</p>
-  <ol>
-    <li><strong>Check the PR.</strong> Opening, updating or marking a PR ready triggers the <a href={repositoryFile(".github/workflows/cli-playground.yml")}>Playground PR event</a>. When it finishes, the <a href={repositoryFile(".github/workflows/cli-playground-preview.yml")}>workflow on master</a> checks eligibility. It repeats the check every six hours. The PR must be open, ready for review and from this repository.</li>
-    <li><strong>Find a relevant change.</strong> The <a href={repositoryFile("infra/control/preview.py")}>eligibility check</a> compares the PR head to its common ancestor with the base branch. A change anywhere in a CLI package, a shared utility under <code>utils/</code>, <code>.cargo/</code>, the root Cargo manifest or lockfile, or <code>rust-toolchain.toml</code> qualifies.</li>
-    <li><strong>Publish the current commit.</strong> A <a href={repositoryFile("infra/control/build.sh")}>disposable builder</a> compiles the PR binaries without publishing credentials. A separate <a href={repositoryFile("infra/control/publish.py")}>publisher</a> checks the bundle digest in private R2 storage and rechecks eligibility and the head commit before requesting deployment.</li>
-  </ol>
-  <p>Open <strong>Sanctuary / Playground</strong> on the commit under review. The <a href={repositoryFile("infra/control/preview_status.py")}>status link</a> appears once the public gateway reports the matching PR number and commit. The address stays the same across pushes. A failed build can leave an earlier revision online, so check the commit before interpreting the result.</p>
-
-  <h2 id="terminal">Try another input in the hosted terminal</h2>
-  <p>Opening a terminal asks <a href="/boxie/">Boxie</a> for a disposable Bash workspace. Each preview has its own hostname, database and service key. The gateway keeps the key on the server. Hosted sandboxes have no network access.</p>
+  <h2 id="terminal">Try another input in a local terminal</h2>
+  <p>The hosted Playground is offline, and pull requests no longer get previews. CI runs each changed command’s own tests <a href={repositoryFile("tools/cli-check/README.md#run-tests-in-boxie")}>in Boxie sandboxes</a> instead. To try your own input, run <code>sdev local up</code> and open the address from <code>sdev local url</code>. When finished, <code>sdev local down</code> removes the local stack and its disposable data.</p>
   <CommandExample title="Try the quoted name in Playground" value={`printf '"Ada,Lovelace",Rust\\n' | cut --fields 2 --delimiter ,`} client:idle />
-  <p>Press Enter and check for <code>Rust</code>. The explorer hides suggestions for pipelines. Type <code>cut</code> at a new prompt to inspect the flags. When a baseline is available, the playground’s <a href={repositoryFile("tools/cli-playground/docs/previews.md")}>flag badges</a> compare parser declarations with the merge base. A quoting fix can change this result without changing a single flag.</p>
-  <p>The tab stays on its original build. <strong>Switch to latest build</strong> starts a fresh workspace and discards the session’s files. <a href={repositoryFile("tools/cli-playground/README.md#use-a-preview")}>Sessions expire</a> after an hour, ten minutes idle or two minutes disconnected, whichever comes first.</p>
-  <p>Closing the PR, converting it to a draft or reverting the last qualifying change <a href={repositoryFile("infra/docs/releases.md#pr-previews")}>requests preview removal</a>. The WebM remains in the PR for later review.</p>
+  <p>Press Enter and check for <code>Rust</code>. The explorer hides suggestions for pipelines. Type <code>cut</code> at a new prompt to inspect the flags.</p>
+  <p>The tab stays on its original build. <strong>Switch to latest build</strong> starts a fresh workspace and discards the session’s files. <a href={repositoryFile("tools/cli-playground/README.md#use-the-terminal")}>Sessions expire</a> after an hour, ten minutes idle or two minutes disconnected, whichever comes first.</p>
 </Guide>
 <style>
   .selection { border: 1px solid var(--line); background: var(--paper); border-radius: .55rem; overflow: hidden; }

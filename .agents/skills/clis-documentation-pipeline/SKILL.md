@@ -58,8 +58,8 @@ create database or observability placeholders for components without those needs
 Put deeper component guides directly in its `docs/` directory, using consistent
 topic names such as `database.md`, `observability.md`, and `deployment.md` when
 applicable. Keep infrastructure code in place while documenting its operations
-with the owning component. Shared host composition belongs to `infra/README.md`
-and flat `infra/docs/`. Nested support packages use their owner's documentation.
+with the owning component. Shared host composition belongs to `infra/README.md`.
+Nested support packages use their owner's documentation.
 
 A README may contain substantial usage and reference material. Architecture
 explains internals and design choices without copying that reference. Keep each

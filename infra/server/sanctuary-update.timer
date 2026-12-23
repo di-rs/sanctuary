@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a new Sanctuary release
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

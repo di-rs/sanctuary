@@ -100,10 +100,11 @@ be reachable through `CLI_PLAYGROUND_DATABASE_NETWORK`.
 The database network contains only PostgreSQL and the gateway. Keep it separate
 from Boxie's control network; the proxy does not join it.
 
-### Shared-host provisioning
+### Environment numbers
 
-Sanctuary creates one PostgreSQL database and login for production and one per eligible PR. Each release runs the application's Alembic migration. Environment number zero identifies the production bundle, while positive numbers identify pull requests. Removing a preview drains its sessions and artifacts before dropping its database. [Release operations](../../../infra/docs/releases.md)
+Environment number zero identifies the production bundle. Positive numbers identify
+pull requests.
 
 ## Back up and restore
 
-The daily encrypted database backup includes gateway roles and databases. Restoring artifact references also requires the matching Boxie files. [Backups and recovery](../../../infra/docs/releases.md#backups-and-recovery)
+No deployment or backup exists today. A restored gateway database also needs the matching Boxie database and files, because it refers to Boxie's artifacts.

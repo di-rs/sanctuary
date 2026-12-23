@@ -24,4 +24,3 @@ COPY --from=boxie-build /app /app
 FROM runtime AS playground
 COPY --from=playground-build /app /app
 COPY tools/cli-playground/alembic.ini /app/alembic.ini
-COPY infra/control/gateway_request.py /app/gateway_request.py

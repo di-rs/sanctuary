@@ -14,6 +14,7 @@ ROUTES = {
     "local": ("local-dev",),
     "boxie": ("local-dev", "boxie"),
     "check-pr": ("cli-check", "check-pr"),
+    "check-boxie": ("cli-check", "boxie"),
 }
 
 
@@ -34,7 +35,7 @@ def main() -> int:
         usage="%(prog)s [--root PATH] COMMAND [ARG ...]",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="Commands\n"
-        + "\n".join(f"  {name:<11}{' '.join(route)}" for name, route in ROUTES.items()),
+        + "\n".join(f"  {name:<13}{' '.join(route)}" for name, route in ROUTES.items()),
         allow_abbrev=False,
     )
     parser.add_argument("--root", type=Path, help="run from this Sanctuary checkout")

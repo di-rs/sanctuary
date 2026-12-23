@@ -1,12 +1,11 @@
 # CLI playground
 
-Try a pull request's Rust commands in a browser terminal. Each PR gets a stable
-preview URL, and each browser tab gets Bash, sample files, and a disposable
-workspace. All included CLIs share `PATH`, so you can try pipelines.
+Try Sanctuary's Rust commands in a browser terminal. Each browser tab gets Bash,
+sample files, and a disposable workspace. All included CLIs share `PATH`, so you can try pipelines.
 
-## Use a preview
+## Use the terminal
 
-Open the PR's playground link. The command builder follows the current Bash
+[Start it locally](#run-locally) and open the printed URL. The command builder follows the current Bash
 input: an empty prompt shows CLI buttons; typing `biggie` shows its commands;
 `biggie t` narrows those commands and highlights the matching text. Choose `text`
 to complete the draft to `biggie text` and see its flags. Unknown commands show
@@ -37,10 +36,6 @@ files. The catalog stays pinned to its build. **Switch to latest build** and
 A connection drop can resume the same terminal on the current page. Reloading the
 page starts fresh. Sessions expire after 60 minutes, ten idle minutes, or two
 minutes disconnected, whichever limit applies first. Sandboxes have no network.
-
-## How a preview reaches the browser
-
-The protected publisher selects open, ready PRs with CLI changes, builds their executables inside a disposable container and stages each bundle in private R2. The host deploys the PR gateway against the shared Boxie instance. Open the **Sanctuary / Playground** commit status to visit that revision. Boxie starts a sandbox when a visitor opens a terminal. [Preview operations](../../infra/docs/releases.md#pr-previews)
 
 ## Run locally
 

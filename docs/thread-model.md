@@ -9,7 +9,9 @@ Advisory secret scans must not publish credential values and run without credent
 
 ## Trust boundaries
 
-- **Operator to dashboards:** Cloudflare Access checks the operator's exact email. Each administration hostname has its own audience enforced by the tunnel connector. Grafana verifies the signed assertion against its configured issuer, audience and email. Temporal UI has broad workflow visibility. Treat dashboard contents as private and untrusted. [Administration](../infra/docs/setup.md#configure-ingress-and-your-admin-identity)
+- **Operator to server:** The operator administers the server and reaches the Boxie
+  API over SSH only. The API publishes its port on loopback, and nothing else does.
+  A root login therefore controls every sandbox and consumer credential.
 - **Local CLIs:** Arguments, stdin, files, and filenames are untrusted. Commands
   run with the invoking user's permissions; parsing must not cause unintended
   reads, writes, or execution.
@@ -81,12 +83,13 @@ Advisory secret scans must not publish credential values and run without credent
   interpolate these values into shell scripts. Author selections cannot request
   draft CI. Labels are advisory and do not replace branch protection.
 - **PR build to publication:** PR source and build outputs are untrusted.
-  The [privileged controller](../.github/workflows/cli-playground-preview.yml)
-  uses default-branch code. Never execute PR-controlled scripts or binaries with
-  publication or deployment credentials. Apply the same boundary to benchmark
-  reporting and release automation. CLI reflection runs only in the unprivileged
-  build, with elapsed-time/output limits and without ambient credentials; the
-  publisher and gateway validate metadata without executing uploaded code.
+  Never execute PR-controlled scripts or binaries with publication or deployment
+  credentials. Apply the same boundary to benchmark reporting and release
+  automation. The [CLI test check](../.github/workflows/boxie-cli-tests.yml) builds
+  PR code and runs it in Boxie on a disposable runner with a read-only token and no
+  secrets. Its cargo build scripts run on that runner, outside a sandbox. Never move
+  this check to the server. The gateway validates command metadata without executing
+  uploaded code.
   Contributors run selected browser demos inside the disposable local playground and
   publish WebM recordings of synthetic session data. Treat the checkout and its
   build scripts as trusted local code. PR policy only reads the attachment links.
@@ -125,16 +128,21 @@ frontend audit and publishes only `tools/docs-site/dist/`, including package
 manuals, examples and benchmark data. Keep private service credentials out of
 this project. The site needs no access to Boxie or the shared host.
 
-The single Hetzner host pulls desired releases from a private R2 bucket with a read-only credential. Protected release workflows alone select deployable images and service configuration. The preview build container mounts only PR source and disposable storage. The staging URL permits one object and stays outside the container. A fresh runner compares the staged bytes to the build digest and checks live eligibility before publishing. The host verifies every digest. A preview manifest selects an untrusted binary bundle and a bounded lease. The protected production gateway remains responsible for validating archive contents.
+The [server](../infra/README.md) follows `master` and runs its scripts as root, so
+anyone who can merge to `master` controls the server. It reads the public
+repository without a credential. Images are pinned by digest in
+`infra/release.env`. Only the publish workflow on `master` holds a registry write
+token.
 
-PostgreSQL, Temporal, Boxie and observability use private networks. Each gateway has a distinct database login and bearer key; Boxie reads live key hashes from an operator-owned directory. Deployment and drain routes stay private. On preview removal the controller revokes the existing key, withdraws the route, drains outstanding operations and drops that preview's data. The daily database backup leaves the host encrypted with the operator's public key. [Service boundaries](../infra/docs/architecture.md)
+PostgreSQL, Temporal and Boxie share an internal Docker network. Boxie and Temporal
+have separate database logins, and each service mounts only its own credentials.
+The signing key stays in the installation's private volume, which only the setup
+container mounts whole. Certificates last ten years and are not rotated. No backup
+exists yet.
 
-The opt-in [local Boxie Compose stack](../packages/boxie/compose.dev.yml) is for
-trusted scripts and disposable data on a developer's own machine. Its supervisor
-runs as root and holds the Docker socket, so a compromise of it is a compromise of
-that machine. Without `runsc`, sandboxes fall back to `runc` and share the host
-kernel. The stack publishes only its API, on loopback, and generates its own
-credentials. Never use its configuration on a shared or deployed host.
+On a developer's machine the same file is for trusted scripts and disposable data. Without
+`runsc`, `sdev boxie` falls back to `runc`, so sandboxes share the host kernel. The server
+script never falls back.
 
 The opt-in [playground development Compose stack](../tools/cli-playground/compose.dev.yml)
 uses real CLI binaries and PTYs inside one non-root container, backed by the

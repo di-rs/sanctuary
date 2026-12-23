@@ -75,7 +75,8 @@ that returns the same job.
 Scripts run in [Shish](../../shish/README.md) with Bash settings, as an
 unprivileged user, on Ubuntu 24.04 with its standard text and file utilities and
 `jq`. There is no network. Add `--input FILE` to send a file along; the script
-reads it at `/opt/artifact/FILE`.
+reads it at `/opt/artifact/FILE`. Use `--directory DIR` to send a whole folder,
+which keeps its layout under `/opt/artifact`.
 
 Files written to `$BOXIE_OUTPUT` are kept with the result. Everything else in
 the workspace is discarded when the job ends. Output and saved files share one

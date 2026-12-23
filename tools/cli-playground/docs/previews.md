@@ -1,6 +1,9 @@
-# Playground previews
+# Playground builds and comparisons
 
-Open **Sanctuary / Playground** on a PR commit to use its deployed CLIs. Open, ready, same-repository PRs qualify when their complete merge-base diff touches a CLI or shared CLI inputs. Production and previews share Boxie. Each preview gets a distinct hostname, database and consumer key. [Preview release and removal](../../../infra/docs/releases.md#pr-previews)
+The gateway can show one build of the CLIs beside its merge base. The local
+playground publishes such a build without a comparison. Hosted previews for pull
+requests were removed. CI now runs each changed command's own tests
+[in Boxie sandboxes](../../cli-check/README.md#run-tests-in-boxie) instead.
 
 ## Build and comparison contract
 

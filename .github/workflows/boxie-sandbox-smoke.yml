@@ -11,6 +11,8 @@ on:
       - 'packages/shish/**'
       - 'tools/local-dev/**'
       - 'tools/sanctuary-dev/**'
+      - 'infra/compose.yml'
+      - 'infra/stack/**'
       - 'infra/images/App.Dockerfile'
       - 'Cargo.lock'
       - 'Cargo.toml'

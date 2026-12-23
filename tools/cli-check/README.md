@@ -27,6 +27,7 @@ for invalid arguments.
 | `cli-check docs -p echo` | Package README and the workspace command index |
 | `cli-check benches -p echo` | Benchmark suite or explicit exemption |
 | `cli-check verify echo` | Run package policy and the native toolchain checks |
+| `cli-check boxie echo` | Run the CLI's own tests as [Boxie jobs](#run-tests-in-boxie) |
 | `cli-check check-pr --body-file pr.md` | Verify recording evidence for direct CLI changes against the merge base |
 
 Run `uv run --locked sdev index` to refresh the root README when a Cargo binary
@@ -47,6 +48,29 @@ with the whole workspace, including when you check one package.
 
 See the [check reference](docs/checks.md) for inventory limits and benchmark
 exemptions. Markdown fragment validation belongs to the separate link checker.
+
+## Run tests in Boxie
+
+`sdev check-boxie` runs a command's own Rust tests as jobs in a local Boxie, one
+sandbox for each command. CI does this for every pull request that changes a
+command. You need x86-64 Linux with the same or an older glibc than Ubuntu 24.04.
+Test programs contain absolute paths, so mount the checkout where sandboxes see
+their input:
+
+```sh
+sudo mkdir -p /opt/artifact
+sudo mount --bind . /opt/artifact
+uv run --locked sdev boxie up
+uv run --locked sdev check-boxie head sort
+```
+
+Pass `--base origin/master` in place of names to test the commands affected by
+your branch. Add `--list-packages` to print them without running anything.
+
+Sandboxes have no network, no Python and a workspace that cannot run programs, so
+a few tests cannot pass there. [boxie-skips.toml](src/cli_check/boxie-skips.toml)
+lists them with the reason. A test that is not listed must pass. A command passes
+only when each of its test programs reports a result and at least one test ran.
 
 ## Develop the checker
 

@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 import httpx
 import pytest
 from boxie.client.command import FAILURE, execute, parser
-from boxie.client.jobs import COMMAND, JobClient, JobError, pack, save_files
+from boxie.client.jobs import COMMAND, JobClient, JobError, pack, read_tree, save_files
 
 JOB = UUID("11111111-1111-4111-8111-111111111111")
 
@@ -35,6 +35,7 @@ class Api:
     ) -> None:
         self.consumer = consumer
         self.artifacts: dict[str, bytes] = {}
+        self.uploads: list[bytes] = []
         self.jobs: dict[str, dict[str, object]] = {}
         self.outages: list[Callable[[httpx.Request], httpx.Response]] = []
         self.states = ["queued", "running", final]
@@ -54,6 +55,7 @@ class Api:
             content = request.read()
             assert request.headers["X-Content-SHA256"] == hashlib.sha256(content).hexdigest()
             self.artifacts[identifier] = content
+            self.uploads.append(content)
             return httpx.Response(201, json={})
         if path == "/v1/jobs":
             body, key = json.loads(request.read()), request.headers["Idempotency-Key"]
@@ -123,7 +125,7 @@ def test_run_reports_the_scripts_output_files_and_exit_code(
     assert captured.out == b"out\xff" and b"err\n" in captured.err
     assert (tmp_path / "saved/report/a.txt").read_bytes() == b"saved"
     assert (tmp_path / "saved/tool").stat().st_mode & 0o100
-    with zipfile.ZipFile(io.BytesIO(sent[0])) as archive:
+    with zipfile.ZipFile(io.BytesIO(api.uploads[0])) as archive:
         assert archive.namelist() == ["data.csv", "run.sh"]
     [body] = api.jobs.values()
     assert body["command"] == list(COMMAND) and not api.artifacts
@@ -165,6 +167,29 @@ def test_inputs_with_the_same_name_are_refused(tmp_path: Path) -> None:
     with pytest.raises(JobError, match="same name"):
         execute(parser().parse_args(arguments), api.client())
     assert not api.jobs
+
+
+def test_a_directory_is_sent_by_relative_name_without_links(tmp_path: Path) -> None:
+    script = tmp_path / "script.sh"
+    script.write_text("true")
+    tree = tmp_path / "tree"
+    (tree / "a/b").mkdir(parents=True)
+    (tree / "a/b/data").write_bytes(b"\0data")
+    (tree / "top").write_text("top")
+    api = Api()
+    arguments = ["run", str(script), "--detach", "--directory", str(tree)]
+    assert execute(parser().parse_args(arguments), api.client()) == 0
+    with zipfile.ZipFile(io.BytesIO(api.uploads[0])) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    assert files == {"run.sh": b"true", "a/b/data": b"\0data", "top": b"top"}
+    (tmp_path / "top").write_text("other")
+    with pytest.raises(JobError, match="also in the directory"):
+        execute(parser().parse_args([*arguments, "--input", str(tmp_path / "top")]), api.client())
+    (tree / "link").symlink_to("top")
+    with pytest.raises(JobError, match="link is a link"):
+        read_tree(tree)
+    with pytest.raises(JobError, match="not a directory"):
+        read_tree(script)
 
 
 def test_an_unconfirmed_submission_names_the_key_to_retry(
