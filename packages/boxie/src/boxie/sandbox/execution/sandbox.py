@@ -133,6 +133,8 @@ class SandboxExecution:
                     record.labels,
                     terminal=not record.spec.is_job,
                     capture_root=owner.config.data_dir,
+                    deadline=record.absolute_deadline,
+                    runtime=owner.config.container_runtime,
                 )
                 record.container_id = None
                 record.creation_uncertain = True

@@ -59,12 +59,13 @@ jobs:
       - name: Verify packaged job capture executables
         run: |
           uv run --no-project packages/boxie/sandbox/build-capture.py --check
-          docker run --rm -i --init=false --entrypoint python boxie:lifecycle - > /dev/null <<'PYTHON'
+          docker run --rm -i --init=false --tmpfs /workspace --entrypoint python boxie:lifecycle - > /dev/null <<'PYTHON'
           import os
+          import time
           from pathlib import Path
           from boxie.sandbox.capture_binary import job_capture_mount
           program = job_capture_mount(Path("/tmp"))["Source"]
-          os.execv(program, [program, "--", "/bin/true"])
+          os.execv(program, [program, "4096", str(int(time.time()) + 60), "--", "/bin/true"])
           PYTHON
       - name: ⏳ Verify Python imports and pinned Temporal test server
         timeout-minutes: 3
@@ -91,7 +92,7 @@ jobs:
           export BOXIE_TEST_SERVER="$RUNNER_TEMP/boxie-test-server"
           uv run pytest -m integration packages/boxie/tests/test_temporal_lifecycle.py -vv --durations=10
       - name: 🧪 Recover noninteractive jobs across supervisor crashes
-        timeout-minutes: 6
+        timeout-minutes: 8
         env:
           BOXIE_JOB_TEST_RUNTIME: runsc
         run: >-

@@ -1,6 +1,7 @@
 # Sanctuary documentation site
 
-[Building CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
+[The site](https://sanctuary-docs.vercel.app/) introduces durable shell sandboxing with
+Boxie and Shish. [Building CLIs with agents](https://sanctuary-docs.vercel.app/harness/) follows a
 `tail` review, a TOML test for `cut` and the tools behind a CLI change. Edit
 the walkthroughs in [src/pages](src/pages/). The [tool guides](src/pages/tools/)
 read the `cut` test and benchmark catalogs, playground CSV fixture, published

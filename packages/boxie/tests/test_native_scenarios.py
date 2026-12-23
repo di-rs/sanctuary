@@ -47,6 +47,7 @@ def test_collection_observer_reaches_actual_supervisor_bootstrap(
             lifecycle=SimpleNamespace(postgres_dsn_file="unused"),
             data_dir=tmp_path,
             artifact_quota=None,
+            container_runtime="runsc",
         ),
     )
     monkeypatch.setattr(supervisor, "database_for", pool)

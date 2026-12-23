@@ -1,12 +1,14 @@
 # Shish, Boxie, and durable execution
 
-Shish currently runs locally; Boxie's shipped sandbox uses Bash. This proposal
-would run shish as an operator-approved program inside Boxie's existing sandbox
-lifecycle, keeping Temporal connectivity in Boxie. Durable jobs would require
-explicit submission and a declared recovery policy; ordinary terminal commands
-would not become durable automatically. Boxie now provides a
-[noninteractive job API](../../boxie/docs/execution.md#noninteractive-job-recovery)
-independently of the proposed shish integration.
+Boxie runs Shish scripts as [durable jobs](../../boxie/docs/run-a-script.md). A
+running script survives a supervisor restart on the same host, and Boxie stores
+its output, saved files and exit status. Boxie's terminals still run Bash and
+end when the supervisor restarts.
+
+This page records the design behind that integration and the work that remains,
+including Shish terminals, opt-in retries, checkpoints and recovery after losing
+a host. Terminal commands do not become durable automatically. A caller submits
+a job explicitly.
 
 - [Integration boundary](#existing-boundary-and-first-integration)
 - [Recovery behavior](#what-recovery-means)
@@ -24,10 +26,11 @@ terminal transport, and Temporal workers. The
 [execution contract](../../boxie/docs/execution.md) defines provisioning,
 reconciliation, deadlines, and cleanup.
 
-The first implementation would package shish and its required external utilities
-in a digest-pinned image, admit an absolute shish command through an approved
-profile, and exercise the existing PTY transport. Preserve the non-root user,
-read-only root/artifacts, disabled network, gVisor runtime, and resource limits.
+The [job image](../../boxie/sandbox/Job.Dockerfile) packages Shish with Ubuntu's
+utilities, and the `shell` profile admits one absolute Shish command that reads
+the consumer's script from the artifact. Running Shish in a terminal would exercise
+the PTY transport as well. Either way, preserve the non-root user, read-only
+root/artifacts, disabled network, gVisor runtime, and resource limits.
 Current `/workspace` and `/tmp` are ephemeral tmpfs mounts with `noexec`; putting
 an executable there will not make it runnable. Put approved binaries in the
 image or admitted artifact location instead.
@@ -46,8 +49,8 @@ flowchart LR
     Shell --> Programs[Approved image and artifact programs]
 ```
 
-Solid connections represent existing Boxie mechanisms, with shish as the proposed
-sandbox program. Temporal receives lifecycle identifiers and nonsecret facts.
+The terminal path shows Shish as the proposed terminal program. Jobs have no PTY;
+the supervisor reads their output from the container's Docker log. Temporal receives lifecycle identifiers and nonsecret facts.
 Terminal bytes travel through the supervisor relay, and bounded job results
 are committed to PostgreSQL.
 
@@ -61,7 +64,7 @@ These have different requirements and must have different acceptance tests.
 | --- | --- | --- | --- |
 | Browser or network disconnect | Reattach while execution survives and deadlines allow it; replay is bounded and can report a stream gap. | Same process and in-memory shell state may remain available; no replay of terminal input. | Separate job lifetime from attachment policy only through an explicit admitted policy. Persist output if replay beyond the current buffer is required. |
 | API restart | Supervisor may continue execution; committed SQL admission/outbox survive if their storage survives. | Reconnect through the restored API within existing limits. | Keep job identity, owner, and result lookup independent of the HTTP connection. |
-| Supervisor restart | PTYs end; ownership journals and SQL fences support cleanup/reconciliation, not session restoration. | Do not promise restoration of shell variables, foreground commands, or terminal state. | Reconcile the previous attempt before any replacement; classify unknown results and preserve resource reservations. |
+| Supervisor restart | PTYs end and are not restored. A running job continues, and the replacement supervisor records its result. | Do not promise restoration of shell variables, foreground commands, or terminal state. | Reconcile the previous attempt before any replacement; classify unknown results and preserve resource reservations. |
 | Sandbox process/container loss | Lifecycle cleanup can converge; a lost process is not restored. | Files in tmpfs, shell memory, job table, and command progress are lost. | Restart only from durable declared inputs, or use a separately supported checkpoint protocol. |
 | Host loss | Local artifacts, journals, and running processes may be unavailable; no cross-host process recovery is promised. | No automatic migration or resumption. | Off-host durable storage, owner fencing, orphan reconciliation, image availability, and a tested host replacement policy. |
 | Temporal outage | Boxie retains committed commands and enforces local deadlines; new admission is subject to readiness rules. | Shell execution does not gain a bypass around those limits. | Reconcile submitted intent and completion after recovery; never infer execution absence from a timeout. |
@@ -116,11 +119,11 @@ Do not snapshot a live interactive shell implicitly; require declared inputs.
 
 | State | Current behavior | Proposed durable-job contract |
 | --- | --- | --- |
-| Files | Image/artifacts are read-only; writable tmpfs disappears with execution. | Versioned input manifests and durable output publication with checksums, ownership, retention, and atomic commit rules. Partial output remains marked incomplete. |
+| Files | Image/artifacts are read-only; writable tmpfs disappears with execution. A job's `/workspace/output` is stored with its result in one transaction. | Versioned input manifests and durable output publication with checksums, ownership, retention, and atomic commit rules. Partial output remains marked incomplete. |
 | Variables and cwd | Brush holds shell state in process memory. | Explicit initial environment and cwd. No implicit restoration of shell variables, functions, aliases, options, or open descriptors. |
-| Output | Bounded terminal replay in the live supervisor. | Separate bounded durable stdout/stderr objects with ordered offsets and terminal result metadata. Account for partial writes and duplicate delivery. |
+| Output | Bounded terminal replay in the live supervisor. Bounded job stdout and stderr in PostgreSQL. | Separate bounded durable stdout/stderr objects with ordered offsets and terminal result metadata. Account for partial writes and duplicate delivery. |
 | Progress | Process memory and external side effects. | An application checkpoint/receipt reference with schema/version and integrity checks, when that job type supports one. Heartbeats alone are liveness observations. |
-| Completion | A caller can lose acknowledgement. | Persist attempt identity, exit status or signal, result manifest, and publication receipt before acknowledging success. |
+| Completion | A job's exit status is committed before Boxie acknowledges it. Terminals record none. | Persist attempt identity, exit status or signal, result manifest, and publication receipt before acknowledging success. |
 
 Neither command history nor terminal transcripts are a safe job specification.
 Replaying `printf x >> file` may append twice. Exporting variables also misses
@@ -168,9 +171,9 @@ Temporal history retention.
 
 ## Implementation stages
 
-D01–D02 cover running shish in Boxie. Boxie's first recovery milestone implements
-parts of D03–D05 for a single attempt. The broader stages below describe the
-platform design and its acceptance criteria.
+D01 is in place for script jobs, and Boxie implements the main parts of D03–D06 for a single
+attempt on one host. D02 and D07–D10 remain. The stages below describe the platform
+design and its acceptance criteria.
 Dependencies indicate the order in which the guarantees can be established.
 
 | ID | Scope and dependency | Acceptance evidence |

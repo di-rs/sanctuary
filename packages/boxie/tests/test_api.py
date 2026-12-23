@@ -55,6 +55,9 @@ def test_api_auth_ownership_idempotency_and_validation(tmp_path: Path, postgres_
             assert {response.json()["id"] for response in responses} == {identifier}
             await ready(client, identifier, "accepted")
             assert (await counts(pool))[:3] == (1, 1, 1)
+            assert (await client.get("/v1/consumer")).json() == {"id": "one"}
+            other = await client.get("/v1/consumer", headers=FOREIGN_AUTH)
+            assert other.json() == {"id": "two"}
             foreign = await client.get(f"/v1/sandboxes/{identifier}", headers=FOREIGN_AUTH)
             assert foreign.status_code == 404
             assert (

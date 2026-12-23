@@ -50,7 +50,7 @@ cannot block other deadlines.
 
 Terminals close when termination begins. Capacity slots and artifacts remain
 reserved until Docker confirms deletion. An API restart does not stop the
-supervisor; a supervisor restart can end terminals.
+supervisor. A supervisor restart ends terminals and leaves running jobs alone.
 
 ### Recover after a crash
 
@@ -70,39 +70,60 @@ can require operator investigation.
 
 ## Noninteractive job recovery
 
-An authenticated app can rejoin an accepted job by ID after a supervisor restart
-on the same host with its PostgreSQL data and supervisor volume intact. The
-[job API](consumer-api.md#submit-a-job-and-retrieve-its-result) returns the
+A running job keeps running while the supervisor restarts, whether the supervisor
+stopped cleanly or crashed. The replacement takes the job over and records its
+result. An authenticated app can rejoin the job by ID. This needs the same host,
+its Docker containers, PostgreSQL data and supervisor volume. Losing any of them
+can lose the job. The [job API](consumer-api.md#submit-a-job-and-retrieve-its-result) returns the
 command's recorded outcome independently of the client connection.
 
 | Interruption | Recovery under the original job ID |
 | --- | --- |
 | Before start authorization | A worker can continue the queued job under its original deadline and pinned profile when it can account for the earlier Docker create. |
-| After authorization, including before Docker receives start | If completion is unconfirmed, the client sees `outcome_unknown`. Boxie can issue start only once. |
-| After the command changes external state but before result commit | The outcome is unknown. A fresh submission can repeat the effect and requires an explicit client decision. |
-| Output connection ends before the completion record arrives | The job settles as `outcome_unknown`, even if Docker reports exit code zero. |
+| After authorization but before Docker starts the container | The client sees `outcome_unknown`. Boxie can issue start only once. |
+| While the command runs, or after it finishes but before result commit | The replacement supervisor reads the job's log from the first byte and records the result. The command is not started again. |
+| While no supervisor is available past the deadline | A command that finished keeps its result. If PostgreSQL or Docker is also unavailable when the supervisor returns, the job waits for them for up to 90 seconds. A command still running is removed and settles as `outcome_unknown`. |
+| The log ends without a completion record | Boxie reads it again up to three times after the container exits, then settles the job as `outcome_unknown`, even if Docker reports exit code zero. |
 | After result commit but before acknowledgement | The client can retrieve the recorded exit status and bounded output, including a nonzero exit. |
 
 Admission pins the operator's lifetime policy, reserves the slot, artifact
 reference and output budget, and records the job and outbox command in one
-SQL transaction. The supervisor attaches without a PTY or stdin, commits a
-one-time start authorization, then starts the container under the existing SQL
+SQL transaction. The supervisor commits a one-time start authorization, then starts the container under the existing SQL
 stop lock. Temporal redelivery must pass the same authorization check.
 A live supervisor enforces the absolute
-deadline and control lease. If it goes offline after Docker starts the command,
-the command can continue past either time until the supervisor recovers and
-removes the container. Idle and disconnect timers apply only to terminals.
+deadline and control lease. The lease ends a job after 90 seconds without
+contact from Temporal or PostgreSQL. A restarted supervisor grants recovered
+jobs a new 90 seconds. If the supervisor stays offline, the capture program
+ends the job at about its original deadline. Idle and disconnect timers apply
+only to terminals.
 
 Boxie mounts a static Linux capture program read-only in the job container.
 It launches the approved executable and reads its stdout and stderr separately.
-After both pipes close, it sends a completion record with the two byte counts
-and the command's exit code. The supervisor verifies the record and Docker's
-exit status before publishing the result in one SQL transaction. The Docker
-logging driver is disabled.
+It keeps output up to the profile's `output_bytes` limit and drains the rest.
+After both pipes close, it adds the saved files and a completion record with
+the byte counts and the command's exit code. The supervisor verifies the record
+and Docker's exit status before publishing the result in one SQL transaction.
 
-On restart, the supervisor reports confirmed job removals to PostgreSQL before
-polling Temporal. A
-reconnecting client can see the outcome while the next workflow task is pending.
+Docker's `local` logging driver holds that stream until Boxie deletes the
+container, so job output rests on the host's disk under Docker's data directory
+as well as in PostgreSQL. Terminals keep Docker logging disabled.
+
+### Files a job saves
+
+A job can write files to `/workspace/output`, also named by `BOXIE_OUTPUT`. When
+the command exits, Boxie ends any processes it left behind and saves the regular
+files as one ZIP with the result. Links, devices, pipes and empty directories
+are skipped. The rest of the workspace is discarded.
+
+Files share the `output_bytes` limit with stdout and stderr, which are counted
+first. Each file also uses 128 bytes plus twice its path length. If the files
+do not fit, exceed 1000, nest deeper than 32 directories, cannot be read, or
+have a name that is not UTF-8, Boxie saves none of them and sets
+`files_omitted`. The exit code and output are still recorded.
+
+On restart, the supervisor takes over running jobs in PostgreSQL before polling
+Temporal. If PostgreSQL or Docker is unavailable then, workflow activities retry
+the takeover. A reconnecting client can see the outcome while the next workflow task is pending.
 `outcome_unknown` can precede physical cleanup. If repeating a side effect
 matters, have the operator confirm the old container was removed and check the
 external system before submitting another job. Operational logs and workflow
@@ -111,10 +132,9 @@ through the owner-authenticated result endpoint.
 
 The [restart test](../tests/integration/test_job_recovery.py) kills the supervisor
 at each boundary and checks an append counter outside the supervisor process.
-It also exercises a release that stops the API and supervisor. A graceful
-supervisor shutdown removes the pre-start container, preserving the job and
-its reservations for the replacement. The deployment script checks for
-remaining containers before it applies migrations or starts the new services.
+It also stops the supervisor cleanly. A clean stop leaves a running job alone.
+It removes a container that has not started, preserving the job and its
+reservations for the replacement.
 With Docker and the checksum-pinned `BOXIE_TEST_SERVER` described under
 [verification](#verification), run it from the repository root.
 
@@ -310,7 +330,7 @@ full save succeeds. An uncertain create plus lost journal writes may
 still require operator investigation.
 
 Worker execution shares the supervisor process and its Docker trust boundary.
-Restarting it ends PTYs. Shutdown closes terminal admission, drains SDK work within
+Restarting it ends PTYs but not jobs. Shutdown closes terminal admission, drains SDK work within
 its 25-second grace, and retains uncertain physical operations for restart cleanup.
 
 ## Verification

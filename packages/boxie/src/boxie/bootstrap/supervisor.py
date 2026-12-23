@@ -96,6 +96,10 @@ def _main(metrics: Metrics, config_path: Path) -> None:
 
     if config.lifecycle is None:
         raise ValueError("supervisor requires PostgreSQL and Temporal lifecycle configuration")
+    if config.container_runtime != "runsc":
+        logging.getLogger("boxie.bootstrap.supervisor").warning(
+            "sandboxes run without gVisor isolation; use this only for local development"
+        )
     lifecycle = config.lifecycle
     dsn_file = lifecycle.postgres_dsn_file
 

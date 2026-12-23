@@ -142,10 +142,20 @@ def test_job_migration_preserves_receipts_and_rebuilds_reservations(
             await receipts.complete(
                 boot,
                 JobResult(
-                    sandbox_id=done.id, exit_code=7, stdout=b"out", stderr=b"err", truncated=False
+                    sandbox_id=done.id,
+                    exit_code=7,
+                    stdout=b"out",
+                    stderr=b"err",
+                    truncated=False,
+                    files=b"zip",
                 ),
             )
             config = migration_config(postgres_dsn)
+            for revision, expected in (("0011_job_files", 9), ("0010_artifact_orphan_retry", 6)):
+                await asyncio.to_thread(command.downgrade, config, revision)
+                async with sessions() as session:
+                    finished = await session.get(Sandbox, done.id)
+                    assert finished and finished.reserved_result_bytes == expected
             await asyncio.to_thread(command.downgrade, config, "0007_job_recovery")
             with pytest.raises(IntegrityError, match="cannot_downgrade_with_job_receipts"):
                 await asyncio.to_thread(command.downgrade, config, "0006_request_correlation")

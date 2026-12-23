@@ -4,41 +4,70 @@ import CommandExample from "../components/CommandExample"
 import CutExample from "../components/CutExample.astro"
 import { commands, homeExample, repositoryFile } from "../lib/repository"
 const example = homeExample()
+const session = `$ sdev boxie run steps.sh --detach
+68533484-a6b7-4767-a9a6-53c11d7d33f4
+$ sdev boxie restart --crash
+$ sdev boxie wait 68533484…
+finished 30 steps`
 ---
-<Layout title="Building CLIs with agents" description="Inside Sanctuary’s Rust CLI harness. Follow a bug in tail through independent review, inspect the bytes behind a TOML test and run the tools yourself.">
+<Layout title="Durable shell sandboxing" description="Sanctuary runs shell scripts in isolated sandboxes and keeps them running when the service around them restarts or crashes.">
   <section class="hero grid items-center gap-12 lg:grid-cols-2">
     <div>
-      <p class="eyebrow">Sanctuary / Engineering notes</p>
-      <h1>Building CLIs<br /><em>with agents</em></h1>
-      <p class="lead">Sanctuary implements Unix commands in Rust. One agent writes the command and another checks it against an independent implementation. The test harness lets reviewers replay the comparison.</p>
+      <p class="eyebrow">Sanctuary</p>
+      <h1>Shell scripts that<br /><em>survive a crash</em></h1>
+      <p class="lead">Sanctuary runs a script in an isolated sandbox. If the service that manages it restarts or crashes, the script keeps going. Its output, saved files and exit status wait for you under a job ID.</p>
       <div class="mt-8 flex flex-wrap items-center gap-6">
-        <a class="primary" href="/harness/">Follow a bug in tail <span aria-hidden="true">→</span></a>
-        <a class="text-link" href="/commands/">{commands.length} commands</a>
+        <a class="primary" href="/boxie/#try">Crash it yourself <span aria-hidden="true">→</span></a>
+        <a class="text-link" href="/boxie/">How Boxie works</a>
       </div>
     </div>
-    <CutExample />
+    <figure class="specimen min-w-0">
+      <pre class="overflow-x-auto p-5 text-sm leading-relaxed"><code>{session}</code></pre>
+      <figcaption>A 30-second script, with the supervisor killed partway through</figcaption>
+    </figure>
   </section>
-  <section class="overview" aria-labelledby="inside">
+  <section class="overview" aria-labelledby="parts">
     <div class="flex flex-wrap items-baseline justify-between gap-4">
-      <h2 id="inside">Inside the harness</h2>
+      <h2 id="parts">What it is made of</h2>
       <a class="text-link" href="/architecture/">Sanctuary architecture <span aria-hidden="true">→</span></a>
     </div>
     <div class="overview-grid grid gap-8 md:grid-cols-3">
-      <a href="/harness/">
-        <span class="eyebrow">01 / Agent workflow</span>
-        <h3>A passing test was wrong <span aria-hidden="true">→</span></h3>
-        <p>The test suite required tail to reject input without a filename. A comparison with GNU tail exposed what the test had missed.</p>
+      <a href="/boxie/">
+        <span class="eyebrow">Sandbox service</span>
+        <h3>Boxie <span aria-hidden="true">→</span></h3>
+        <p>Isolates each script with gVisor, keeps it running through a supervisor restart and records what happened.</p>
       </a>
-      <a href="/testing/">
-        <span class="eyebrow">02 / TOML tests</span>
-        <h3>Inside a TOML case <span aria-hidden="true">→</span></h3>
-        <p>Inspect three recipes, replay a byte comparison and see when the test needs a custom Rust assertion.</p>
+      <a href="/commands/shish/">
+        <span class="eyebrow">Shell</span>
+        <h3>Shish <span aria-hidden="true">→</span></h3>
+        <p>The Rust shell that runs the scripts. It also works on its own as a local shell.</p>
       </a>
-      <a href="/tools/">
-        <span class="eyebrow">03 / Toolchain</span>
-        <h3>One command at a time <span aria-hidden="true">→</span></h3>
-        <p>Follow the same package through checks, benchmarks and a recorded browser demo. See what each tool gives the reviewer.</p>
+      <a href="/commands/">
+        <span class="eyebrow">Unix commands</span>
+        <h3>{commands.length} commands <span aria-hidden="true">→</span></h3>
+        <p>Standalone Rust versions of Unix utilities, each compared with an independent implementation.</p>
       </a>
+    </div>
+  </section>
+  <section class="overview" aria-labelledby="inside">
+    <h2 id="inside">Building CLIs with agents</h2>
+    <p>One agent writes a command and another checks it against an independent implementation. The test harness lets reviewers replay the comparison.</p>
+    <div class="grid items-center gap-12 mt-9 lg:grid-cols-2">
+      <div class="grid gap-8">
+        <a href="/harness/">
+          <h3>A passing test was wrong <span aria-hidden="true">→</span></h3>
+          <p>The test suite required tail to reject input without a filename. A comparison with GNU tail exposed what the test had missed.</p>
+        </a>
+        <a href="/testing/">
+          <h3>Inside a TOML case <span aria-hidden="true">→</span></h3>
+          <p>Inspect three recipes, replay a byte comparison and see when the test needs a custom Rust assertion.</p>
+        </a>
+        <a href="/tools/">
+          <h3>One command at a time <span aria-hidden="true">→</span></h3>
+          <p>Follow the same package through checks, benchmarks and a recorded browser demo.</p>
+        </a>
+      </div>
+      <CutExample />
     </div>
     <div class="flex flex-wrap items-baseline gap-x-8 gap-y-3 mt-9">
       <span class="eyebrow">Tool guides</span>

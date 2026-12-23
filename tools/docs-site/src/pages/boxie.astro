@@ -1,20 +1,34 @@
 ---
 import Layout from "../components/Layout.astro"
 import { repositoryFile } from "../lib/repository"
+const walkthrough = `uv run --locked sdev boxie up
+uv run --locked sdev boxie run steps.sh --detach
+uv run --locked sdev boxie restart --crash
+uv run --locked sdev boxie wait JOB_ID`
 ---
-<Layout title="The Boxie approach" description="How the private sandbox service accepts work, tracks resources and recovers from interrupted execution.">
+<Layout title="The Boxie approach" description="How Boxie runs a shell script as a durable job, what survives a restart and how to try it on your machine.">
   <div class="breadcrumbs"><a href="/architecture/">Architecture</a> / Boxie</div>
   <article class="prose">
     <h1>The Boxie approach</h1>
-    <p class="lead">Boxie turns an accepted sandbox request into a tracked execution. A private API records who owns the work before a supervisor creates the resources that will run it.</p>
+    <p class="lead">Boxie runs a shell script in an isolated sandbox and keeps it running when the service around it restarts. You collect the output, saved files and exit status by job ID.</p>
+    <h2 id="try">Crash it yourself</h2>
+    <p>From a checkout with uv and Docker Compose, start Boxie and submit a script that takes about half a minute.</p>
+    <pre><code>{walkthrough}</code></pre>
+    <p>The script continues while the supervisor is replaced. <code>wait</code> prints its output and exits with the script’s own status. <a href={repositoryFile("packages/boxie/docs/run-a-script.md")}>Follow the full walkthrough ↗</a></p>
     <h2>From admission to execution</h2>
     <ol>
       <li><strong>Accept.</strong> The API authenticates the consumer and records ownership, capacity and an outbox event in PostgreSQL.</li>
       <li><strong>Dispatch.</strong> The outbox bridges the committed request to Temporal workflows. A supervisor runs the workers and journals its intent before creating a container.</li>
       <li><strong>Reconcile.</strong> The supervisor owns Docker, artifact files and terminal connections. It reconciles physical resources with the database after interruption. Ambiguous cleanup keeps the allocation reserved.</li>
     </ol>
-    <h2>What survives a restart</h2>
-    <p>Temporal preserves workflow progress across worker retries. A supervisor restart ends its PTYs. Approved profiles currently run Bash. Packaging Shish and preserving richer shell state are part of the project’s <a href={repositoryFile("docs/platform-direction.md")}>durable sandbox direction</a>.</p>
+    <h2>What survives</h2>
+    <ul>
+      <li><strong>A supervisor restart or crash.</strong> A running job continues, and the replacement records its result. The command is never started a second time.</li>
+      <li><strong>A lost client.</strong> The result waits under the job ID until its retention period ends.</li>
+      <li><strong>Not a terminal.</strong> Terminal sessions run Bash and end with the supervisor.</li>
+      <li><strong>Not a lost host.</strong> A job depends on its container, its host’s disk and the database. Recovering from their loss is <a href={repositoryFile("docs/platform-direction.md")}>the next step</a>.</li>
+    </ul>
+    <p>When Boxie cannot establish what happened, it reports an unknown outcome and leaves the decision to run again with you.</p>
     <p><a href={repositoryFile("packages/boxie/docs/architecture.md")}>Read the Boxie architecture ↗</a></p>
   </article>
 </Layout>

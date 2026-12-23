@@ -1,17 +1,17 @@
 # Sanctuary architecture
 
-Sanctuary's current implementation combines standalone commands, a sandbox runtime,
-and an internal browser playground. The [platform direction](platform-direction.md)
-describes how these components will support durable shell sandboxes. This page
-covers the system that exists today.
+Sanctuary runs shell scripts as durable jobs in isolated sandboxes. Boxie runs the
+sandboxes, Shish is the shell inside them, and an internal browser playground uses
+the same service for terminals. The [project direction](platform-direction.md) says
+what comes next. This page covers the system that exists today.
 
 ## Components and boundaries
 
 | Component | Responsibility |
 | --- | --- |
+| [Boxie](../packages/boxie/README.md) | Private consumer API, sandbox execution, isolation, job results, and lifecycle recovery. |
+| [Shish](../packages/shish/README.md) | The shell for script jobs, built on Brush. It also runs locally. |
 | [Builtins and applications](../README.md#commands) | Standalone commands and applications, with usage and limitations in each package. |
-| [Boxie](../packages/boxie/README.md) | Private consumer API, sandbox execution, isolation, and lifecycle recovery. |
-| [Shish](../packages/shish/README.md) | Local shell execution through Brush, with sh/POSIX settings by default. |
 | [CLI playground](../tools/cli-playground/README.md) | PR previews, browser terminals, and preview/session metadata. |
 | [Shared libraries](../README.md#shared-libraries) | Logging and CLI test support. |
 | [Development tools](../README.md#development-tools) | Package checks, benchmark execution, and preview workflows. |
@@ -25,6 +25,7 @@ do not require all services to be released together.
 
 ```mermaid
 flowchart LR
+    Client[boxie client] -->|script| Boxie
     Browser[Browser] --> Playground[CLI playground]
     Playground --> PlaygroundDB[(Playground database)]
     Playground --> Boxie[Private Boxie API]
@@ -33,6 +34,11 @@ flowchart LR
     Supervisor <--> Temporal[Temporal]
     Supervisor --> Sandbox[Docker and gVisor sandbox]
 ```
+
+The `boxie` client uploads a script and submits it as a job. The supervisor starts
+the job in its own container, which keeps running if the supervisor restarts. Its
+output, saved files and exit status go to the Boxie database, where the client
+collects them by job ID.
 
 The playground chooses a preview and asks Boxie to execute its uploaded artifact.
 Boxie owns execution policy and isolation; the playground receives neither Docker

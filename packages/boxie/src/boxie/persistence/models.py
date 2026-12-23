@@ -197,6 +197,8 @@ class JobResult(SQLModel, table=True):
     stdout: bytes = Field(repr=False)
     stderr: bytes = Field(repr=False)
     truncated: bool
+    files: bytes | None = Field(default=None, repr=False)
+    files_omitted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
 
 
 class CapacitySlot(SQLModel, table=True):

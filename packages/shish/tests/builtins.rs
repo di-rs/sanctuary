@@ -86,6 +86,25 @@ fn every_sanctuary_command_is_a_builtin() -> anyhow::Result<()> {
 }
 
 #[test]
+fn system_utilities_come_from_path() -> anyhow::Result<()> {
+    use std::os::unix::fs::PermissionsExt as _;
+    let home = assert_fs::TempDir::new()?;
+    let external = home.child("sort");
+    external.write_str("#!/bin/sh\necho external\n")?;
+    std::fs::set_permissions(external.path(), std::fs::Permissions::from_mode(0o755))?;
+    for mode in ["--posix", "--bash"] {
+        cargo_bin_cmd!()
+            .env("PATH", home.path())
+            .args([mode, "--system-utilities", "-c", "sort; uniq"])
+            .assert()
+            .code(127)
+            .stdout("external\n")
+            .stderr(predicates::str::contains("uniq"));
+    }
+    Ok(())
+}
+
+#[test]
 fn pipeline_uses_sanctuary_commands_with_no_path() {
     for mode in ["--posix", "--bash"] {
         cargo_bin_cmd!()

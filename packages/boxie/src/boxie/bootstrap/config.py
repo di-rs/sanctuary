@@ -6,7 +6,7 @@ import json
 import os
 import stat
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
@@ -85,6 +85,8 @@ class SupervisorConfig(FileOwnedSettings):
     postgres_dsn_file: Path | None = None
     lifecycle: LifecycleConfig | None = None
     artifact_quota: ArtifactQuota = Field(default_factory=ArtifactQuota)
+    # runc shares the host kernel with the workload. Only a disposable local stack may use it.
+    container_runtime: Literal["runsc", "runc"] = "runsc"
 
     @model_validator(mode="after")
     def valid_domain_values(self) -> Self:

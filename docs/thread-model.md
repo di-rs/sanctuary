@@ -71,8 +71,10 @@ Advisory secret scans must not publish credential values and run without credent
   user, disabled network, read-only root and artifacts, dropped capabilities,
   and resource limits, including during recovery. The supervisor supplies the
   read-only job capture executable. The workload can write to its output pipes.
-  Only the capture process should be able to publish the completion record on
-  the Docker stream.
+  Only the capture process should be able to publish the completion record in
+  the Docker log. That log and `job_results` hold consumer output, so protect
+  Docker's data directory like the database. Names in a job's saved files are
+  untrusted at every reader, including the client that extracts them.
 - **PR metadata to repository labels:** The pinned third-party label action reads
   trusted base-revision configuration with contents-read and PR-write permissions.
   Treat PR bodies, filenames, and event payloads as data; never execute PR code or
@@ -126,6 +128,13 @@ this project. The site needs no access to Boxie or the shared host.
 The single Hetzner host pulls desired releases from a private R2 bucket with a read-only credential. Protected release workflows alone select deployable images and service configuration. The preview build container mounts only PR source and disposable storage. The staging URL permits one object and stays outside the container. A fresh runner compares the staged bytes to the build digest and checks live eligibility before publishing. The host verifies every digest. A preview manifest selects an untrusted binary bundle and a bounded lease. The protected production gateway remains responsible for validating archive contents.
 
 PostgreSQL, Temporal, Boxie and observability use private networks. Each gateway has a distinct database login and bearer key; Boxie reads live key hashes from an operator-owned directory. Deployment and drain routes stay private. On preview removal the controller revokes the existing key, withdraws the route, drains outstanding operations and drops that preview's data. The daily database backup leaves the host encrypted with the operator's public key. [Service boundaries](../infra/docs/architecture.md)
+
+The opt-in [local Boxie Compose stack](../packages/boxie/compose.dev.yml) is for
+trusted scripts and disposable data on a developer's own machine. Its supervisor
+runs as root and holds the Docker socket, so a compromise of it is a compromise of
+that machine. Without `runsc`, sandboxes fall back to `runc` and share the host
+kernel. The stack publishes only its API, on loopback, and generates its own
+credentials. Never use its configuration on a shared or deployed host.
 
 The opt-in [playground development Compose stack](../tools/cli-playground/compose.dev.yml)
 uses real CLI binaries and PTYs inside one non-root container, backed by the

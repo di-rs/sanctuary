@@ -30,6 +30,8 @@ ROUTES = (
     "/v1/jobs",
     "/v1/jobs/{job_id}",
     "/v1/jobs/{job_id}/result",
+    "/v1/jobs/{job_id}/files",
+    "/v1/consumer",
     "/healthz",
     "/readyz",
     "/v1/sandboxes",

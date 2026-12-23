@@ -11,6 +11,7 @@ from pathlib import Path
 from boxie.persistence.atomic import atomic_write
 
 JOB_CAPTURE_PATH = "/.boxie-job-capture"
+JOB_OUTPUT_DIRECTORY = "/workspace/output"
 ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 
 

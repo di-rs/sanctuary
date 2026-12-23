@@ -55,6 +55,16 @@ class ExecutionRecord(WireModel):
         )
 
     @property
+    def started_job(self) -> bool:
+        """Docker may be running this job, or may have finished it already."""
+        return (
+            self.spec.is_job
+            and self.start_uncertain
+            and not self.cleanup_pending
+            and self.state in (SandboxState.PROVISIONING, SandboxState.READY)
+        )
+
+    @property
     def ref(self) -> SandboxRef:
         return SandboxRef(self.id, self.generation)
 

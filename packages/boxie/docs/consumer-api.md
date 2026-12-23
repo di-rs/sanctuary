@@ -64,6 +64,10 @@ with the previously accepted specification.
 | 429 | Sandbox capacity is exhausted |
 | 503 | The supervisor is unavailable |
 
+Artifact UUIDs are unique across all consumers, while idempotency keys belong to
+one. If you derive an artifact UUID from your own key, include the consumer ID
+from `GET /v1/consumer`. It stays the same when your secret is rotated.
+
 An API restart preserves resource IDs, idempotency records, and capacity accounting.
 The supervisor continues draining terminal output independently.
 
@@ -91,6 +95,11 @@ The supervisor continues draining terminal output independently.
    `stdout_base64` and `stderr_base64` independently. The response includes the
    integer `exit_code` and a `truncated` flag. Boxie keeps the first bytes it
    reads across both streams up to one shared limit and drains the rest until exit.
+5. If `files_bytes` is above zero, download the files the job saved from
+   `GET /v1/jobs/{id}/files`. The response is a ZIP with its digest in
+   `X-Content-SHA256`. `files_omitted` means the job left files that Boxie could
+   not save. Treat names and contents as untrusted when you extract them.
+   [What a job can save](execution.md#files-a-job-saves)
 
 | State | What the client can establish |
 | --- | --- |
@@ -101,10 +110,10 @@ The supervisor continues draining terminal output independently.
 | `not_started` | The job stopped before Boxie authorized a start. Cleanup may still be pending. |
 | `outcome_unknown` | The command may have changed external state and may still be running. Confirm cleanup and check the effect before submitting again with a fresh key. |
 
-The result endpoint returns 409 while a result is unavailable and 410 once
+The result and files endpoints return 409 while a result is unavailable and 410 once
 the seven-day window after confirmed cleanup expires. The job ID, terminal
 state and submission key remain available after expiry. A foreign job ID returns
-404 on both reads. New submissions return 403 for a missing profile grant and
+404 on every read. The files endpoint also returns 404 when the job saved none. New submissions return 403 for a missing profile grant and
 429 when execution capacity or result storage is full. A result download can
 also return 429 while other downloads are in progress. Retry with the original
 key for submission or the same URL for download. See the

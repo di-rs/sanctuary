@@ -4,6 +4,7 @@ import { repositoryFile } from "../lib/repository"
 interface Props { title: string; description: string }
 const { title, description } = Astro.props
 const nav = [
+  ["Boxie", "/boxie/"],
   ["Agent workflow", "/harness/"],
   ["TOML tests", "/testing/"],
   ["Toolchain", "/tools/"],
@@ -39,7 +40,6 @@ const path = Astro.url.pathname
       <a class="wordmark" href="/">Sanctuary</a>
       <div class="flex flex-wrap gap-5">
         <a href="/architecture/">Architecture</a>
-        <a href="/boxie/">Boxie</a>
         <a href="/roadmap/">Command roadmap</a>
         <a href={repositoryFile("LICENSE")}>License</a>
       </div>

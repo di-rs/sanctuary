@@ -1,5 +1,6 @@
 """Consumer schemas exclude all supervisor ownership and privileged configuration."""
 
+import hashlib
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, cast
@@ -11,7 +12,7 @@ from fastapi.responses import JSONResponse
 
 from boxie.api.downloads import JobDownloads
 from boxie.application.ports import ArtifactAccess, JobAccess, Lifecycle
-from boxie.contracts.consumer import CreateSandboxWire, ViewWire
+from boxie.contracts.consumer import ConsumerView, CreateSandboxWire, ViewWire
 from boxie.contracts.jobs import CreateJob, JobCancellationView, JobResultView, JobState, JobView
 from boxie.domain.models import Principal, TerminationReason
 
@@ -26,6 +27,10 @@ def routes(
     deliver: Callable[[UUID], Awaitable[None]] | None = None,
 ) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/v1/consumer")
+    async def consumer(request: Request) -> ConsumerView:
+        return ConsumerView(id=principal(request).consumer_id)
 
     @router.put("/v1/artifacts/{artifact_id}")
     async def put(
@@ -109,5 +114,19 @@ def job_routes(
         downloads.acquire(request, owner.consumer_id)
         response.headers["Cache-Control"] = "no-store"
         return await jobs.get_result(owner, job_id)
+
+    @router.get("/{job_id}/files")
+    async def get_files(job_id: UUID, request: Request) -> Response:
+        owner = principal(request)
+        downloads.acquire(request, owner.consumer_id)
+        files = await jobs.get_files(owner, job_id)
+        return Response(
+            files,
+            media_type="application/zip",
+            headers={
+                "Cache-Control": "no-store",
+                "X-Content-SHA256": hashlib.sha256(files).hexdigest(),
+            },
+        )
 
     return router

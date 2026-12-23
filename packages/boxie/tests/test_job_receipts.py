@@ -12,7 +12,7 @@ import pytest
 from boxie.api.app import ApiConfig, create_app
 from boxie.application.admission import JobPolicy
 from boxie.domain.errors import BoxieError
-from boxie.domain.lifecycle import EnsureRequest, SupervisorObservation
+from boxie.domain.lifecycle import EnsureRequest, SandboxRef, SupervisorObservation
 from boxie.domain.models import Principal, SandboxLimits, SandboxState
 from boxie.persistence.jobs import JobReceipts
 from boxie.persistence.models import JobResult, Outbox, Sandbox
@@ -70,6 +70,49 @@ def test_concurrent_retries_and_lost_result_transaction(postgres_dsn: str, tmp_p
             with pytest.raises(BoxieError, match="no longer owns"):
                 await receipts.complete(boot, result)
             assert not await receipts.authorize(request, new_boot)
+
+    asyncio.run(exercise())
+
+
+def test_replacement_adopts_a_started_job_and_fences_the_former_owner(
+    postgres_dsn: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
+            spec = replace(await upload(artifacts), is_job=True)
+            job = await life.submit_job(OWNER, "adopted", spec)
+            request = EnsureRequest.from_request(await life.load_request(job.id))
+            receipts, former, replacement = JobReceipts(sessions), uuid4(), uuid4()
+            ref = SandboxRef(job.id, 1)
+            assert await life.bind_supervisor_boot(OWNER, config.identity, job.id, 1, None, former)
+            assert not await receipts.adopt(ref, replacement)
+            assert await receipts.authorize(request, former)
+            await receipts.started(job.id, former)
+
+            assert not await receipts.adopt(replace(ref, generation=2), replacement)
+            assert await receipts.adopt(ref, replacement)
+            assert (await life.get_job(OWNER, job.id)).state == "running"
+            assert not await receipts.authorize(request, replacement)
+
+            files = b"saved archive"
+            result = JobResult(
+                sandbox_id=job.id,
+                exit_code=0,
+                stdout=b"out",
+                stderr=b"",
+                truncated=False,
+                files=files,
+            )
+            with pytest.raises(BoxieError, match="no longer owns"):
+                await receipts.complete(former, result)
+            await receipts.complete(replacement, result)
+            view = await life.get_result(OWNER, job.id)
+            assert (view.files_bytes, view.files_omitted) == (len(files), False)
+            assert await life.get_files(OWNER, job.id) == files
+            async with sessions() as session:
+                row = await session.get(Sandbox, job.id)
+                assert row is not None and row.reserved_result_bytes == len(b"out" + files)
+            assert not await receipts.adopt(ref, uuid4())
 
     asyncio.run(exercise())
 

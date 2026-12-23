@@ -68,6 +68,12 @@ Use `printf` for escape sequences and `[ -x path ]` for executable checks.
 [Cat](../../../buildins/cat/README.md) reads text. For arbitrary bytes use
 `tee` without a destination, or use an explicit path to a system utility.
 
+`--system-utilities` leaves these utilities out. Brush's own builtins remain, and
+every other name resolves through `PATH`. In the default sh mode that includes
+`echo`, `printf` and `test`; with `--bash` they are builtins. [Boxie's script jobs](../../boxie/docs/run-a-script.md)
+use this option with `--bash`, so options such as `head -1` and `sort -k` behave
+as the installed system utilities define them.
+
 ## POSIX scope audit
 
 Sections below refer to the shell language in POSIX.1-2024; named utilities also

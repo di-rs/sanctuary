@@ -44,3 +44,7 @@ args = ["-c", '(exec /bin/sh -c "echo worker; exit 23"; echo unreachable); echo 
 [[cases]]
 name = "sanctuary-builtins"
 args = ["--bash", "-c", "PATH=/missing; type -t sort; printf 'pear\\napple\\npear\\n' | sort | uniq"]
+
+[[cases]]
+name = "system-utilities"
+args = ["--bash", "--system-utilities", "-c", "type -t sort; printf 'pear 2\\napple 1\\n' | sort -k 2 | head -1"]

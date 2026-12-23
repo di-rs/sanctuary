@@ -18,6 +18,10 @@ from boxie.domain.models import (
 )
 
 
+class ConsumerView(WireModel):
+    id: str
+
+
 class PolicyWire(WireModel):
     max_seconds: Annotated[int, Field(strict=True, gt=0, le=3600)] = 3600
     idle_seconds: Annotated[int, Field(strict=True, gt=0, le=600)] = 600

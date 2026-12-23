@@ -1,4 +1,4 @@
-name: 🧪 Boxie shipped sandbox image
+name: 🧪 Boxie shipped sandbox images
 
 on:
   pull_request:
@@ -7,11 +7,16 @@ on:
     paths:
       - '.github/scripts/install-gvisor.sh'
       - '.github/workflows/boxie-sandbox-smoke.yml'
-      - 'packages/boxie/sandbox/Dockerfile'
-      - 'packages/boxie/sandbox/Dockerfile.dockerignore'
-      - 'packages/boxie/sandbox/shell.sh'
-      - 'packages/boxie/sandbox/artifact-builtins.bash'
-      - 'packages/boxie/sandbox/fixtures/**'
+      - 'packages/boxie/**'
+      - 'packages/shish/**'
+      - 'tools/local-dev/**'
+      - 'tools/sanctuary-dev/**'
+      - 'infra/images/App.Dockerfile'
+      - 'Cargo.lock'
+      - 'Cargo.toml'
+      - 'rust-toolchain.toml'
+      - 'pyproject.toml'
+      - 'uv.lock'
 
 permissions:
   contents: read
@@ -58,3 +63,47 @@ jobs:
           exec echo Boxie sandbox ready
           BASH
           diff -u <(printf 'Boxie sandbox ready\n') "$smoke_dir/stdout"
+
+  durable-job:
+    if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'run-ci') && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
+    name: 🧪 Finish a script across a supervisor crash
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: 📥 Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 🐍 Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: '0.13.14'
+          enable-cache: true
+      - name: 🛡️ Install signed gVisor and configure sandbox runtime
+        run: bash .github/scripts/install-gvisor.sh
+      - name: 🏗️ Build and start the local stack
+        timeout-minutes: 25
+        run: uv run --locked sdev boxie up
+      - name: 💥 Crash the supervisor while a script runs
+        timeout-minutes: 5
+        run: |
+          cat > "$RUNNER_TEMP/steps.sh" <<'SCRIPT'
+          for i in $(seq 30); do echo "step $i" >> "$BOXIE_OUTPUT/steps.txt"; sleep 1; done
+          echo "finished $i steps"
+          exit 3
+          SCRIPT
+          job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/steps.sh" --key crash --detach | tail -n 1)
+          until [[ -n $(docker ps --quiet --filter label=boxie.host) ]]; do sleep 1; done
+          sleep 5
+          uv run --locked sdev boxie restart --crash
+          status=0
+          uv run --locked sdev boxie wait "$job" --files "$RUNNER_TEMP/result" > "$RUNNER_TEMP/stdout" || status=$?
+          [[ $status == 3 ]]
+          diff -u <(printf 'finished 30 steps\n') "$RUNNER_TEMP/stdout"
+          diff -u <(seq -f 'step %g' 30) "$RUNNER_TEMP/result/steps.txt"
+      - name: 🧾 Show service logs after a failure
+        if: failure()
+        run: uv run --locked sdev boxie logs --no-follow
+      - name: 🧹 Remove the stack
+        if: always()
+        run: uv run --locked sdev boxie down

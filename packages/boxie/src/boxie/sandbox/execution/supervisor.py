@@ -29,7 +29,11 @@ from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import bind_context, request_context
 from boxie.sandbox.docker import ExecutionDocker
 from boxie.sandbox.execution.journal import ExecutionJournal, ExecutionRecord
-from boxie.sandbox.execution.reconcile import discard_queued_container, reconcile_removal
+from boxie.sandbox.execution.reconcile import (
+    discard_queued_container,
+    owned_container,
+    reconcile_removal,
+)
 from boxie.sandbox.execution.retention import MAX_RECORDS, compact
 from boxie.sandbox.execution.safety import ExecutionSafety
 from boxie.sandbox.execution.sandbox import Deadlines, SandboxExecution, TerminalSession
@@ -40,6 +44,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+COLLECTION_SECONDS = 90
 FINAL = {SandboxState.TERMINATED, SandboxState.FAILED}
 ArtifactPath = Callable[[Principal, UUID], Awaitable[Path]]
 
@@ -59,6 +64,8 @@ class ExecutionConfig(Protocol):
     def docker_timeout(self) -> float: ...
     @property
     def sweep_seconds(self) -> float: ...
+    @property
+    def container_runtime(self) -> str: ...
 
 
 class Supervisor:
@@ -547,17 +554,90 @@ class Supervisor:
             *(self._autonomous_reconcile(record) for record in list(self.records.values()))
         )
 
+    def _adopt(self, record: ExecutionRecord) -> None:
+        record.container_boot_id = record.container_boot_id or record.boot_id
+        record.boot_id = self.boot_id
+
+    def _allow_collection(self, execution: SandboxExecution) -> None:
+        """Keep a job that may have finished unwatched until its result can be read."""
+        execution.timers.absolute = max(
+            execution.timers.absolute, self.monotonic() + COLLECTION_SECONDS
+        )
+
+    def collecting(self, identifier: UUID) -> bool:
+        """Whether a job may still publish its result within the local deadlines."""
+        execution = self.executions.get(identifier)
+        return (
+            execution is not None
+            and execution.job_task is not None
+            and not execution.job_task.done()
+            and self._expiry(execution.record) is None
+        )
+
+    async def recover(self, identifier: UUID) -> bool:
+        """Take over a job that an earlier supervisor started. Never start it again."""
+
+        def recoverable(record: ExecutionRecord) -> bool:
+            return record.started_job and record.boot_id != self.boot_id
+
+        execution = self.executions.get(identifier)
+        if execution is None or not recoverable(execution.record):
+            return False
+        async with execution.provision_lock:
+            record = execution.record
+            if not recoverable(record):
+                return False
+            async with asyncio.timeout(self.config.docker_timeout):
+                info = await owned_container(self.docker, record)
+            expired = self._expiry(record)
+            if self.clock() >= record.absolute_deadline:
+                expired = expired or TerminationReason.EXPIRED
+            if info is not None and info.running and expired:
+                await self.remove(record.ref, expired)
+                return False
+            adopted = False
+            if self.jobs and info and info.started and info.capture_ready:
+                async with asyncio.timeout(self.config.docker_timeout):
+                    adopted = await self.jobs.receipts.adopt(record.ref, self.boot_id)
+            if self.jobs is None or info is None or not adopted:
+                await self.remove(record.ref, TerminationReason.SUPERVISOR_RESTART)
+                return False
+            async with execution.lock:
+                if not recoverable(record):
+                    # A deadline ended the job while the receipt was being adopted.
+                    return False
+                if not info.running:
+                    self._allow_collection(execution)
+                self._adopt(record)
+                record.container_id = info.id
+                record.state = SandboxState.READY
+                record.ready_at = record.ready_at or self.clock()
+                # Collect even if the journal cannot be written: a retry sees this boot as owner.
+                self.jobs.collect(execution, info.id)
+                self._changed(record)
+        logger.info("job recovered after supervisor restart: %s", identifier)
+        return True
+
+    async def _recover_on_start(self, identifier: UUID) -> None:
+        try:
+            await self.recover(identifier)
+        except Exception:
+            # Workflow activities repeat this before they take over the SQL fence.
+            self._allow_collection(self.executions[identifier])
+            logger.warning("job recovery failed; retry pending: %s", identifier)
+
     async def start(self) -> None:
         for record in self.records.values():
-            if record.queued_job:
-                # Even if SQL already committed authorization, a redelivery must
-                # acquire it again before start and will fail closed in that case.
+            if record.queued_job or record.started_job:
                 now = self.monotonic()
-                record.container_boot_id = record.container_boot_id or record.boot_id
-                record.boot_id = self.boot_id
                 self.executions[record.id].deadlines = Deadlines(
                     now + (record.absolute_deadline - self.clock()).total_seconds(), now + 90
                 )
+            if record.queued_job:
+                # Even if SQL already committed authorization, a redelivery must
+                # acquire it again before start and will fail closed in that case.
+                self._adopt(record)
+        await asyncio.gather(*(self._recover_on_start(key) for key in list(self.records)))
         # Missing process-local deadlines identify previous-boot sessions. Their
         # stop/save is supervised too, so a startup write fault remains retryable.
         await self.safety.inspect()
@@ -579,16 +659,26 @@ class Supervisor:
     async def close(self) -> None:
         self.stopping = True
         for execution in self.executions.values():
-            if execution.record.queued_job and execution.activity is not None:
+            job = execution.record.queued_job or execution.record.started_job
+            if job and execution.activity is not None:
                 execution.activity.cancel()
         if self.sweeper:
             self.sweeper.cancel()
             await asyncio.gather(self.sweeper, return_exceptions=True)
+        # A started job outlives this process. The next supervisor reads its whole log.
+        collectors = [
+            execution.job_task
+            for execution in self.executions.values()
+            if execution.record.started_job and execution.job_task is not None
+        ]
+        for collector in collectors:
+            collector.cancel()
+        await asyncio.gather(*collectors, return_exceptions=True)
         await asyncio.gather(
             *(
                 self.remove(r.ref, TerminationReason.SUPERVISOR_SHUTDOWN)
                 for r in list(self.records.values())
-                if r.state not in FINAL and not r.queued_job
+                if r.state not in FINAL and not r.queued_job and not r.started_job
             )
         )
         for worker in (r.activity for r in self.executions.values() if r.activity is not None):

@@ -37,6 +37,9 @@ struct Args {
     /// Opt into Brush's Bash settings and extension builtins.
     #[arg(long)]
     bash: bool,
+    /// Run utilities from PATH instead of Sanctuary's builtin versions.
+    #[arg(long)]
+    system_utilities: bool,
     /// Script filename and arguments, or parameters for -c/-s.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     operands: Vec<String>,
