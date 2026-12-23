@@ -2,12 +2,37 @@
 
 ![Source nonblank lines](https://raw.githubusercontent.com/di-rs/sanctuary/chore/badges/loc.svg)
 
-Sanctuary builds standalone Rust implementations of Unix commands. Each command
-has its own Cargo package, manual and tests. The shared CLI harness lets a
-maintainer compare a built command with an independent implementation. Boxie
-runs isolated processes for the optional browser playground.
+Sanctuary runs shell scripts in isolated sandboxes and keeps them running when
+the service that manages them restarts or crashes. You submit a script, and collect
+its output, saved files and exit status later by job ID.
 
-[Building CLIs with agents](https://sanctuary-docs.vercel.app/) follows a
+- [Boxie](packages/boxie/README.md) is the sandbox service. It isolates each
+  script with gVisor and records its outcome.
+- [Shish](packages/shish/README.md) is the shell that runs the scripts, written
+  in Rust.
+- The [commands](#commands) are standalone Rust versions of Unix utilities. They
+  come with a harness that compares each one with an independent implementation.
+
+A job survives a supervisor restart on the same host. Terminal sessions do not,
+and nothing yet recovers a job after its host is lost. The
+[project direction](docs/platform-direction.md) says what comes next.
+
+## Run a script that survives a crash
+
+With uv and Docker Compose, from the repository root:
+
+```sh
+uv run --locked sdev boxie up
+uv run --locked sdev boxie run script.sh
+```
+
+The first start compiles Shish in Docker and can take several minutes. The
+[walkthrough](packages/boxie/docs/run-a-script.md) crashes the supervisor while a
+script runs, then collects its result.
+
+## Explore the command harness
+
+[Building CLIs with agents](https://sanctuary-docs.vercel.app/harness/) follows a
 passing test that hid a bug in `tail`. Explore the [TOML test framework](https://sanctuary-docs.vercel.app/testing/)
 and the [development tools](https://sanctuary-docs.vercel.app/tools/).
 Trace [which checks a patch triggers](https://sanctuary-docs.vercel.app/tools/checks/),
@@ -53,8 +78,9 @@ output, rebuilding, shutdown, and the separate full Boxie service setup.
 
 ## Applications
 
-[Boxie](packages/boxie/README.md) runs isolated sandboxes through a private
-service API. The [command index](#commands) includes the Rust applications.
+[Boxie](packages/boxie/README.md) runs scripts and terminals in isolated sandboxes
+through a private service API. The [command index](#commands) includes Shish and
+the other Rust applications.
 
 ## Commands
 

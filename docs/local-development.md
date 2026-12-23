@@ -66,6 +66,17 @@ Recreating the playground starts fresh sessions. Session files use a private
 Docker volume that supports Linux access ACLs, including Kara's atomic saves.
 `down` removes that volume and this worktree's disposable data.
 
+## Run scripts on a local Boxie
+
+`uv run --locked sdev boxie up` starts the real Boxie API and supervisor for this
+worktree, with its own PostgreSQL and Temporal. Use it to submit scripts and to try
+restarts. It runs beside the playground stack above, and each has its own `down`.
+[Run a script as a durable job](../packages/boxie/docs/run-a-script.md) covers
+submission, recovery and cleanup.
+
+The launcher uses gVisor when Docker has `runsc` registered. Otherwise it prints a
+warning and uses Docker's default runtime, which shares the host's kernel.
+
 ## Commands
 
 Run these from the checkout root:
@@ -131,7 +142,7 @@ loopback port is published; PostgreSQL is private to that Compose network.
 
 This portable setup is for trusted local code and disposable data. It does not
 run production Boxie sandbox isolation, gVisor, or Temporal. For those components,
-use the native Linux setup below. Local previews have no merge-base comparison.
+use [`sdev boxie`](#run-scripts-on-a-local-boxie) or the native Linux setup below. Local previews have no merge-base comparison.
 
 ## Troubleshooting
 
@@ -184,8 +195,9 @@ package verification requirements.
 
 ## Work on Boxie and the full service stack
 
-For sandbox isolation, Temporal lifecycle, credentials, and production service
-integration, use a disposable native Linux host with Docker and the `runsc`
+To run a changed Boxie end to end, use
+[`sdev boxie`](#run-scripts-on-a-local-boxie). For production service integration,
+credentials and native permissions, use a disposable native Linux host with Docker and the `runsc`
 runtime registered. Docker Desktop can build the images but does not validate
 these production boundaries.
 
@@ -196,7 +208,6 @@ connect the [playground to that Boxie service](../tools/cli-playground/README.md
 with its own database and consumer credential. Those services use their own
 Compose projects; `local-dev down` does not manage them.
 
-This setup is deliberately separate from the portable playground shortcut: the
-launcher does not silently replace gVisor with Docker's default runtime or claim
-to exercise Temporal. Shared-host provisioning and releases remain in the
+This setup is deliberately separate from the portable playground shortcut, which
+exercises neither gVisor nor Temporal. Shared-host provisioning and releases remain in the
 [infrastructure guide](../infra/README.md).

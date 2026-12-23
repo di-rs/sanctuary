@@ -1,59 +1,67 @@
 # Sanctuary project direction
 
-Sanctuary's first priority is a harness for building standalone Rust commands
-with coding agents. Each command gives a reviewer a concrete question to check.
-Does it produce the expected bytes and exit status, what happens on failure,
-and how does the release binary compare with the original on the same input?
+Sanctuary's main purpose is durable shell sandboxing. Someone submits a shell
+script, it runs in an isolated sandbox, and its outcome is still there after a
+disconnect, a crash or a restart. Where Sanctuary cannot know what happened, it says
+so and leaves the decision to run again with the submitter.
 
-An agent can implement a command, but its output cannot be the source of its
-own compatibility fixtures. The package owns its interface, reference cases,
-README example and benchmarks. The shared harness checks those artifacts through
-the compiled executable. Add commands that exercise a different contract, such
-as filesystem effects or multiple inputs. The [Linux command roadmap](cli-roadmap.md)
-prioritizes those cases. The [CLI development guide](cli-development.md) takes a
-contributor from choosing a reference to presenting a change for review.
-
-## Platform responsibilities
-
-Durable sandbox execution is a longer-term project. Boxie owns sandbox execution
-and isolation. The browser playground lets someone try a built command on Boxie.
-A developer can build and test the same command directly on their machine. Shish
-is a local shell application built on Brush.
-
-An account will register an app and grant it access to execution environments
-and integrations. Each account–app connection will have a stable consumer
-identity so credential rotation preserves ownership of its jobs. Operators
-provision consumer identities and credentials today and explicitly grant the
-job profiles each consumer can use. Self-service registration, integration
-grants and environment setup are future platform work.
-
-A self-hosted n8n team could run its invoice checker in Boxie. A support
-engineer whose export must stay on their computer could try a Sanctuary
-command in the browser. For the alternatives and criteria for choosing a
-trial, see [Choosing a Sanctuary pilot](ideas/README.md).
+Two components carry that purpose. [Boxie](../packages/boxie/README.md) owns
+isolation, execution and recovery. [Shish](../packages/shish/README.md) is the shell
+that runs inside it.
 
 ## Where the implementation stands
 
-Today, Boxie exposes a private consumer API for bounded Bash terminals and
-[noninteractive jobs](../packages/boxie/docs/execution.md#noninteractive-job-recovery).
-Temporal workers in its supervisor coordinate provisioning and cleanup; they do
-not make shell processes or terminal sessions resumable after a supervisor restart.
-The playground connects directly to that API, uploads preview binaries, and owns
-its own preview and browser-session metadata.
+| Capability | Today |
+| --- | --- |
+| Run a script as a job | [Works](../packages/boxie/docs/run-a-script.md), in Shish with Ubuntu's utilities |
+| Supervisor restart or crash | A running job continues and its result is recorded |
+| Files a job writes | Saved with the result when written to `$BOXIE_OUTPUT` |
+| Terminal sessions | Run Bash and end when the supervisor restarts |
+| Losing the host | Not recovered |
 
-Boxie ships a [fixed Ubuntu and Bash environment](../packages/boxie/docs/configuration.md#default-environment).
-Job owners can [request cancellation](../packages/boxie/docs/consumer-api.md#cancel-a-job)
-and inspect cleanup. Once a process was authorized to start, cancellation can
-still yield an unknown outcome. Before promising host-loss recovery, restore
-the databases, artifacts and installation identity on a fresh host and exercise
-a real job. The [deployment review](../infra/docs/deployment-direction.md)
-describes that rehearsal. The [current architecture](architecture.md) maps
-the components.
+Once Boxie has authorized a start, a missing completion record can leave the
+outcome unknown. Boxie never runs the command again by itself, because a command can
+change files or external systems before its result is lost. The
+[execution and recovery contract](../packages/boxie/docs/execution.md) records
+each case, and the [current architecture](architecture.md) maps the components.
+
+## What comes next
+
+1. **Recover from losing a host.** Restore the databases, artifacts and
+   installation identity on a fresh host and exercise a real job. The
+   [deployment review](../infra/docs/deployment-direction.md) describes that
+   rehearsal.
+2. **Run Shish in terminals**, with the same isolation as jobs. Reconnecting to a
+   terminal after a supervisor restart is a separate, later question.
+3. **Let users bring their own work.** Operators provision consumer identities,
+   credentials and job profiles today. An account will register an app and grant
+   it access to execution environments and integrations. Each account–app
+   connection will have a stable consumer identity, so credential rotation
+   preserves ownership of its jobs.
+
+The [Shish durability plan](../packages/shish/docs/durability.md) covers later work
+on retries and checkpoints. [Choosing a Sanctuary pilot](ideas/README.md) compares
+possible first users and the alternatives they have.
+
+## How the commands and harness contribute
+
+Sanctuary also implements Unix commands in Rust, with a harness for building them
+with coding agents. An agent can implement a command, but its output cannot be the
+source of its own compatibility fixtures. Each package owns its interface, reference
+cases, README example and benchmarks, and the shared harness checks them through the
+compiled executable. The harness also checks Shish.
+
+Script jobs use Ubuntu's utilities, because Sanctuary's versions do not accept every
+option that existing scripts rely on. A Sanctuary command earns a place in the job
+image when it matches the behavior scripts expect. New commands take second place to
+the work above. The [Linux command roadmap](cli-roadmap.md) and the
+[CLI development guide](cli-development.md) cover choosing and building one, and
+the [browser playground](../tools/cli-playground/README.md) lets someone try a
+built command on Boxie.
 
 ## Compatibility and product priorities
 
-The platform's goal is isolated shell workloads with explicit, tested recovery
-guarantees. Four contracts contribute to that goal:
+Four contracts contribute to durable shell sandboxing:
 
 | Contract | Responsibility |
 | --- | --- |
@@ -82,20 +90,3 @@ confirmed shish defects.
 
 Shell compatibility alone makes no operating-system-wide or complete utility-conformance
 claim.
-
-## Shell recovery limits
-
-Shish runs locally. Boxie's default interactive environment runs Bash, and a
-supervisor restart ends terminal processes. If the same host retains its PostgreSQL
-data and supervisor volume, a consumer can retrieve a noninteractive job's outcome
-by ID after a supervisor restart. Once Boxie has authorized a start, a missing
-completion record can leave the outcome unknown. Running the command again
-requires an explicit new submission.
-
-Shell history and syntax trees do not provide execution checkpoints. A command
-can change files or external systems before its result is lost; rerunning it can
-repeat those effects. See Boxie's [execution and recovery contract](../packages/boxie/docs/execution.md)
-for its current guarantees.
-
-The [shish durability plan](../packages/shish/docs/durability.md) covers approved
-shell integration and later work on retries, cancellation, and checkpoints.
