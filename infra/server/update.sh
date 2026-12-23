@@ -15,6 +15,8 @@ main() {
     [[ $source ]] || { echo 'infra/release.env names no release yet.' >&2; exit 1; }
     git merge-base --is-ancestor "$source" FETCH_HEAD \
         || { echo "BOXIE_SOURCE $source is not on master." >&2; exit 1; }
+    # From here on nothing is known to be applied, so going back to the last release also works.
+    rm -f "$applied"
     git checkout --quiet --detach "$source"
     SANCTUARY_RELEASE_FILE=$release bash infra/server/apply.sh "$wanted"
     echo "$wanted" >"$applied"

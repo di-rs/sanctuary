@@ -113,10 +113,16 @@ def test_update_applies_the_pinned_source_with_its_images_until_it_succeeds(
     assert update() == 0
     release(first, "a")
     assert update() == 0
+    release(second, "b")
+    assert update(status=1) == 1
+    release(first, "a")
+    assert update() == 0
     release("0" * 40, "c")
     assert update() == 1
     assert log.read_text().splitlines() == [
         "one BOXIE_IMAGE=a",
+        "one BOXIE_IMAGE=a",
+        "two BOXIE_IMAGE=b",
         "one BOXIE_IMAGE=a",
         "two BOXIE_IMAGE=b",
         "one BOXIE_IMAGE=a",

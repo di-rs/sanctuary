@@ -69,7 +69,9 @@ def parse_skips(content: str) -> dict[str, list[str]]:
 
 
 def build(root: Path, names: list[str], selectors: dict[str, str]) -> dict[str, Programs]:
-    if not SANDBOX_ROOT.exists() or not SANDBOX_ROOT.samefile(root):
+    # Cargo would resolve a link and compile the wrong paths in.
+    mounted = SANDBOX_ROOT.is_dir() and not SANDBOX_ROOT.is_symlink()
+    if not mounted or not SANDBOX_ROOT.samefile(root):
         raise ValueError(
             f"Mount this checkout at {SANDBOX_ROOT} first: "
             f"sudo mkdir -p {SANDBOX_ROOT} && sudo mount --bind {shlex.quote(str(root))} {SANDBOX_ROOT}"

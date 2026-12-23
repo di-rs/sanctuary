@@ -58,9 +58,12 @@ def test_a_pass_needs_every_programs_summary(output: str, *, ran: bool) -> None:
 def test_another_checkout_at_the_sandbox_path_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(boxie, "SANDBOX_ROOT", tmp_path)
-    with pytest.raises(ValueError, match="mount --bind"):
-        boxie.build(tmp_path.parent, [], {})
+    link = tmp_path / "link"
+    link.symlink_to(tmp_path)
+    for path, root in ((tmp_path, tmp_path.parent), (link, tmp_path)):
+        monkeypatch.setattr(boxie, "SANDBOX_ROOT", path)
+        with pytest.raises(ValueError, match="mount --bind"):
+            boxie.build(root, [], {})
 
 
 def test_cargo_messages_separate_commands_from_test_programs(tmp_path: Path) -> None:
