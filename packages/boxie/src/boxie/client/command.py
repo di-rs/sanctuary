@@ -64,10 +64,19 @@ def report(job: UUID, outcome: JobOutcome, files: Path | None) -> int:
 
 def execute(args: argparse.Namespace, client: JobClient) -> int:
     if args.action == "run":
-        archive = pack(
-            args.script.read_bytes(), {path.name: path.read_bytes() for path in args.input}
-        )
-        job = client.submit(archive, args.key or str(uuid4()))
+        inputs = {path.name: path.read_bytes() for path in args.input}
+        if len(inputs) != len(args.input):
+            raise JobError("two input files have the same name; rename one")
+        archive = pack(args.script.read_bytes(), inputs)
+        key = args.key or str(uuid4())
+        try:
+            job = client.submit(archive, key)
+        except JobError as error:
+            if error.status is None:
+                print(
+                    f"boxie: Boxie may have the job; retry safely with --key {key}", file=sys.stderr
+                )
+            raise
         if args.detach:
             print(job)
             return 0

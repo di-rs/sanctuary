@@ -141,6 +141,44 @@ def test_a_repeated_key_and_lost_replies_create_one_job() -> None:
         client.submit(pack(b"echo changed\n", {}), "nightly")
 
 
+def test_a_failed_clean_up_still_returns_the_accepted_job() -> None:
+    def refuse_deletes(request: httpx.Request) -> httpx.Response:
+        return lost(request) if request.method == "DELETE" else api(request)
+
+    api = Api()
+    client = api.client()
+    client.http = httpx.Client(
+        transport=httpx.MockTransport(refuse_deletes), base_url="http://boxie"
+    )
+    assert client.submit(pack(b"echo hi\n", {}), "nightly") == JOB
+
+
+def test_inputs_with_the_same_name_are_refused(tmp_path: Path) -> None:
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    arguments = ["run", str(script)]
+    for directory in ("previous", "current"):
+        (tmp_path / directory).mkdir()
+        (tmp_path / directory / "data.csv").write_text(directory)
+        arguments += ["--input", str(tmp_path / directory / "data.csv")]
+    api = Api()
+    with pytest.raises(JobError, match="same name"):
+        execute(parser().parse_args(arguments), api.client())
+    assert not api.jobs
+
+
+def test_an_unconfirmed_submission_names_the_key_to_retry(
+    tmp_path: Path, capfd: pytest.CaptureFixture[str]
+) -> None:
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    api = Api()
+    api.outages = [lost] * 200
+    with pytest.raises(JobError, match="stayed unavailable"):
+        execute(parser().parse_args(["run", str(script)]), api.client())
+    assert "retry safely with --key " in capfd.readouterr().err
+
+
 def test_consumers_sharing_a_key_and_script_use_separate_artifacts() -> None:
     artifacts = []
     for consumer in ("one", "two", "one"):

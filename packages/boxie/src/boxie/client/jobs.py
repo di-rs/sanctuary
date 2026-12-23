@@ -7,6 +7,7 @@ import time
 import zipfile
 from base64 import b64decode
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -133,7 +134,9 @@ class JobClient:
             )
             response = create()
         # An admitted job holds its own reference, so Boxie can delete the input after it.
-        self._send(lambda: self.http.delete(f"/v1/artifacts/{artifact}"))
+        # Try once: a failed clean-up must not hide or delay the ID of an accepted job.
+        with suppress(httpx.TransportError):
+            self.http.delete(f"/v1/artifacts/{artifact}")
         return UUID(response.json()["id"])
 
     def wait(self, job: UUID) -> JobOutcome:
