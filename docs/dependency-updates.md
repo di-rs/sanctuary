@@ -26,10 +26,10 @@ releasing the pair. Even a minor server update can require a newer visibility
 schema. Record the migration, existing-data checks and recovery plan in the
 [PR risk assessment](../.github/pull_request_template.md#risk-assessment).
 
-Both JavaScript projects use `typescript` for their framework checker and
-`typescript-native` for a separate compiler check. When reviewing a major
-update, run `pnpm check` in each affected directory. If Astro or Svelte still
-requires the older compiler API, update the native alias independently.
+Both JavaScript projects type-check their components with TypeScript's content
+mappers: `@sveltejs/ts-content-mapper` in the playground and
+`@astrojs/ts-content-mapper` in the documentation site. When reviewing a
+`typescript` or mapper update, run `pnpm check` in each affected directory.
 For Vite Plus updates, match the playground’s `vite` alias in
 [package.json](../tools/cli-playground/frontend/package.json) and
 [pnpm-workspace.yaml](../tools/cli-playground/frontend/pnpm-workspace.yaml)
