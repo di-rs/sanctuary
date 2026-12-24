@@ -512,7 +512,7 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
         args: Vec<CommandArg>,
     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
         let last_arg = Self::take_last_arg(&args);
-        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+        params.share_foreground_group(&shell);
         // Builtins may block (e.g., reading input), so keep them from holding up the
         // rest of the pipeline.
         let spawner = shell.task_spawner().clone();
@@ -599,7 +599,7 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
         args: Vec<CommandArg>,
     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
         let last_arg = Self::take_last_arg(&args);
-        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+        params.share_foreground_group(&shell);
         let spawner = shell.task_spawner().clone();
         let task = spawner.spawn_blocking(async move {
             // The stage runs in a shell of its own, as a subshell does, so an
@@ -718,7 +718,10 @@ pub(crate) fn execute_external_command(
     );
 
     // Set up process group state.
-    request.process_group = if new_pg {
+    request.process_group = if let Some(pgid) = process_group_id {
+        // We need to join an established process group.
+        processes::ProcessGroup::Join(pgid)
+    } else if new_pg {
         if child_stdin_is_terminal && context.shell.options().external_cmd_leads_session {
             processes::ProcessGroup::NewSession
         } else {
@@ -728,9 +731,6 @@ pub(crate) fn execute_external_command(
                     || context.shell.interrupt_flag().is_some(),
             }
         }
-    } else if let Some(pgid) = process_group_id {
-        // We need to join an established process group.
-        processes::ProcessGroup::Join(pgid)
     } else {
         processes::ProcessGroup::Inherit
     };

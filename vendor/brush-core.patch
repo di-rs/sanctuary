@@ -1,5 +1,5 @@
 diff --git a/src/commands.rs b/src/commands.rs
-index d419cbd..b8bd51d 100644
+index d419cbd..23040b7 100644
 --- a/src/commands.rs
 +++ b/src/commands.rs
 @@ -261,6 +261,7 @@ pub fn compose_launch_request<S: AsRef<str>, SE: extensions::ShellExtensions>(
@@ -21,7 +21,7 @@ index d419cbd..b8bd51d 100644
          args: Vec<CommandArg>,
      ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
          let last_arg = Self::take_last_arg(&args);
-+        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
++        params.share_foreground_group(&shell);
          // Builtins may block (e.g., reading input), so keep them from holding up the
          // rest of the pipeline.
          let spawner = shell.task_spawner().clone();
@@ -36,11 +36,20 @@ index d419cbd..b8bd51d 100644
          args: Vec<CommandArg>,
      ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
          let last_arg = Self::take_last_arg(&args);
-+        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
++        params.share_foreground_group(&shell);
          let spawner = shell.task_spawner().clone();
          let task = spawner.spawn_blocking(async move {
              // The stage runs in a shell of its own, as a subshell does, so an
-@@ -720,7 +723,9 @@ pub(crate) fn execute_external_command(
+@@ -715,17 +718,19 @@ pub(crate) fn execute_external_command(
+     );
+ 
+     // Set up process group state.
+-    request.process_group = if new_pg {
++    request.process_group = if let Some(pgid) = process_group_id {
++        // We need to join an established process group.
++        processes::ProcessGroup::Join(pgid)
++    } else if new_pg {
+         if child_stdin_is_terminal && context.shell.options().external_cmd_leads_session {
              processes::ProcessGroup::NewSession
          } else {
              processes::ProcessGroup::New {
@@ -50,7 +59,12 @@ index d419cbd..b8bd51d 100644
 +                    || context.shell.interrupt_flag().is_some(),
              }
          }
-     } else if let Some(pgid) = process_group_id {
+-    } else if let Some(pgid) = process_group_id {
+-        // We need to join an established process group.
+-        processes::ProcessGroup::Join(pgid)
+     } else {
+         processes::ProcessGroup::Inherit
+     };
 @@ -796,6 +801,9 @@ pub(crate) async fn invoke_shell_function(
  ) -> Result<ExecutionSpawnResult, error::Error> {
      let ast::FunctionBody(body, redirects) = &function.definition().body;
@@ -74,7 +88,7 @@ index d419cbd..b8bd51d 100644
      // shell to run the substitution.
  
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..dff1ee4 100644
+index 58e6397..51251b4 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
 @@ -4,6 +4,7 @@ use std::borrow::Cow;
@@ -85,7 +99,7 @@ index 58e6397..dff1ee4 100644
  
  use crate::arithmetic::{self, ExpandAndEvaluate};
  use crate::commands::{self, CommandArg};
-@@ -40,9 +41,18 @@ pub struct ExecutionParameters {
+@@ -40,9 +41,33 @@ pub struct ExecutionParameters {
      /// Whether `errexit` (exit on error) behavior should be
      /// suppressed in this execution context. Defaults to `false`.
      pub suppress_errexit: bool,
@@ -101,10 +115,25 @@ index 58e6397..dff1ee4 100644
 +        }
 +    }
 +
++    /// Keeps the programs of a pipeline stage in the terminal's foreground process group, so
++    /// that an interrupt reaches them all. A background job's programs stay out of it.
++    ///
++    /// # Arguments
++    ///
++    /// * `shell` - The shell the stage runs in.
++    pub(crate) fn share_foreground_group(
++        &mut self,
++        shell: &Shell<impl extensions::ShellExtensions>,
++    ) {
++        if shell.interrupt_flag().is_some() {
++            self.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
++        }
++    }
++
      /// Returns the standard input file; usable with `write!` et al.
      ///
      /// # Arguments
-@@ -305,6 +315,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
+@@ -305,6 +330,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
  
      // Mark the child shell as not interactive; we don't want it messing with the terminal too much.
      cloned_shell.options_mut().interactive = false;
@@ -112,7 +141,7 @@ index 58e6397..dff1ee4 100644
  
      // Redirect stdin to null, per spec.
      if let Ok(null) = openfiles::null() {
-@@ -389,6 +400,10 @@ impl Execute for ast::Pipeline {
+@@ -389,6 +415,10 @@ impl Execute for ast::Pipeline {
          shell: &mut Shell<impl extensions::ShellExtensions>,
          params: &ExecutionParameters,
      ) -> Result<ExecutionResult, error::Error> {
@@ -123,7 +152,7 @@ index 58e6397..dff1ee4 100644
          // Capture current timing if so requested.
          let stopwatch = self
              .timed
-@@ -405,7 +420,13 @@ impl Execute for ast::Pipeline {
+@@ -405,7 +435,13 @@ impl Execute for ast::Pipeline {
  
          // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
          // as needed.
@@ -138,7 +167,7 @@ index 58e6397..dff1ee4 100644
  
          // Wait for the processes. This also has a side effect of updating pipeline status.
          let mut result =
-@@ -420,6 +441,10 @@ impl Execute for ast::Pipeline {
+@@ -420,6 +456,10 @@ impl Execute for ast::Pipeline {
          // Update exit status.
          shell.set_last_exit_status(result.exit_code.into());
  
@@ -149,7 +178,16 @@ index 58e6397..dff1ee4 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -598,18 +623,40 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -543,7 +583,7 @@ async fn spawn_pipeline_processes(
+         let pipeline_context = if !run_in_current_shell {
+             // Make sure that all commands in the pipeline are in the same process group.
+             if current_pipeline_index > 0 {
+-                cmd_params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
++                cmd_params.share_foreground_group(shell);
+             }
+ 
+             PipelineExecutionContext {
+@@ -598,18 +638,40 @@ async fn wait_for_pipeline_processes_and_update_status(
      let mut stopped_children = vec![];
      let mut last_failure_exit_code: Option<ExecutionExitCode> = None;
  
@@ -191,15 +229,15 @@ index 58e6397..dff1ee4 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -690,6 +737,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
+@@ -690,6 +752,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                      // An owned shell is a discarded clone, so this stage can run asynchronously.
                      // That lets the pipeline start readers before writers fill the pipe.
                      commands::ShellForCommand::OwnedShell { target, .. } => {
-+                        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
++                        params.share_foreground_group(&target);
                          let task = spawn_compound_in_subshell(*target, compound.clone(), params);
                          Ok(ExecutionSpawnResult::StartedTask(task.await))
                      }
-@@ -790,6 +838,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -790,6 +853,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -207,7 +245,7 @@ index 58e6397..dff1ee4 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
-@@ -856,6 +905,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -856,6 +920,7 @@ impl Execute for ast::ForClauseCommand {
              shell.current_shell_args().to_vec()
          };
  
@@ -215,7 +253,7 @@ index 58e6397..dff1ee4 100644
          for value in expanded_values {
              if shell.options().print_commands_and_arguments {
                  if let Some(unexpanded_values) = &self.values {
-@@ -885,7 +935,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -885,7 +950,7 @@ impl Execute for ast::ForClauseCommand {
                  EnvironmentScope::Global,
              )?;
  
@@ -224,7 +262,7 @@ index 58e6397..dff1ee4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1041,7 +1091,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1041,7 +1106,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
          let mut result = ExecutionResult::success();
  
          // Execute loop condition with errexit suppressed
@@ -234,7 +272,7 @@ index 58e6397..dff1ee4 100644
          condition_params.suppress_errexit = true;
  
          loop {
-@@ -1063,7 +1114,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1063,7 +1129,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
                  break;
              }
  
@@ -243,7 +281,7 @@ index 58e6397..dff1ee4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1114,6 +1165,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1114,6 +1180,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
              initializer.eval(shell, params, true).await?;
          }
  
@@ -251,7 +289,7 @@ index 58e6397..dff1ee4 100644
          loop {
              if let Some(condition) = &self.condition {
                  // An empty condition (e.g., `for (( ; ; ))`) means "always true".
-@@ -1122,7 +1174,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1122,7 +1189,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
                  }
              }
  
@@ -260,7 +298,7 @@ index 58e6397..dff1ee4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1214,6 +1266,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+@@ -1214,6 +1281,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                  CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                      if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                      {

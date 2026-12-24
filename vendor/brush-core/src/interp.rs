@@ -53,6 +53,21 @@ impl ExecutionParameters {
         }
     }
 
+    /// Keeps the programs of a pipeline stage in the terminal's foreground process group, so
+    /// that an interrupt reaches them all. A background job's programs stay out of it.
+    ///
+    /// # Arguments
+    ///
+    /// * `shell` - The shell the stage runs in.
+    pub(crate) fn share_foreground_group(
+        &mut self,
+        shell: &Shell<impl extensions::ShellExtensions>,
+    ) {
+        if shell.interrupt_flag().is_some() {
+            self.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+        }
+    }
+
     /// Returns the standard input file; usable with `write!` et al.
     ///
     /// # Arguments
@@ -568,7 +583,7 @@ async fn spawn_pipeline_processes(
         let pipeline_context = if !run_in_current_shell {
             // Make sure that all commands in the pipeline are in the same process group.
             if current_pipeline_index > 0 {
-                cmd_params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+                cmd_params.share_foreground_group(shell);
             }
 
             PipelineExecutionContext {
@@ -737,7 +752,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                     // An owned shell is a discarded clone, so this stage can run asynchronously.
                     // That lets the pipeline start readers before writers fill the pipe.
                     commands::ShellForCommand::OwnedShell { target, .. } => {
-                        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+                        params.share_foreground_group(&target);
                         let task = spawn_compound_in_subshell(*target, compound.clone(), params);
                         Ok(ExecutionSpawnResult::StartedTask(task.await))
                     }
