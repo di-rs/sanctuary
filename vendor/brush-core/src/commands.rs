@@ -879,6 +879,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
     // Store the status.
     shell.set_last_exit_status(cmd_result.exit_code.into());
 
+    // Without an `INT` trap, an interrupt also abandons whatever needed the output.
+    if shell.abandons_on_interrupt() {
+        return Err(error::ErrorKind::Interrupted.into());
+    }
+
     // Note: $_ is naturally isolated from the parent because we cloned the
     // shell to run the substitution.
 

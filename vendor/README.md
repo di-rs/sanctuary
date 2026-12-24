@@ -16,4 +16,7 @@ apply the patch from this directory:
 patch -d brush-core -p1 < brush-core.patch
 ```
 
+Keep the `cargo-machete` entry in `brush-core/Cargo.toml`. It covers two
+dependencies that Brush declares only to turn on their WebAssembly features.
+
 Remove this directory once a Brush release contains the change.

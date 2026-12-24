@@ -170,6 +170,9 @@ pub struct TrapHandler {
     pub command: String,
     /// Source information for where the trap handler was defined.
     pub source_info: crate::SourceInfo,
+    /// Whether a subshell got the handler from its parent, which runs it instead.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub inherited: bool,
 }
 
 /// Configuration for trap handlers in the shell.
@@ -220,8 +223,18 @@ impl TrapHandlerConfig {
             TrapHandler {
                 command,
                 source_info,
+                inherited: false,
             },
         );
+    }
+
+    /// Returns the handlers as a subshell sees them.
+    pub(crate) fn for_subshell(&self) -> Self {
+        let mut traps = self.clone();
+        for handler in traps.handlers.values_mut() {
+            handler.inherited = true;
+        }
+        traps
     }
 
     /// Removes handlers for a trap signal.

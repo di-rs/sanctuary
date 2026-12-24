@@ -177,7 +177,7 @@ impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
             process_launcher: self.process_launcher.clone(),
             task_spawner: self.task_spawner.clone(),
             builtin_states: self.builtin_states.clone(),
-            traps: self.traps.clone(),
+            traps: self.traps.for_subshell(),
             open_files: self.open_files.clone(),
             working_dir: self.working_dir.clone(),
             env: self.env.clone(),
@@ -419,6 +419,25 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         }
     }
 
+    fn is_interrupted(&self) -> bool {
+        self.interrupt_flag
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+
+    /// Returns the `INT` trap this shell should run. A subshell leaves its parent's trap to the
+    /// parent, but does ignore interrupts if the parent ignores them.
+    fn interrupt_trap(&self) -> Option<crate::traps::TrapSignal> {
+        let signal = crate::traps::TrapSignal::try_from("INT").ok()?;
+        let handler = self.traps.get_handler(signal)?;
+        (!handler.inherited || handler.command.is_empty()).then_some(signal)
+    }
+
+    /// Returns whether there's been an interrupt, and no `INT` trap to handle it.
+    pub(crate) fn abandons_on_interrupt(&self) -> bool {
+        self.is_interrupted() && self.interrupt_trap().is_none()
+    }
+
     /// Responds to an interrupt, if there's been one: runs the `INT` trap, and returns whether
     /// what's running should be abandoned instead.
     ///
@@ -429,24 +448,19 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         &mut self,
         params: &ExecutionParameters,
     ) -> Result<Option<ExecutionResult>, error::Error> {
-        let Some(flag) = &self.interrupt_flag else {
-            return Ok(None);
-        };
-        if !flag.load(Ordering::Relaxed) {
+        if !self.is_interrupted() {
             return Ok(None);
         }
-
-        let Some(signal) = crate::traps::TrapSignal::try_from("INT")
-            .ok()
-            .filter(|signal| self.traps.handles(*signal))
-        else {
+        let Some(signal) = self.interrupt_trap() else {
             self.set_last_exit_status(ExecutionExitCode::Interrupted.into());
             return Ok(Some(ExecutionResult::interrupted()));
         };
 
-        flag.store(false, Ordering::Relaxed);
+        if let Some(flag) = &self.interrupt_flag {
+            flag.store(false, Ordering::Relaxed);
+        }
         let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
-        Ok(result.is_return_or_exit().then_some(result))
+        Ok((!result.is_normal_flow()).then_some(result))
     }
 
     /// Returns the keywords that are reserved by the shell, in the order bash lists them.

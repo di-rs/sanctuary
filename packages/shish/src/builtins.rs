@@ -66,7 +66,9 @@ impl<SE: ShellExtensions> Builtin<SE> for Utility {
             ProgramEnvironment::Command,
         );
         // Background jobs don't watch for interrupts, and Ctrl+C must not reach their programs.
-        if context.shell.options().enable_job_control && context.shell.interrupt_flag().is_none() {
+        if context.shell.options().enable_job_control
+            && crate::interrupt::is_background(context.shell)
+        {
             request.process_group = ProcessGroup::New {
                 take_foreground: false,
             };

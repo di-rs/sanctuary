@@ -55,6 +55,13 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         .build()
         .await?;
 
+    let _terminal = interactive_terminal
+        .then(brush_core::terminal::TerminalControl::acquire)
+        .transpose()?;
+    if interactive_terminal {
+        crate::interrupt::watch(&mut shell)?;
+    }
+
     if interactive {
         shell
             .load_config(
@@ -65,14 +72,9 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
                     .map_or(RcLoadBehavior::Skip, RcLoadBehavior::LoadCustom),
             )
             .await?;
+        crate::interrupt::clear(&shell);
     }
 
-    let _terminal = interactive_terminal
-        .then(brush_core::terminal::TerminalControl::acquire)
-        .transpose()?;
-    if interactive_terminal {
-        crate::interrupt::watch(&mut shell)?;
-    }
     match input {
         Input::Command(command) => Ok(shell
             .run_dash_c_command(command.to_owned())
