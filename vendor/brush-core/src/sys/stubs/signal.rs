@@ -117,3 +117,5 @@ pub(crate) fn poll_for_stopped_children(
 pub(crate) fn poll_for_stopped_child(_pid: sys::process::ProcessId) -> Result<bool, error::Error> {
     Ok(false)
 }
+
+pub(crate) const fn interrupt_process(_pid: sys::process::ProcessId) {}

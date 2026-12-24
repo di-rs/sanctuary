@@ -261,6 +261,7 @@ pub fn compose_launch_request<S: AsRef<str>, SE: extensions::ShellExtensions>(
         open_files: context.iter_fds().into(),
         process_group: processes::ProcessGroup::Inherit,
         kill_on_drop: context.shell.options().kill_external_commands_on_drop,
+        interrupt_flag: context.shell.launch_interrupt_flag(),
     }
 }
 
@@ -795,6 +796,9 @@ pub(crate) async fn invoke_shell_function(
     args: &[CommandArg],
 ) -> Result<ExecutionSpawnResult, error::Error> {
     let ast::FunctionBody(body, redirects) = &function.definition().body;
+
+    // As in bash, a function can't leave its caller's loops.
+    context.params.in_loop = false;
 
     // Apply any redirects specified at function definition-time.
     if let Some(redirects) = redirects {

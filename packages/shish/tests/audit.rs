@@ -2082,15 +2082,24 @@ fn interrupting_a_command_substitution_does_not_run_its_command() -> anyhow::Res
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
     terminal.expect("shish-test> ")?;
-    for command in [
-        "echo ran > \"$(echo star''ted >&2; while :; do :; done)output\"",
-        "X=$(echo star''ted >&2; while :; do :; done) /bin/sh -c 'echo ran > output'",
-        "for i in a$(echo star''ted >&2; sleep 30); do echo ran > output; done",
+    for (marker, command) in [
+        (
+            "first",
+            "echo ran > \"$(echo fi''rst >&2; while :; do :; done)output\"",
+        ),
+        (
+            "second",
+            "X=$(echo se''cond >&2; while :; do :; done) /bin/sh -c 'echo ran > output'",
+        ),
+        (
+            "third",
+            "for i in a$(echo th''ird >&2; while :; do :; done); do echo ran > output; done",
+        ),
     ] {
         terminal.send(&format!("{command}\n"))?;
-        terminal.expect("started")?;
+        terminal.expect(marker)?;
         terminal.send("\x03")?;
-        terminal.expect("shish-test> ")?;
+        terminal.expect_line("shish-test> ")?;
     }
     terminal.send("exit 0\n")?;
     terminal.finish(0)?;
@@ -2099,16 +2108,26 @@ fn interrupting_a_command_substitution_does_not_run_its_command() -> anyhow::Res
 }
 
 #[test]
-fn break_in_an_int_trap_leaves_the_loop() -> anyhow::Result<()> {
+fn break_in_an_int_trap_leaves_only_the_loop() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
-    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
-    terminal.expect("shish-test> ")?;
-    terminal.send("trap break INT; echo star''ted; while :; do :; done; echo le''ft\n")?;
-    terminal.expect("started")?;
-    terminal.send("\x03")?;
-    terminal.expect("left")?;
-    terminal.send("exit 0\n")?;
-    terminal.finish(0)
+    for command in [
+        "while :; do :; done",
+        "sleep 30",
+        "f() { sleep 30; echo ret''urned; }; for i in 1; do f; done",
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+        terminal.expect("shish-test> ")?;
+        terminal.send(&format!(
+            "trap break INT; echo star''ted; {command}; echo le''ft\n"
+        ))?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect("left")?;
+        terminal.send("exit 0\n")?;
+        terminal.finish(0)?;
+    }
+    Ok(())
 }
 
 #[test]

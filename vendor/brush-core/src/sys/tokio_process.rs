@@ -13,7 +13,10 @@ use crate::{
     openfiles::OpenFiles,
     processes::{ChildProcess, LaunchRequest, ProcessGroup},
     results::terminated_by_interrupt,
-    sys::commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
+    sys::{
+        self,
+        commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
+    },
 };
 
 pub(crate) type ProcessId = i32;
@@ -27,6 +30,7 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
     let process_group = command.process_group;
     // See `CreateOptions::kill_external_commands_on_drop` (false for ordinary shells).
     let kill_on_drop = command.kill_on_drop;
+    let interrupt_flag = command.interrupt_flag.clone();
 
     let mut command = tokio::process::Command::from(compose_std_command(command)?);
     command.kill_on_drop(kill_on_drop);
@@ -36,6 +40,12 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
     let pid = child.id().map(|id| id as ProcessId);
     if pid.is_none() {
         tracing::warn!("could not retrieve pid for child process");
+    }
+
+    if let Some(pid) = pid
+        && interrupt_flag.is_some_and(|flag| flag.load(Ordering::Relaxed))
+    {
+        sys::signal::interrupt_process(pid);
     }
 
     let pgid = match process_group {

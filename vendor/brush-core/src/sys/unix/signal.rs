@@ -119,6 +119,27 @@ pub(crate) fn chld_signal_listener() -> Result<tokio::signal::unix::Signal, erro
 
 pub use tokio::signal::ctrl_c as await_ctrl_c;
 
+/// Interrupts a process, if it's still there.
+pub(crate) fn interrupt_process(pid: sys::process::ProcessId) {
+    let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), Signal::SIGINT);
+}
+
+/// Restores the default response to SIGINT, for a new process that's yet to run its program: the
+/// shell's handler would lose the signal there.
+pub(crate) fn reset_sigint() -> Result<(), std::io::Error> {
+    let default = nix::sys::signal::SigAction::new(
+        nix::sys::signal::SigHandler::SigDfl,
+        nix::sys::signal::SaFlags::empty(),
+        nix::sys::signal::SigSet::empty(),
+    );
+
+    // SAFETY:
+    // This provides no signal handler of our own; it just asks for the default action.
+    unsafe { nix::sys::signal::sigaction(Signal::SIGINT, &default) }?;
+
+    Ok(())
+}
+
 pub(crate) fn mask_sigttou() -> Result<(), error::Error> {
     let ignore = nix::sys::signal::SigAction::new(
         nix::sys::signal::SigHandler::SigIgn,
