@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 clap.workspace = true
 cli-schema.workspace = true
-quick-xml = "0.42"
+quick-xml = "0.43"
 [dev-dependencies]
 cli-testing.workspace = true
 [lints]
