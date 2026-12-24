@@ -1,4 +1,7 @@
-"""The default shell seeds disposable files and resolves uploaded commands."""
+"""The default shell seeds disposable files and resolves uploaded commands.
+
+Bash stands in for Shish here. The sandbox smoke workflow checks the shipped image.
+"""
 
 import os
 import subprocess
@@ -23,6 +26,11 @@ def test_default_shell_supports_files_and_uploaded_builtins(
             executable = artifact / name
             executable.write_text(f"#!/bin/sh\nprintf 'uploaded-{name}\\n'\n")
             executable.chmod(0o755)
+    shims = tmp_path / "shims"
+    shims.mkdir()
+    shish = shims / "shish"
+    shish.write_text('#!/bin/bash\nexec /bin/bash --noprofile --rcfile "$4" -i\n')
+    shish.chmod(0o755)
     script = (ROOT / "packages/boxie/sandbox/shell.sh").read_text()
     script = script.replace("/opt/boxie", str(ROOT / "packages/boxie/sandbox"))
     script = script.replace("/opt/fixtures", str(ROOT / "packages/boxie/sandbox/fixtures"))
@@ -32,7 +40,7 @@ def test_default_shell_supports_files_and_uploaded_builtins(
         input="".join(f"type -t {name}; command -v {name}\n" for name in BUILTINS)
         + "true; false; /usr/bin/printf 'status:%s\\n' \"$?\"; exit 0\n",
         cwd=workspace,
-        env={**os.environ, "TERM": "xterm-256color"},
+        env={**os.environ, "PATH": f"{shims}:{os.environ['PATH']}", "TERM": "xterm-256color"},
         text=True,
         capture_output=True,
         timeout=10,

@@ -26,10 +26,10 @@ terminal transport, and Temporal workers. The
 [execution contract](../../boxie/docs/execution.md) defines provisioning,
 reconciliation, deadlines, and cleanup.
 
-The [job image](../../boxie/sandbox/Job.Dockerfile) packages Shish with Ubuntu's
-utilities, and the `shell` profile admits one absolute Shish command that reads
-the consumer's script from the artifact. Running Shish in a terminal would exercise
-the PTY transport as well. Either way, preserve the non-root user, read-only
+The [sandbox images](../../boxie/sandbox/Dockerfile) package Shish with Ubuntu's
+utilities. The `shell` profile admits one absolute Shish command that reads
+the consumer's script from the artifact, and the terminal image starts an
+interactive Shish. Either way, preserve the non-root user, read-only
 root/artifacts, disabled network, gVisor runtime, and resource limits.
 Current `/workspace` and `/tmp` are ephemeral tmpfs mounts with `noexec`; putting
 an executable there will not make it runnable. Put approved binaries in the

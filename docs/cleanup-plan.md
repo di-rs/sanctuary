@@ -23,7 +23,7 @@ Shish ran Biggie records through the builtins and piped JSON from echo to Parsu.
 Kara edited and saved a file through its terminal interface. For a browser
 preview, the build exports executables and can include a command catalog. The
 playground validates both, stores the catalog and sends only the executable
-bundle to Boxie. Boxie runs the executables in its fixed Bash environment.
+bundle to Boxie. Boxie runs the executables in its fixed shell environment.
 The ten shared terminal message schemas agreed. On attachment the gateway also
 supplies the ordering field that Boxie enforces.
 

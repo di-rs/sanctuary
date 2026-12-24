@@ -37,11 +37,11 @@ services:
   job-image:
     profiles: [images]
     image: ${COMPOSE_PROJECT_NAME}-job
-    build: {context: .., dockerfile: packages/boxie/sandbox/Job.Dockerfile}
+    build: {context: .., dockerfile: packages/boxie/sandbox/Dockerfile, target: job}
   terminal-image:
     profiles: [images]
     image: ${COMPOSE_PROJECT_NAME}-terminal
-    build: {context: .., dockerfile: packages/boxie/sandbox/Dockerfile}
+    build: {context: .., dockerfile: packages/boxie/sandbox/Dockerfile, target: terminal}
   boxie-image:
     profiles: [images]
     image: ${COMPOSE_PROJECT_NAME}-boxie

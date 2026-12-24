@@ -42,8 +42,8 @@ time. See [job recovery](execution.md#noninteractive-job-recovery) for each case
 A terminal's PTY also lives in its container, held by a small program that keeps
 recent output. A replacement supervisor attaches to that program and continues
 from the same output sequence. See
-[terminal recovery](execution.md#terminal-recovery). Terminals run Bash; [script jobs](run-a-script.md) run Shish
-from the [job image](../sandbox/Job.Dockerfile). The
+[terminal recovery](execution.md#terminal-recovery). Terminals and [script jobs](run-a-script.md) both run
+Shish, each from its own target in the [sandbox Dockerfile](../sandbox/Dockerfile). The
 [durability plan](../../shish/docs/durability.md) covers the remaining work.
 
 Database migrations and retention belong to [database operations](database.md).

@@ -356,9 +356,9 @@ export function createSession({ terminal, input, geometry, prepare, onState }: S
       if (!disposed) disconnected("Disconnected. Reconnect to continue this session.");
     },
     replaceLine: (command: string) => {
-      // Fixed Readline binding; uploaded metadata cannot supply control bytes.
+      // Ctrl+E, Ctrl+U clears the line; uploaded metadata cannot supply control bytes.
       if (state.phase === "connected" && !disposed && !suspended && !/\p{Cc}/u.test(command)) {
-        send({ type: "input", epoch, source: "user", data: "\x1b[99~" });
+        send({ type: "input", epoch, source: "user", data: "\x05\x15" });
         terminal.paste(command);
         terminal.focus();
       }

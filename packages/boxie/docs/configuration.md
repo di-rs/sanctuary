@@ -151,11 +151,12 @@ with an actual-byte ceiling of 512 MiB and a configured total request deadline.
 
 ## Default environment
 
-Boxie owns one Ubuntu 24.04 Linux x86_64 environment with Bash, standard utilities
+Boxie owns one Ubuntu 24.04 Linux x86_64 environment with
+[Shish](../../shish/README.md) in Bash mode, standard utilities
 and built-in file fixtures. Uploaded files are mounted read-only at `/opt/artifact`, which is on PATH; built-in fixtures seed the
 writable `/workspace`. Uploaded files never replace shell startup configuration.
 Uploaded `echo`, `false`, `printf`, `pwd`, `test`, and `true` executables take
-precedence over their Bash builtins. Workspace files remain non-executable.
+precedence over the shell's builtins. Workspace files remain non-executable.
 
 ### Choose the sandbox image
 
@@ -179,7 +180,7 @@ are exact argument-vector allowlists; environment keys and values are allowlists
 The artifact mount must be a normalized path under `/opt/`. Optional `limits`
 may lower the defaults but cannot increase them.
 
-To let consumers run shell scripts, build the [job image](../sandbox/Job.Dockerfile)
+To let consumers run shell scripts, build the `job` target of the [sandbox Dockerfile](../sandbox/Dockerfile)
 and add a `shell` profile with its digest. The `boxie` client submits exactly this
 command:
 

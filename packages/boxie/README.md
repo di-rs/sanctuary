@@ -31,8 +31,8 @@ For batch work, [submit a job](docs/consumer-api.md#submit-a-job-and-retrieve-it
 with an approved command and artifact. Save the job ID to retrieve the outcome,
 bounded output and saved files later.
 
-Terminals run Bash with sample files. Script jobs run
-[Shish](../shish/README.md) with Ubuntu's utilities. Neither has a network, and
+Terminals and script jobs run [Shish](../shish/README.md) in Bash mode with
+Ubuntu's utilities. Terminals start with sample files. Neither has a network, and
 Boxie limits their CPU, memory, disk, and lifetime. Consumers select uploaded files; they cannot
 choose arbitrary commands, environment settings, or isolation profiles.
 

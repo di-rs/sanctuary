@@ -111,8 +111,7 @@ Linux and macOS CI evidence.
 
 Shish runs with the invoking user's privileges. It supplies neither sandbox
 isolation nor recovery of interrupted processes. [Boxie](../boxie/docs/run-a-script.md)
-adds both for scripts, which it runs with `shish --bash --system-utilities`.
-Boxie's terminals still run Bash.
+adds both. It runs scripts and terminals with `shish --bash --system-utilities`.
 
 - [Compatibility](docs/compatibility.md): tested features and evidence.
 - [Known gaps](docs/compatibility-gaps.md): limitations, reproducers, and workarounds.

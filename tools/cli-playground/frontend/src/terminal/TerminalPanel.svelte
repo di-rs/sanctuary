@@ -46,7 +46,7 @@
     </Banner>
   {/if}
   <div class="min-h-0 flex-1 overflow-hidden pt-3.5 pr-1.75 pb-2.5 pl-3 desktop:pt-5 desktop:pr-3.5 desktop:pb-3 desktop:pl-4.5 wide:pl-6">
-    <section id="terminal" class="size-full outline-none" aria-label="Interactive Bash terminal"
+    <section id="terminal" class="size-full outline-none" aria-label="Interactive shell terminal"
       tabindex="-1" {@attach (host) => terminal.attach(host, environment, onTerminalError)}></section>
   </div>
   <TerminalStatus {session} />
