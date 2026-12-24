@@ -11,7 +11,7 @@ use brush_core::builtins::{
 use brush_core::extensions::DefaultShellExtensions;
 use brush_core::openfiles::{OpenFile, Stream};
 use brush_core::sys::poll::poll_for_input;
-use brush_core::{CommandArg, Error, ExecutionContext, ExecutionResult, Shell};
+use brush_core::{CommandArg, Error, ExecutionContext, ExecutionExitCode, ExecutionResult, Shell};
 
 type Entry = Registration<DefaultShellExtensions>;
 static BLOCKING: OnceLock<HashMap<&str, Entry>> = OnceLock::new();
@@ -88,7 +88,7 @@ impl Builtin<DefaultShellExtensions> for Interruptible {
         }
         tokio::select! {
             result = self.original.execute(context, self.args) => result,
-            () = interrupted(&flag) => Ok(ExecutionResult::interrupted()),
+            () = interrupted(&flag) => Ok(ExecutionExitCode::Interrupted.into()),
         }
     }
 }

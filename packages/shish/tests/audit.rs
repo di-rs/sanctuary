@@ -2041,6 +2041,28 @@ fn interrupt_runs_the_int_trap() -> anyhow::Result<()> {
 }
 
 #[test]
+fn the_line_continues_after_an_int_trap_ends_a_wait_or_read() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    for (command, after) in [
+        ("sleep 30 & wait", "carried-on:130"),
+        ("read", "carried-on"),
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+        terminal.expect("shish-test> ")?;
+        terminal.send(&format!(
+            "trap 'echo caught' INT; echo star''ted; {command}; echo carr''ied-on:$?\n"
+        ))?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect(after)?;
+        terminal.send("kill $! 2>/dev/null; exit 0\n")?;
+        terminal.finish(0)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn a_program_that_handles_the_interrupt_does_not_stop_the_line() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
