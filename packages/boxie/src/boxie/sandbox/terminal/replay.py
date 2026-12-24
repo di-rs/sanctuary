@@ -39,6 +39,10 @@ class ReplayBuffer:
     def append(self, frame: OutputFrame) -> None:
         if frame.sequence <= self.tail:
             return
+        if frame.sequence != self.tail + 1:
+            # The sandbox dropped output in between, so older frames no longer connect to it.
+            self.frames.clear()
+            self.retained_bytes = 0
         self.tail, self.geometry = frame.sequence, frame.geometry
         self.frames.append(frame)
         self.retained_bytes += len(frame.data)

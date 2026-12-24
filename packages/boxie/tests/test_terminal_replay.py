@@ -291,6 +291,20 @@ def test_terminal_end_during_replay_does_not_wait_for_resize(
     asyncio.run(exercise())
 
 
+def test_skipped_output_is_a_gap_for_every_earlier_cursor() -> None:
+    from boxie.sandbox.terminal.replay import OutputFrame, ReplayBuffer, StreamGap
+
+    ring = ReplayBuffer()
+    ring.append(OutputFrame(1, b"old"))
+    ring.append(OutputFrame(2, b"old"))
+    ring.append(OutputFrame(100, b"new"))
+    for cursor in (0, 1, 2):
+        with pytest.raises(StreamGap):
+            ring.after(cursor)
+    assert [frame.sequence for frame in ring.after(99)] == [100]
+    assert ring.retained_bytes == len(b"new")
+
+
 def test_replay_retains_geometry_without_unbounded_resize_journal() -> None:
     from boxie.sandbox.terminal.replay import OutputFrame, ReplayBuffer, StreamGap
 
