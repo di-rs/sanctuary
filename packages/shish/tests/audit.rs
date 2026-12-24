@@ -130,6 +130,20 @@ fn functions_control_flow_and_subshell_state() {
 }
 
 #[test]
+fn continue_in_a_loop_condition_matches_bash() {
+    let home = assert_fs::TempDir::new().unwrap();
+    let script = "n=0; while n=$((n+1)); [ $n -lt 3 ] && continue; [ $n -lt 5 ]; do echo $n; done; \
+        until continue; do echo body; done; \
+        for i in 1 2; do while continue 2; do :; done; echo unreachable; done; echo ended";
+    command(home.path())
+        .args(["-c", script])
+        .assert()
+        .code(0)
+        .stdout("3\n4\nended\n")
+        .stderr("");
+}
+
+#[test]
 fn exit_trap_preserves_explicit_exit_status() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -2175,6 +2189,26 @@ fn break_in_an_int_trap_leaves_only_the_loop() -> anyhow::Result<()> {
         terminal.finish(0)?;
     }
     Ok(())
+}
+
+#[test]
+fn continue_in_an_int_trap_resumes_a_loop_reading_input() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap continue INT; echo star''ted; while read -r x; do echo \"got <$x>\"; done; echo fin''ished\n",
+    )?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("line\n")?;
+    terminal.expect("got <line>")?;
+    terminal.send("\x04")?;
+    terminal.expect("finished")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
 }
 
 #[test]
