@@ -1,0 +1,44 @@
+---
+// The execution path in docs/architecture.md, drawn with the pages that explain each part.
+---
+<div class="map scrolls">
+  <svg viewBox="0 0 960 560" role="img" aria-labelledby="map-title">
+    <title id="map-title">A client or the browser playground calls the private Boxie API. The API writes to PostgreSQL. The supervisor, coordinated by Temporal, starts gVisor sandboxes through Docker. Sandboxes run Shish scripts or Bash terminals.</title>
+    <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" /></marker></defs>
+    <g class="zone"><rect x="250" y="150" width="690" height="190" rx="18" /><text x="270" y="178">Boxie, on one host</text></g>
+    <g class="zone alive"><rect x="250" y="390" width="690" height="150" rx="18" /><text x="270" y="418">Sandboxes, one per run, isolated by gVisor</text></g>
+    <g class="wires">
+      <path d="M170 60H360V200" /><path d="M170 260H280" /><path d="M95 190V230" />
+      <path d="M440 240H520" /><path d="M360 280V300H640V280" /><path d="M720 240H790" marker-start="url(#arrow)" />
+      <path d="M600 280V440" /><path d="M680 280V330H800V440" />
+    </g>
+    <a href="/start/"><g class="node client"><rect x="20" y="30" width="150" height="60" rx="10" /><text x="95" y="56">boxie client</text><text class="sub" x="95" y="76">sends a script</text></g></a>
+    <g class="node client"><rect x="20" y="130" width="150" height="60" rx="10" /><text x="95" y="156">Browser</text><text class="sub" x="95" y="176">opens a terminal</text></g>
+    <g class="node"><rect x="20" y="230" width="150" height="60" rx="10" /><text x="95" y="256">CLI playground</text><text class="sub" x="95" y="276">internal, not deployed</text></g>
+    <a href="/boxie/api/"><g class="node"><rect x="280" y="200" width="160" height="80" rx="10" /><text x="360" y="234">Boxie API</text><text class="sub" x="360" y="256">accepts requests</text></g></a>
+    <a href="/boxie/execution/"><g class="node"><rect x="520" y="200" width="200" height="80" rx="10" /><text x="620" y="234">Supervisor</text><text class="sub" x="620" y="256">owns Docker and files</text></g></a>
+    <a href="/boxie/temporal/"><g class="node"><rect x="790" y="200" width="130" height="80" rx="10" /><text x="855" y="234">Temporal</text><text class="sub" x="855" y="256">coordinates work</text></g></a>
+    <a href="/boxie/database/"><g class="node store"><rect x="420" y="290" width="160" height="40" rx="20" /><text x="500" y="316">PostgreSQL</text></g></a>
+    <a href="/shish/"><g class="node alive"><rect x="500" y="440" width="200" height="80" rx="10" /><text x="600" y="474">Script job</text><text class="sub" x="600" y="496">Shish runs your script</text></g></a>
+    <a href="/boxie/api/#connect-a-terminal"><g class="node alive"><rect x="730" y="440" width="190" height="80" rx="10" /><text x="825" y="474">Terminal</text><text class="sub" x="825" y="496">a Bash shell you attach to</text></g></a>
+    <a href="/commands/"><g class="node"><rect x="280" y="440" width="190" height="80" rx="10" /><text x="375" y="474">Commands</text><text class="sub" x="375" y="496">built into Shish</text></g></a>
+    <path class="wire" d="M470 480H500" />
+  </svg>
+</div>
+<style>
+  .map { overflow-x: auto; margin: 1.5rem 0; border: 1px solid var(--panel-edge); border-radius: .8rem; background: var(--panel); padding: .75rem; }
+  svg { display: block; width: 100%; min-width: 44rem; height: auto; font-family: var(--font-sans); }
+  .zone rect { fill: var(--panel-light); stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 5; }
+  .zone.alive rect { fill: color-mix(in srgb, var(--accent-surface) 50%, var(--panel)); stroke: var(--accent); }
+  .zone text { fill: var(--muted); font-size: 14px; }
+  .node :where(rect) { fill: var(--panel); stroke: var(--control-edge); stroke-width: 1.5; }
+  .node text { fill: var(--ink); font-size: 16px; font-weight: 650; text-anchor: middle; }
+  .node .sub { fill: var(--muted); font-size: 12.5px; font-weight: 400; }
+  .node.client rect { stroke: var(--client); fill: var(--client-surface); }
+  .node.alive rect { stroke: var(--accent); stroke-width: 2; }
+  .node.store rect { fill: var(--code); }
+  a:hover .node rect, a:focus-visible .node rect { stroke: var(--accent); stroke-width: 2.5; }
+  a:hover .node text:not(.sub) { text-decoration: underline; }
+  .wires path, .wire { fill: none; stroke: var(--control-edge); stroke-width: 1.5; marker-end: url(#arrow); }
+  marker :where(path) { fill: var(--control-edge); }
+</style>

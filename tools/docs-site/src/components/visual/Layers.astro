@@ -1,0 +1,33 @@
+---
+import { commands } from "../../lib/repository"
+const utilities = commands.filter(({ file }) => file.startsWith("buildins/")).length
+---
+<div class="layers">
+  <div class="layer boxie">
+    <a href="/boxie/"><strong>Boxie</strong> accepts the script, starts a sandbox for it and records what happened</a>
+    <div class="layer sandbox">
+      <a href="/boxie/execution/#isolation-and-lifetime"><strong>A sandbox</strong> for each run, isolated by gVisor, with no network and fixed limits</a>
+      <div class="layer shish">
+        <a href="/shish/"><strong>Shish</strong> is the shell that reads the script</a>
+        <div class="layer script">
+          <pre><code>for i in $(seq 30); do
+  echo "step $i" >> "$BOXIE_OUTPUT/steps.txt"
+  sleep 1
+done</code></pre>
+          <a href="/commands/"><strong>{utilities} commands</strong> such as seq, echo and sleep, written in Rust and built into Shish</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+  .layer { border: 1.5px solid var(--panel-edge); border-radius: .9rem; padding: clamp(.8rem, 2vw, 1.25rem); background: var(--panel); }
+  .layer .layer { margin-top: .9rem; }
+  .layer > a { display: block; color: var(--copy); line-height: 1.45; max-width: 46ch; }
+  .layer > a strong { color: var(--ink); font: 600 1.15rem var(--font-display); text-decoration: underline; text-decoration-color: var(--panel-edge); text-underline-offset: .2em; }
+  .layer > a:hover strong { color: var(--accent); text-decoration-color: currentColor; }
+  .sandbox { border-color: var(--accent); background: color-mix(in srgb, var(--accent-surface) 45%, var(--panel)); }
+  .shish { background: var(--panel); border-style: dashed; }
+  .script { background: var(--panel-light); border-style: solid; border-color: var(--line); display: grid; gap: .9rem; }
+  pre { font: .86rem/1.6 var(--font-mono); color: var(--ink); overflow-x: auto; }
+</style>

@@ -1,0 +1,48 @@
+---
+// Mirrors "Noninteractive job recovery" and "Deadlines and shutdown" in packages/boxie/docs/execution.md.
+const rows = [
+  ["The supervisor restarts or crashes", "yes", "Keeps running. The replacement records the result, and the command is never started twice.", "yes", "Keeps its shell. The client reconnects to it."],
+  ["The Boxie API restarts", "yes", "Keeps running. The supervisor is a separate process.", "yes", "Keeps its shell. The client reconnects to it."],
+  ["Your client disconnects or exits", "yes", "Keeps running. The result waits under the job ID.", "partly", "Kept for two minutes by default, then closed."],
+  ["The host, its Docker containers or the database are lost", "no", "Lost. Nothing recovers it yet.", "no", "Lost."],
+] as const
+const words = { yes: "Survives", partly: "With limits", no: "Does not survive" }
+---
+<div class="survives">
+  <table>
+    <thead><tr><th scope="col">When this happens</th><th scope="col">A script job</th><th scope="col">An open terminal</th></tr></thead>
+    <tbody>
+      {rows.map(([event, job, jobText, terminal, terminalText]) => <tr>
+        <th scope="row">{event}</th>
+        <td data-label="A script job"><b class={job}>{words[job]}</b>{jobText}</td>
+        <td data-label="An open terminal"><b class={terminal}>{words[terminal]}</b>{terminalText}</td>
+      </tr>)}
+    </tbody>
+  </table>
+</div>
+<style>
+  .survives { overflow-x: auto; border: 1px solid var(--panel-edge); border-radius: .8rem; background: var(--panel); }
+  table { width: 100%; min-width: 40rem; border-collapse: collapse; font-size: .95rem; line-height: 1.5; }
+  th, td { text-align: start; vertical-align: top; padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); color: var(--copy); }
+  tr:last-child :is(th, td) { border-bottom: 0; }
+  thead th { font-weight: 650; color: var(--ink); background: var(--panel-light); }
+  tbody th { font-weight: 600; color: var(--ink); width: 30%; }
+  b { display: flex; align-items: center; gap: .45rem; font-weight: 650; margin-bottom: .15rem; }
+  b::before { content: ""; width: .7rem; height: .7rem; border-radius: 50%; flex: none; }
+  .yes { color: var(--accent); }
+  .yes::before { background: var(--accent); }
+  .partly { color: var(--ink); }
+  .partly::before { border: 2px solid var(--control-edge); background: linear-gradient(90deg, var(--control-edge) 50%, transparent 50%); }
+  .no { color: var(--amber); }
+  .no::before { border: 2px solid var(--amber); }
+  @media (max-width: 44rem) {
+    table { min-width: 0; }
+    thead { display: none; }
+    tr { display: block; padding: 1rem 1.1rem; border-bottom: 1px solid var(--line); }
+    tr:last-child { border-bottom: 0; }
+    th, td { display: block; padding: 0; border: 0; }
+    tbody th { width: auto; font-size: 1.05rem; }
+    td { margin-top: .75rem; }
+    td::before { content: attr(data-label); display: block; font-size: .84rem; color: var(--muted); }
+  }
+</style>
