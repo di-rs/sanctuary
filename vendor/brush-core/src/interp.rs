@@ -1185,11 +1185,17 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
             shell.set_last_exit_status(condition_result.exit_code.into());
 
             if !condition_result.is_normal_flow() {
+                let is_continue = condition_result.is_continue();
                 result = condition_result;
 
                 // If the condition has break/continue, the while/until loop itself
                 // consumes one level. We need to decrement the level before returning.
                 result.next_control_flow = result.next_control_flow.try_decrement_loop_levels();
+
+                // `continue` succeeds, so it resumes a `while` loop but ends an `until` loop.
+                if is_continue && is_while && result.is_normal_flow() {
+                    continue;
+                }
                 break;
             }
 
