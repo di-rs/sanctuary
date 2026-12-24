@@ -328,7 +328,7 @@ def test_replay_retains_geometry_without_unbounded_resize_journal() -> None:
 
 
 @pytest.mark.parametrize("failure", ["blocked", "failed"])
-def test_failed_resize_releases_output_order_without_recording_unapplied_geometry(
+def test_failed_resize_does_not_record_unapplied_geometry(
     tmp_path: Path, failure: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def exercise() -> None:
@@ -355,8 +355,9 @@ def test_failed_resize_releases_output_order_without_recording_unapplied_geometr
                 )
                 with pytest.raises((TimeoutError, OSError)):
                     await supervisor.resize(request.ref, epoch, 100, 30)
-            stream.queue.put_nowait(b"after")
             terminal = supervisor.executions[request.ref.id].pty
+            assert terminal.replay.geometry == (80, 24)
+            stream.queue.put_nowait(b"after")
             async with asyncio.timeout(0.2):
                 while not terminal.replay.tail:
                     await asyncio.sleep(0.001)

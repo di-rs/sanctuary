@@ -33,6 +33,18 @@ class ExecutionTerminal:
 
     async def start(self) -> None:
         """Returns once the output retained inside the sandbox is available here."""
+        if self.reader is not None:
+            return
+        try:
+            await self._start()
+        except BaseException:
+            if self.reader is not None:
+                self.reader.cancel()
+                await asyncio.gather(self.reader, return_exceptions=True)
+                self.reader = None
+            raise
+
+    async def _start(self) -> None:
         async with asyncio.timeout(self.timeout):
             tail, geometry = await self.stream.sync(self.replay.tail)
             with request_context(str(uuid4())):
@@ -67,8 +79,12 @@ class ExecutionTerminal:
                     stream = await self.attach()
                     if stream is None:
                         return False
+                    try:
+                        await stream.sync(self.replay.tail)
+                    except BaseException:
+                        await stream.close()
+                        raise
                     self.stream = stream
-                    await stream.sync(self.replay.tail)
                     return True
             except Exception:
                 await asyncio.sleep(RETRY_SECONDS)
@@ -81,7 +97,7 @@ class ExecutionTerminal:
                     reason = TerminationReason.OUTPUT_LIMIT
                     break
             except Exception:
-                pass
+                await asyncio.sleep(RETRY_SECONDS)
             if not await self._reattach():
                 break
         await self.terminate(reason)

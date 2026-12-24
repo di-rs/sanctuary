@@ -7,11 +7,11 @@ from typing import Protocol
 
 from boxie.sandbox.terminal.replay import MAX_PAYLOAD, OutputFrame
 
-OUTPUT, RESIZED = 1, 2
+OUTPUT, RESIZED, SYNCED = 1, 2, 3
 HEADER = struct.Struct(">BI")
 OUTPUT_HEADER = struct.Struct(">QQHH")
-SIZE = struct.Struct(">HH")
-SYNCED = struct.Struct(">QHH")
+STATE = struct.Struct(">QHH")
+NONCE_SIZE = 32
 INPUT_CHUNK = 4000
 
 
@@ -27,7 +27,7 @@ class HeldTerminal:
     def __init__(self, stream: ByteStream) -> None:
         self.stream = stream
         self.pending = bytearray()
-        self.resizes: list[asyncio.Future[None]] = []
+        self.resizes: dict[int, asyncio.Future[None]] = {}
 
     async def _fill(self) -> bool:
         data = await self.stream.read()
@@ -44,7 +44,7 @@ class HeldTerminal:
 
     async def sync(self, cursor: int) -> tuple[int, tuple[int, int]]:
         """Request output after a sequence. Returns the last sequence and the current size."""
-        nonce = secrets.token_hex(16).encode()
+        nonce = secrets.token_hex(NONCE_SIZE // 2).encode()
         # The newline ends any command that an earlier supervisor left unfinished.
         await self.stream.write(b"\nS %b %d.\n" % (nonce, cursor))
         while (found := self.pending.find(nonce)) < 0:
@@ -52,10 +52,10 @@ class HeldTerminal:
             if not await self._fill():
                 raise ConnectionError("terminal ended before it synchronized")
         del self.pending[: found + len(nonce)]
-        state = await self._take(SYNCED.size)
+        state = await self._take(STATE.size)
         if state is None:
             raise ConnectionError("terminal ended before it synchronized")
-        tail, columns, rows = SYNCED.unpack(state)
+        tail, columns, rows = STATE.unpack(state)
         return tail, (columns, rows)
 
     async def read(self) -> OutputFrame | None:
@@ -66,9 +66,13 @@ class HeldTerminal:
             payload = await self._take(size)
             if payload is None:
                 break
-            if kind == RESIZED and size == SIZE.size:
-                if self.resizes and not (resized := self.resizes.pop(0)).done():
+            if kind == RESIZED and size == STATE.size:
+                resized = self.resizes.get(STATE.unpack(payload)[0])
+                if resized is not None and not resized.done():
                     resized.set_result(None)
+            elif kind == SYNCED and size == NONCE_SIZE + STATE.size:
+                # Another supervisor attached to the same terminal.
+                continue
             elif kind == OUTPUT and size > OUTPUT_HEADER.size:
                 sequence, end, columns, rows = OUTPUT_HEADER.unpack_from(payload)
                 return OutputFrame(
@@ -84,10 +88,16 @@ class HeldTerminal:
 
     async def resize(self, columns: int, rows: int) -> None:
         """Returns once every later output frame carries the new size."""
-        resized = asyncio.get_running_loop().create_future()
-        self.resizes.append(resized)
-        await self.stream.write(b"R %d %d.\n" % (columns, rows))
-        await resized
+        token = secrets.randbits(63)
+        resized = self.resizes[token] = asyncio.get_running_loop().create_future()
+        try:
+            await self.stream.write(b"R %d %d %d.\n" % (columns, rows, token))
+            await resized
+        finally:
+            del self.resizes[token]
 
     async def close(self) -> None:
+        for resized in self.resizes.values():
+            if not resized.done():
+                resized.set_exception(ConnectionError("terminal attachment closed"))
         await self.stream.close()

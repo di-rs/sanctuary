@@ -94,6 +94,8 @@ def test_open_terminal_outlives_its_supervisor(
                     async with asyncio.timeout(20):
                         while not (counter / "effects").exists():
                             await asyncio.sleep(0.05)
+                    await until(session, b"wait''ing\r\n")
+                    seen = session.sequence
                     if outage == "graceful":
                         original.terminate()
                     else:
@@ -113,9 +115,9 @@ def test_open_terminal_outlives_its_supervisor(
                     endpoint, additional_headers=CONSUMER_AUTH, proxy=None
                 ) as terminal:
                     session = Session(terminal.recv, terminal.send)
-                    await session.start(attachment_order=2)
+                    await session.start(attachment_order=2, resume_after=seen)
                     replayed = await until(session, b"waiting\r\n")
-                    assert b"unattended\r\n" in replayed and b"kept=value" in replayed
+                    assert b"unattended\r\n" in replayed and b"kept=value" not in replayed
                     await session.write(b"echo $kept-$$\n")
                     pid = (counter / "effects").read_bytes().strip()
                     await until(session, b"value-" + pid + b"\r\n")

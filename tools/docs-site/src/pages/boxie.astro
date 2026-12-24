@@ -23,9 +23,8 @@ uv run --locked sdev boxie wait JOB_ID`
     </ol>
     <h2>What survives</h2>
     <ul>
-      <li><strong>A supervisor restart or crash.</strong> A running job continues, and the replacement records its result. The command is never started a second time.</li>
+      <li><strong>A supervisor restart or crash.</strong> A running job continues, and the replacement records its result. The command is never started a second time. An open terminal keeps its Bash shell, and its client can reconnect.</li>
       <li><strong>A lost client.</strong> The result waits under the job ID until its retention period ends.</li>
-      <li><strong>Not a terminal.</strong> Terminal sessions run Bash and end with the supervisor.</li>
       <li><strong>Not a lost host.</strong> A job depends on its container, its host’s disk and the database. Recovering from their loss is <a href={repositoryFile("docs/platform-direction.md")}>the next step</a>.</li>
     </ul>
     <p>When Boxie cannot establish what happened, it reports an unknown outcome and leaves the decision to run again with you.</p>

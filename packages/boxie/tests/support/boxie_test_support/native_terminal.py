@@ -11,7 +11,7 @@ class Session:
         send: Callable[[str], Awaitable[None]],
     ) -> None:
         self.receive, self.send = receive, send
-        self.epoch = 0
+        self.epoch = self.sequence = 0
         self.pending = bytearray()
 
     async def _frame(self) -> dict[str, object] | None:
@@ -20,12 +20,13 @@ class Session:
             return {"type": "status"}
         if isinstance(frame, bytes):
             self.pending.extend(frame[8:])
+            self.sequence = int.from_bytes(frame[:8], "big")
             await self.send(
                 json.dumps(
                     {
                         "type": "ack",
                         "epoch": self.epoch,
-                        "sequence": int.from_bytes(frame[:8], "big"),
+                        "sequence": self.sequence,
                     }
                 )
             )
@@ -33,13 +34,13 @@ class Session:
         value: dict[str, object] = json.loads(frame)
         return value
 
-    async def start(self, *, attachment_order: int = 1) -> None:
+    async def start(self, *, attachment_order: int = 1, resume_after: int = 0) -> None:
         await self.send(
             json.dumps(
                 {
                     "type": "attach",
                     "attachment_order": attachment_order,
-                    "resume_after": 0,
+                    "resume_after": resume_after,
                     "cols": 80,
                     "rows": 24,
                 }

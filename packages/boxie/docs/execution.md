@@ -159,7 +159,9 @@ An open terminal keeps running while the supervisor restarts, whether the
 supervisor stopped cleanly or crashed. A static program, mounted read-only, runs
 as PID 1 in the container. It owns the PTY and keeps the latest 1 MiB or 4096
 frames of numbered output in the container's memory. The replacement supervisor
-attaches to it, collects that output and accepts clients again.
+attaches to it, collects that output and accepts clients again. While a
+supervisor is attached, a command that prints faster than the supervisor reads
+is slowed down, not cut.
 
 | Interruption | What a reconnecting client finds |
 | --- | --- |
@@ -167,8 +169,8 @@ attaches to it, collects that output and accepts clients again.
 | While the terminal is still starting | The terminal ends with `supervisor_restart`. |
 | The shell exits during the outage | The terminal ends with `exited`. Output from the outage is lost. |
 | No supervisor is available past the absolute deadline | The program in the container ends the shell. |
-| PostgreSQL or Docker is unavailable when the supervisor returns | The supervisor retries the takeover for up to 90 seconds, then ends the terminal. |
-| Docker drops the attachment while the supervisor runs | No interruption beyond a short pause. The supervisor attaches again and continues from the last sequence it received. |
+| PostgreSQL or Docker is unavailable, or the journal cannot be written, when the supervisor returns | The supervisor keeps the terminal and retries for up to 90 seconds, then ends it with `control_plane_lost`. |
+| Docker drops the attachment while the supervisor runs | A short pause. The supervisor attaches again and continues from the last sequence it received. A client that types or resizes during the pause may be disconnected and can reconnect. |
 
 Nobody can type or reconnect during an outage, so the replacement restarts the
 disconnect grace and allows at least that long before the idle deadline. It
@@ -278,14 +280,15 @@ bounded HTTP JSON responses:
 | 401 | Invalid supervisor credentials |
 | 404 | Resource ownership is unavailable |
 | 409 | The lifecycle state does not allow attachment |
+| 503 | A replacement supervisor has not taken the terminal over yet |
 
 The API authenticates consumers before contacting the supervisor. It maps an
 internal authentication failure or an unsupported denial code to 503.
 
 Only a browser-origin attach after downstream WebSocket acceptance acquires an
-epoch. Opening the private relay alone does not renew disconnect grace. The
-supervisor attaches to Docker before starting the container, preserving initial
-output even without Docker logs.
+epoch. Opening the private relay alone does not renew disconnect grace. PID 1
+in the container retains output until a supervisor first attaches, so initial
+output is preserved even without Docker logs.
 
 ## Embedded Temporal execution
 

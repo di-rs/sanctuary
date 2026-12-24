@@ -35,7 +35,8 @@ migration may not be reversible, so check the
 
 Running scripts and open terminals continue through a release. A terminal's client
 disconnects while the supervisor is replaced and can then reconnect. Terminals
-that were opened before Boxie supported this end at the next release.
+that were opened before Boxie supported this end at the next release, and rolling
+back to a release without that support ends every open terminal.
 
 ## Set up a server
 
@@ -104,7 +105,7 @@ After the reboot, run `docker compose -p sanctuary start api`. The other service
 and the timer start on their own.
 
 To retire a server, stop the timer and the services, then remove the sandboxes,
-because scripts outlive the supervisor:
+because scripts and open terminals outlive the supervisor:
 
 ```sh
 systemctl disable --now sanctuary-update.timer

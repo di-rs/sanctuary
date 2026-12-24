@@ -99,6 +99,7 @@ jobs:
         run: >-
           uv run --locked pytest -m integration packages/boxie/tests/integration/test_job_recovery.py
           packages/boxie/tests/integration/test_terminal_recovery.py
+          packages/boxie/tests/integration/test_terminal_program.py
           packages/boxie/tests/test_job_receipts.py packages/boxie/tests/test_job_capture.py -vv --durations=4
       - name: 🗂️ Enable persistent journal for the collector smoke
         run: |

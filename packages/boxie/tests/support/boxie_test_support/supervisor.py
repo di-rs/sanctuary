@@ -58,7 +58,11 @@ class FakeTerminal:
 
     async def sync(self, cursor: int) -> tuple[int, tuple[int, int]]:
         if self.closed:
-            self.closed, self.queue = False, asyncio.Queue()
+            # Output keeps arriving in the sandbox while nothing is attached to it.
+            self.closed, kept, self.queue = False, self.queue, asyncio.Queue()
+            while not kept.empty():
+                if data := kept.get_nowait():
+                    self.queue.put_nowait(data)
         self.unread = deque(frame for frame in self.history if frame.sequence > cursor)
         return len(self.history), self.sizes[-1]
 

@@ -653,6 +653,9 @@ class Supervisor:
         finally:
             if execution.terminal is not terminal:
                 await terminal.release()
+                if record.cleanup_pending:
+                    # Releasing may have interrupted the reader while it removed the sandbox.
+                    execution.safety_required = True
         logger.info("terminal recovered after supervisor restart: %s", record.id)
         return True
 
@@ -674,8 +677,6 @@ class Supervisor:
                 self.executions[record.id].deadlines = Deadlines(
                     now + (record.absolute_deadline - self.clock()).total_seconds(), now + 90
                 )
-            if left_open:
-                self._restore_user_deadlines(record)
             if record.queued_job:
                 # Even if SQL already committed authorization, a redelivery must
                 # acquire it again before start and will fail closed in that case.

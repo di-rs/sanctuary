@@ -10,7 +10,7 @@ from boxie.domain.errors import BoxieError
 from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import Principal, SandboxState, TerminationReason
 from boxie.sandbox.execution.supervisor import Supervisor
-from boxie.sandbox.terminal.holder import HeldTerminal
+from boxie.sandbox.terminal.holder import STATE, HeldTerminal
 from boxie_test_support.execution import Daemon, Guard
 from boxie_test_support.supervisor import Clock
 from lifecycle_support import settled, setup
@@ -191,6 +191,129 @@ def test_failed_rejoin_leaves_the_sandbox_running_for_a_retry(
     run(tmp_path, exercise)
 
 
+def test_output_from_the_outage_is_replayed(tmp_path: Path) -> None:
+    async def exercise(
+        old: Supervisor,
+        replacement: Supervisor,
+        request: EnsureRequest,
+        daemon: Daemon,
+        clock: Clock,
+        guard: Guard,
+    ) -> None:
+        next(iter(daemon.streams.values())).queue.put_nowait(b"unattended")
+        await replacement.start()
+        replay = replacement.executions[request.ref.id].pty.replay
+        async with asyncio.timeout(2):
+            while replay.tail < 2:
+                await asyncio.sleep(0.001)
+        assert [frame.data for frame in replay.after(1)] == [b"unattended"]
+
+    run(tmp_path, exercise)
+
+
+def test_failed_rejoin_does_not_start_the_reconnect_grace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise(
+        old: Supervisor,
+        replacement: Supervisor,
+        request: EnsureRequest,
+        daemon: Daemon,
+        clock: Clock,
+        guard: Guard,
+    ) -> None:
+        async def unavailable(*_: object) -> bool:
+            raise OSError("database unavailable")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(guard, "adopt_terminal", unavailable)
+            await replacement.start()
+        timers = replacement.executions[request.ref.id].timers
+        assert timers.idle is None and timers.disconnect is None
+        clock.advance(89)
+        assert await replacement.recover(request.ref.id)
+        assert timers.disconnect == clock.monotonic() + request.spec.policy.disconnect_seconds
+
+    run(tmp_path, exercise)
+
+
+def test_shell_exit_during_the_takeover_removes_the_sandbox_at_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise(
+        old: Supervisor,
+        replacement: Supervisor,
+        request: EnsureRequest,
+        daemon: Daemon,
+        clock: Clock,
+        guard: Guard,
+    ) -> None:
+        deleting = asyncio.Event()
+        delete = daemon.delete
+
+        async def slow_delete(identifier: str) -> None:
+            deleting.set()
+            await asyncio.sleep(0.02)
+            await delete(identifier)
+
+        async def adopt(*_: object) -> bool:
+            daemon.exit(next(iter(daemon.streams)))
+            await deleting.wait()
+            return True
+
+        monkeypatch.setattr(daemon, "delete", slow_delete)
+        monkeypatch.setattr(guard, "adopt_terminal", adopt)
+        await replacement.start()
+        ended = await settled(replacement, request.ref, SandboxState.TERMINATED)
+        assert ended.reason == TerminationReason.EXITED and ended.removal_confirmed
+        assert clock.monotonic() == 0 and not daemon.resources
+
+    run(tmp_path, exercise)
+
+
+def test_unwritable_journal_keeps_the_terminal_only_for_its_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise(
+        old: Supervisor,
+        replacement: Supervisor,
+        request: EnsureRequest,
+        daemon: Daemon,
+        clock: Clock,
+        guard: Guard,
+    ) -> None:
+        def read_only(*_: object) -> None:
+            raise OSError("read-only journal")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(replacement.journal, "save", read_only)
+            await replacement.start()
+            assert not daemon.deleted_ids
+            clock.advance(91)
+            async with asyncio.timeout(2):
+                while daemon.resources:
+                    await asyncio.sleep(0.001)
+        ended = await settled(replacement, request.ref, SandboxState.TERMINATED)
+        assert ended.reason == TerminationReason.CONTROL_PLANE_LOST
+
+    run(tmp_path, exercise)
+
+
+def test_retried_start_keeps_one_reader(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        supervisor, request, _, _, _ = await setup(tmp_path)
+        try:
+            await settled(supervisor, request.ref, SandboxState.READY)
+            terminal = supervisor.executions[request.ref.id].pty
+            reader = terminal.reader
+            await terminal.start()
+            assert terminal.reader is reader
+        finally:
+            await supervisor.close()
+
+    asyncio.run(exercise())
+
+
 def test_dropped_docker_attachment_reconnects_without_losing_output(tmp_path: Path) -> None:
     async def exercise() -> None:
         supervisor, request, daemon, _, _ = await setup(tmp_path)
@@ -200,11 +323,8 @@ def test_dropped_docker_attachment_reconnects_without_losing_output(tmp_path: Pa
             replay = supervisor.executions[request.ref.id].pty.replay
             stream.queue.put_nowait(b"one")
             stream.queue.put_nowait(b"")
+            stream.queue.put_nowait(b"two")
             async with asyncio.timeout(2):
-                while not stream.closed and replay.tail < 1:
-                    await asyncio.sleep(0.001)
-                await asyncio.sleep(0.01)
-                stream.queue.put_nowait(b"two")
                 while replay.tail < 2:
                     await asyncio.sleep(0.001)
             assert [frame.data for frame in replay.after(0)] == [b"one", b"two"]
@@ -226,7 +346,7 @@ class Pipe:
         self.written += data
         if data.startswith(b"\nS "):
             nonce = data.split()[1]
-            state = nonce + struct.pack(">QHH", 7, 90, 20)
+            state = nonce + STATE.pack(7, 90, 20)
             self.chunks = [b"old bytes", state[:5], state[5:], *self.chunks]
 
     async def close(self) -> None:
@@ -254,10 +374,53 @@ def test_holder_protocol_survives_split_reads_and_rejects_malformed_frames() -> 
         assert await held.read() is None
         await held.write(b"a\n.")
         assert pipe.written.endswith(b"I 610a2e.\n")
-        for bad in (frame(3, b"xx"), frame(1, b"short"), struct.pack(">BI", 1, 1 << 30)):
+        for bad in (
+            frame(3, b"xx"),
+            frame(4, b"x"),
+            frame(1, b"short"),
+            struct.pack(">BI", 1, 1 << 30),
+        ):
             with pytest.raises(ValueError, match="invalid terminal frame"):
                 await HeldTerminal(Pipe(bad)).read()
         with pytest.raises(ConnectionError):
             await HeldTerminal(EndedPipe(b"unrelated bytes")).sync(0)
+
+    asyncio.run(exercise())
+
+
+class Acknowledging(Pipe):
+    def __init__(self) -> None:
+        super().__init__()
+        self.arrived: asyncio.Queue[bytes] = asyncio.Queue()
+
+    async def read(self) -> bytes:
+        return await self.arrived.get()
+
+
+def test_resize_waits_for_its_own_reply_and_ends_with_its_attachment() -> None:
+    async def exercise() -> None:
+        pipe = Acknowledging()
+        held = HeldTerminal(pipe)
+        reader = asyncio.create_task(held.read())
+        lost = asyncio.create_task(held.resize(90, 20))
+        await asyncio.sleep(0)
+        lost.cancel()
+        resized = asyncio.create_task(held.resize(100, 30))
+        await asyncio.sleep(0)
+        token = int(pipe.written.split()[-1].rstrip(b"."))
+        # Another supervisor's attachment and resize are answered on the same output.
+        pipe.arrived.put_nowait(frame(3, b"f" * 32 + STATE.pack(7, 90, 20)))
+        pipe.arrived.put_nowait(frame(2, STATE.pack(token ^ 1, 91, 21)))
+        await asyncio.sleep(0.01)
+        assert not resized.done() and not reader.done()
+        pipe.arrived.put_nowait(frame(2, STATE.pack(token, 100, 30)))
+        await resized
+        cut = asyncio.create_task(held.resize(110, 40))
+        await asyncio.sleep(0)
+        await held.close()
+        with pytest.raises(ConnectionError):
+            await cut
+        pipe.arrived.put_nowait(b"")
+        assert await reader is None
 
     asyncio.run(exercise())
