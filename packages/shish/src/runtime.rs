@@ -63,13 +63,22 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
     }
 
     if interactive {
+        // Brush's own startup file loading ignores an `exit` in the file.
+        if let Some(rcfile) = args.rcfile.as_ref().filter(|path| path.exists()) {
+            let mut params = shell.default_exec_params();
+            params.process_group_policy = brush_core::ProcessGroupPolicy::SameProcessGroup;
+            let result = shell
+                .source_script(rcfile, std::iter::empty::<String>(), &params)
+                .await?;
+            if matches!(result.next_control_flow, ExecutionControlFlow::ExitShell) {
+                shell.on_exit().await?;
+                return Ok(shell.last_exit_status());
+            }
+        }
         shell
             .load_config(
                 &brush_core::ProfileLoadBehavior::Skip,
-                &args
-                    .rcfile
-                    .clone()
-                    .map_or(RcLoadBehavior::Skip, RcLoadBehavior::LoadCustom),
+                &RcLoadBehavior::Skip,
             )
             .await?;
         crate::interrupt::clear(&shell);
