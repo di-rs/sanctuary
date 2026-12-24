@@ -3,12 +3,13 @@ mod commands;
 mod exec;
 mod history;
 mod interactive;
+mod interrupt;
 mod jobs;
 mod runtime;
 mod syntax;
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -40,6 +41,9 @@ struct Args {
     /// Run utilities from PATH instead of Sanctuary's builtin versions.
     #[arg(long)]
     system_utilities: bool,
+    /// Source a file before an interactive session's first prompt.
+    #[arg(long, value_name = "FILE", requires = "bash")]
+    rcfile: Option<PathBuf>,
     /// Script filename and arguments, or parameters for -c/-s.
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
     operands: Vec<String>,

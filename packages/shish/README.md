@@ -39,6 +39,7 @@ printf 'echo hello\n' | cargo run -p shish -- -s
 | `-n` | Check the selected command, script, or stdin without execution or redirection effects. |
 | `--posix` | Explicitly select the default sh/POSIX settings. |
 | `--bash` | Opt into Brush's Bash settings and builtins such as `declare`, `complete`, and `history`; conflicts with `--posix`. |
+| `--rcfile FILE` | Source `FILE` before an interactive session's first prompt; requires `--bash`. |
 | `--system-utilities` | Leave Sanctuary's utilities out, so names such as `sort` and `head` resolve through `PATH`. |
 
 ## Commands and exit status
@@ -79,8 +80,15 @@ the shell; `exit` ends execution. Missing commands return 127. Syntax errors ret
 ## Startup and configuration
 
 Startup skips profile and rc files, including inherited `ENV` and
-`BASH_ENV`. Source configuration explicitly with the `.` command if needed. This
-is a known difference from strict shell compatibility.
+`BASH_ENV`. In Bash mode, `--rcfile FILE` sources one file for an interactive session. Or
+use the `.` command. This is a known difference from strict shell compatibility.
+
+## Interrupting commands
+
+Ctrl+C in an interactive session stops the running program and the rest of the
+line, including loops, functions and `;`, `&&` or `||` lists. The next prompt has
+status 130. Background jobs keep running. A program that handles Ctrl+C itself
+doesn't stop the line, and an `INT` trap runs instead of stopping it.
 
 ## Interactive history
 

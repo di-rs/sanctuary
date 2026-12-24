@@ -29,6 +29,18 @@ Explicit `--bash` selects Bash behavior for both syntax inspection and execution
 Both modes use the same Sanctuary utilities unless `--system-utilities` skips their
 registration and leaves those names to Brush and `PATH`.
 
+## Interrupts
+
+An interactive session sets a flag when it receives SIGINT. The runtime checks
+the flag around every pipeline and abandons the line, or runs the `INT` trap.
+It also sets the flag when SIGINT terminates a foreground program, because the
+terminal signals only that program's process group. Subshells share the flag
+and background jobs don't. The [interrupt adapter](../src/interrupt.rs) lets
+`read` and `wait` stop while they are blocked.
+
+The checks are a [patch to Brush](../../../vendor/README.md). Scripts and
+command strings without a terminal keep Brush's behavior.
+
 ## History and builtins
 
 Brush bounds history display counts to the available entries.
@@ -60,7 +72,7 @@ runs with the caller's permissions. Boxie remains responsible for isolation.
 ## Dependencies and origin
 
 Shish uses [brush-core 0.6.0](https://crates.io/crates/brush-core/0.6.0)
-from crates.io. The [interactive loop](../src/interactive.rs) uses Brush's
+with [one patch](../../../vendor/README.md). The [interactive loop](../src/interactive.rs) uses Brush's
 Reedline input backend and runs the same [private history writer](../src/history.rs)
 as `history -w` and `history -a`. Opening the destination once with mode `0600`
 keeps new files private even under `umask 000`. The writer marks entries as

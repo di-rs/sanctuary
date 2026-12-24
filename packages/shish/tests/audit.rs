@@ -1966,3 +1966,104 @@ fn history_preserves_imported_timestamps_and_retries_failed_appends() -> anyhow:
     home.child("saved").assert("new\n");
     Ok(())
 }
+
+fn interrupt(command: &str) -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(&format!("echo star''ted; {command}; touch ran\n"))?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    terminal.send("\x03")?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("echo status-$?\n")?;
+    terminal.expect("status-130")?;
+    anyhow::ensure!(
+        !home.path().join("ran").exists(),
+        "{command}: the rest of the line ran"
+    );
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupt_stops_loops_without_programs() -> anyhow::Result<()> {
+    interrupt("while :; do :; done")?;
+    interrupt("for ((;;)); do x=1; done")?;
+    interrupt("(until false; do :; done)")?;
+    interrupt("x=$(while :; do :; done)")?;
+    interrupt("while :; do echo y; done | while read -r x; do :; done")
+}
+
+#[test]
+fn interrupt_stops_everything_after_the_running_program() -> anyhow::Result<()> {
+    interrupt("for i in 1 2 3; do /bin/sleep 30; done")?;
+    interrupt("f() { /bin/sleep 30; touch ran; }; f")?;
+    interrupt("sleep 30 || touch ran")?;
+    interrupt("x=$(/bin/sleep 30)")
+}
+
+#[test]
+fn interrupt_stops_builtins_that_wait() -> anyhow::Result<()> {
+    interrupt("while :; do read -r x; done")?;
+    interrupt("mkfifo fifo; read -r x <>fifo")?;
+    interrupt("sleep 30 & wait")
+}
+
+#[test]
+fn interrupt_leaves_background_jobs_running() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send("sleep 1 && touch ran & echo star''ted; while :; do :; done\n")?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("while [[ ! -e ran ]]; do :; done; echo was-''running\n")?;
+    terminal.expect("was-running")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupt_runs_the_int_trap() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap 'done=1' INT; echo star''ted; while [[ ! $done ]]; do :; done; echo trap''ped\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("trapped")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn a_program_that_handles_the_interrupt_does_not_stop_the_line() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "/bin/bash -c 'trap \"exit 0\" INT; echo star\"\"ted; while :; do :; done'; echo car''ried-on\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("carried-on")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn rcfile_is_sourced_before_the_first_prompt() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("PS1='from-rcfile> '\n")?;
+    let path = startup.path().to_str().unwrap();
+    let mut terminal =
+        support::pty::Pty::new(home.path(), &["--bash", "-i", "--rcfile", path], &[])?;
+    terminal.expect("from-rcfile> ")?;
+    terminal.send("exit\n")?;
+    terminal.finish(0)
+}

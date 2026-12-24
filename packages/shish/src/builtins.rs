@@ -8,7 +8,7 @@ use brush_core::builtins::{
 };
 use brush_core::commands::{ProgramEnvironment, compose_launch_request};
 use brush_core::extensions::{DefaultShellExtensions, ProcessLauncher as _};
-use brush_core::processes::ProcessWaitResult;
+use brush_core::processes::{ProcessGroup, ProcessWaitResult};
 use brush_core::{Error, ExecutionContext, ExecutionResult, ShellExtensions};
 
 use crate::commands::COMMANDS;
@@ -58,13 +58,19 @@ impl<SE: ShellExtensions> Builtin<SE> for Utility {
     async fn execute(self, context: ExecutionContext<'_, SE>) -> Result<ExecutionResult, Error> {
         let program = std::env::current_exe()?;
         let argv0 = format!("{PREFIX}{}", context.command_name);
-        let request = compose_launch_request(
+        let mut request = compose_launch_request(
             &context,
             &program,
             &argv0,
             &self.0,
             ProgramEnvironment::Command,
         );
+        // Background jobs don't watch for interrupts, and Ctrl+C must not reach their programs.
+        if context.shell.options().enable_job_control && context.shell.interrupt_flag().is_none() {
+            request.process_group = ProcessGroup::New {
+                take_foreground: false,
+            };
+        }
         let mut child = context.shell.process_launcher().spawn(request)?;
         loop {
             if let ProcessWaitResult::Completed(result) = child.wait().await? {

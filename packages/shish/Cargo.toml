@@ -200,7 +200,8 @@ sanctuary-xxd = { version = "0.1.0", path = "../../buildins/xxd", package = "xxd
 sanctuary-yes = { version = "0.1.0", path = "../../buildins/yes", package = "yes" }
 sanctuary-yq = { version = "0.1.0", path = "../../buildins/yq", package = "yq" }
 sanctuary-zipinfo = { version = "0.1.0", path = "../../buildins/zipinfo", package = "zipinfo" }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync"] }
+signal-hook = "0.4"
+tokio = { version = "1.54.1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 winnow-args = "0.6"
 
 [dev-dependencies]

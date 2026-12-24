@@ -1,0 +1,413 @@
+diff --git a/src/interp.rs b/src/interp.rs
+index 58e6397..ee28af9 100644
+--- a/src/interp.rs
++++ b/src/interp.rs
+@@ -4,6 +4,7 @@ use std::borrow::Cow;
+ use std::collections::VecDeque;
+ use std::io::Write;
+ use std::path::{Path, PathBuf};
++use std::sync::atomic::Ordering;
+ 
+ use crate::arithmetic::{self, ExpandAndEvaluate};
+ use crate::commands::{self, CommandArg};
+@@ -305,6 +306,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
+ 
+     // Mark the child shell as not interactive; we don't want it messing with the terminal too much.
+     cloned_shell.options_mut().interactive = false;
++    cloned_shell.set_interrupt_flag(None);
+ 
+     // Redirect stdin to null, per spec.
+     if let Ok(null) = openfiles::null() {
+@@ -389,6 +391,10 @@ impl Execute for ast::Pipeline {
+         shell: &mut Shell<impl extensions::ShellExtensions>,
+         params: &ExecutionParameters,
+     ) -> Result<ExecutionResult, error::Error> {
++        if let Some(result) = shell.handle_interrupt(params).await? {
++            return Ok(result);
++        }
++
+         // Capture current timing if so requested.
+         let stopwatch = self
+             .timed
+@@ -420,6 +426,10 @@ impl Execute for ast::Pipeline {
+         // Update exit status.
+         shell.set_last_exit_status(result.exit_code.into());
+ 
++        if let Some(interrupt_result) = shell.handle_interrupt(&params).await? {
++            return Ok(interrupt_result);
++        }
++
+         // Fire the ERR trap if the pipeline failed in a non-conditional context.
+         // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
+         // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
+@@ -602,6 +612,7 @@ async fn wait_for_pipeline_processes_and_update_status(
+     shell.last_pipeline_statuses_mut().clear();
+ 
+     while let Some(child) = process_spawn_results.pop_front() {
++        let interrupted = child.interrupted_flag();
+         let wait_result = if !stopped_children.is_empty() {
+             child.poll().await?
+         } else {
+@@ -610,6 +621,9 @@ async fn wait_for_pipeline_processes_and_update_status(
+ 
+         match wait_result {
+             ExecutionWaitResult::Completed(current_result) => {
++                if interrupted.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
++                    shell.note_interrupted_program();
++                }
+                 result = current_result;
+                 shell.set_last_exit_status(result.exit_code.into());
+                 shell
+@@ -790,6 +804,7 @@ impl Execute for ast::CoprocessCommand {
+         // Crete a subshell that the coprocess will own and run in.
+         let mut child_shell = shell.clone();
+         child_shell.options_mut().interactive = false;
++        child_shell.set_interrupt_flag(None);
+ 
+         // Setup redirection for the coprocess's shell's stdin/stdout.
+         let mut child_params = params.clone();
+diff --git a/src/openfiles.rs b/src/openfiles.rs
+index 418a2b4..f2d09af 100644
+--- a/src/openfiles.rs
++++ b/src/openfiles.rs
+@@ -26,6 +26,11 @@ pub trait Stream: std::io::Read + std::io::Write + Send + Sync {
+     /// is not supported or if it fails.
+     #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+     fn try_borrow_as_fd(&self) -> Result<std::os::fd::BorrowedFd<'_>, error::Error>;
++
++    /// Returns whether the stream is associated with a terminal.
++    fn is_terminal(&self) -> bool {
++        false
++    }
+ }
+ 
+ /// Represents a file open in a shell context.
+@@ -185,7 +190,8 @@ impl OpenFile {
+             Self::Stdout(f) => f.is_terminal(),
+             Self::Stderr(f) => f.is_terminal(),
+             Self::File(f) => f.is_terminal(),
+-            Self::PipeReader(_) | Self::PipeWriter(_) | Self::Stream(_) => false,
++            Self::PipeReader(_) | Self::PipeWriter(_) => false,
++            Self::Stream(s) => s.is_terminal(),
+         }
+     }
+ }
+diff --git a/src/processes.rs b/src/processes.rs
+index 334c3a4..963e30a 100644
+--- a/src/processes.rs
++++ b/src/processes.rs
+@@ -1,6 +1,9 @@
+ //! Process management
+ 
+-use std::{path::PathBuf, sync::PoisonError};
++use std::{
++    path::PathBuf,
++    sync::{Arc, PoisonError, atomic::AtomicBool},
++};
+ 
+ use futures::FutureExt;
+ 
+@@ -21,6 +24,8 @@ pub struct ChildProcess {
+     pid: Option<sys::process::ProcessId>,
+     /// If available, the process group ID of the child.
+     pgid: Option<sys::process::ProcessId>,
++    /// Set once the process has been terminated by SIGINT.
++    interrupted: Arc<AtomicBool>,
+ }
+ 
+ impl ChildProcess {
+@@ -37,6 +42,7 @@ impl ChildProcess {
+             exec_future: std::sync::Mutex::new(Box::pin(future)),
+             pid: None,
+             pgid: None,
++            interrupted: Arc::default(),
+         }
+     }
+ 
+@@ -47,15 +53,19 @@ impl ChildProcess {
+     ///
+     /// * `pid` - The process ID, if known.
+     /// * `pgid` - The process group ID, if the process has one.
++    /// * `interrupted` - Set, by the time the process's result is available, if SIGINT terminated
++    ///   it.
+     #[allow(dead_code, reason = "unused on platforms that can't start processes")]
+     #[must_use]
+-    pub(crate) const fn native_child(
++    pub(crate) fn native_child(
+         mut self,
+         pid: Option<sys::process::ProcessId>,
+         pgid: Option<sys::process::ProcessId>,
++        interrupted: Arc<AtomicBool>,
+     ) -> Self {
+         self.pid = pid;
+         self.pgid = pgid;
++        self.interrupted = interrupted;
+         self
+     }
+ 
+@@ -69,6 +79,11 @@ impl ChildProcess {
+         self.pgid
+     }
+ 
++    /// Returns the flag that's set once the process has been terminated by SIGINT.
++    pub(crate) fn interrupted_flag(&self) -> Arc<AtomicBool> {
++        Arc::clone(&self.interrupted)
++    }
++
+     /// Waits for the process to exit.
+     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
+         #[allow(unused_mut, reason = "only mutated on some platforms")]
+diff --git a/src/results.rs b/src/results.rs
+index e3af51f..4976075 100644
+--- a/src/results.rs
++++ b/src/results.rs
+@@ -3,6 +3,8 @@
+ #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
+ use std::os::unix::process::ExitStatusExt;
+ 
++use std::sync::{Arc, atomic::AtomicBool};
++
+ use crate::{error, processes, tasks};
+ 
+ /// Represents the result of executing a command or similar item.
+@@ -37,6 +39,14 @@ impl ExecutionResult {
+         Self::new(128 + SIGTSTP as u8)
+     }
+ 
++    /// Returns a new `ExecutionResult` reflecting an interrupted command.
++    pub const fn interrupted() -> Self {
++        Self {
++            next_control_flow: ExecutionControlFlow::Interrupt,
++            exit_code: ExecutionExitCode::Interrupted,
++        }
++    }
++
+     /// Returns a new `ExecutionResult` with an exit code of 0.
+     pub const fn success() -> Self {
+         Self {
+@@ -81,12 +91,14 @@ impl ExecutionResult {
+     }
+ 
+     /// Returns whether the execution result indicates an early return
+-    /// from a function or script, or an exit from the shell. Returns `false`
++    /// from a function or script, an exit from the shell, or an interrupt. Returns `false`
+     /// otherwise, including loop breaks or continues.
+     pub const fn is_return_or_exit(&self) -> bool {
+         matches!(
+             self.next_control_flow,
+-            ExecutionControlFlow::ReturnFromFunctionOrScript | ExecutionControlFlow::ExitShell
++            ExecutionControlFlow::ReturnFromFunctionOrScript
++                | ExecutionControlFlow::ExitShell
++                | ExecutionControlFlow::Interrupt
+         )
+     }
+ 
+@@ -115,6 +127,18 @@ impl From<ExecutionWaitResult> for ExecutionResult {
+     }
+ }
+ 
++/// Returns whether SIGINT terminated the process that exited with `status`.
++pub(crate) fn terminated_by_interrupt(status: std::process::ExitStatus) -> bool {
++    #[cfg(unix)] // ast-grep-ignore: platform-cfg-outside-sys
++    let interrupted = status.signal() == Some(nix::libc::SIGINT);
++    #[cfg(not(unix))] // ast-grep-ignore: platform-cfg-outside-sys
++    let interrupted = {
++        let _ = status;
++        false
++    };
++    interrupted
++}
++
+ impl From<std::process::Output> for ExecutionResult {
+     fn from(output: std::process::Output) -> Self {
+         if let Some(code) = output.status.code() {
+@@ -224,6 +248,9 @@ pub enum ExecutionControlFlow {
+     ReturnFromFunctionOrScript,
+     /// Exit the shell.
+     ExitShell,
++    /// Abandon everything the shell was asked to run, because the user interrupted it.
++    /// The shell itself carries on.
++    Interrupt,
+ }
+ 
+ impl ExecutionControlFlow {
+@@ -264,6 +291,14 @@ impl From<ExecutionResult> for ExecutionSpawnResult {
+ }
+ 
+ impl ExecutionSpawnResult {
++    /// Returns the flag that's set once SIGINT has terminated the process, if one was started.
++    pub(crate) fn interrupted_flag(&self) -> Option<Arc<AtomicBool>> {
++        match self {
++            Self::StartedProcess(child) => Some(child.interrupted_flag()),
++            Self::Completed(_) | Self::StartedTask(_) => None,
++        }
++    }
++
+     /// Waits for the command to complete.
+     pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
+         let result = match self {
+diff --git a/src/shell/builder.rs b/src/shell/builder.rs
+index 6b3bcdc..b665be0 100644
+--- a/src/shell/builder.rs
++++ b/src/shell/builder.rs
+@@ -281,6 +281,7 @@ impl<SE: extensions::ShellExtensions> Default for Shell<SE> {
+             parser_impl: crate::parser::ParserImpl::default(),
+             key_bindings: None,
+             history: None,
++            interrupt_flag: None,
+         }
+     }
+ }
+diff --git a/src/shell.rs b/src/shell.rs
+index 80f7514..16e76d9 100644
+--- a/src/shell.rs
++++ b/src/shell.rs
+@@ -3,14 +3,17 @@
+ use std::borrow::Cow;
+ use std::collections::HashMap;
+ use std::path::{Path, PathBuf};
+-use std::sync::Arc;
++use std::sync::{
++    Arc,
++    atomic::{AtomicBool, Ordering},
++};
+ 
+ use tokio::sync::Mutex;
+ 
+ use crate::{
+-    ExecutionControlFlow, ExecutionResult, builtins, env::ShellEnvironment, error, extensions,
+-    functions, interfaces, jobs, keywords, openfiles, options::RuntimeOptions, pathcache,
+-    wellknownvars,
++    ExecutionControlFlow, ExecutionExitCode, ExecutionParameters, ExecutionResult, builtins,
++    env::ShellEnvironment, error, extensions, functions, interfaces, jobs, keywords, openfiles,
++    options::RuntimeOptions, pathcache, wellknownvars,
+ };
+ 
+ /// Type for storing a key bindings helper.
+@@ -161,6 +164,10 @@ pub struct Shell<SE: extensions::ShellExtensions = extensions::DefaultShellExten
+ 
+     /// History of commands executed in the shell.
+     history: Option<crate::history::History>,
++
++    /// Set when the user interrupts the shell; see [`Shell::set_interrupt_flag`].
++    #[cfg_attr(feature = "serde", serde(skip))]
++    interrupt_flag: Option<Arc<AtomicBool>>,
+ }
+ 
+ impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
+@@ -207,6 +214,7 @@ impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
+             history: self.history.clone(),
+             depth: self.depth + 1,
+             command_number: self.command_number,
++            interrupt_flag: self.interrupt_flag.clone(),
+         }
+     }
+ }
+@@ -385,6 +393,62 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
+         }
+     }
+ 
++    /// Gives the shell a flag to watch for interrupts. While it's set, the shell abandons
++    /// whatever it was asked to run, with [`ExecutionControlFlow::Interrupt`], or runs the
++    /// `INT` trap, if there is one. The shell also sets it when SIGINT terminates a foreground
++    /// program. The caller sets it on SIGINT, and clears it before running anything else.
++    ///
++    /// Subshells share the flag; background jobs don't.
++    ///
++    /// # Arguments
++    ///
++    /// * `flag` - The flag to watch, or `None` to watch nothing.
++    pub fn set_interrupt_flag(&mut self, flag: Option<Arc<AtomicBool>>) {
++        self.interrupt_flag = flag;
++    }
++
++    /// Returns the flag the shell watches for interrupts, if any.
++    pub fn interrupt_flag(&self) -> Option<Arc<AtomicBool>> {
++        self.interrupt_flag.clone()
++    }
++
++    /// Notes that SIGINT terminated a foreground program.
++    pub(crate) fn note_interrupted_program(&self) {
++        if let Some(flag) = &self.interrupt_flag {
++            flag.store(true, Ordering::Relaxed);
++        }
++    }
++
++    /// Responds to an interrupt, if there's been one: runs the `INT` trap, and returns whether
++    /// what's running should be abandoned instead.
++    ///
++    /// # Arguments
++    ///
++    /// * `params` - Execution parameters for the trap handler.
++    pub(crate) async fn handle_interrupt(
++        &mut self,
++        params: &ExecutionParameters,
++    ) -> Result<Option<ExecutionResult>, error::Error> {
++        let Some(flag) = &self.interrupt_flag else {
++            return Ok(None);
++        };
++        if !flag.load(Ordering::Relaxed) {
++            return Ok(None);
++        }
++
++        let Some(signal) = crate::traps::TrapSignal::try_from("INT")
++            .ok()
++            .filter(|signal| self.traps.handles(*signal))
++        else {
++            self.set_last_exit_status(ExecutionExitCode::Interrupted.into());
++            return Ok(Some(ExecutionResult::interrupted()));
++        };
++
++        flag.store(false, Ordering::Relaxed);
++        let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
++        Ok(result.is_return_or_exit().then_some(result))
++    }
++
+     /// Returns the keywords that are reserved by the shell, in the order bash lists them.
+     pub(crate) fn get_keywords(&self) -> impl IntoIterator<Item = &'static str> {
+         keywords::keywords(self.options.sh_mode)
+diff --git a/src/sys/tokio_process.rs b/src/sys/tokio_process.rs
+index 14730d6..8fbd09f 100644
+--- a/src/sys/tokio_process.rs
++++ b/src/sys/tokio_process.rs
+@@ -1,6 +1,10 @@
+ //! Process management utilities
+ 
+ use std::process::Stdio;
++use std::sync::{
++    Arc,
++    atomic::{AtomicBool, Ordering},
++};
+ 
+ use futures::FutureExt as _;
+ 
+@@ -8,6 +12,7 @@ use crate::{
+     ExecutionResult, ShellFd,
+     openfiles::OpenFiles,
+     processes::{ChildProcess, LaunchRequest, ProcessGroup},
++    results::terminated_by_interrupt,
+     sys::commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
+ };
+ 
+@@ -39,10 +44,17 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
+         ProcessGroup::New { .. } | ProcessGroup::NewSession => pid,
+     };
+ 
+-    let exited = child
+-        .wait_with_output()
+-        .map(|output| output.map(ExecutionResult::from));
+-    Ok(ChildProcess::from_future(exited).native_child(pid, pgid))
++    let interrupted = Arc::new(AtomicBool::new(false));
++    let interrupted_by_child = Arc::clone(&interrupted);
++    let exited = child.wait_with_output().map(move |output| {
++        output.map(|output| {
++            if terminated_by_interrupt(output.status) {
++                interrupted_by_child.store(true, Ordering::Relaxed);
++            }
++            ExecutionResult::from(output)
++        })
++    });
++    Ok(ChildProcess::from_future(exited).native_child(pid, pgid, interrupted))
+ }
+ 
+ /// Replaces the current process with a new one. Returns only if that fails, with
