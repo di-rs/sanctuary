@@ -2,7 +2,10 @@
 
 use std::{
     path::PathBuf,
-    sync::{Arc, PoisonError, atomic::AtomicBool},
+    sync::{
+        Arc, PoisonError,
+        atomic::{AtomicBool, Ordering},
+    },
     task::{Poll, ready},
 };
 
@@ -86,6 +89,12 @@ impl ChildProcess {
     /// Returns the flag that's set once the process has been terminated by SIGINT.
     pub(crate) fn interrupted_flag(&self) -> Arc<AtomicBool> {
         Arc::clone(&self.interrupted)
+    }
+
+    /// Returns whether SIGINT terminated the process. A builtin that runs a program should then
+    /// set the shell's [interrupt flag](crate::Shell::interrupt_flag).
+    pub fn is_interrupted(&self) -> bool {
+        self.interrupted.load(Ordering::Relaxed)
     }
 
     /// Checks for the process's exit, keeping its result for whoever waits for the process.

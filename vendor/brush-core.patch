@@ -410,22 +410,25 @@ index 418a2b4..f2d09af 100644
      }
  }
 diff --git a/src/processes.rs b/src/processes.rs
-index 334c3a4..c477c5c 100644
+index 334c3a4..277be08 100644
 --- a/src/processes.rs
 +++ b/src/processes.rs
-@@ -1,6 +1,10 @@
+@@ -1,6 +1,13 @@
  //! Process management
  
 -use std::{path::PathBuf, sync::PoisonError};
 +use std::{
 +    path::PathBuf,
-+    sync::{Arc, PoisonError, atomic::AtomicBool},
++    sync::{
++        Arc, PoisonError,
++        atomic::{AtomicBool, Ordering},
++    },
 +    task::{Poll, ready},
 +};
  
  use futures::FutureExt;
  
-@@ -17,10 +21,14 @@ pub struct ChildProcess {
+@@ -17,10 +24,14 @@ pub struct ChildProcess {
      /// It's only ever reached through `&mut self` (with `get_mut`, which never locks); the
      /// mutex just makes this `Sync` without the future having to be.
      exec_future: std::sync::Mutex<WaitableChildProcess>,
@@ -440,7 +443,7 @@ index 334c3a4..c477c5c 100644
  }
  
  impl ChildProcess {
-@@ -35,8 +43,10 @@ impl ChildProcess {
+@@ -35,8 +46,10 @@ impl ChildProcess {
      ) -> Self {
          Self {
              exec_future: std::sync::Mutex::new(Box::pin(future)),
@@ -451,7 +454,7 @@ index 334c3a4..c477c5c 100644
          }
      }
  
-@@ -47,15 +57,19 @@ impl ChildProcess {
+@@ -47,15 +60,19 @@ impl ChildProcess {
      ///
      /// * `pid` - The process ID, if known.
      /// * `pgid` - The process group ID, if the process has one.
@@ -472,13 +475,19 @@ index 334c3a4..c477c5c 100644
          self
      }
  
-@@ -69,8 +83,29 @@ impl ChildProcess {
+@@ -69,8 +86,35 @@ impl ChildProcess {
          self.pgid
      }
  
 +    /// Returns the flag that's set once the process has been terminated by SIGINT.
 +    pub(crate) fn interrupted_flag(&self) -> Arc<AtomicBool> {
 +        Arc::clone(&self.interrupted)
++    }
++
++    /// Returns whether SIGINT terminated the process. A builtin that runs a program should then
++    /// set the shell's [interrupt flag](crate::Shell::interrupt_flag).
++    pub fn is_interrupted(&self) -> bool {
++        self.interrupted.load(Ordering::Relaxed)
 +    }
 +
 +    /// Checks for the process's exit, keeping its result for whoever waits for the process.
@@ -502,7 +511,7 @@ index 334c3a4..c477c5c 100644
          #[allow(unused_mut, reason = "only mutated on some platforms")]
          let mut sigtstp = sys::signal::tstp_signal_listener()?;
          #[allow(unused_mut, reason = "only mutated on some platforms")]
-@@ -121,6 +156,10 @@ impl ChildProcess {
+@@ -121,6 +165,10 @@ impl ChildProcess {
      }
  
      pub(crate) fn poll(&mut self) -> Option<Result<ExecutionResult, error::Error>> {
@@ -513,7 +522,7 @@ index 334c3a4..c477c5c 100644
          let checkable_future = self
              .exec_future
              .get_mut()
-@@ -167,6 +206,9 @@ pub struct LaunchRequest {
+@@ -167,6 +215,9 @@ pub struct LaunchRequest {
      /// Whether to kill the process if the shell drops the [`ChildProcess`] for it
      /// before it exits.
      pub kill_on_drop: bool,
