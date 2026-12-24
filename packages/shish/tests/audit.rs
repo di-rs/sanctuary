@@ -2226,6 +2226,24 @@ fn startup_file_utilities_can_read_the_terminal() -> anyhow::Result<()> {
 }
 
 #[test]
+fn exit_in_the_rcfile_ends_the_shell() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("trap 'echo cleaned' EXIT; exit 42\n")?;
+    let path = startup.path().to_str().unwrap();
+    for args in [
+        &["--bash", "-i", "--rcfile", path][..],
+        &["--bash", "-i", "--rcfile", path, "-c", "touch ran"],
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), args, &[])?;
+        terminal.expect("cleaned")?;
+        terminal.finish(42)?;
+    }
+    anyhow::ensure!(!home.path().join("ran").exists(), "the command ran");
+    Ok(())
+}
+
+#[test]
 fn rcfile_is_sourced_before_the_first_prompt() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let startup = home.child("startup");
