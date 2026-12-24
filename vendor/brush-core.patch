@@ -1,5 +1,5 @@
 diff --git a/src/commands.rs b/src/commands.rs
-index d419cbd..84195bf 100644
+index d419cbd..b8bd51d 100644
 --- a/src/commands.rs
 +++ b/src/commands.rs
 @@ -261,6 +261,7 @@ pub fn compose_launch_request<S: AsRef<str>, SE: extensions::ShellExtensions>(
@@ -10,7 +10,48 @@ index d419cbd..84195bf 100644
      }
  }
  
-@@ -796,6 +797,9 @@ pub(crate) async fn invoke_shell_function(
+@@ -505,12 +506,13 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
+     // future of every simple command, not just this rare case.
+     fn execute_via_builtin_in_owned_shell(
+         mut shell: Shell<SE>,
+-        params: ExecutionParameters,
++        mut params: ExecutionParameters,
+         builtin: builtins::Registration<SE>,
+         command_name: String,
+         args: Vec<CommandArg>,
+     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
+         let last_arg = Self::take_last_arg(&args);
++        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+         // Builtins may block (e.g., reading input), so keep them from holding up the
+         // rest of the pipeline.
+         let spawner = shell.task_spawner().clone();
+@@ -591,12 +593,13 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
+     // case never arises there.
+     fn execute_via_function_in_owned_shell(
+         mut shell: Shell<SE>,
+-        params: ExecutionParameters,
++        mut params: ExecutionParameters,
+         func_registration: functions::Registration,
+         command_name: String,
+         args: Vec<CommandArg>,
+     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
+         let last_arg = Self::take_last_arg(&args);
++        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+         let spawner = shell.task_spawner().clone();
+         let task = spawner.spawn_blocking(async move {
+             // The stage runs in a shell of its own, as a subshell does, so an
+@@ -720,7 +723,9 @@ pub(crate) fn execute_external_command(
+             processes::ProcessGroup::NewSession
+         } else {
+             processes::ProcessGroup::New {
+-                take_foreground: child_stdin_is_terminal,
++                // The terminal has to interrupt the process even if it doesn't read from it.
++                take_foreground: child_stdin_is_terminal
++                    || context.shell.interrupt_flag().is_some(),
+             }
+         }
+     } else if let Some(pgid) = process_group_id {
+@@ -796,6 +801,9 @@ pub(crate) async fn invoke_shell_function(
  ) -> Result<ExecutionSpawnResult, error::Error> {
      let ast::FunctionBody(body, redirects) = &function.definition().body;
  
@@ -20,7 +61,7 @@ index d419cbd..84195bf 100644
      // Apply any redirects specified at function definition-time.
      if let Some(redirects) = redirects {
          for redirect in &redirects.0 {
-@@ -879,6 +883,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
+@@ -879,6 +887,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
      // Store the status.
      shell.set_last_exit_status(cmd_result.exit_code.into());
  
@@ -33,7 +74,7 @@ index d419cbd..84195bf 100644
      // shell to run the substitution.
  
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..68b3823 100644
+index 58e6397..dff1ee4 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
 @@ -4,6 +4,7 @@ use std::borrow::Cow;
@@ -108,7 +149,18 @@ index 58e6397..68b3823 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -602,6 +627,7 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -598,18 +623,40 @@ async fn wait_for_pipeline_processes_and_update_status(
+     let mut stopped_children = vec![];
+     let mut last_failure_exit_code: Option<ExecutionExitCode> = None;
+ 
++    // The terminal may interrupt the shell and not the process group of the pipeline's programs,
++    // as when another stage has just taken the foreground back.
++    let program_group = process_spawn_results
++        .iter()
++        .find_map(ExecutionSpawnResult::process_group)
++        .filter(|_| pipeline.seq.len() > 1 && shell.interrupt_flag().is_some());
++
+     // Clear our the pipeline status so we can start filling it out.
      shell.last_pipeline_statuses_mut().clear();
  
      while let Some(child) = process_spawn_results.pop_front() {
@@ -116,7 +168,20 @@ index 58e6397..68b3823 100644
          let wait_result = if !stopped_children.is_empty() {
              child.poll().await?
          } else {
-@@ -610,6 +636,9 @@ async fn wait_for_pipeline_processes_and_update_status(
+-            child.wait().await?
++            let wait = child.wait();
++            tokio::pin!(wait);
++            loop {
++                tokio::select! {
++                    result = &mut wait => break result?,
++                    Ok(()) = sys::signal::await_ctrl_c(), if program_group.is_some() => {
++                        if let Some(group) = program_group {
++                            sys::signal::interrupt_process_group(group);
++                        }
++                    }
++                }
++            }
+         };
  
          match wait_result {
              ExecutionWaitResult::Completed(current_result) => {
@@ -126,7 +191,15 @@ index 58e6397..68b3823 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -790,6 +819,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -690,6 +737,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
+                     // An owned shell is a discarded clone, so this stage can run asynchronously.
+                     // That lets the pipeline start readers before writers fill the pipe.
+                     commands::ShellForCommand::OwnedShell { target, .. } => {
++                        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
+                         let task = spawn_compound_in_subshell(*target, compound.clone(), params);
+                         Ok(ExecutionSpawnResult::StartedTask(task.await))
+                     }
+@@ -790,6 +838,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -134,7 +207,7 @@ index 58e6397..68b3823 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
-@@ -856,6 +886,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -856,6 +905,7 @@ impl Execute for ast::ForClauseCommand {
              shell.current_shell_args().to_vec()
          };
  
@@ -142,7 +215,7 @@ index 58e6397..68b3823 100644
          for value in expanded_values {
              if shell.options().print_commands_and_arguments {
                  if let Some(unexpanded_values) = &self.values {
-@@ -885,7 +916,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -885,7 +935,7 @@ impl Execute for ast::ForClauseCommand {
                  EnvironmentScope::Global,
              )?;
  
@@ -151,7 +224,7 @@ index 58e6397..68b3823 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1041,7 +1072,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1041,7 +1091,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
          let mut result = ExecutionResult::success();
  
          // Execute loop condition with errexit suppressed
@@ -161,7 +234,7 @@ index 58e6397..68b3823 100644
          condition_params.suppress_errexit = true;
  
          loop {
-@@ -1063,7 +1095,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1063,7 +1114,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
                  break;
              }
  
@@ -170,7 +243,7 @@ index 58e6397..68b3823 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1114,6 +1146,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1114,6 +1165,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
              initializer.eval(shell, params, true).await?;
          }
  
@@ -178,7 +251,7 @@ index 58e6397..68b3823 100644
          loop {
              if let Some(condition) = &self.condition {
                  // An empty condition (e.g., `for (( ; ; ))`) means "always true".
-@@ -1122,7 +1155,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1122,7 +1174,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
                  }
              }
  
@@ -187,7 +260,7 @@ index 58e6397..68b3823 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1214,6 +1247,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+@@ -1214,6 +1266,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                  CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                      if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                      {
@@ -299,7 +372,7 @@ index 334c3a4..0f261f8 100644
  
  /// The process group a process should run in. Platforms and
 diff --git a/src/results.rs b/src/results.rs
-index e3af51f..4976075 100644
+index e3af51f..be7b7af 100644
 --- a/src/results.rs
 +++ b/src/results.rs
 @@ -3,6 +3,8 @@
@@ -372,7 +445,7 @@ index e3af51f..4976075 100644
  }
  
  impl ExecutionControlFlow {
-@@ -264,6 +291,14 @@ impl From<ExecutionResult> for ExecutionSpawnResult {
+@@ -264,6 +291,22 @@ impl From<ExecutionResult> for ExecutionSpawnResult {
  }
  
  impl ExecutionSpawnResult {
@@ -380,6 +453,14 @@ index e3af51f..4976075 100644
 +    pub(crate) fn interrupted_flag(&self) -> Option<Arc<AtomicBool>> {
 +        match self {
 +            Self::StartedProcess(child) => Some(child.interrupted_flag()),
++            Self::Completed(_) | Self::StartedTask(_) => None,
++        }
++    }
++
++    /// Returns the ID of the process group the started process is in, if it's known.
++    pub(crate) const fn process_group(&self) -> Option<crate::sys::process::ProcessId> {
++        match self {
++            Self::StartedProcess(child) => child.pgid(),
 +            Self::Completed(_) | Self::StartedTask(_) => None,
 +        }
 +    }
@@ -577,18 +658,46 @@ index 54ee0a5..709b6ba 100644
          let result = self
              .invoke_trap_handler(TrapSignal::Exit, &self.default_exec_params())
              .await?;
+diff --git a/src/sys/stubs/commands.rs b/src/sys/stubs/commands.rs
+index f54d4f1..f974ce0 100644
+--- a/src/sys/stubs/commands.rs
++++ b/src/sys/stubs/commands.rs
+@@ -105,6 +105,9 @@ impl CommandFdInjectionExt for std::process::Command {
+ pub trait CommandFgControlExt {
+     /// Arranges for the command to take the foreground when it is executed.
+     fn take_foreground(&mut self);
++    /// Arranges for the command to join the terminal's foreground process group when it is
++    /// executed.
++    fn join_foreground(&mut self);
+     /// Arranges for the command to become a session leader when it is executed.
+     fn lead_session(&mut self);
+ }
+@@ -114,6 +117,10 @@ impl CommandFgControlExt for std::process::Command {
+         // NOTE: This is a no-op.
+     }
+ 
++    fn join_foreground(&mut self) {
++        // NOTE: This is a no-op.
++    }
++
+     fn lead_session(&mut self) {
+         // NOTE: This is a no-op.
+     }
 diff --git a/src/sys/stubs/signal.rs b/src/sys/stubs/signal.rs
-index 5bca96e..7683bc9 100644
+index 5bca96e..b358590 100644
 --- a/src/sys/stubs/signal.rs
 +++ b/src/sys/stubs/signal.rs
-@@ -117,3 +117,5 @@ pub(crate) fn poll_for_stopped_children(
+@@ -117,3 +117,8 @@ pub(crate) fn poll_for_stopped_children(
  pub(crate) fn poll_for_stopped_child(_pid: sys::process::ProcessId) -> Result<bool, error::Error> {
      Ok(false)
  }
 +
 +pub(crate) const fn interrupt_process(_pid: sys::process::ProcessId) {}
++
++/// Interrupts every process in a process group. This is a stub implementation that does nothing.
++pub(crate) const fn interrupt_process_group(_pgid: sys::process::ProcessId) {}
 diff --git a/src/sys/tokio_process.rs b/src/sys/tokio_process.rs
-index 14730d6..f08f51c 100644
+index 14730d6..6218eaa 100644
 --- a/src/sys/tokio_process.rs
 +++ b/src/sys/tokio_process.rs
 @@ -1,6 +1,10 @@
@@ -657,30 +766,85 @@ index 14730d6..f08f51c 100644
  }
  
  /// Replaces the current process with a new one. Returns only if that fails, with
+@@ -82,7 +104,11 @@ fn compose_std_command(command: LaunchRequest) -> std::io::Result<std::process::
+         .map_err(std::io::Error::other)?;
+ 
+     match command.process_group {
+-        ProcessGroup::Inherit => {}
++        ProcessGroup::Inherit => {
++            if command.interrupt_flag.is_some() {
++                cmd.join_foreground();
++            }
++        }
+         ProcessGroup::Join(pgid) => {
+             cmd.process_group(pgid);
+         }
 diff --git a/src/sys/unix/commands.rs b/src/sys/unix/commands.rs
-index 18f0785..f31db22 100644
+index 18f0785..eff9fd2 100644
 --- a/src/sys/unix/commands.rs
 +++ b/src/sys/unix/commands.rs
-@@ -98,6 +98,8 @@ impl CommandFgControlExt for std::process::Command {
+@@ -69,6 +69,9 @@ impl CommandFdInjectionExt for std::process::Command {
+ pub trait CommandFgControlExt {
+     /// Arranges for the command to take the foreground when it is executed.
+     fn take_foreground(&mut self);
++    /// Arranges for the command to join the terminal's foreground process group when it is
++    /// executed.
++    fn join_foreground(&mut self);
+     /// Arranges for the command to become a session leader when it is executed.
+     fn lead_session(&mut self);
+ }
+@@ -84,6 +87,16 @@ impl CommandFgControlExt for std::process::Command {
+         }
+     }
+ 
++    fn join_foreground(&mut self) {
++        // SAFETY:
++        // This arranges for a provided function to run in the context of
++        // the forked process before it exec's the target command. In general,
++        // rust can't guarantee safety of code running in such a context.
++        unsafe {
++            self.pre_exec(pre_exec_join_foreground);
++        }
++    }
++
+     fn lead_session(&mut self) {
+         // SAFETY:
+         // This arranges for a provided function to run in the context of
+@@ -98,7 +111,17 @@ impl CommandFgControlExt for std::process::Command {
  fn pre_exec_take_foreground() -> Result<(), std::io::Error> {
      use crate::sys;
  
+-    sys::terminal::move_self_to_foreground()?;
 +    // From here on, the terminal interrupts this process and not the shell.
 +    sys::signal::reset_sigint()?;
-     sys::terminal::move_self_to_foreground()?;
++    sys::terminal::move_child_to_foreground()?;
++    Ok(())
++}
++
++fn pre_exec_join_foreground() -> Result<(), std::io::Error> {
++    use crate::sys;
++
++    sys::signal::reset_sigint()?;
++    sys::terminal::join_foreground();
      Ok(())
  }
+ 
 diff --git a/src/sys/unix/signal.rs b/src/sys/unix/signal.rs
-index 7986df4..22d76d4 100644
+index 7986df4..daf1fb2 100644
 --- a/src/sys/unix/signal.rs
 +++ b/src/sys/unix/signal.rs
-@@ -119,6 +119,27 @@ pub(crate) fn chld_signal_listener() -> Result<tokio::signal::unix::Signal, erro
+@@ -119,6 +119,32 @@ pub(crate) fn chld_signal_listener() -> Result<tokio::signal::unix::Signal, erro
  
  pub use tokio::signal::ctrl_c as await_ctrl_c;
  
 +/// Interrupts a process, if it's still there.
 +pub(crate) fn interrupt_process(pid: sys::process::ProcessId) {
 +    let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), Signal::SIGINT);
++}
++
++/// Interrupts every process in a process group, if there are any.
++pub(crate) fn interrupt_process_group(pgid: sys::process::ProcessId) {
++    let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(pgid), Signal::SIGINT);
 +}
 +
 +/// Restores the default response to SIGINT, for a new process that's yet to run its program: the
@@ -702,6 +866,52 @@ index 7986df4..22d76d4 100644
  pub(crate) fn mask_sigttou() -> Result<(), error::Error> {
      let ignore = nix::sys::signal::SigAction::new(
          nix::sys::signal::SigHandler::SigIgn,
+diff --git a/src/sys/unix/terminal.rs b/src/sys/unix/terminal.rs
+index 887e136..d7050c2 100644
+--- a/src/sys/unix/terminal.rs
++++ b/src/sys/unix/terminal.rs
+@@ -116,6 +116,41 @@ pub fn move_self_to_foreground() -> Result<(), std::io::Error> {
+     Ok(())
+ }
+ 
++/// Moves the current process, forked to run a command, to the foreground of the controlling
++/// terminal, whether or not the command's stdin is that terminal.
++pub(crate) fn move_child_to_foreground() -> Result<(), std::io::Error> {
++    if std::io::stdin().is_terminal() {
++        return move_self_to_foreground();
++    }
++
++    if let Ok(terminal) = open_controlling_terminal() {
++        let _ = nix::unistd::tcsetpgrp(terminal, nix::unistd::getpgrp());
++    }
++
++    Ok(())
++}
++
++/// Moves the current process into the foreground process group of the controlling terminal, so
++/// that the terminal's signals reach it along with the rest of its pipeline. If every process of
++/// that group is gone, the current process's group becomes the foreground one instead.
++pub(crate) fn join_foreground() {
++    let Ok(terminal) = open_controlling_terminal() else {
++        return;
++    };
++    let group = nix::unistd::getpgrp();
++    let joined = nix::unistd::tcgetpgrp(&terminal).is_ok_and(|foreground| {
++        foreground == group || nix::unistd::setpgid(nix::unistd::Pid::this(), foreground).is_ok()
++    });
++    if !joined {
++        let _ = nix::unistd::tcsetpgrp(&terminal, group);
++    }
++}
++
++fn open_controlling_terminal() -> nix::Result<std::os::fd::OwnedFd> {
++    let flags = nix::fcntl::OFlag::O_RDWR | nix::fcntl::OFlag::O_CLOEXEC;
++    nix::fcntl::open(c"/dev/tty", flags, nix::sys::stat::Mode::empty())
++}
++
+ /// Tries to get the path of the terminal device associated with the attached terminal.
+ /// Returns `None` if there is no terminal attached or the lookup failed.
+ pub fn try_get_terminal_device_path() -> Option<PathBuf> {
 diff --git a/src/traps.rs b/src/traps.rs
 index e432488..d6d6187 100644
 --- a/src/traps.rs

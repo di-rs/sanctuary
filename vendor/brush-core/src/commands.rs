@@ -506,12 +506,13 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
     // future of every simple command, not just this rare case.
     fn execute_via_builtin_in_owned_shell(
         mut shell: Shell<SE>,
-        params: ExecutionParameters,
+        mut params: ExecutionParameters,
         builtin: builtins::Registration<SE>,
         command_name: String,
         args: Vec<CommandArg>,
     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
         let last_arg = Self::take_last_arg(&args);
+        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
         // Builtins may block (e.g., reading input), so keep them from holding up the
         // rest of the pipeline.
         let spawner = shell.task_spawner().clone();
@@ -592,12 +593,13 @@ impl<'a, SE: extensions::ShellExtensions> SimpleCommand<'a, SE> {
     // case never arises there.
     fn execute_via_function_in_owned_shell(
         mut shell: Shell<SE>,
-        params: ExecutionParameters,
+        mut params: ExecutionParameters,
         func_registration: functions::Registration,
         command_name: String,
         args: Vec<CommandArg>,
     ) -> impl Future<Output = ExecutionSpawnResult> + use<SE> {
         let last_arg = Self::take_last_arg(&args);
+        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
         let spawner = shell.task_spawner().clone();
         let task = spawner.spawn_blocking(async move {
             // The stage runs in a shell of its own, as a subshell does, so an
@@ -721,7 +723,9 @@ pub(crate) fn execute_external_command(
             processes::ProcessGroup::NewSession
         } else {
             processes::ProcessGroup::New {
-                take_foreground: child_stdin_is_terminal,
+                // The terminal has to interrupt the process even if it doesn't read from it.
+                take_foreground: child_stdin_is_terminal
+                    || context.shell.interrupt_flag().is_some(),
             }
         }
     } else if let Some(pgid) = process_group_id {

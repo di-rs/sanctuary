@@ -299,6 +299,14 @@ impl ExecutionSpawnResult {
         }
     }
 
+    /// Returns the ID of the process group the started process is in, if it's known.
+    pub(crate) const fn process_group(&self) -> Option<crate::sys::process::ProcessId> {
+        match self {
+            Self::StartedProcess(child) => child.pgid(),
+            Self::Completed(_) | Self::StartedTask(_) => None,
+        }
+    }
+
     /// Waits for the command to complete.
     pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
         let result = match self {

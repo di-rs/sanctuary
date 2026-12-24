@@ -2152,6 +2152,24 @@ fn break_in_an_int_trap_leaves_only_the_loop() -> anyhow::Result<()> {
 }
 
 #[test]
+fn interrupt_stops_programs_with_redirected_input() -> anyhow::Result<()> {
+    interrupt("/bin/sleep 30 </dev/null")?;
+    interrupt("/bin/sleep 30 </dev/null | /bin/cat")?;
+    interrupt("(/bin/sleep 30) <<<text")?;
+    interrupt("while :; do /bin/sleep 30 </dev/null; done")
+}
+
+#[test]
+fn interrupt_reaches_every_stage_of_a_pipeline() -> anyhow::Result<()> {
+    interrupt("/bin/sleep 30 | { /bin/sleep 30; }")?;
+    interrupt("{ /bin/sleep 30; } | { /bin/sleep 30; }")?;
+    interrupt("/bin/sleep 30 | { :; /bin/sleep 30; }")?;
+    interrupt("/bin/sleep 30 | while :; do :; done")?;
+    interrupt("/bin/true | (/bin/sleep 30)")?;
+    interrupt("f() { /bin/sleep 30; }; f | /bin/sleep 30")
+}
+
+#[test]
 fn the_exit_trap_runs_after_an_interrupt() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let commands =

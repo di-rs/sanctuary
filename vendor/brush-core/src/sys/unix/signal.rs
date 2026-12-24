@@ -124,6 +124,11 @@ pub(crate) fn interrupt_process(pid: sys::process::ProcessId) {
     let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), Signal::SIGINT);
 }
 
+/// Interrupts every process in a process group, if there are any.
+pub(crate) fn interrupt_process_group(pgid: sys::process::ProcessId) {
+    let _ = nix::sys::signal::killpg(nix::unistd::Pid::from_raw(pgid), Signal::SIGINT);
+}
+
 /// Restores the default response to SIGINT, for a new process that's yet to run its program: the
 /// shell's handler would lose the signal there.
 pub(crate) fn reset_sigint() -> Result<(), std::io::Error> {

@@ -623,6 +623,13 @@ async fn wait_for_pipeline_processes_and_update_status(
     let mut stopped_children = vec![];
     let mut last_failure_exit_code: Option<ExecutionExitCode> = None;
 
+    // The terminal may interrupt the shell and not the process group of the pipeline's programs,
+    // as when another stage has just taken the foreground back.
+    let program_group = process_spawn_results
+        .iter()
+        .find_map(ExecutionSpawnResult::process_group)
+        .filter(|_| pipeline.seq.len() > 1 && shell.interrupt_flag().is_some());
+
     // Clear our the pipeline status so we can start filling it out.
     shell.last_pipeline_statuses_mut().clear();
 
@@ -631,7 +638,18 @@ async fn wait_for_pipeline_processes_and_update_status(
         let wait_result = if !stopped_children.is_empty() {
             child.poll().await?
         } else {
-            child.wait().await?
+            let wait = child.wait();
+            tokio::pin!(wait);
+            loop {
+                tokio::select! {
+                    result = &mut wait => break result?,
+                    Ok(()) = sys::signal::await_ctrl_c(), if program_group.is_some() => {
+                        if let Some(group) = program_group {
+                            sys::signal::interrupt_process_group(group);
+                        }
+                    }
+                }
+            }
         };
 
         match wait_result {
@@ -719,6 +737,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                     // An owned shell is a discarded clone, so this stage can run asynchronously.
                     // That lets the pipeline start readers before writers fill the pipe.
                     commands::ShellForCommand::OwnedShell { target, .. } => {
+                        params.process_group_policy = ProcessGroupPolicy::SameProcessGroup;
                         let task = spawn_compound_in_subshell(*target, compound.clone(), params);
                         Ok(ExecutionSpawnResult::StartedTask(task.await))
                     }

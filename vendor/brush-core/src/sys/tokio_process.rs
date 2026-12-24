@@ -104,7 +104,11 @@ fn compose_std_command(command: LaunchRequest) -> std::io::Result<std::process::
         .map_err(std::io::Error::other)?;
 
     match command.process_group {
-        ProcessGroup::Inherit => {}
+        ProcessGroup::Inherit => {
+            if command.interrupt_flag.is_some() {
+                cmd.join_foreground();
+            }
+        }
         ProcessGroup::Join(pgid) => {
             cmd.process_group(pgid);
         }

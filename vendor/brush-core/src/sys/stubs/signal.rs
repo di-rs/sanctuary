@@ -119,3 +119,6 @@ pub(crate) fn poll_for_stopped_child(_pid: sys::process::ProcessId) -> Result<bo
 }
 
 pub(crate) const fn interrupt_process(_pid: sys::process::ProcessId) {}
+
+/// Interrupts every process in a process group. This is a stub implementation that does nothing.
+pub(crate) const fn interrupt_process_group(_pgid: sys::process::ProcessId) {}
