@@ -41,9 +41,18 @@ pub struct ExecutionParameters {
     /// Whether `errexit` (exit on error) behavior should be
     /// suppressed in this execution context. Defaults to `false`.
     pub suppress_errexit: bool,
+    /// Whether there's a loop here that `break` in a trap can leave.
+    pub(crate) in_loop: bool,
 }
 
 impl ExecutionParameters {
+    fn for_loop_body(&self) -> Self {
+        Self {
+            in_loop: true,
+            ..self.clone()
+        }
+    }
+
     /// Returns the standard input file; usable with `write!` et al.
     ///
     /// # Arguments
@@ -877,6 +886,7 @@ impl Execute for ast::ForClauseCommand {
             shell.current_shell_args().to_vec()
         };
 
+        let body_params = params.for_loop_body();
         for value in expanded_values {
             if shell.options().print_commands_and_arguments {
                 if let Some(unexpanded_values) = &self.values {
@@ -906,7 +916,7 @@ impl Execute for ast::ForClauseCommand {
                 EnvironmentScope::Global,
             )?;
 
-            result = self.body.list.execute(shell, params).await?;
+            result = self.body.list.execute(shell, &body_params).await?;
             if result.is_return_or_exit() {
                 break;
             }
@@ -1062,7 +1072,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
         let mut result = ExecutionResult::success();
 
         // Execute loop condition with errexit suppressed
-        let mut condition_params = params.clone();
+        let body_params = params.for_loop_body();
+        let mut condition_params = body_params.clone();
         condition_params.suppress_errexit = true;
 
         loop {
@@ -1084,7 +1095,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
                 break;
             }
 
-            result = body.list.execute(shell, params).await?;
+            result = body.list.execute(shell, &body_params).await?;
             if result.is_return_or_exit() {
                 break;
             }
@@ -1135,6 +1146,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
             initializer.eval(shell, params, true).await?;
         }
 
+        let body_params = params.for_loop_body();
         loop {
             if let Some(condition) = &self.condition {
                 // An empty condition (e.g., `for (( ; ; ))`) means "always true".
@@ -1143,7 +1155,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
                 }
             }
 
-            result = self.body.list.execute(shell, params).await?;
+            result = self.body.list.execute(shell, &body_params).await?;
             if result.is_return_or_exit() {
                 break;
             }

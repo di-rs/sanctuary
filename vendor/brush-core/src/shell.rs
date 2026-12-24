@@ -433,6 +433,15 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         (!handler.inherited || handler.command.is_empty()).then_some(signal)
     }
 
+    /// Returns the flag that a process being launched should heed: none if there's already been
+    /// an interrupt that a trap will handle.
+    pub(crate) fn launch_interrupt_flag(&self) -> Option<Arc<AtomicBool>> {
+        if self.is_interrupted() && self.interrupt_trap().is_some() {
+            return None;
+        }
+        self.interrupt_flag.clone()
+    }
+
     /// Returns whether there's been an interrupt, and no `INT` trap to handle it.
     pub(crate) fn abandons_on_interrupt(&self) -> bool {
         self.is_interrupted() && self.interrupt_trap().is_none()
@@ -460,7 +469,9 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             flag.store(false, Ordering::Relaxed);
         }
         let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
-        Ok((!result.is_normal_flow()).then_some(result))
+        let leaves = result.is_return_or_exit()
+            || (params.in_loop && (result.is_break() || result.is_continue()));
+        Ok(leaves.then_some(result))
     }
 
     /// Returns the keywords that are reserved by the shell, in the order bash lists them.

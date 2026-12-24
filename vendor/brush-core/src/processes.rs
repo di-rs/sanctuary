@@ -182,6 +182,9 @@ pub struct LaunchRequest {
     /// Whether to kill the process if the shell drops the [`ChildProcess`] for it
     /// before it exits.
     pub kill_on_drop: bool,
+    /// Set if the user interrupts the shell. An interrupt while the process starts may reach
+    /// only the shell, so the launcher passes it on.
+    pub interrupt_flag: Option<Arc<AtomicBool>>,
 }
 
 /// The process group a process should run in. Platforms and

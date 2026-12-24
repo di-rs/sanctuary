@@ -98,6 +98,8 @@ impl CommandFgControlExt for std::process::Command {
 fn pre_exec_take_foreground() -> Result<(), std::io::Error> {
     use crate::sys;
 
+    // From here on, the terminal interrupts this process and not the shell.
+    sys::signal::reset_sigint()?;
     sys::terminal::move_self_to_foreground()?;
     Ok(())
 }

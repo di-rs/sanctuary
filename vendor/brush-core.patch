@@ -1,8 +1,26 @@
 diff --git a/src/commands.rs b/src/commands.rs
-index d419cbd..bedf9af 100644
+index d419cbd..84195bf 100644
 --- a/src/commands.rs
 +++ b/src/commands.rs
-@@ -879,6 +879,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
+@@ -261,6 +261,7 @@ pub fn compose_launch_request<S: AsRef<str>, SE: extensions::ShellExtensions>(
+         open_files: context.iter_fds().into(),
+         process_group: processes::ProcessGroup::Inherit,
+         kill_on_drop: context.shell.options().kill_external_commands_on_drop,
++        interrupt_flag: context.shell.launch_interrupt_flag(),
+     }
+ }
+ 
+@@ -796,6 +797,9 @@ pub(crate) async fn invoke_shell_function(
+ ) -> Result<ExecutionSpawnResult, error::Error> {
+     let ast::FunctionBody(body, redirects) = &function.definition().body;
+ 
++    // As in bash, a function can't leave its caller's loops.
++    context.params.in_loop = false;
++
+     // Apply any redirects specified at function definition-time.
+     if let Some(redirects) = redirects {
+         for redirect in &redirects.0 {
+@@ -879,6 +883,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
      // Store the status.
      shell.set_last_exit_status(cmd_result.exit_code.into());
  
@@ -15,7 +33,7 @@ index d419cbd..bedf9af 100644
      // shell to run the substitution.
  
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..fc6e819 100644
+index 58e6397..68b3823 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
 @@ -4,6 +4,7 @@ use std::borrow::Cow;
@@ -26,7 +44,26 @@ index 58e6397..fc6e819 100644
  
  use crate::arithmetic::{self, ExpandAndEvaluate};
  use crate::commands::{self, CommandArg};
-@@ -305,6 +306,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
+@@ -40,9 +41,18 @@ pub struct ExecutionParameters {
+     /// Whether `errexit` (exit on error) behavior should be
+     /// suppressed in this execution context. Defaults to `false`.
+     pub suppress_errexit: bool,
++    /// Whether there's a loop here that `break` in a trap can leave.
++    pub(crate) in_loop: bool,
+ }
+ 
+ impl ExecutionParameters {
++    fn for_loop_body(&self) -> Self {
++        Self {
++            in_loop: true,
++            ..self.clone()
++        }
++    }
++
+     /// Returns the standard input file; usable with `write!` et al.
+     ///
+     /// # Arguments
+@@ -305,6 +315,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
  
      // Mark the child shell as not interactive; we don't want it messing with the terminal too much.
      cloned_shell.options_mut().interactive = false;
@@ -34,7 +71,7 @@ index 58e6397..fc6e819 100644
  
      // Redirect stdin to null, per spec.
      if let Ok(null) = openfiles::null() {
-@@ -389,6 +391,10 @@ impl Execute for ast::Pipeline {
+@@ -389,6 +400,10 @@ impl Execute for ast::Pipeline {
          shell: &mut Shell<impl extensions::ShellExtensions>,
          params: &ExecutionParameters,
      ) -> Result<ExecutionResult, error::Error> {
@@ -45,7 +82,7 @@ index 58e6397..fc6e819 100644
          // Capture current timing if so requested.
          let stopwatch = self
              .timed
-@@ -405,7 +411,13 @@ impl Execute for ast::Pipeline {
+@@ -405,7 +420,13 @@ impl Execute for ast::Pipeline {
  
          // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
          // as needed.
@@ -60,7 +97,7 @@ index 58e6397..fc6e819 100644
  
          // Wait for the processes. This also has a side effect of updating pipeline status.
          let mut result =
-@@ -420,6 +432,10 @@ impl Execute for ast::Pipeline {
+@@ -420,6 +441,10 @@ impl Execute for ast::Pipeline {
          // Update exit status.
          shell.set_last_exit_status(result.exit_code.into());
  
@@ -71,7 +108,7 @@ index 58e6397..fc6e819 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -602,6 +618,7 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -602,6 +627,7 @@ async fn wait_for_pipeline_processes_and_update_status(
      shell.last_pipeline_statuses_mut().clear();
  
      while let Some(child) = process_spawn_results.pop_front() {
@@ -79,7 +116,7 @@ index 58e6397..fc6e819 100644
          let wait_result = if !stopped_children.is_empty() {
              child.poll().await?
          } else {
-@@ -610,6 +627,9 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -610,6 +636,9 @@ async fn wait_for_pipeline_processes_and_update_status(
  
          match wait_result {
              ExecutionWaitResult::Completed(current_result) => {
@@ -89,7 +126,7 @@ index 58e6397..fc6e819 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -790,6 +810,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -790,6 +819,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -97,7 +134,60 @@ index 58e6397..fc6e819 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
-@@ -1214,6 +1235,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+@@ -856,6 +886,7 @@ impl Execute for ast::ForClauseCommand {
+             shell.current_shell_args().to_vec()
+         };
+ 
++        let body_params = params.for_loop_body();
+         for value in expanded_values {
+             if shell.options().print_commands_and_arguments {
+                 if let Some(unexpanded_values) = &self.values {
+@@ -885,7 +916,7 @@ impl Execute for ast::ForClauseCommand {
+                 EnvironmentScope::Global,
+             )?;
+ 
+-            result = self.body.list.execute(shell, params).await?;
++            result = self.body.list.execute(shell, &body_params).await?;
+             if result.is_return_or_exit() {
+                 break;
+             }
+@@ -1041,7 +1072,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+         let mut result = ExecutionResult::success();
+ 
+         // Execute loop condition with errexit suppressed
+-        let mut condition_params = params.clone();
++        let body_params = params.for_loop_body();
++        let mut condition_params = body_params.clone();
+         condition_params.suppress_errexit = true;
+ 
+         loop {
+@@ -1063,7 +1095,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+                 break;
+             }
+ 
+-            result = body.list.execute(shell, params).await?;
++            result = body.list.execute(shell, &body_params).await?;
+             if result.is_return_or_exit() {
+                 break;
+             }
+@@ -1114,6 +1146,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+             initializer.eval(shell, params, true).await?;
+         }
+ 
++        let body_params = params.for_loop_body();
+         loop {
+             if let Some(condition) = &self.condition {
+                 // An empty condition (e.g., `for (( ; ; ))`) means "always true".
+@@ -1122,7 +1155,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+                 }
+             }
+ 
+-            result = self.body.list.execute(shell, params).await?;
++            result = self.body.list.execute(shell, &body_params).await?;
+             if result.is_return_or_exit() {
+                 break;
+             }
+@@ -1214,6 +1247,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                  CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                      if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                      {
@@ -134,7 +224,7 @@ index 418a2b4..f2d09af 100644
      }
  }
 diff --git a/src/processes.rs b/src/processes.rs
-index 334c3a4..963e30a 100644
+index 334c3a4..0f261f8 100644
 --- a/src/processes.rs
 +++ b/src/processes.rs
 @@ -1,6 +1,9 @@
@@ -198,6 +288,16 @@ index 334c3a4..963e30a 100644
      /// Waits for the process to exit.
      pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
          #[allow(unused_mut, reason = "only mutated on some platforms")]
+@@ -167,6 +182,9 @@ pub struct LaunchRequest {
+     /// Whether to kill the process if the shell drops the [`ChildProcess`] for it
+     /// before it exits.
+     pub kill_on_drop: bool,
++    /// Set if the user interrupts the shell. An interrupt while the process starts may reach
++    /// only the shell, so the launcher passes it on.
++    pub interrupt_flag: Option<Arc<AtomicBool>>,
+ }
+ 
+ /// The process group a process should run in. Platforms and
 diff --git a/src/results.rs b/src/results.rs
 index e3af51f..4976075 100644
 --- a/src/results.rs
@@ -288,7 +388,7 @@ index e3af51f..4976075 100644
      pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
          let result = match self {
 diff --git a/src/shell.rs b/src/shell.rs
-index 80f7514..791b39a 100644
+index 80f7514..2f55c77 100644
 --- a/src/shell.rs
 +++ b/src/shell.rs
 @@ -3,14 +3,17 @@
@@ -341,7 +441,7 @@ index 80f7514..791b39a 100644
          }
      }
  }
-@@ -385,6 +393,76 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
+@@ -385,6 +393,87 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
          }
      }
  
@@ -385,6 +485,15 @@ index 80f7514..791b39a 100644
 +        (!handler.inherited || handler.command.is_empty()).then_some(signal)
 +    }
 +
++    /// Returns the flag that a process being launched should heed: none if there's already been
++    /// an interrupt that a trap will handle.
++    pub(crate) fn launch_interrupt_flag(&self) -> Option<Arc<AtomicBool>> {
++        if self.is_interrupted() && self.interrupt_trap().is_some() {
++            return None;
++        }
++        self.interrupt_flag.clone()
++    }
++
 +    /// Returns whether there's been an interrupt, and no `INT` trap to handle it.
 +    pub(crate) fn abandons_on_interrupt(&self) -> bool {
 +        self.is_interrupted() && self.interrupt_trap().is_none()
@@ -412,7 +521,9 @@ index 80f7514..791b39a 100644
 +            flag.store(false, Ordering::Relaxed);
 +        }
 +        let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
-+        Ok((!result.is_normal_flow()).then_some(result))
++        let leaves = result.is_return_or_exit()
++            || (params.in_loop && (result.is_break() || result.is_continue()));
++        Ok(leaves.then_some(result))
 +    }
 +
      /// Returns the keywords that are reserved by the shell, in the order bash lists them.
@@ -445,8 +556,18 @@ index fff7496..8330740 100644
          let str = self.error_formatter.format_error(err, self);
          write!(file, "{str}")?;
  
+diff --git a/src/sys/stubs/signal.rs b/src/sys/stubs/signal.rs
+index 5bca96e..7683bc9 100644
+--- a/src/sys/stubs/signal.rs
++++ b/src/sys/stubs/signal.rs
+@@ -117,3 +117,5 @@ pub(crate) fn poll_for_stopped_children(
+ pub(crate) fn poll_for_stopped_child(_pid: sys::process::ProcessId) -> Result<bool, error::Error> {
+     Ok(false)
+ }
++
++pub(crate) const fn interrupt_process(_pid: sys::process::ProcessId) {}
 diff --git a/src/sys/tokio_process.rs b/src/sys/tokio_process.rs
-index 14730d6..8fbd09f 100644
+index 14730d6..f08f51c 100644
 --- a/src/sys/tokio_process.rs
 +++ b/src/sys/tokio_process.rs
 @@ -1,6 +1,10 @@
@@ -460,15 +581,40 @@ index 14730d6..8fbd09f 100644
  
  use futures::FutureExt as _;
  
-@@ -8,6 +12,7 @@ use crate::{
+@@ -8,7 +12,11 @@ use crate::{
      ExecutionResult, ShellFd,
      openfiles::OpenFiles,
      processes::{ChildProcess, LaunchRequest, ProcessGroup},
+-    sys::commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
 +    results::terminated_by_interrupt,
-     sys::commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
++    sys::{
++        self,
++        commands::{self, CommandExt, CommandFdInjectionExt, CommandFgControlExt},
++    },
  };
  
-@@ -39,10 +44,17 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
+ pub(crate) type ProcessId = i32;
+@@ -22,6 +30,7 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
+     let process_group = command.process_group;
+     // See `CreateOptions::kill_external_commands_on_drop` (false for ordinary shells).
+     let kill_on_drop = command.kill_on_drop;
++    let interrupt_flag = command.interrupt_flag.clone();
+ 
+     let mut command = tokio::process::Command::from(compose_std_command(command)?);
+     command.kill_on_drop(kill_on_drop);
+@@ -33,16 +42,29 @@ pub(crate) fn spawn(command: LaunchRequest) -> std::io::Result<ChildProcess> {
+         tracing::warn!("could not retrieve pid for child process");
+     }
+ 
++    if let Some(pid) = pid
++        && interrupt_flag.is_some_and(|flag| flag.load(Ordering::Relaxed))
++    {
++        sys::signal::interrupt_process(pid);
++    }
++
+     let pgid = match process_group {
+         ProcessGroup::Inherit => None,
+         ProcessGroup::Join(pgid) => Some(pgid),
          ProcessGroup::New { .. } | ProcessGroup::NewSession => pid,
      };
  
@@ -490,6 +636,51 @@ index 14730d6..8fbd09f 100644
  }
  
  /// Replaces the current process with a new one. Returns only if that fails, with
+diff --git a/src/sys/unix/commands.rs b/src/sys/unix/commands.rs
+index 18f0785..f31db22 100644
+--- a/src/sys/unix/commands.rs
++++ b/src/sys/unix/commands.rs
+@@ -98,6 +98,8 @@ impl CommandFgControlExt for std::process::Command {
+ fn pre_exec_take_foreground() -> Result<(), std::io::Error> {
+     use crate::sys;
+ 
++    // From here on, the terminal interrupts this process and not the shell.
++    sys::signal::reset_sigint()?;
+     sys::terminal::move_self_to_foreground()?;
+     Ok(())
+ }
+diff --git a/src/sys/unix/signal.rs b/src/sys/unix/signal.rs
+index 7986df4..22d76d4 100644
+--- a/src/sys/unix/signal.rs
++++ b/src/sys/unix/signal.rs
+@@ -119,6 +119,27 @@ pub(crate) fn chld_signal_listener() -> Result<tokio::signal::unix::Signal, erro
+ 
+ pub use tokio::signal::ctrl_c as await_ctrl_c;
+ 
++/// Interrupts a process, if it's still there.
++pub(crate) fn interrupt_process(pid: sys::process::ProcessId) {
++    let _ = nix::sys::signal::kill(nix::unistd::Pid::from_raw(pid), Signal::SIGINT);
++}
++
++/// Restores the default response to SIGINT, for a new process that's yet to run its program: the
++/// shell's handler would lose the signal there.
++pub(crate) fn reset_sigint() -> Result<(), std::io::Error> {
++    let default = nix::sys::signal::SigAction::new(
++        nix::sys::signal::SigHandler::SigDfl,
++        nix::sys::signal::SaFlags::empty(),
++        nix::sys::signal::SigSet::empty(),
++    );
++
++    // SAFETY:
++    // This provides no signal handler of our own; it just asks for the default action.
++    unsafe { nix::sys::signal::sigaction(Signal::SIGINT, &default) }?;
++
++    Ok(())
++}
++
+ pub(crate) fn mask_sigttou() -> Result<(), error::Error> {
+     let ignore = nix::sys::signal::SigAction::new(
+         nix::sys::signal::SigHandler::SigIgn,
 diff --git a/src/traps.rs b/src/traps.rs
 index e432488..d6d6187 100644
 --- a/src/traps.rs
