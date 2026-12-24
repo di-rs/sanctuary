@@ -102,10 +102,3 @@ tests = [
   "shish::each_utility_dispatches_to_its_own_parser",
   "shish::every_sanctuary_command_is_a_builtin",
 ]
-
-[[skip]]
-reason = "Terminals behave differently under gVisor. Ctrl+C sometimes fails to end a foreground command."
-tests = [
-  "shish::foreground_interrupt_returns_control_to_shell",
-  "shish::pty_cursor_reply_backpressure_is_bounded",
-]

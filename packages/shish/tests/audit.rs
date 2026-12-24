@@ -260,7 +260,8 @@ fn foreground_interrupt_returns_control_to_shell() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["-i"], &[])?;
     terminal.expect("shish-test> ")?;
-    terminal.send("/bin/sh -c 'echo foreground-ready; sleep 30'\n")?;
+    // Without exec, dash can lose an interrupt that arrives while it starts sleep.
+    terminal.send("/bin/sh -c 'echo foreground-ready; exec sleep 30'\n")?;
     terminal.expect("\nforeground-ready")?;
     terminal.send("\x03")?;
     terminal.send("exit $?\n")?;
@@ -301,10 +302,11 @@ fn pty_input_backpressure_is_bounded() -> anyhow::Result<()> {
 #[test]
 fn pty_cursor_reply_backpressure_is_bounded() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
-    // A fixed burst fills the input queue with replies on both Linux and macOS.
+    // A fixed burst fills the input queue with replies on Linux, macOS and gVisor,
+    // which queues 128 KiB. The queries must also fit in one 128 KiB argument.
     // A shell loop can emit queries too slowly to reach backpressure before the
     // driver's overall read deadline, especially when process discovery is busy.
-    let queries = "\x1b[6n".repeat(16_384);
+    let queries = "\x1b[6n".repeat(24_576);
     let command = format!("stty raw -echo; /usr/bin/printf '%s' '{queries}'; sleep 30");
     let mut pty = support::pty::Pty::new(home.path(), &["-c", &command], &[])?;
     let started = std::time::Instant::now();
