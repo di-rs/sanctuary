@@ -69,6 +69,9 @@ impl CommandFdInjectionExt for std::process::Command {
 pub trait CommandFgControlExt {
     /// Arranges for the command to take the foreground when it is executed.
     fn take_foreground(&mut self);
+    /// Arranges for the command to join the terminal's foreground process group when it is
+    /// executed.
+    fn join_foreground(&mut self);
     /// Arranges for the command to become a session leader when it is executed.
     fn lead_session(&mut self);
 }
@@ -81,6 +84,16 @@ impl CommandFgControlExt for std::process::Command {
         // rust can't guarantee safety of code running in such a context.
         unsafe {
             self.pre_exec(pre_exec_take_foreground);
+        }
+    }
+
+    fn join_foreground(&mut self) {
+        // SAFETY:
+        // This arranges for a provided function to run in the context of
+        // the forked process before it exec's the target command. In general,
+        // rust can't guarantee safety of code running in such a context.
+        unsafe {
+            self.pre_exec(pre_exec_join_foreground);
         }
     }
 
@@ -100,7 +113,15 @@ fn pre_exec_take_foreground() -> Result<(), std::io::Error> {
 
     // From here on, the terminal interrupts this process and not the shell.
     sys::signal::reset_sigint()?;
-    sys::terminal::move_self_to_foreground()?;
+    sys::terminal::move_child_to_foreground()?;
+    Ok(())
+}
+
+fn pre_exec_join_foreground() -> Result<(), std::io::Error> {
+    use crate::sys;
+
+    sys::signal::reset_sigint()?;
+    sys::terminal::join_foreground();
     Ok(())
 }
 

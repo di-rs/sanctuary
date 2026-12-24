@@ -116,6 +116,41 @@ pub fn move_self_to_foreground() -> Result<(), std::io::Error> {
     Ok(())
 }
 
+/// Moves the current process, forked to run a command, to the foreground of the controlling
+/// terminal, whether or not the command's stdin is that terminal.
+pub(crate) fn move_child_to_foreground() -> Result<(), std::io::Error> {
+    if std::io::stdin().is_terminal() {
+        return move_self_to_foreground();
+    }
+
+    if let Ok(terminal) = open_controlling_terminal() {
+        let _ = nix::unistd::tcsetpgrp(terminal, nix::unistd::getpgrp());
+    }
+
+    Ok(())
+}
+
+/// Moves the current process into the foreground process group of the controlling terminal, so
+/// that the terminal's signals reach it along with the rest of its pipeline. If every process of
+/// that group is gone, the current process's group becomes the foreground one instead.
+pub(crate) fn join_foreground() {
+    let Ok(terminal) = open_controlling_terminal() else {
+        return;
+    };
+    let group = nix::unistd::getpgrp();
+    let joined = nix::unistd::tcgetpgrp(&terminal).is_ok_and(|foreground| {
+        foreground == group || nix::unistd::setpgid(nix::unistd::Pid::this(), foreground).is_ok()
+    });
+    if !joined {
+        let _ = nix::unistd::tcsetpgrp(&terminal, group);
+    }
+}
+
+fn open_controlling_terminal() -> nix::Result<std::os::fd::OwnedFd> {
+    let flags = nix::fcntl::OFlag::O_RDWR | nix::fcntl::OFlag::O_CLOEXEC;
+    nix::fcntl::open(c"/dev/tty", flags, nix::sys::stat::Mode::empty())
+}
+
 /// Tries to get the path of the terminal device associated with the attached terminal.
 /// Returns `None` if there is no terminal attached or the lookup failed.
 pub fn try_get_terminal_device_path() -> Option<PathBuf> {
