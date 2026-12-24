@@ -2036,6 +2036,22 @@ fn interrupt_leaves_background_jobs_running() -> anyhow::Result<()> {
 }
 
 #[test]
+fn interrupt_leaves_jobs_started_in_a_pipeline_running() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send("{ { /bin/sleep 1 && touch ran; } & echo star''ted >&2; wait; } | /bin/cat\n")?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    terminal.send("\x03")?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("while [[ ! -e ran ]]; do :; done; echo was-''running\n")?;
+    terminal.expect("was-running")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
 fn interrupt_runs_the_int_trap() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;

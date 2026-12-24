@@ -332,6 +332,11 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
     cloned_shell.options_mut().interactive = false;
     cloned_shell.set_interrupt_flag(None);
 
+    // Even in a pipeline stage or a substitution, an interrupt isn't meant for the job.
+    if shell.interrupt_flag().is_some() {
+        cloned_params.process_group_policy = ProcessGroupPolicy::NewProcessGroup;
+    }
+
     // Redirect stdin to null, per spec.
     if let Ok(null) = openfiles::null() {
         cloned_params.set_fd(openfiles::OpenFiles::STDIN_FD, null);

@@ -88,7 +88,7 @@ index d419cbd..23040b7 100644
      // shell to run the substitution.
  
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..51251b4 100644
+index 58e6397..4a55f06 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
 @@ -4,6 +4,7 @@ use std::borrow::Cow;
@@ -133,15 +133,20 @@ index 58e6397..51251b4 100644
      /// Returns the standard input file; usable with `write!` et al.
      ///
      /// # Arguments
-@@ -305,6 +330,7 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
+@@ -305,6 +330,12 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
  
      // Mark the child shell as not interactive; we don't want it messing with the terminal too much.
      cloned_shell.options_mut().interactive = false;
 +    cloned_shell.set_interrupt_flag(None);
++
++    // Even in a pipeline stage or a substitution, an interrupt isn't meant for the job.
++    if shell.interrupt_flag().is_some() {
++        cloned_params.process_group_policy = ProcessGroupPolicy::NewProcessGroup;
++    }
  
      // Redirect stdin to null, per spec.
      if let Ok(null) = openfiles::null() {
-@@ -389,6 +415,10 @@ impl Execute for ast::Pipeline {
+@@ -389,6 +420,10 @@ impl Execute for ast::Pipeline {
          shell: &mut Shell<impl extensions::ShellExtensions>,
          params: &ExecutionParameters,
      ) -> Result<ExecutionResult, error::Error> {
@@ -152,7 +157,7 @@ index 58e6397..51251b4 100644
          // Capture current timing if so requested.
          let stopwatch = self
              .timed
-@@ -405,7 +435,13 @@ impl Execute for ast::Pipeline {
+@@ -405,7 +440,13 @@ impl Execute for ast::Pipeline {
  
          // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
          // as needed.
@@ -167,7 +172,7 @@ index 58e6397..51251b4 100644
  
          // Wait for the processes. This also has a side effect of updating pipeline status.
          let mut result =
-@@ -420,6 +456,10 @@ impl Execute for ast::Pipeline {
+@@ -420,6 +461,10 @@ impl Execute for ast::Pipeline {
          // Update exit status.
          shell.set_last_exit_status(result.exit_code.into());
  
@@ -178,7 +183,7 @@ index 58e6397..51251b4 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -543,7 +583,7 @@ async fn spawn_pipeline_processes(
+@@ -543,7 +588,7 @@ async fn spawn_pipeline_processes(
          let pipeline_context = if !run_in_current_shell {
              // Make sure that all commands in the pipeline are in the same process group.
              if current_pipeline_index > 0 {
@@ -187,7 +192,7 @@ index 58e6397..51251b4 100644
              }
  
              PipelineExecutionContext {
-@@ -598,18 +638,40 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -598,18 +643,40 @@ async fn wait_for_pipeline_processes_and_update_status(
      let mut stopped_children = vec![];
      let mut last_failure_exit_code: Option<ExecutionExitCode> = None;
  
@@ -229,7 +234,7 @@ index 58e6397..51251b4 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -690,6 +752,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
+@@ -690,6 +757,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                      // An owned shell is a discarded clone, so this stage can run asynchronously.
                      // That lets the pipeline start readers before writers fill the pipe.
                      commands::ShellForCommand::OwnedShell { target, .. } => {
@@ -237,7 +242,7 @@ index 58e6397..51251b4 100644
                          let task = spawn_compound_in_subshell(*target, compound.clone(), params);
                          Ok(ExecutionSpawnResult::StartedTask(task.await))
                      }
-@@ -790,6 +853,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -790,6 +858,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -245,7 +250,7 @@ index 58e6397..51251b4 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
-@@ -856,6 +920,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -856,6 +925,7 @@ impl Execute for ast::ForClauseCommand {
              shell.current_shell_args().to_vec()
          };
  
@@ -253,7 +258,7 @@ index 58e6397..51251b4 100644
          for value in expanded_values {
              if shell.options().print_commands_and_arguments {
                  if let Some(unexpanded_values) = &self.values {
-@@ -885,7 +950,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -885,7 +955,7 @@ impl Execute for ast::ForClauseCommand {
                  EnvironmentScope::Global,
              )?;
  
@@ -262,7 +267,7 @@ index 58e6397..51251b4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1041,7 +1106,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1041,7 +1111,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
          let mut result = ExecutionResult::success();
  
          // Execute loop condition with errexit suppressed
@@ -272,7 +277,7 @@ index 58e6397..51251b4 100644
          condition_params.suppress_errexit = true;
  
          loop {
-@@ -1063,7 +1129,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1063,7 +1134,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
                  break;
              }
  
@@ -281,7 +286,7 @@ index 58e6397..51251b4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1114,6 +1180,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1114,6 +1185,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
              initializer.eval(shell, params, true).await?;
          }
  
@@ -289,7 +294,7 @@ index 58e6397..51251b4 100644
          loop {
              if let Some(condition) = &self.condition {
                  // An empty condition (e.g., `for (( ; ; ))`) means "always true".
-@@ -1122,7 +1189,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1122,7 +1194,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
                  }
              }
  
@@ -298,7 +303,7 @@ index 58e6397..51251b4 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1214,6 +1281,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+@@ -1214,6 +1286,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                  CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                      if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                      {
