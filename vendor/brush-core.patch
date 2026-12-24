@@ -388,7 +388,7 @@ index e3af51f..4976075 100644
      pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
          let result = match self {
 diff --git a/src/shell.rs b/src/shell.rs
-index 80f7514..2f55c77 100644
+index 80f7514..eaff6fa 100644
 --- a/src/shell.rs
 +++ b/src/shell.rs
 @@ -3,14 +3,17 @@
@@ -441,7 +441,7 @@ index 80f7514..2f55c77 100644
          }
      }
  }
-@@ -385,6 +393,87 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
+@@ -385,6 +393,92 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
          }
      }
  
@@ -468,6 +468,13 @@ index 80f7514..2f55c77 100644
 +    pub(crate) fn note_interrupted_program(&self) {
 +        if let Some(flag) = &self.interrupt_flag {
 +            flag.store(true, Ordering::Relaxed);
++        }
++    }
++
++    /// Forgets any interrupt noted so far.
++    pub(crate) fn clear_interrupt(&self) {
++        if let Some(flag) = &self.interrupt_flag {
++            flag.store(false, Ordering::Relaxed);
 +        }
 +    }
 +
@@ -517,9 +524,7 @@ index 80f7514..2f55c77 100644
 +            return Ok(Some(ExecutionResult::interrupted()));
 +        };
 +
-+        if let Some(flag) = &self.interrupt_flag {
-+            flag.store(false, Ordering::Relaxed);
-+        }
++        self.clear_interrupt();
 +        let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
 +        let leaves = result.is_return_or_exit()
 +            || (params.in_loop && (result.is_break() || result.is_continue()));
@@ -556,6 +561,22 @@ index fff7496..8330740 100644
          let str = self.error_formatter.format_error(err, self);
          write!(file, "{str}")?;
  
+diff --git a/src/shell/traps.rs b/src/shell/traps.rs
+index 54ee0a5..709b6ba 100644
+--- a/src/shell/traps.rs
++++ b/src/shell/traps.rs
+@@ -19,6 +19,11 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
+             return Ok(None);
+         }
+ 
++        // The interrupt that ended the shell's commands doesn't stop the handler too.
++        if self.abandons_on_interrupt() {
++            self.clear_interrupt();
++        }
++
+         let result = self
+             .invoke_trap_handler(TrapSignal::Exit, &self.default_exec_params())
+             .await?;
 diff --git a/src/sys/stubs/signal.rs b/src/sys/stubs/signal.rs
 index 5bca96e..7683bc9 100644
 --- a/src/sys/stubs/signal.rs

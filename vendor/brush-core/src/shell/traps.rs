@@ -19,6 +19,11 @@ impl<SE: crate::extensions::ShellExtensions> crate::Shell<SE> {
             return Ok(None);
         }
 
+        // The interrupt that ended the shell's commands doesn't stop the handler too.
+        if self.abandons_on_interrupt() {
+            self.clear_interrupt();
+        }
+
         let result = self
             .invoke_trap_handler(TrapSignal::Exit, &self.default_exec_params())
             .await?;
