@@ -11,6 +11,7 @@ use brush_core::builtins::{
 use brush_core::extensions::{DefaultShellExtensions, ShellExtensions};
 use brush_core::openfiles::{OpenFile, Stream};
 use brush_core::sys::poll::poll_for_input;
+use brush_core::traps::TrapSignal;
 use brush_core::{CommandArg, Error, ExecutionContext, ExecutionExitCode, ExecutionResult, Shell};
 
 type Entry = Registration<DefaultShellExtensions>;
@@ -84,6 +85,7 @@ impl Builtin<DefaultShellExtensions> for Interruptible {
         self,
         mut context: ExecutionContext<'_, DefaultShellExtensions>,
     ) -> Result<ExecutionResult, Error> {
+        let ignored = ignores_interrupts(context.shell);
         let Some(flag) = context.shell.interrupt_flag() else {
             return self.original.execute(context, self.args).await;
         };
@@ -95,14 +97,22 @@ impl Builtin<DefaultShellExtensions> for Interruptible {
             let input = Input {
                 file,
                 flag: Arc::clone(&flag),
+                ignored,
             };
             context.params.set_fd(fd, OpenFile::Stream(Box::new(input)));
         }
         tokio::select! {
             result = self.original.execute(context, self.args) => result,
-            () = interrupted(&flag) => Ok(ExecutionExitCode::Interrupted.into()),
+            () = interrupted(&flag), if !ignored => Ok(ExecutionExitCode::Interrupted.into()),
         }
     }
+}
+
+fn ignores_interrupts(shell: &Shell) -> bool {
+    TrapSignal::try_from("INT")
+        .ok()
+        .and_then(|signal| shell.traps().get_handler(signal))
+        .is_some_and(|handler| handler.command.is_empty())
 }
 
 fn can_block(file: &OpenFile) -> bool {
@@ -122,20 +132,32 @@ async fn interrupted(flag: &AtomicBool) {
 struct Input {
     file: OpenFile,
     flag: Arc<AtomicBool>,
+    ignored: bool,
 }
 
 impl Read for Input {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        while !self.flag.load(Ordering::Relaxed) {
+        while self.ignored || !self.flag.load(Ordering::Relaxed) {
             if !poll_for_input(&self.file, CHECK_INTERVAL)? {
                 continue;
             }
             let count = self.file.read(buffer)?;
             // `read` turns off terminal signals, so Ctrl+C arrives as a byte.
-            if self.file.is_terminal() && buffer.iter().take(count).any(|byte| *byte == CTRL_C) {
-                self.flag.store(true, Ordering::Relaxed);
+            if !self.file.is_terminal() || !buffer.iter().take(count).any(|byte| *byte == CTRL_C) {
+                return Ok(count);
             }
-            return Ok(count);
+            if !self.ignored {
+                self.flag.store(true, Ordering::Relaxed);
+                return Ok(count);
+            }
+            let typed = buffer.iter().take(count).copied();
+            let kept: Vec<_> = typed.filter(|byte| *byte != CTRL_C).collect();
+            if !kept.is_empty() {
+                for (slot, byte) in buffer.iter_mut().zip(&kept) {
+                    *slot = *byte;
+                }
+                return Ok(kept.len());
+            }
         }
         Ok(0)
     }
@@ -156,6 +178,7 @@ impl Stream for Input {
         Box::new(Self {
             file: self.file.clone(),
             flag: Arc::clone(&self.flag),
+            ignored: self.ignored,
         })
     }
 
