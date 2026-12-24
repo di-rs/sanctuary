@@ -27,7 +27,7 @@ from boxie.domain.models import (
 from boxie.domain.policy import validate_policy
 from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import bind_context, request_context
-from boxie.sandbox.docker import ExecutionDocker
+from boxie.sandbox.docker import ContainerInfo, ExecutionDocker
 from boxie.sandbox.execution.journal import ExecutionJournal, ExecutionRecord
 from boxie.sandbox.execution.reconcile import (
     discard_queued_container,
@@ -130,6 +130,8 @@ class Supervisor:
         record = self.records.get(identifier)
         if record is None or record.consumer_id != principal.consumer_id:
             raise BoxieError(404, "execution not found")
+        if record.open_terminal and record.boot_id != self.boot_id:
+            raise BoxieError(503, "terminal recovery pending")
         if record.state != SandboxState.READY or self.executions[identifier].terminal is None:
             raise BoxieError(409, "terminal unavailable")
         return record.ref
@@ -575,10 +577,10 @@ class Supervisor:
         )
 
     async def recover(self, identifier: UUID) -> bool:
-        """Take over a job that an earlier supervisor started. Never start it again."""
+        """Take over what an earlier supervisor left running. Never start it again."""
 
         def recoverable(record: ExecutionRecord) -> bool:
-            return record.started_job and record.boot_id != self.boot_id
+            return record.outlives_supervisor and record.boot_id != self.boot_id
 
         execution = self.executions.get(identifier)
         if execution is None or not recoverable(execution.record):
@@ -595,6 +597,8 @@ class Supervisor:
             if info is not None and info.running and expired:
                 await self.remove(record.ref, expired)
                 return False
+            if record.open_terminal:
+                return await self._rejoin(execution, info)
             adopted = False
             if self.jobs and info and info.started and info.capture_ready:
                 async with asyncio.timeout(self.config.docker_timeout):
@@ -618,17 +622,57 @@ class Supervisor:
         logger.info("job recovered after supervisor restart: %s", identifier)
         return True
 
+    async def _rejoin(self, execution: SandboxExecution, info: ContainerInfo | None) -> bool:
+        record = execution.record
+        if info is None or not info.running or not info.terminal_ready:
+            ended = info is not None and info.terminal_ready
+            await self.remove(
+                record.ref,
+                TerminationReason.EXITED if ended else TerminationReason.SUPERVISOR_RESTART,
+            )
+            return False
+        async with asyncio.timeout(self.config.docker_timeout):
+            terminal = execution.hold(await self.docker.attach(info.id))
+        try:
+            await terminal.start()
+            async with asyncio.timeout(self.config.docker_timeout):
+                adopted = await self.guard.adopt_terminal(record.request(), self.boot_id)
+            if not adopted:
+                await self.remove(record.ref, TerminationReason.SUPERVISOR_RESTART)
+                return False
+            async with execution.lock:
+                if not record.open_terminal:
+                    # A deadline or the shell ended the terminal during the takeover.
+                    return False
+                self._adopt(record)
+                record.container_id = info.id
+                record.attached, record.disconnected_at = False, self.clock()
+                self._restore_user_deadlines(record)
+                execution.terminal = terminal
+                self._changed(record)
+        finally:
+            if execution.terminal is not terminal:
+                await terminal.release()
+                if record.cleanup_pending:
+                    # Releasing may have interrupted the reader while it removed the sandbox.
+                    execution.safety_required = True
+        logger.info("terminal recovered after supervisor restart: %s", record.id)
+        return True
+
     async def _recover_on_start(self, identifier: UUID) -> None:
         try:
             await self.recover(identifier)
         except Exception:
             # Workflow activities repeat this before they take over the SQL fence.
-            self._allow_collection(self.executions[identifier])
-            logger.warning("job recovery failed; retry pending: %s", identifier)
+            execution = self.executions[identifier]
+            if execution.record.spec.is_job:
+                self._allow_collection(execution)
+            logger.warning("sandbox recovery failed; retry pending: %s", identifier)
 
     async def start(self) -> None:
         for record in self.records.values():
-            if record.queued_job or record.started_job:
+            left_open = record.open_terminal and record.boot_id != self.boot_id
+            if record.queued_job or record.started_job or left_open:
                 now = self.monotonic()
                 self.executions[record.id].deadlines = Deadlines(
                     now + (record.absolute_deadline - self.clock()).total_seconds(), now + 90
@@ -643,6 +687,15 @@ class Supervisor:
         await self.safety.inspect()
         self.safety.start()
         self.sweeper = self.safety.task
+
+    def _restore_user_deadlines(self, record: ExecutionRecord) -> None:
+        """Nobody could type or reconnect during the outage, so allow a full reconnect grace."""
+        policy, now = record.spec.policy, self.monotonic()
+        active = max(filter(None, (record.ready_at, record.last_input_at)), default=self.clock())
+        unused = policy.idle_seconds - (self.clock() - active).total_seconds()
+        timers = self.executions[record.id].timers
+        timers.disconnect = now + policy.disconnect_seconds
+        timers.idle = now + max(unused, policy.disconnect_seconds)
 
     async def compact(self) -> None:
         await compact(self)
@@ -674,11 +727,20 @@ class Supervisor:
         for collector in collectors:
             collector.cancel()
         await asyncio.gather(*collectors, return_exceptions=True)
+        # An open terminal also outlives it, with its output retained in the sandbox.
+        await asyncio.gather(
+            *(
+                execution.terminal.release()
+                for execution in self.executions.values()
+                if execution.record.open_terminal and execution.terminal is not None
+            ),
+            return_exceptions=True,
+        )
         await asyncio.gather(
             *(
                 self.remove(r.ref, TerminationReason.SUPERVISOR_SHUTDOWN)
                 for r in list(self.records.values())
-                if r.state not in FINAL and not r.queued_job and not r.started_job
+                if r.state not in FINAL and not r.queued_job and not r.outlives_supervisor
             )
         )
         for worker in (r.activity for r in self.executions.values() if r.activity is not None):

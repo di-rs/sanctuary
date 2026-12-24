@@ -38,18 +38,27 @@ class Daemon:
             labels=config["Labels"],
             running=False,
             capture_ready=config["Entrypoint"][:1] == ["/.boxie-job-capture"],
+            terminal_ready=config["Entrypoint"][:1] == ["/.boxie-terminal-holder"],
         )
         if self.lost_ack:
             raise OSError("lost acknowledgement")
 
     async def attach(self, identifier: str) -> FakeTerminal:
-        stream = FakeTerminal()
-        self.streams[identifier] = stream
-        return stream
+        return self.streams.setdefault(identifier, FakeTerminal())
 
     async def start(self, identifier: str) -> None:
         assert identifier in self.streams
         self.started.append(identifier)
+        self._running(identifier, True)
+
+    def exit(self, identifier: str) -> None:
+        self._running(identifier, False)
+        self.streams[identifier].queue.put_nowait(b"")
+
+    def _running(self, identifier: str, running: bool) -> None:
+        for name, info in self.resources.items():
+            if info.id == identifier:
+                self.resources[name] = info.model_copy(update={"running": running})
 
     async def delete(self, identifier: str) -> None:
         if self.unreachable:
@@ -84,6 +93,9 @@ class Guard:
         return True
 
     async def start_allowed(self, request: Any, boot: Any) -> bool:
+        return not self.stopped
+
+    async def adopt_terminal(self, request: Any, boot: Any) -> bool:
         return not self.stopped
 
 

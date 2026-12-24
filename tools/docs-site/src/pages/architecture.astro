@@ -16,7 +16,7 @@ import { repositoryFile } from "../lib/repository"
     <p>The Python <a href="/tools/"><code>sdev</code> launcher</a> runs the checkout’s policy checks, fixture tools, benchmarks and recording workflow. Independent references capture the expected behavior. Tests invoke the built Rust binary to compare both output streams and the exit status.</p>
     <p><a href="/testing/">Trace a cut case from TOML to Rust →</a></p>
     <h2>Browser playground</h2>
-    <p>The <a href={repositoryFile("tools/cli-playground/docs/architecture.md")}>CLI playground</a> selects a build and manages the browser session. Its gateway asks <a href="/boxie/">Boxie</a> to run the uploaded binaries through a private API. The Boxie supervisor owns container and terminal access. These browser terminals run Bash and end when the supervisor restarts.</p>
+    <p>The <a href={repositoryFile("tools/cli-playground/docs/architecture.md")}>CLI playground</a> selects a build and manages the browser session. Its gateway asks <a href="/boxie/">Boxie</a> to run the uploaded binaries through a private API. The Boxie supervisor owns container and terminal access. These browser terminals run Bash and keep running if the supervisor restarts.</p>
     <p>This documentation site serves static HTML independently of the playground and Boxie.</p>
     <p><a href={repositoryFile("docs/architecture.md")}>View the full architecture and execution diagram on GitHub ↗</a></p>
   </article>

@@ -11,7 +11,12 @@ from uuid import uuid4
 from boxie.domain.errors import BoxieError
 from boxie.domain.models import SandboxState, TerminationReason
 from boxie.domain.policy import validate_job_limits
-from boxie.sandbox.docker import CreateRejected, ExecutionDocker, container_config
+from boxie.sandbox.docker import (
+    CreateRejected,
+    ExecutionDocker,
+    TerminalPort,
+    container_config,
+)
 from boxie.sandbox.execution.journal import ExecutionRecord
 from boxie.sandbox.execution.reconcile import owned_container
 from boxie.sandbox.terminal.pty import ExecutionTerminal
@@ -82,6 +87,24 @@ class SandboxExecution:
             )
             and not self.lock.locked()
             and not self.cleanup_lock.locked()
+        )
+
+    async def attach(self) -> TerminalPort | None:
+        """Attach to this sandbox's terminal again, or return None once it has stopped."""
+        docker = self.owner.docker
+        info = await owned_container(docker, self.record)
+        if info is None or not info.running:
+            return None
+        return await docker.attach(info.id)
+
+    def hold(self, stream: TerminalPort) -> ExecutionTerminal:
+        record = self.record
+        return ExecutionTerminal(
+            stream,
+            record.snapshot.limits.output_bytes,
+            lambda reason: self.owner.remove(record.ref, reason),
+            self.attach,
+            self.owner.config.docker_timeout,
         )
 
     async def provision(self) -> None:
@@ -176,11 +199,7 @@ class SandboxExecution:
             if terminal is None:
                 async with asyncio.timeout(timeout):
                     stream = await docker.attach(info.id)
-                terminal = ExecutionTerminal(
-                    stream,
-                    record.snapshot.limits.output_bytes,
-                    lambda reason: owner.remove(record.ref, reason),
-                )
+                terminal = self.hold(stream)
                 if not owner._live(record):
                     async with asyncio.timeout(timeout):
                         await terminal.close()
@@ -189,7 +208,6 @@ class SandboxExecution:
                     )
                     return
                 self.terminal = terminal
-                terminal.start()
             # A cancelled start may have reached Docker. Reconcile physical state;
             # never issue a second start based on an uncertain acknowledgement.
             if record.start_uncertain and not info.running:
@@ -216,6 +234,7 @@ class SandboxExecution:
                     allowed = await guard.run_start_if_allowed(request, boot_id, start)
                 allowed = allowed and await guard.start_allowed(request, boot_id)
             if allowed:
+                await terminal.start()
                 allowed = await owner._ready(record)
             if not allowed:
                 await owner.remove(record.ref, owner._expiry(record) or TerminationReason.REQUESTED)

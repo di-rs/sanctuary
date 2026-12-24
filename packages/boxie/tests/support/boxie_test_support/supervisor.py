@@ -4,6 +4,7 @@ import asyncio
 import io
 import json
 import zipfile
+from collections import deque
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from uuid import uuid4
 
 from boxie.bootstrap.config import SupervisorConfig
 from boxie.domain.models import SupervisorIdentity
+from boxie.sandbox.terminal.replay import MAX_PAYLOAD, OutputFrame
 
 IMAGE = "example.org/shell@sha256:" + "1" * 64
 AUTH = {"Authorization": "Bearer supervisor-test-secret"}
@@ -50,10 +52,33 @@ class FakeTerminal:
     def __init__(self) -> None:
         self.queue: asyncio.Queue[bytes] = asyncio.Queue()
         self.closed = False
-        self.sizes: list[tuple[int, int]] = []
+        self.sizes: list[tuple[int, int]] = [(80, 24)]
+        self.history: list[OutputFrame] = []
+        self.unread: deque[OutputFrame] = deque()
 
-    async def read(self) -> bytes:
-        return await self.queue.get()
+    async def sync(self, cursor: int) -> tuple[int, tuple[int, int]]:
+        if self.closed:
+            # Output keeps arriving in the sandbox while nothing is attached to it.
+            self.closed, kept, self.queue = False, self.queue, asyncio.Queue()
+            while not kept.empty():
+                if data := kept.get_nowait():
+                    self.queue.put_nowait(data)
+        self.unread = deque(frame for frame in self.history if frame.sequence > cursor)
+        return len(self.history), self.sizes[-1]
+
+    async def read(self) -> OutputFrame | None:
+        if not self.unread:
+            data = await self.queue.get()
+            for offset in range(0, len(data), MAX_PAYLOAD):
+                payload = data[offset : offset + MAX_PAYLOAD]
+                end = self.history[-1].end if self.history else 0
+                self.history.append(
+                    OutputFrame(
+                        len(self.history) + 1, payload, self.sizes[-1], end=end + len(payload)
+                    )
+                )
+                self.unread.append(self.history[-1])
+        return self.unread.popleft() if self.unread else None
 
     async def write(self, data: bytes) -> None:
         await asyncio.sleep(0)

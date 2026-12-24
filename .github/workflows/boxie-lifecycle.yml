@@ -56,14 +56,15 @@ jobs:
         run: |
           docker build -f infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie -t boxie:lifecycle .
           uv run --locked pytest -m '' packages/boxie/tests/test_packaging.py
-      - name: Verify packaged job capture executables
+      - name: Verify packaged job capture and terminal executables
         run: |
           uv run --no-project packages/boxie/sandbox/build-capture.py --check
           docker run --rm -i --init=false --tmpfs /workspace --entrypoint python boxie:lifecycle - > /dev/null <<'PYTHON'
           import os
           import time
           from pathlib import Path
-          from boxie.sandbox.capture_binary import job_capture_mount
+          from boxie.sandbox.capture_binary import job_capture_mount, terminal_holder_mount
+          terminal_holder_mount(Path("/tmp"))
           program = job_capture_mount(Path("/tmp"))["Source"]
           os.execv(program, [program, "4096", str(int(time.time()) + 60), "--", "/bin/true"])
           PYTHON
@@ -91,12 +92,14 @@ jobs:
           PYTHON
           export BOXIE_TEST_SERVER="$RUNNER_TEMP/boxie-test-server"
           uv run pytest -m integration packages/boxie/tests/test_temporal_lifecycle.py -vv --durations=10
-      - name: 🧪 Recover noninteractive jobs across supervisor crashes
+      - name: 🧪 Recover jobs and terminals across supervisor crashes
         timeout-minutes: 8
         env:
           BOXIE_JOB_TEST_RUNTIME: runsc
         run: >-
           uv run --locked pytest -m integration packages/boxie/tests/integration/test_job_recovery.py
+          packages/boxie/tests/integration/test_terminal_recovery.py
+          packages/boxie/tests/integration/test_terminal_program.py
           packages/boxie/tests/test_job_receipts.py packages/boxie/tests/test_job_capture.py -vv --durations=4
       - name: 🗂️ Enable persistent journal for the collector smoke
         run: |

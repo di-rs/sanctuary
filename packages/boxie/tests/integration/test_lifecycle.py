@@ -357,11 +357,13 @@ def test_sustained_journal_failure_across_supervisor_restart(
                 "--force-recreate",
                 "supervisor",
             )
-            async with asyncio.timeout(40):
+            # An open terminal is kept for its 90 second control lease, in case the
+            # journal becomes writable again.
+            async with asyncio.timeout(40 if unknown_create else 130):
                 while stack.children():
                     await asyncio.sleep(0.2)
             # Profiles alone remain writable for bootstrap; execution.json and its
-            # parent stay read-only. Physical deletion proves startup reached cleanup.
+            # parent stay read-only. Physical deletion proves cleanup still runs.
             logs = await asyncio.to_thread(
                 stack.runtime_command, "logs", "--no-color", "--no-log-prefix", "supervisor"
             )

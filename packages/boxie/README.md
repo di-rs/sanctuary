@@ -2,7 +2,8 @@
 
 Boxie runs shell scripts and terminals in isolated Linux sandboxes. A running
 script keeps going when Boxie's supervisor restarts or crashes, and its output,
-saved files and exit status are stored for collection by job ID.
+saved files and exit status are stored for collection by job ID. An open terminal
+keeps going too, and its client can reconnect to the same shell.
 
 Boxie works through a private API. The browser playground is one consumer, and
 Boxie can also run independently.

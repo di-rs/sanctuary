@@ -72,12 +72,24 @@ def run_supervisor(
             (root / "barrier").write_text("cut_log")
 
         async def create(self, name: str, config: dict[str, Any]) -> None:
-            assert not config["Tty"] and not config["OpenStdin"] and not config["AttachStdin"]
+            shell = root / "shell.sh"
+            interactive = shell.exists()
+            assert not config["Tty"]
+            assert config["OpenStdin"] is config["AttachStdin"] is interactive
             # Only this fixture can write the independent command-effect counter.
             config["HostConfig"]["Runtime"] = runtime
             config["HostConfig"]["Mounts"].append(
                 {"Type": "bind", "Source": str(root / "counter"), "Target": "/evidence"}
             )
+            if interactive:
+                config["HostConfig"]["Mounts"].append(
+                    {
+                        "Type": "bind",
+                        "Source": str(shell),
+                        "Target": "/opt/boxie/shell.sh",
+                        "ReadOnly": True,
+                    }
+                )
             await super().create(name, config)
 
         async def start(self, identifier: str) -> None:

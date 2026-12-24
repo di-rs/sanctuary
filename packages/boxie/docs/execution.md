@@ -50,7 +50,7 @@ cannot block other deadlines.
 
 Terminals close when termination begins. Capacity slots and artifacts remain
 reserved until Docker confirms deletion. An API restart does not stop the
-supervisor. A supervisor restart ends terminals and leaves running jobs alone.
+supervisor. A supervisor restart leaves running jobs and open terminals alone.
 
 ### Recover after a crash
 
@@ -146,11 +146,46 @@ The test fixture uses Docker's `runc` locally. The
 [pull-request workflow](../../../.github/workflows/boxie-lifecycle.yml) runs the
 same cases with `runsc`.
 
-To verify the packaged amd64 and arm64 capture programs against their C
+To verify the packaged amd64 and arm64 capture and terminal programs against their C
 source, run the same reproducible build check as CI from the repository root.
 
 ```sh
 uv run --no-project packages/boxie/sandbox/build-capture.py --check
+```
+
+## Terminal recovery
+
+An open terminal keeps running while the supervisor restarts, whether the
+supervisor stopped cleanly or crashed. A static program, mounted read-only, runs
+as PID 1 in the container. It owns the PTY and keeps the latest 1 MiB or 4096
+frames of numbered output in the container's memory. The replacement supervisor
+attaches to it, collects that output and accepts clients again. While a
+supervisor is attached, a command that prints faster than the supervisor reads
+is slowed down, not cut.
+
+| Interruption | What a reconnecting client finds |
+| --- | --- |
+| While the terminal is open | The same shell, with its variables, files and running commands. Output produced during the outage is replayed, or reported as a gap if it exceeded the retained amount. |
+| While the terminal is still starting | The terminal ends with `supervisor_restart`. |
+| The shell exits during the outage | The terminal ends with `exited`. Output from the outage is lost. |
+| No supervisor is available past the absolute deadline | The program in the container ends the shell. |
+| PostgreSQL or Docker is unavailable, or the journal cannot be written, when the supervisor returns | The supervisor keeps the terminal and retries for up to 90 seconds, then ends it with `control_plane_lost`. |
+| Docker drops the attachment while the supervisor runs | A short pause. The supervisor attaches again and continues from the last sequence it received. A client that types or resizes during the pause may be disconnected and can reconnect. |
+
+Nobody can type or reconnect during an outage, so the replacement restarts the
+disconnect grace and allows at least that long before the idle deadline. It
+never extends the absolute deadline. Idle time is not enforced while no
+supervisor runs.
+
+Terminal output is not written to disk. A container created before this program
+was introduced has no PTY to rejoin, so its terminal ends at the first restart.
+
+The [terminal restart test](../tests/integration/test_terminal_recovery.py) stops
+and kills a supervisor under a connected client, then checks that a new client
+reaches the same process. It needs the same setup as the job test.
+
+```sh
+uv run --locked pytest -m integration packages/boxie/tests/integration/test_terminal_recovery.py
 ```
 
 ## Artifacts
@@ -245,14 +280,15 @@ bounded HTTP JSON responses:
 | 401 | Invalid supervisor credentials |
 | 404 | Resource ownership is unavailable |
 | 409 | The lifecycle state does not allow attachment |
+| 503 | A replacement supervisor has not taken the terminal over yet |
 
 The API authenticates consumers before contacting the supervisor. It maps an
 internal authentication failure or an unsupported denial code to 503.
 
 Only a browser-origin attach after downstream WebSocket acceptance acquires an
-epoch. Opening the private relay alone does not renew disconnect grace. The
-supervisor attaches to Docker before starting the container, preserving initial
-output even without Docker logs.
+epoch. Opening the private relay alone does not renew disconnect grace. PID 1
+in the container retains output until a supervisor first attaches, so initial
+output is preserved even without Docker logs.
 
 ## Embedded Temporal execution
 
@@ -330,7 +366,7 @@ full save succeeds. An uncertain create plus lost journal writes may
 still require operator investigation.
 
 Worker execution shares the supervisor process and its Docker trust boundary.
-Restarting it ends PTYs but not jobs. Shutdown closes terminal admission, drains SDK work within
+Jobs and open terminals outlive it. Shutdown closes terminal admission, drains SDK work within
 its 25-second grace, and retains uncertain physical operations for restart cleanup.
 
 ## Verification

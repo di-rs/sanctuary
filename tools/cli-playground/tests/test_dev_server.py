@@ -30,9 +30,9 @@ def test_terminal_executes_preserves_input_resizes_and_cleans_up(tmp_path: Path)
             output = b""
             async with asyncio.timeout(10):
                 while expected not in output:
-                    chunk = await terminal.read()
-                    assert chunk, output
-                    output += chunk
+                    frame = await terminal.read()
+                    assert frame, output
+                    output += frame.data
             return output
 
         try:

@@ -12,6 +12,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from boxie.sandbox.capture_binary import TERMINAL_HOLDER_PATH
 from websockets.asyncio.client import connect
 
 from boxie_test_support.native_terminal import Session
@@ -50,8 +51,11 @@ def inspect_sandbox(sandbox_id: str) -> None:
         if f"size={size}" not in host["Tmpfs"][target]:
             raise RuntimeError("Sandbox tmpfs size constraint failed")
     mounts = data["Mounts"]
-    if len(mounts) != 1 or mounts[0]["RW"] or mounts[0]["Destination"] != "/opt/artifact":
-        raise RuntimeError("Sandbox artifact must be the only read-only bind")
+    if any(mount["RW"] for mount in mounts) or sorted(mount["Destination"] for mount in mounts) != [
+        TERMINAL_HOLDER_PATH,
+        "/opt/artifact",
+    ]:
+        raise RuntimeError("Sandbox must bind only its artifact and terminal program, read-only")
     if host["LogConfig"]["Type"] != "none":
         raise RuntimeError("Sandbox Docker logs must be disabled")
     for target in ("/workspace", "/tmp"):

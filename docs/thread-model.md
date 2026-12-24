@@ -74,7 +74,11 @@ Advisory secret scans must not publish credential values and run without credent
   and resource limits, including during recovery. The supervisor supplies the
   read-only job capture executable. The workload can write to its output pipes.
   Only the capture process should be able to publish the completion record in
-  the Docker log. That log and `job_results` hold consumer output, so protect
+  the Docker log. In a terminal, a read-only program supplied the same way owns
+  the PTY. The shell must not be able to write to that program's output stream,
+  because the supervisor trusts its frames for sequence numbers and output limits.
+  Terminal output stays in the sandbox's memory and never reaches the Docker log.
+  The job log and `job_results` hold consumer output, so protect
   Docker's data directory like the database. Names in a job's saved files are
   untrusted at every reader, including the client that extracts them.
 - **PR metadata to repository labels:** The pinned third-party label action reads
