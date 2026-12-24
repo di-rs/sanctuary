@@ -80,8 +80,9 @@ the shell; `exit` ends execution. Missing commands return 127. Syntax errors ret
 ## Startup and configuration
 
 Startup skips profile and rc files, including inherited `ENV` and
-`BASH_ENV`. In Bash mode, `--rcfile FILE` sources one file for an interactive session. Or
-use the `.` command. This is a known difference from strict shell compatibility.
+`BASH_ENV`. To load configuration, use the `.` command, or `--rcfile FILE` for an
+interactive session in Bash mode. This is a known difference from strict shell
+compatibility.
 
 ## Interrupting commands
 
