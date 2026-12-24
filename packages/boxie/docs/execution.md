@@ -167,6 +167,7 @@ attaches to it, collects that output and accepts clients again.
 | While the terminal is still starting | The terminal ends with `supervisor_restart`. |
 | The shell exits during the outage | The terminal ends with `exited`. Output from the outage is lost. |
 | No supervisor is available past the absolute deadline | The program in the container ends the shell. |
+| PostgreSQL or Docker is unavailable when the supervisor returns | The supervisor retries the takeover for up to 90 seconds, then ends the terminal. |
 | Docker drops the attachment while the supervisor runs | No interruption beyond a short pause. The supervisor attaches again and continues from the last sequence it received. |
 
 Nobody can type or reconnect during an outage, so the replacement restarts the

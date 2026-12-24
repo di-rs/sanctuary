@@ -141,6 +141,32 @@ def test_outage_grants_a_full_reconnect_grace_but_not_a_longer_lifetime(tmp_path
     run(tmp_path, exercise)
 
 
+def test_slow_recovery_does_not_use_up_the_reconnect_grace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise(
+        old: Supervisor,
+        replacement: Supervisor,
+        request: EnsureRequest,
+        daemon: Daemon,
+        clock: Clock,
+        guard: Guard,
+    ) -> None:
+        policy = request.spec.policy
+        clock.advance(policy.idle_seconds + 1)
+
+        async def slow(*_: object) -> bool:
+            clock.advance(40)
+            return True
+
+        monkeypatch.setattr(guard, "adopt_terminal", slow)
+        await replacement.start()
+        timers = replacement.executions[request.ref.id].timers
+        assert timers.idle == timers.disconnect == clock.monotonic() + policy.disconnect_seconds
+
+    run(tmp_path, exercise)
+
+
 def test_failed_rejoin_leaves_the_sandbox_running_for_a_retry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

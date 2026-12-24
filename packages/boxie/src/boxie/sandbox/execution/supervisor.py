@@ -647,9 +647,7 @@ class Supervisor:
                 self._adopt(record)
                 record.container_id = info.id
                 record.attached, record.disconnected_at = False, self.clock()
-                execution.timers.disconnect = (
-                    self.monotonic() + record.spec.policy.disconnect_seconds
-                )
+                self._restore_user_deadlines(record)
                 execution.terminal = terminal
                 self._changed(record)
         finally:
