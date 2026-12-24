@@ -2152,6 +2152,29 @@ fn break_in_an_int_trap_leaves_only_the_loop() -> anyhow::Result<()> {
 }
 
 #[test]
+fn the_exit_trap_runs_after_an_interrupt() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let commands =
+        "trap 'echo cleaned $?; /bin/echo done' EXIT; echo started; /bin/sleep 30; echo resumed";
+    let script = home.child("script");
+    script.write_str(commands)?;
+    let path = script.path().to_str().unwrap();
+    for args in [
+        &["--bash", "-i", "-c", commands][..],
+        &["--bash", "-i", path],
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), args, &[])?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect("cleaned 130")?;
+        terminal.expect("done")?;
+        terminal.finish(130)?;
+    }
+    Ok(())
+}
+
+#[test]
 fn a_subshell_leaves_the_int_trap_to_its_parent() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;

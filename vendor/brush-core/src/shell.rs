@@ -419,6 +419,13 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
         }
     }
 
+    /// Forgets any interrupt noted so far.
+    pub(crate) fn clear_interrupt(&self) {
+        if let Some(flag) = &self.interrupt_flag {
+            flag.store(false, Ordering::Relaxed);
+        }
+    }
+
     fn is_interrupted(&self) -> bool {
         self.interrupt_flag
             .as_ref()
@@ -465,9 +472,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             return Ok(Some(ExecutionResult::interrupted()));
         };
 
-        if let Some(flag) = &self.interrupt_flag {
-            flag.store(false, Ordering::Relaxed);
-        }
+        self.clear_interrupt();
         let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
         let leaves = result.is_return_or_exit()
             || (params.in_loop && (result.is_break() || result.is_continue()));
