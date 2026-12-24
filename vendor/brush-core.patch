@@ -88,18 +88,19 @@ index d419cbd..23040b7 100644
      // shell to run the substitution.
  
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..4a55f06 100644
+index 58e6397..90a8e06 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
-@@ -4,6 +4,7 @@ use std::borrow::Cow;
+@@ -4,6 +4,8 @@ use std::borrow::Cow;
  use std::collections::VecDeque;
  use std::io::Write;
  use std::path::{Path, PathBuf};
 +use std::sync::atomic::Ordering;
++use std::task::Poll;
  
  use crate::arithmetic::{self, ExpandAndEvaluate};
  use crate::commands::{self, CommandArg};
-@@ -40,9 +41,33 @@ pub struct ExecutionParameters {
+@@ -40,9 +42,33 @@ pub struct ExecutionParameters {
      /// Whether `errexit` (exit on error) behavior should be
      /// suppressed in this execution context. Defaults to `false`.
      pub suppress_errexit: bool,
@@ -133,7 +134,7 @@ index 58e6397..4a55f06 100644
      /// Returns the standard input file; usable with `write!` et al.
      ///
      /// # Arguments
-@@ -305,6 +330,12 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
+@@ -305,6 +331,12 @@ fn spawn_async_ao_list_in_task<'a, SE: extensions::ShellExtensions>(
  
      // Mark the child shell as not interactive; we don't want it messing with the terminal too much.
      cloned_shell.options_mut().interactive = false;
@@ -146,7 +147,7 @@ index 58e6397..4a55f06 100644
  
      // Redirect stdin to null, per spec.
      if let Ok(null) = openfiles::null() {
-@@ -389,6 +420,10 @@ impl Execute for ast::Pipeline {
+@@ -389,6 +421,10 @@ impl Execute for ast::Pipeline {
          shell: &mut Shell<impl extensions::ShellExtensions>,
          params: &ExecutionParameters,
      ) -> Result<ExecutionResult, error::Error> {
@@ -157,7 +158,7 @@ index 58e6397..4a55f06 100644
          // Capture current timing if so requested.
          let stopwatch = self
              .timed
-@@ -405,7 +440,13 @@ impl Execute for ast::Pipeline {
+@@ -405,7 +441,13 @@ impl Execute for ast::Pipeline {
  
          // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
          // as needed.
@@ -172,7 +173,7 @@ index 58e6397..4a55f06 100644
  
          // Wait for the processes. This also has a side effect of updating pipeline status.
          let mut result =
-@@ -420,6 +461,10 @@ impl Execute for ast::Pipeline {
+@@ -420,6 +462,10 @@ impl Execute for ast::Pipeline {
          // Update exit status.
          shell.set_last_exit_status(result.exit_code.into());
  
@@ -183,7 +184,7 @@ index 58e6397..4a55f06 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -543,7 +588,7 @@ async fn spawn_pipeline_processes(
+@@ -543,7 +589,7 @@ async fn spawn_pipeline_processes(
          let pipeline_context = if !run_in_current_shell {
              // Make sure that all commands in the pipeline are in the same process group.
              if current_pipeline_index > 0 {
@@ -192,7 +193,54 @@ index 58e6397..4a55f06 100644
              }
  
              PipelineExecutionContext {
-@@ -598,18 +643,40 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -588,6 +634,46 @@ async fn spawn_pipeline_processes(
+     Ok(spawn_results)
+ }
+ 
++/// What happened to the programs of a pipeline's later stages.
++enum ProgramEvent {
++    /// SIGINT terminated one of them.
++    Interrupted,
++    /// None of them is running.
++    AllExited,
++}
++
++/// Waits for one of the events asked for.
++///
++/// # Arguments
++///
++/// * `spawn_results` - The later stages.
++/// * `on_interrupt` - Whether to report that SIGINT terminated a program.
++/// * `on_exit` - Whether to report that no program is running.
++async fn watch_programs(
++    spawn_results: &mut VecDeque<ExecutionSpawnResult>,
++    on_interrupt: bool,
++    on_exit: bool,
++) -> ProgramEvent {
++    std::future::poll_fn(|cx| {
++        let mut interrupted = false;
++        let mut running = false;
++        for spawn_result in spawn_results.iter_mut() {
++            if let ExecutionSpawnResult::StartedProcess(child) = spawn_result {
++                running |= child.poll_exit(cx).is_pending();
++                interrupted |= child.interrupted_flag().load(Ordering::Relaxed);
++            }
++        }
++        if on_interrupt && interrupted {
++            Poll::Ready(ProgramEvent::Interrupted)
++        } else if on_exit && !running {
++            Poll::Ready(ProgramEvent::AllExited)
++        } else {
++            Poll::Pending
++        }
++    })
++    .await
++}
++
+ async fn wait_for_pipeline_processes_and_update_status(
+     pipeline: &ast::Pipeline,
+     mut process_spawn_results: VecDeque<ExecutionSpawnResult>,
+@@ -598,18 +684,62 @@ async fn wait_for_pipeline_processes_and_update_status(
      let mut stopped_children = vec![];
      let mut last_failure_exit_code: Option<ExecutionExitCode> = None;
  
@@ -214,6 +262,8 @@ index 58e6397..4a55f06 100644
 -            child.wait().await?
 +            let wait = child.wait();
 +            tokio::pin!(wait);
++            let mut on_interrupt = shell.interrupt_flag().is_some();
++            let mut foreground_group = program_group.filter(|_| interrupted.is_none());
 +            loop {
 +                tokio::select! {
 +                    result = &mut wait => break result?,
@@ -222,6 +272,26 @@ index 58e6397..4a55f06 100644
 +                            sys::signal::interrupt_process_group(group);
 +                        }
 +                    }
++                    event = watch_programs(
++                        &mut process_spawn_results,
++                        on_interrupt,
++                        foreground_group.is_some(),
++                    ), if on_interrupt || foreground_group.is_some() => match event {
++                        // This stage may be blocked in the shell, where only the flag can end it.
++                        ProgramEvent::Interrupted => {
++                            shell.note_interrupted_program();
++                            on_interrupt = false;
++                        }
++                        // Only the shell's own stages are left, so the terminal has to interrupt
++                        // the shell.
++                        ProgramEvent::AllExited => {
++                            if let Some(group) = foreground_group.take()
++                                && sys::signal::check_process_group_signalable(group).is_err()
++                            {
++                                sys::terminal::move_self_to_foreground()?;
++                            }
++                        }
++                    },
 +                }
 +            }
          };
@@ -234,7 +304,7 @@ index 58e6397..4a55f06 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -690,6 +757,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
+@@ -690,6 +820,7 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::Command {
                      // An owned shell is a discarded clone, so this stage can run asynchronously.
                      // That lets the pipeline start readers before writers fill the pipe.
                      commands::ShellForCommand::OwnedShell { target, .. } => {
@@ -242,7 +312,7 @@ index 58e6397..4a55f06 100644
                          let task = spawn_compound_in_subshell(*target, compound.clone(), params);
                          Ok(ExecutionSpawnResult::StartedTask(task.await))
                      }
-@@ -790,6 +858,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -790,6 +921,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -250,7 +320,7 @@ index 58e6397..4a55f06 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
-@@ -856,6 +925,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -856,6 +988,7 @@ impl Execute for ast::ForClauseCommand {
              shell.current_shell_args().to_vec()
          };
  
@@ -258,7 +328,7 @@ index 58e6397..4a55f06 100644
          for value in expanded_values {
              if shell.options().print_commands_and_arguments {
                  if let Some(unexpanded_values) = &self.values {
-@@ -885,7 +955,7 @@ impl Execute for ast::ForClauseCommand {
+@@ -885,7 +1018,7 @@ impl Execute for ast::ForClauseCommand {
                  EnvironmentScope::Global,
              )?;
  
@@ -267,7 +337,7 @@ index 58e6397..4a55f06 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1041,7 +1111,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1041,7 +1174,8 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
          let mut result = ExecutionResult::success();
  
          // Execute loop condition with errexit suppressed
@@ -277,7 +347,7 @@ index 58e6397..4a55f06 100644
          condition_params.suppress_errexit = true;
  
          loop {
-@@ -1063,7 +1134,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
+@@ -1063,7 +1197,7 @@ impl Execute for (WhileOrUntil, &ast::WhileOrUntilClauseCommand) {
                  break;
              }
  
@@ -286,7 +356,7 @@ index 58e6397..4a55f06 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1114,6 +1185,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1114,6 +1248,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
              initializer.eval(shell, params, true).await?;
          }
  
@@ -294,7 +364,7 @@ index 58e6397..4a55f06 100644
          loop {
              if let Some(condition) = &self.condition {
                  // An empty condition (e.g., `for (( ; ; ))`) means "always true".
-@@ -1122,7 +1194,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
+@@ -1122,7 +1257,7 @@ impl Execute for ast::ArithmeticForClauseCommand {
                  }
              }
  
@@ -303,7 +373,7 @@ index 58e6397..4a55f06 100644
              if result.is_return_or_exit() {
                  break;
              }
-@@ -1214,6 +1286,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+@@ -1214,6 +1349,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                  CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                      if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                      {
@@ -340,21 +410,28 @@ index 418a2b4..f2d09af 100644
      }
  }
 diff --git a/src/processes.rs b/src/processes.rs
-index 334c3a4..0f261f8 100644
+index 334c3a4..c477c5c 100644
 --- a/src/processes.rs
 +++ b/src/processes.rs
-@@ -1,6 +1,9 @@
+@@ -1,6 +1,10 @@
  //! Process management
  
 -use std::{path::PathBuf, sync::PoisonError};
 +use std::{
 +    path::PathBuf,
 +    sync::{Arc, PoisonError, atomic::AtomicBool},
++    task::{Poll, ready},
 +};
  
  use futures::FutureExt;
  
-@@ -21,6 +24,8 @@ pub struct ChildProcess {
+@@ -17,10 +21,14 @@ pub struct ChildProcess {
+     /// It's only ever reached through `&mut self` (with `get_mut`, which never locks); the
+     /// mutex just makes this `Sync` without the future having to be.
+     exec_future: std::sync::Mutex<WaitableChildProcess>,
++    /// What `exec_future` yielded, once it has and until the result is collected.
++    exited: Option<Result<ExecutionResult, std::io::Error>>,
+     /// The process ID of the child, if it's a native process of the shell's.
      pid: Option<sys::process::ProcessId>,
      /// If available, the process group ID of the child.
      pgid: Option<sys::process::ProcessId>,
@@ -363,15 +440,18 @@ index 334c3a4..0f261f8 100644
  }
  
  impl ChildProcess {
-@@ -37,6 +42,7 @@ impl ChildProcess {
+@@ -35,8 +43,10 @@ impl ChildProcess {
+     ) -> Self {
+         Self {
              exec_future: std::sync::Mutex::new(Box::pin(future)),
++            exited: None,
              pid: None,
              pgid: None,
 +            interrupted: Arc::default(),
          }
      }
  
-@@ -47,15 +53,19 @@ impl ChildProcess {
+@@ -47,15 +57,19 @@ impl ChildProcess {
      ///
      /// * `pid` - The process ID, if known.
      /// * `pgid` - The process group ID, if the process has one.
@@ -392,7 +472,7 @@ index 334c3a4..0f261f8 100644
          self
      }
  
-@@ -69,6 +79,11 @@ impl ChildProcess {
+@@ -69,8 +83,29 @@ impl ChildProcess {
          self.pgid
      }
  
@@ -401,10 +481,39 @@ index 334c3a4..0f261f8 100644
 +        Arc::clone(&self.interrupted)
 +    }
 +
++    /// Checks for the process's exit, keeping its result for whoever waits for the process.
++    pub(crate) fn poll_exit(&mut self, cx: &mut std::task::Context<'_>) -> Poll<()> {
++        if self.exited.is_none() {
++            let future = self
++                .exec_future
++                .get_mut()
++                .unwrap_or_else(PoisonError::into_inner);
++            self.exited = Some(ready!(future.poll_unpin(cx)));
++        }
++        Poll::Ready(())
++    }
++
      /// Waits for the process to exit.
      pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
++        if let Some(output) = self.exited.take() {
++            return Ok(ProcessWaitResult::Completed(output?));
++        }
++
          #[allow(unused_mut, reason = "only mutated on some platforms")]
-@@ -167,6 +182,9 @@ pub struct LaunchRequest {
+         let mut sigtstp = sys::signal::tstp_signal_listener()?;
+         #[allow(unused_mut, reason = "only mutated on some platforms")]
+@@ -121,6 +156,10 @@ impl ChildProcess {
+     }
+ 
+     pub(crate) fn poll(&mut self) -> Option<Result<ExecutionResult, error::Error>> {
++        if let Some(output) = self.exited.take() {
++            return Some(output.map_err(Into::into));
++        }
++
+         let checkable_future = self
+             .exec_future
+             .get_mut()
+@@ -167,6 +206,9 @@ pub struct LaunchRequest {
      /// Whether to kill the process if the shell drops the [`ChildProcess`] for it
      /// before it exits.
      pub kill_on_drop: bool,

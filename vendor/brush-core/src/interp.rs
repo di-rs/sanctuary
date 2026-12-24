@@ -5,6 +5,7 @@ use std::collections::VecDeque;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
+use std::task::Poll;
 
 use crate::arithmetic::{self, ExpandAndEvaluate};
 use crate::commands::{self, CommandArg};
@@ -633,6 +634,46 @@ async fn spawn_pipeline_processes(
     Ok(spawn_results)
 }
 
+/// What happened to the programs of a pipeline's later stages.
+enum ProgramEvent {
+    /// SIGINT terminated one of them.
+    Interrupted,
+    /// None of them is running.
+    AllExited,
+}
+
+/// Waits for one of the events asked for.
+///
+/// # Arguments
+///
+/// * `spawn_results` - The later stages.
+/// * `on_interrupt` - Whether to report that SIGINT terminated a program.
+/// * `on_exit` - Whether to report that no program is running.
+async fn watch_programs(
+    spawn_results: &mut VecDeque<ExecutionSpawnResult>,
+    on_interrupt: bool,
+    on_exit: bool,
+) -> ProgramEvent {
+    std::future::poll_fn(|cx| {
+        let mut interrupted = false;
+        let mut running = false;
+        for spawn_result in spawn_results.iter_mut() {
+            if let ExecutionSpawnResult::StartedProcess(child) = spawn_result {
+                running |= child.poll_exit(cx).is_pending();
+                interrupted |= child.interrupted_flag().load(Ordering::Relaxed);
+            }
+        }
+        if on_interrupt && interrupted {
+            Poll::Ready(ProgramEvent::Interrupted)
+        } else if on_exit && !running {
+            Poll::Ready(ProgramEvent::AllExited)
+        } else {
+            Poll::Pending
+        }
+    })
+    .await
+}
+
 async fn wait_for_pipeline_processes_and_update_status(
     pipeline: &ast::Pipeline,
     mut process_spawn_results: VecDeque<ExecutionSpawnResult>,
@@ -660,6 +701,8 @@ async fn wait_for_pipeline_processes_and_update_status(
         } else {
             let wait = child.wait();
             tokio::pin!(wait);
+            let mut on_interrupt = shell.interrupt_flag().is_some();
+            let mut foreground_group = program_group.filter(|_| interrupted.is_none());
             loop {
                 tokio::select! {
                     result = &mut wait => break result?,
@@ -668,6 +711,26 @@ async fn wait_for_pipeline_processes_and_update_status(
                             sys::signal::interrupt_process_group(group);
                         }
                     }
+                    event = watch_programs(
+                        &mut process_spawn_results,
+                        on_interrupt,
+                        foreground_group.is_some(),
+                    ), if on_interrupt || foreground_group.is_some() => match event {
+                        // This stage may be blocked in the shell, where only the flag can end it.
+                        ProgramEvent::Interrupted => {
+                            shell.note_interrupted_program();
+                            on_interrupt = false;
+                        }
+                        // Only the shell's own stages are left, so the terminal has to interrupt
+                        // the shell.
+                        ProgramEvent::AllExited => {
+                            if let Some(group) = foreground_group.take()
+                                && sys::signal::check_process_group_signalable(group).is_err()
+                            {
+                                sys::terminal::move_self_to_foreground()?;
+                            }
+                        }
+                    },
                 }
             }
         };
