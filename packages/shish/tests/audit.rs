@@ -2195,7 +2195,10 @@ fn interrupt_reaches_every_stage_of_a_pipeline() -> anyhow::Result<()> {
     interrupt("f() { /bin/sleep 30; }; f | /bin/sleep 30")?;
     interrupt("mkfifo fifo; /bin/true | { read -r x <>fifo; } | /bin/sleep 30")?;
     interrupt("mkfifo fifo; /bin/true | { read -r x <>fifo; }")?;
-    interrupt("/bin/true | { /bin/sleep 30 & wait; }")
+    interrupt("/bin/true | { /bin/sleep 30 & wait; }")?;
+    interrupt("/bin/true | { sleep 30; }")?;
+    interrupt("/bin/true | (sleep 30)")?;
+    interrupt("/bin/true | command sleep 30")
 }
 
 #[test]

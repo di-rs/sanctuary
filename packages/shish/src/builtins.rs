@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::process::ExitCode;
+use std::sync::atomic::Ordering;
 
 use brush_core::builtins::{
     Builtin, ContentOptions, ContentType, Invocation, ParseArgs, Registration, UsageError,
@@ -76,6 +77,11 @@ impl<SE: ShellExtensions> Builtin<SE> for Utility {
         let mut child = context.shell.process_launcher().spawn(request)?;
         loop {
             if let ProcessWaitResult::Completed(result) = child.wait().await? {
+                if child.is_interrupted()
+                    && let Some(flag) = context.shell.interrupt_flag()
+                {
+                    flag.store(true, Ordering::Relaxed);
+                }
                 return Ok(result);
             }
         }
