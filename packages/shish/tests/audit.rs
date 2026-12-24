@@ -2063,6 +2063,27 @@ fn the_line_continues_after_an_int_trap_ends_a_wait_or_read() -> anyhow::Result<
 }
 
 #[test]
+fn ignored_interrupts_do_not_end_wait_or_read() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap '' INT; { sleep 1; echo slept > slept; } & echo star''ted; wait; cat slept; read line; echo \"got:$line\"\n",
+    )?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    terminal.expect_screen_line("slept")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("typed\n")?;
+    terminal.expect("got:typed")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
 fn a_program_that_handles_the_interrupt_does_not_stop_the_line() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
