@@ -2099,6 +2099,19 @@ fn interrupting_a_command_substitution_does_not_run_its_command() -> anyhow::Res
 }
 
 #[test]
+fn break_in_an_int_trap_leaves_the_loop() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send("trap break INT; echo star''ted; while :; do :; done; echo le''ft\n")?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("left")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
 fn a_subshell_leaves_the_int_trap_to_its_parent() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;

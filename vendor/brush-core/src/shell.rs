@@ -460,7 +460,7 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
             flag.store(false, Ordering::Relaxed);
         }
         let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
-        Ok(result.is_return_or_exit().then_some(result))
+        Ok((!result.is_normal_flow()).then_some(result))
     }
 
     /// Returns the keywords that are reserved by the shell, in the order bash lists them.

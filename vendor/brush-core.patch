@@ -288,7 +288,7 @@ index e3af51f..4976075 100644
      pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
          let result = match self {
 diff --git a/src/shell.rs b/src/shell.rs
-index 80f7514..9093a4b 100644
+index 80f7514..791b39a 100644
 --- a/src/shell.rs
 +++ b/src/shell.rs
 @@ -3,14 +3,17 @@
@@ -412,7 +412,7 @@ index 80f7514..9093a4b 100644
 +            flag.store(false, Ordering::Relaxed);
 +        }
 +        let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
-+        Ok(result.is_return_or_exit().then_some(result))
++        Ok((!result.is_normal_flow()).then_some(result))
 +    }
 +
      /// Returns the keywords that are reserved by the shell, in the order bash lists them.
