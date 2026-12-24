@@ -2078,6 +2078,60 @@ fn a_program_that_handles_the_interrupt_does_not_stop_the_line() -> anyhow::Resu
 }
 
 #[test]
+fn interrupting_a_command_substitution_does_not_run_its_command() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    for command in [
+        "echo ran > \"$(echo star''ted >&2; while :; do :; done)output\"",
+        "X=$(echo star''ted >&2; while :; do :; done) /bin/sh -c 'echo ran > output'",
+        "for i in a$(echo star''ted >&2; sleep 30); do echo ran > output; done",
+    ] {
+        terminal.send(&format!("{command}\n"))?;
+        terminal.expect("started")?;
+        terminal.send("\x03")?;
+        terminal.expect("shish-test> ")?;
+    }
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)?;
+    home.child("output").assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
+fn a_subshell_leaves_the_int_trap_to_its_parent() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap 'echo cau''ght' INT; echo \"[$(echo star''ted >&2; while :; do :; done)]\"\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("[]")?;
+    terminal.expect("caught")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn startup_file_utilities_can_read_the_terminal() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("echo rea''dy; cat /dev/tty > answer; PS1='after> '\n")?;
+    let path = startup.path().to_str().unwrap();
+    let mut terminal =
+        support::pty::Pty::new(home.path(), &["--bash", "-i", "--rcfile", path], &[])?;
+    terminal.expect("ready")?;
+    terminal.send("typed\n\x04")?;
+    terminal.expect("after> ")?;
+    terminal.send("exit\n")?;
+    terminal.finish(0)?;
+    home.child("answer").assert("typed\n");
+    Ok(())
+}
+
+#[test]
 fn rcfile_is_sourced_before_the_first_prompt() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let startup = home.child("startup");

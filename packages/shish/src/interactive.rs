@@ -1,6 +1,5 @@
 use std::io::Write as _;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use brush_core::{ExecutionExitCode, Shell, ShellValue, SourceInfo};
 use brush_interactive::{
@@ -35,7 +34,7 @@ async fn read_commands(shared: &ShellRef, editor: &mut impl InputBackend) -> any
             if run_prompt_commands(&mut shell).await? {
                 return Ok(());
             }
-            clear_interrupt(&shell);
+            crate::interrupt::clear(&shell);
             let prompt = InteractivePrompt {
                 prompt: shell.compose_prompt().await?,
                 alt_side_prompt: shell.compose_alt_side_prompt().await?,
@@ -44,7 +43,7 @@ async fn read_commands(shared: &ShellRef, editor: &mut impl InputBackend) -> any
             drop(shell);
             prompt
         };
-        clear_interrupt(&*shared.lock().await);
+        crate::interrupt::clear(&*shared.lock().await);
         let input = editor.read_line(shared, prompt).await?;
         let mut shell = shared.lock().await;
         let line = match input {
@@ -94,19 +93,13 @@ async fn execute(
     } else if editing {
         editor.set_read_buffer(String::new(), 0);
     }
-    clear_interrupt(shell);
+    crate::interrupt::clear(shell);
     match result {
         Ok(result) => Ok(result.is_exit()),
         Err(error) => {
             shell.display_error(&mut shell.stderr(), &error)?;
             Ok(false)
         }
-    }
-}
-
-fn clear_interrupt(shell: &Shell) {
-    if let Some(flag) = shell.interrupt_flag() {
-        flag.store(false, Ordering::Relaxed);
     }
 }
 

@@ -1,5 +1,21 @@
+diff --git a/src/commands.rs b/src/commands.rs
+index d419cbd..bedf9af 100644
+--- a/src/commands.rs
++++ b/src/commands.rs
+@@ -879,6 +879,11 @@ pub(crate) async fn invoke_command_in_subshell_and_get_output(
+     // Store the status.
+     shell.set_last_exit_status(cmd_result.exit_code.into());
+ 
++    // Without an `INT` trap, an interrupt also abandons whatever needed the output.
++    if shell.abandons_on_interrupt() {
++        return Err(error::ErrorKind::Interrupted.into());
++    }
++
+     // Note: $_ is naturally isolated from the parent because we cloned the
+     // shell to run the substitution.
+ 
 diff --git a/src/interp.rs b/src/interp.rs
-index 58e6397..ee28af9 100644
+index 58e6397..fc6e819 100644
 --- a/src/interp.rs
 +++ b/src/interp.rs
 @@ -4,6 +4,7 @@ use std::borrow::Cow;
@@ -29,7 +45,22 @@ index 58e6397..ee28af9 100644
          // Capture current timing if so requested.
          let stopwatch = self
              .timed
-@@ -420,6 +426,10 @@ impl Execute for ast::Pipeline {
+@@ -405,7 +411,13 @@ impl Execute for ast::Pipeline {
+ 
+         // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
+         // as needed.
+-        let spawn_results = spawn_pipeline_processes(self, shell, &params).await?;
++        let spawn_results = match spawn_pipeline_processes(self, shell, &params).await {
++            Err(err) if matches!(err.kind(), error::ErrorKind::Interrupted) => {
++                shell.set_last_exit_status(ExecutionExitCode::Interrupted.into());
++                return Ok(ExecutionResult::interrupted());
++            }
++            spawn_results => spawn_results?,
++        };
+ 
+         // Wait for the processes. This also has a side effect of updating pipeline status.
+         let mut result =
+@@ -420,6 +432,10 @@ impl Execute for ast::Pipeline {
          // Update exit status.
          shell.set_last_exit_status(result.exit_code.into());
  
@@ -40,7 +71,7 @@ index 58e6397..ee28af9 100644
          // Fire the ERR trap if the pipeline failed in a non-conditional context.
          // We reuse `suppress_errexit` here because bash suppresses the ERR trap in
          // exactly the same contexts it suppresses errexit (conditionals, `!`-prefixed
-@@ -602,6 +612,7 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -602,6 +618,7 @@ async fn wait_for_pipeline_processes_and_update_status(
      shell.last_pipeline_statuses_mut().clear();
  
      while let Some(child) = process_spawn_results.pop_front() {
@@ -48,7 +79,7 @@ index 58e6397..ee28af9 100644
          let wait_result = if !stopped_children.is_empty() {
              child.poll().await?
          } else {
-@@ -610,6 +621,9 @@ async fn wait_for_pipeline_processes_and_update_status(
+@@ -610,6 +627,9 @@ async fn wait_for_pipeline_processes_and_update_status(
  
          match wait_result {
              ExecutionWaitResult::Completed(current_result) => {
@@ -58,7 +89,7 @@ index 58e6397..ee28af9 100644
                  result = current_result;
                  shell.set_last_exit_status(result.exit_code.into());
                  shell
-@@ -790,6 +804,7 @@ impl Execute for ast::CoprocessCommand {
+@@ -790,6 +810,7 @@ impl Execute for ast::CoprocessCommand {
          // Crete a subshell that the coprocess will own and run in.
          let mut child_shell = shell.clone();
          child_shell.options_mut().interactive = false;
@@ -66,6 +97,16 @@ index 58e6397..ee28af9 100644
  
          // Setup redirection for the coprocess's shell's stdin/stdout.
          let mut child_params = params.clone();
+@@ -1214,6 +1235,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
+                 CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
+                     if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
+                     {
++                        if matches!(e.kind(), error::ErrorKind::Interrupted) {
++                            return Err(e);
++                        }
+                         writeln!(params.stderr(&context.shell), "error: {e}")?;
+                         return Ok(ExecutionResult::general_error().into());
+                     }
 diff --git a/src/openfiles.rs b/src/openfiles.rs
 index 418a2b4..f2d09af 100644
 --- a/src/openfiles.rs
@@ -246,20 +287,8 @@ index e3af51f..4976075 100644
      /// Waits for the command to complete.
      pub async fn wait(self) -> Result<ExecutionWaitResult, error::Error> {
          let result = match self {
-diff --git a/src/shell/builder.rs b/src/shell/builder.rs
-index 6b3bcdc..b665be0 100644
---- a/src/shell/builder.rs
-+++ b/src/shell/builder.rs
-@@ -281,6 +281,7 @@ impl<SE: extensions::ShellExtensions> Default for Shell<SE> {
-             parser_impl: crate::parser::ParserImpl::default(),
-             key_bindings: None,
-             history: None,
-+            interrupt_flag: None,
-         }
-     }
- }
 diff --git a/src/shell.rs b/src/shell.rs
-index 80f7514..16e76d9 100644
+index 80f7514..9093a4b 100644
 --- a/src/shell.rs
 +++ b/src/shell.rs
 @@ -3,14 +3,17 @@
@@ -295,6 +324,15 @@ index 80f7514..16e76d9 100644
  }
  
  impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
+@@ -170,7 +177,7 @@ impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
+             process_launcher: self.process_launcher.clone(),
+             task_spawner: self.task_spawner.clone(),
+             builtin_states: self.builtin_states.clone(),
+-            traps: self.traps.clone(),
++            traps: self.traps.for_subshell(),
+             open_files: self.open_files.clone(),
+             working_dir: self.working_dir.clone(),
+             env: self.env.clone(),
 @@ -207,6 +214,7 @@ impl<SE: extensions::ShellExtensions> Clone for Shell<SE> {
              history: self.history.clone(),
              depth: self.depth + 1,
@@ -303,7 +341,7 @@ index 80f7514..16e76d9 100644
          }
      }
  }
-@@ -385,6 +393,62 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
+@@ -385,6 +393,76 @@ impl<SE: extensions::ShellExtensions> Shell<SE> {
          }
      }
  
@@ -333,6 +371,25 @@ index 80f7514..16e76d9 100644
 +        }
 +    }
 +
++    fn is_interrupted(&self) -> bool {
++        self.interrupt_flag
++            .as_ref()
++            .is_some_and(|flag| flag.load(Ordering::Relaxed))
++    }
++
++    /// Returns the `INT` trap this shell should run. A subshell leaves its parent's trap to the
++    /// parent, but does ignore interrupts if the parent ignores them.
++    fn interrupt_trap(&self) -> Option<crate::traps::TrapSignal> {
++        let signal = crate::traps::TrapSignal::try_from("INT").ok()?;
++        let handler = self.traps.get_handler(signal)?;
++        (!handler.inherited || handler.command.is_empty()).then_some(signal)
++    }
++
++    /// Returns whether there's been an interrupt, and no `INT` trap to handle it.
++    pub(crate) fn abandons_on_interrupt(&self) -> bool {
++        self.is_interrupted() && self.interrupt_trap().is_none()
++    }
++
 +    /// Responds to an interrupt, if there's been one: runs the `INT` trap, and returns whether
 +    /// what's running should be abandoned instead.
 +    ///
@@ -343,22 +400,17 @@ index 80f7514..16e76d9 100644
 +        &mut self,
 +        params: &ExecutionParameters,
 +    ) -> Result<Option<ExecutionResult>, error::Error> {
-+        let Some(flag) = &self.interrupt_flag else {
-+            return Ok(None);
-+        };
-+        if !flag.load(Ordering::Relaxed) {
++        if !self.is_interrupted() {
 +            return Ok(None);
 +        }
-+
-+        let Some(signal) = crate::traps::TrapSignal::try_from("INT")
-+            .ok()
-+            .filter(|signal| self.traps.handles(*signal))
-+        else {
++        let Some(signal) = self.interrupt_trap() else {
 +            self.set_last_exit_status(ExecutionExitCode::Interrupted.into());
 +            return Ok(Some(ExecutionResult::interrupted()));
 +        };
 +
-+        flag.store(false, Ordering::Relaxed);
++        if let Some(flag) = &self.interrupt_flag {
++            flag.store(false, Ordering::Relaxed);
++        }
 +        let result = Box::pin(self.invoke_trap_handler(signal, params)).await?;
 +        Ok(result.is_return_or_exit().then_some(result))
 +    }
@@ -366,6 +418,33 @@ index 80f7514..16e76d9 100644
      /// Returns the keywords that are reserved by the shell, in the order bash lists them.
      pub(crate) fn get_keywords(&self) -> impl IntoIterator<Item = &'static str> {
          keywords::keywords(self.options.sh_mode)
+diff --git a/src/shell/builder.rs b/src/shell/builder.rs
+index 6b3bcdc..b665be0 100644
+--- a/src/shell/builder.rs
++++ b/src/shell/builder.rs
+@@ -281,6 +281,7 @@ impl<SE: extensions::ShellExtensions> Default for Shell<SE> {
+             parser_impl: crate::parser::ParserImpl::default(),
+             key_bindings: None,
+             history: None,
++            interrupt_flag: None,
+         }
+     }
+ }
+diff --git a/src/shell/io.rs b/src/shell/io.rs
+index fff7496..8330740 100644
+--- a/src/shell/io.rs
++++ b/src/shell/io.rs
+@@ -82,6 +82,10 @@ impl<SE: extensions::ShellExtensions> crate::Shell<SE> {
+         err: &error::Error,
+     ) -> Result<(), error::Error> {
+         use crate::extensions::ErrorFormatter as _;
++        // The user knows about an interrupt already.
++        if matches!(err.kind(), error::ErrorKind::Interrupted) {
++            return Ok(());
++        }
+         let str = self.error_formatter.format_error(err, self);
+         write!(file, "{str}")?;
+ 
 diff --git a/src/sys/tokio_process.rs b/src/sys/tokio_process.rs
 index 14730d6..8fbd09f 100644
 --- a/src/sys/tokio_process.rs
@@ -411,3 +490,38 @@ index 14730d6..8fbd09f 100644
  }
  
  /// Replaces the current process with a new one. Returns only if that fails, with
+diff --git a/src/traps.rs b/src/traps.rs
+index e432488..d6d6187 100644
+--- a/src/traps.rs
++++ b/src/traps.rs
+@@ -170,6 +170,9 @@ pub struct TrapHandler {
+     pub command: String,
+     /// Source information for where the trap handler was defined.
+     pub source_info: crate::SourceInfo,
++    /// Whether a subshell got the handler from its parent, which runs it instead.
++    #[cfg_attr(feature = "serde", serde(default))]
++    pub inherited: bool,
+ }
+ 
+ /// Configuration for trap handlers in the shell.
+@@ -220,10 +223,20 @@ impl TrapHandlerConfig {
+             TrapHandler {
+                 command,
+                 source_info,
++                inherited: false,
+             },
+         );
+     }
+ 
++    /// Returns the handlers as a subshell sees them.
++    pub(crate) fn for_subshell(&self) -> Self {
++        let mut traps = self.clone();
++        for handler in traps.handlers.values_mut() {
++            handler.inherited = true;
++        }
++        traps
++    }
++
+     /// Removes handlers for a trap signal.
+     ///
+     /// # Arguments

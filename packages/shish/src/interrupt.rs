@@ -8,13 +8,14 @@ use std::time::Duration;
 use brush_core::builtins::{
     Builtin, ContentOptions, ContentType, Invocation, ParseArgs, Registration, UsageError,
 };
-use brush_core::extensions::DefaultShellExtensions;
+use brush_core::extensions::{DefaultShellExtensions, ShellExtensions};
 use brush_core::openfiles::{OpenFile, Stream};
 use brush_core::sys::poll::poll_for_input;
 use brush_core::{CommandArg, Error, ExecutionContext, ExecutionExitCode, ExecutionResult, Shell};
 
 type Entry = Registration<DefaultShellExtensions>;
 static BLOCKING: OnceLock<HashMap<&str, Entry>> = OnceLock::new();
+static WATCHING: AtomicBool = AtomicBool::new(false);
 const CHECK_INTERVAL: Duration = Duration::from_millis(50);
 const CTRL_C: u8 = 3;
 
@@ -22,7 +23,18 @@ pub fn watch(shell: &mut Shell) -> io::Result<()> {
     let flag = Arc::new(AtomicBool::new(false));
     signal_hook::flag::register(signal_hook::consts::SIGINT, Arc::clone(&flag))?;
     shell.set_interrupt_flag(Some(flag));
+    WATCHING.store(true, Ordering::Relaxed);
     Ok(())
+}
+
+pub fn clear(shell: &Shell) {
+    if let Some(flag) = shell.interrupt_flag() {
+        flag.store(false, Ordering::Relaxed);
+    }
+}
+
+pub fn is_background<SE: ShellExtensions>(shell: &Shell<SE>) -> bool {
+    WATCHING.load(Ordering::Relaxed) && shell.interrupt_flag().is_none()
 }
 
 pub fn register(builtins: &mut HashMap<String, Entry>) {

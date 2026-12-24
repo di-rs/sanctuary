@@ -411,7 +411,13 @@ impl Execute for ast::Pipeline {
 
         // Spawn all the processes required for the pipeline, connecting outputs/inputs with pipes
         // as needed.
-        let spawn_results = spawn_pipeline_processes(self, shell, &params).await?;
+        let spawn_results = match spawn_pipeline_processes(self, shell, &params).await {
+            Err(err) if matches!(err.kind(), error::ErrorKind::Interrupted) => {
+                shell.set_last_exit_status(ExecutionExitCode::Interrupted.into());
+                return Ok(ExecutionResult::interrupted());
+            }
+            spawn_results => spawn_results?,
+        };
 
         // Wait for the processes. This also has a side effect of updating pipeline status.
         let mut result =
@@ -1229,6 +1235,9 @@ impl<SE: extensions::ShellExtensions> ExecuteInPipeline<SE> for ast::SimpleComma
                 CommandPrefixOrSuffixItem::IoRedirect(redirect) => {
                     if let Err(e) = setup_redirect(&mut context.shell, &mut params, redirect).await
                     {
+                        if matches!(e.kind(), error::ErrorKind::Interrupted) {
+                            return Err(e);
+                        }
                         writeln!(params.stderr(&context.shell), "error: {e}")?;
                         return Ok(ExecutionResult::general_error().into());
                     }
