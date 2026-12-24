@@ -32,8 +32,8 @@ const tasks = [
   <section class="band split" aria-labelledby="parts">
     <div>
       <h2 id="parts">What runs inside what</h2>
-      <p>Sanctuary is three things that nest. Boxie is the service. It gives every run its own sandbox. Inside, Shish reads your script and already contains the commands the script calls.</p>
-      <p>Each part also works alone. Shish is a local shell, and every command is a standalone program.</p>
+      <p>Boxie is the service. It gives every run its own sandbox. Inside, Shish reads your script and calls the sandbox’s Ubuntu utilities, so scripts written for a normal Linux system behave as they do there.</p>
+      <p>Shish also works alone as a local shell. There it uses Sanctuary’s own Rust commands, each of which is a standalone program too.</p>
       <a class="text-link" href="/architecture/">See the whole architecture</a>
     </div>
     <Layers />
