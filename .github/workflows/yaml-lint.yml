@@ -42,7 +42,7 @@ jobs:
             if [[ -f "$file" && ! -L "$file" ]]; then
               files+=("./$file")
             fi
-          done < <(git ls-files -z -- '*.yml' '*.yaml' ':(exclude).agents/**' ':(exclude).codex/**' ':(exclude)**/node_modules/**' ':(exclude)**/target/**' ':(exclude)**/dist/**' ':(exclude)**/vendor/**' ':(exclude)**/generated/**' ':(exclude)tools/cli-playground/src/cli_playground/static/**')
+          done < <(git ls-files -z -- '*.yml' '*.yaml' ':(exclude).agents/**' ':(exclude).codex/**' ':(exclude)**/node_modules/**' ':(exclude)**/target/**' ':(exclude)**/dist/**' ':(exclude,glob)**/vendor/**' ':(exclude)**/generated/**' ':(exclude)tools/cli-playground/src/cli_playground/static/**')
           if (( ${#files[@]} )); then
             uvx --from yamllint==1.38.0 yamllint -c .yamllint.yml -- "${files[@]}"
           fi
