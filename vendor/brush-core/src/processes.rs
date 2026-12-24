@@ -3,6 +3,7 @@
 use std::{
     path::PathBuf,
     sync::{Arc, PoisonError, atomic::AtomicBool},
+    task::{Poll, ready},
 };
 
 use futures::FutureExt;
@@ -20,6 +21,8 @@ pub struct ChildProcess {
     /// It's only ever reached through `&mut self` (with `get_mut`, which never locks); the
     /// mutex just makes this `Sync` without the future having to be.
     exec_future: std::sync::Mutex<WaitableChildProcess>,
+    /// What `exec_future` yielded, once it has and until the result is collected.
+    exited: Option<Result<ExecutionResult, std::io::Error>>,
     /// The process ID of the child, if it's a native process of the shell's.
     pid: Option<sys::process::ProcessId>,
     /// If available, the process group ID of the child.
@@ -40,6 +43,7 @@ impl ChildProcess {
     ) -> Self {
         Self {
             exec_future: std::sync::Mutex::new(Box::pin(future)),
+            exited: None,
             pid: None,
             pgid: None,
             interrupted: Arc::default(),
@@ -84,8 +88,24 @@ impl ChildProcess {
         Arc::clone(&self.interrupted)
     }
 
+    /// Checks for the process's exit, keeping its result for whoever waits for the process.
+    pub(crate) fn poll_exit(&mut self, cx: &mut std::task::Context<'_>) -> Poll<()> {
+        if self.exited.is_none() {
+            let future = self
+                .exec_future
+                .get_mut()
+                .unwrap_or_else(PoisonError::into_inner);
+            self.exited = Some(ready!(future.poll_unpin(cx)));
+        }
+        Poll::Ready(())
+    }
+
     /// Waits for the process to exit.
     pub async fn wait(&mut self) -> Result<ProcessWaitResult, error::Error> {
+        if let Some(output) = self.exited.take() {
+            return Ok(ProcessWaitResult::Completed(output?));
+        }
+
         #[allow(unused_mut, reason = "only mutated on some platforms")]
         let mut sigtstp = sys::signal::tstp_signal_listener()?;
         #[allow(unused_mut, reason = "only mutated on some platforms")]
@@ -136,6 +156,10 @@ impl ChildProcess {
     }
 
     pub(crate) fn poll(&mut self) -> Option<Result<ExecutionResult, error::Error>> {
+        if let Some(output) = self.exited.take() {
+            return Some(output.map_err(Into::into));
+        }
+
         let checkable_future = self
             .exec_future
             .get_mut()
