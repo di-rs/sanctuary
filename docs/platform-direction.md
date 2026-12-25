@@ -16,7 +16,7 @@ that runs inside it.
 | Run a script as a job | [Works](../packages/boxie/docs/run-a-script.md), in Shish with Ubuntu's utilities |
 | Supervisor restart or crash | A running job continues and its result is recorded. An open terminal continues and can be rejoined |
 | Files a job writes | Saved with the result when written to `$BOXIE_OUTPUT` |
-| Terminal sessions | Run Bash |
+| Terminal sessions | Run in Shish with Ubuntu's utilities |
 | Losing the host | Not recovered |
 
 Once Boxie has authorized a start, a missing completion record can leave the
@@ -30,8 +30,7 @@ each case, and the [current architecture](architecture.md) maps the components.
 1. **Recover from losing a host.** Restore the databases, artifacts and
    installation identity on a fresh host and exercise a real job. The
    [infrastructure guide](../infra/README.md) describes the server this builds on.
-2. **Run Shish in terminals**, with the same isolation as jobs.
-3. **Let users bring their own work.** Operators provision consumer identities,
+2. **Let users bring their own work.** Operators provision consumer identities,
    credentials and job profiles today. An account will register an app and grant
    it access to execution environments and integrations. Each account–app
    connection will have a stable consumer identity, so credential rotation

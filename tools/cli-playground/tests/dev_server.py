@@ -103,8 +103,6 @@ class LocalTerminal(FakeTerminal):
             "export PS1='\\[\\e]133;A\\a\\]dev \\w $ \\[\\e]133;B\\a\\]'\n"
             "export PS0=$'\\e]133;C\\a'\n"
             "export PS2='\\[\\e]133;C\\a\\]> '\n"
-            "_sanctuary_clear_line() { READLINE_LINE=; READLINE_POINT=0; }\n"
-            "bind -x '\"\\e[99~\":_sanctuary_clear_line'\n"
             + builtin_setup.read_text()
             + "printf 'Local Compose development terminal; sessions share this container.\\n'\n"
         )

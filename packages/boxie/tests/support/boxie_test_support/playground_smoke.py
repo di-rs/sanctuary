@@ -21,7 +21,9 @@ from cli_playground.sandbox import SandboxRequest
 from boxie_test_support.native_smoke import inspect_sandbox, verify_deleted
 from boxie_test_support.native_terminal import Session
 
-PROMPT = b"__CLI_PLAYGROUND_SMOKE_PROMPT__ "
+PROMPT = b"\x1b]133;B\x07"
+COMMAND_START = b"\x1b]133;C\x07"
+CURSOR_QUERY = b"\x1b[6n"
 ANSI = re.compile(rb"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
@@ -38,6 +40,9 @@ class Shell:
                     if not data:
                         raise RuntimeError(f"Sandbox exited unexpectedly: {self.pending[-4096:]!r}")
                     self.pending += data
+                    # The line editor asks where the cursor is before it draws a prompt.
+                    for _ in range(data.count(CURSOR_QUERY)):
+                        await self.session.write(b"\x1b[1;1R")
                     if len(self.pending) > 256 * 1024:
                         raise RuntimeError("Smoke command exceeded the terminal output limit")
         except TimeoutError:
@@ -45,25 +50,19 @@ class Shell:
                 f"Timed out waiting for shell output: {self.pending[-4096:]!r}"
             ) from None
         output, self.pending = self.pending.split(marker, 1)
+        # The editor redraws the line as it is typed; keep only what the command printed.
+        output = output.rsplit(COMMAND_START, 1)[-1]
         return ANSI.sub(b"", output).replace(b"\r", b"")
 
     async def start(self) -> None:
-        await self.until(b" $ ", seconds=30)
-        # Disable command echo so an echoed assertion cannot masquerade as its output.
-        await self.session.write(
-            b"stty -echo; bind 'set enable-bracketed-paste off'; "
-            b"PS0=; PS1='__CLI_PLAYGROUND_SMOKE_PROMPT__ '\n"
-        )
-        # The initial line is echoed, including the new prompt; first consume its newline.
-        await self.until(b"\n")
-        await self.until(PROMPT)
+        await self.until(PROMPT, seconds=30)
 
     async def run(self, command: str) -> bytes:
         token = uuid.uuid4().hex
         await self.session.write(
             (
                 f"{{ {command}; }}; __smoke_status=$?; "
-                f"printf '\\036{token}:%s\\037' \"$__smoke_status\"\n"
+                f"printf '\\036{token}:%s\\037' \"$__smoke_status\"\r"
             ).encode()
         )
         output = await self.until(b"\x1e" + token.encode() + b":")
@@ -135,9 +134,14 @@ async def exercise(binary: Path, url: str, credential_file: Path) -> None:
                         await asyncio.sleep(0.1)
 
                 # Wait until sleep is in the foreground before delivering the terminal Ctrl-C.
-                await session.write(b"printf '\\036sleeping\\037'; sleep 30\n")
+                await session.write(b"printf '\\036sleeping\\037'; sleep 30\r")
                 await shell.until(b"\x1esleeping\x1f")
                 await asyncio.sleep(0.1)
+                await session.write(b"\x03")
+                await shell.until(PROMPT)
+                await shell.run('test "$?" -eq 130')
+                await session.write(b"printf '\\036looping\\037'; while :; do :; done\r")
+                await shell.until(b"\x1elooping\x1f")
                 await session.write(b"\x03")
                 await shell.until(PROMPT)
                 await shell.run('test "$?" -eq 130')

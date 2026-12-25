@@ -1,11 +1,11 @@
 # CLI playground
 
-Try Sanctuary's Rust commands in a browser terminal. Each browser tab gets Bash,
+Try Sanctuary's Rust commands in a browser terminal. Each browser tab gets [Shish](../../packages/shish/README.md),
 sample files, and a disposable workspace. All included CLIs share `PATH`, so you can try pipelines.
 
 ## Use the terminal
 
-[Start it locally](#run-locally) and open the printed URL. The command builder follows the current Bash
+[Start it locally](#run-locally) and open the printed URL. The command builder follows the current shell
 input: an empty prompt shows CLI buttons; typing `biggie` shows its commands;
 `biggie t` narrows those commands and highlights the matching text. Choose `text`
 to complete the draft to `biggie text` and see its flags. Unknown commands show
@@ -24,8 +24,8 @@ validation absent from parser metadata. Missing baselines receive no speculative
 badges. Older binary-only previews show **Command reference unavailable**.
 
 Suggestions cover one simple command. Pipes, redirects, shell expansions, and
-unfinished quotes remain available in Bash but have no suggestions. Builder
-editing requires the sandbox's Bash prompt integration and is disabled while a
+unfinished quotes remain available in the shell but have no suggestions. Builder
+editing requires the sandbox's prompt integration and is disabled while a
 program runs. Deploy the updated sandbox image before using this frontend;
 existing shells without prompt markers remain usable as terminals.
 
@@ -52,8 +52,8 @@ the assigned loopback URL when it prints `Ready`. Ctrl+C leaves services running
 
 The [local development guide](../../docs/local-development.md) explains prerequisites,
 components, exact Compose commands, rebuilding, logs, cleanup, and troubleshooting.
-The portable setup uses real Bash and PostgreSQL with a development Boxie transport;
-it does not exercise production Temporal or gVisor isolation.
+The portable setup runs Bash instead of Shish, with PostgreSQL and a development
+Boxie transport. It does not exercise production Temporal or gVisor isolation.
 
 ### Run against a real Boxie service
 

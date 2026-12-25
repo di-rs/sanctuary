@@ -1,10 +1,18 @@
-import type { Terminal, IMarker } from "@xterm/xterm";
+import type { IBufferLine, IMarker, Terminal } from "@xterm/xterm";
 
 export interface Draft {
   text: string;
   ready: boolean;
 }
-// The sandbox emits prompt boundaries. Read the echoed Readline buffer, not a
+// Shish suggests the rest of a line from its history in dim italics after the cursor.
+function suggestionStart(line: IBufferLine, from: number): number | undefined {
+  for (let column = from; column < line.length; column++) {
+    const cell = line.getCell(column);
+    if (cell?.isDim() && cell.isItalic()) return column;
+  }
+  return undefined;
+}
+// The sandbox emits prompt boundaries. Read the echoed input line, not a
 // second keystroke model: history, completion, cursor edits and paste stay aligned.
 export function watchDraft(terminal: Terminal, changed: (draft: Draft) => void) {
   let marker: IMarker | undefined;
@@ -23,9 +31,14 @@ export function watchDraft(terminal: Terminal, changed: (draft: Draft) => void) 
       return;
     }
     let text = "";
-    for (let row = marker.line; row <= end; row++)
-      text +=
-        buffer.getLine(row)?.translateToString(row === end, row === marker.line ? column : 0) ?? "";
+    for (let row = marker.line; row <= end; row++) {
+      const line = buffer.getLine(row);
+      if (!line) continue;
+      const start = row === marker.line ? column : 0;
+      const suggestion = suggestionStart(line, start);
+      text += line.translateToString(row === end && suggestion === undefined, start, suggestion);
+      if (suggestion !== undefined) break;
+    }
     changed({ text, ready: true });
   };
   const boundaries = terminal.parser.registerOscHandler(133, (data) => {

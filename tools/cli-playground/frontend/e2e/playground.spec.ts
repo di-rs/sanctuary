@@ -120,7 +120,7 @@ async function mockTerminal(
             output(session, Buffer.from("\x1b]133;A\x07$ \x1b]133;B\x07"));
           }
         } else if (data.type === "input" && data.source !== "terminal") {
-          if (data.data === "\x1b[99~")
+          if (data.data === "\x05\x15")
             output(session, Buffer.from("\r\x1b[2K\x1b]133;A\x07$ \x1b]133;B\x07"));
           else if (data.data === "\r")
             output(session, Buffer.from("\x1b]133;C\x07\r\n\x1b]133;A\x07$ \x1b]133;B\x07"));
@@ -146,7 +146,7 @@ function output(session: Session, data: Buffer) {
 
 function inputs(session: Session): string[] {
   return session.messages.flatMap((message) =>
-    message.type === "input" && message.data !== undefined && message.data !== "\x1b[99~"
+    message.type === "input" && message.data !== undefined && message.data !== "\x05\x15"
       ? [message.data]
       : [],
   );
@@ -254,7 +254,7 @@ test("the explorer restores keyboard focus and keeps the terminal across its des
     page.getByRole("button", { name: "Insert command to read welcome.txt" }),
   ).toBeVisible();
   await expect(terminalPanel).toHaveJSProperty("inert", false);
-  await expect(page.getByRole("region", { name: "Interactive Bash terminal" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Interactive shell terminal" })).toBeVisible();
   await page.setViewportSize({ width: 799, height: 700 });
   await expect(explorer).toHaveJSProperty("inert", true);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");

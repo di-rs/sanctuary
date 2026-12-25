@@ -15,6 +15,7 @@ function harness() {
   let lines = ["$ biggie t"];
   let wraps = [false];
   let type = "normal";
+  let suggestion = Infinity;
   const seen: Draft[] = [];
   const terminal = {
     parser: {
@@ -41,8 +42,13 @@ function harness() {
               ? undefined
               : {
                   isWrapped: wraps[row],
-                  translateToString(trim: boolean, start: number) {
-                    const text = lines[row].slice(start);
+                  length: lines[row].length,
+                  getCell: (at: number) => ({
+                    isDim: () => row === lines.length - 1 && at >= suggestion,
+                    isItalic: () => row === lines.length - 1 && at >= suggestion,
+                  }),
+                  translateToString(trim: boolean, start: number, end?: number) {
+                    const text = lines[row].slice(start, end);
                     return trim ? text.trimEnd() : text;
                   },
                 };
@@ -62,6 +68,13 @@ function harness() {
     update(value: string[], wrapped = value.map(() => false)) {
       lines = value;
       wraps = wrapped;
+      suggestion = Infinity;
+      parsed();
+    },
+    suggest(value: string[], from: number, wrapped = value.map(() => false)) {
+      lines = value;
+      wraps = wrapped;
+      suggestion = from;
       parsed();
     },
     program() {
@@ -74,7 +87,7 @@ function harness() {
     },
   };
 }
-describe("echoed Bash draft", () => {
+describe("echoed shell draft", () => {
   test("tracks history and edits from echoed text rather than keystrokes", () => {
     const h = harness();
     h.prompt();
@@ -89,6 +102,16 @@ describe("echoed Bash draft", () => {
     h.prompt();
     h.update(["$ biggie text ", "--lines 5", "other output"], [false, true, false]);
     expect(h.seen.at(-1)?.text).toBe("biggie text --lines 5");
+  });
+  test("leaves out the shell's history suggestion", () => {
+    const h = harness();
+    h.prompt();
+    h.suggest(["$ biggie text"], 9);
+    expect(h.seen.at(-1)?.text).toBe("biggie ");
+    h.suggest(["$ biggie text ", "--lines 5"], 8, [false, true]);
+    expect(h.seen.at(-1)?.text).toBe("biggie text --lines ");
+    h.suggest(["$ biggie"], 2);
+    expect(h.seen.at(-1)).toEqual({ text: "", ready: true });
   });
   test("stops suggestions for submitted input, running programs and alternate buffers", () => {
     const h = harness();

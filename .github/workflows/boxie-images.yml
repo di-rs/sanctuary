@@ -26,8 +26,8 @@ jobs:
       - name: 🏗️ Build images
         run: |
           docker build --file infra/images/App.Dockerfile --target boxie --build-arg PACKAGE=boxie --tag boxie .
-          docker build --file packages/boxie/sandbox/Job.Dockerfile --tag boxie-job .
-          docker build --file packages/boxie/sandbox/Dockerfile --tag boxie-terminal .
+          docker build --file packages/boxie/sandbox/Dockerfile --target job --tag boxie-job .
+          docker build --file packages/boxie/sandbox/Dockerfile --target terminal --tag boxie-terminal .
       - name: 📤 Push images and print their digests
         env:
           GH_TOKEN: ${{ github.token }}

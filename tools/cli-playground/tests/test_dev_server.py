@@ -40,7 +40,7 @@ def test_terminal_executes_preserves_input_resizes_and_cleans_up(tmp_path: Path)
             await terminal.write(b"type -t echo; type -t printf; type -t test; type -t pwd\n")
             await until(b"file\r\nfile\r\nfile\r\nbuiltin\r\n")
             await terminal.write(b"this-must-not-execute")
-            await terminal.write(b"\x1b[99~printf 'replacement-ok\\n'\n")
+            await terminal.write(b"\x05\x15printf 'replacement-ok\\n'\n")
             replaced = await until(b"replacement-ok\r\n")
             assert b"command not found" not in replaced
             if b"133;B" not in replaced.split(b"replacement-ok\r\n", 1)[1]:
