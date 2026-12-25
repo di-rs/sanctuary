@@ -127,6 +127,7 @@ jobs:
           uv run --locked pytest -m integration
           packages/boxie/tests/test_postgres.py
           packages/boxie/tests/test_api.py
+          packages/boxie/tests/test_boxes.py
           packages/boxie/tests/test_activity_cleanup.py
           packages/boxie/tests/test_activity_context.py
           packages/boxie/tests/test_migrations.py

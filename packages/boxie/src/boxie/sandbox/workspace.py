@@ -7,7 +7,6 @@ import os
 import stat
 import struct
 import subprocess
-import threading
 import time
 from pathlib import Path
 
@@ -20,7 +19,6 @@ LO_FLAGS_AUTOCLEAR = 4
 BLOCK_SIZE = 4096
 # struct loop_config: the backing file, the block size, a loop_info64 with only flags set, padding.
 LOOP_CONFIG = struct.Struct("<II 52x I 176x 64x")
-_preparing = threading.Lock()
 SANDBOX_USER = "65534:65534"
 DETACH_SECONDS = 5
 
@@ -44,12 +42,6 @@ def _control(request: int, device: int) -> None:
 
 def create_image(image: Path, size: int) -> None:
     """Reserve every byte now, so that a full server cannot break a box that already exists."""
-    # A cancelled run's thread keeps going. Its retry must not share the partial file.
-    with _preparing:
-        _create_image(image, size)
-
-
-def _create_image(image: Path, size: int) -> None:
     image.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     partial = image.with_suffix(".partial")
     partial.unlink(missing_ok=True)

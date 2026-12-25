@@ -2,6 +2,7 @@
 
 import asyncio
 import subprocess
+import threading
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import replace
@@ -28,6 +29,8 @@ from boxie_test_support.api import CONSUMER_AUTH, FOREIGN_AUTH, artifact, serve
 from database_support import OWNER, database, upload
 from sqlalchemy import update
 from sqlmodel import col
+
+pytestmark = pytest.mark.integration
 
 MEBIBYTE = 1024 * 1024
 SIZE = 16 * MEBIBYTE
@@ -77,7 +80,6 @@ async def remove(life: PostgresLifecycle, identifier: UUID, boot: UUID) -> None:
     )
 
 
-@pytest.mark.integration
 def test_box_api_ownership_retries_and_validation(tmp_path: Path, postgres_dsn: str) -> None:
     async def exercise() -> None:
         async with installation(postgres_dsn, tmp_path) as (_, _, _, _, client):
@@ -115,7 +117,6 @@ def test_box_api_ownership_retries_and_validation(tmp_path: Path, postgres_dsn: 
     asyncio.run(exercise())
 
 
-@pytest.mark.integration
 def test_one_run_holds_a_box_until_its_container_is_gone(tmp_path: Path, postgres_dsn: str) -> None:
     async def exercise() -> None:
         async with installation(postgres_dsn, tmp_path) as (life, boxes, sessions, plain, _):
@@ -157,7 +158,6 @@ def test_one_run_holds_a_box_until_its_container_is_gone(tmp_path: Path, postgre
     asyncio.run(exercise())
 
 
-@pytest.mark.integration
 def test_box_budgets_count_a_box_until_its_files_are_deleted(
     tmp_path: Path, postgres_dsn: str
 ) -> None:
@@ -198,7 +198,6 @@ class Volumes:
             raise OSError("volume in use")
 
 
-@pytest.mark.integration
 def test_idle_boxes_are_deleted_only_after_docker_lets_go(
     tmp_path: Path, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -233,6 +232,62 @@ def test_idle_boxes_are_deleted_only_after_docker_lets_go(
             await workspaces.collect()
             assert not image.exists() and await workspaces.records.deleting() == []
             assert [box.id for box in await boxes.owned(OWNER)] == [recent.id]
+
+    asyncio.run(exercise())
+
+
+def test_a_cancelled_run_leaves_no_image_after_its_box_is_deleted(
+    tmp_path: Path, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entered, release = threading.Event(), threading.Event()
+
+    def slow(image: Path, _size: int) -> None:
+        entered.set()
+        release.wait(10)
+        image.touch()
+
+    monkeypatch.setattr(execution_boxes, "create_image", slow)
+    monkeypatch.setattr(
+        execution_boxes, "delete_image", lambda image, device: image.unlink(missing_ok=True)
+    )
+
+    async def exercise() -> None:
+        async with installation(postgres_dsn, tmp_path) as (life, boxes, sessions, plain, _):
+            root, volumes = tmp_path / "boxes", Volumes()
+            root.mkdir()
+            volumes.failing = False
+            workspaces = BoxWorkspaces(
+                BoxRecords(sessions), volumes, root, life.identity, timedelta(days=30)
+            )
+            runs, boot = [], uuid4()
+            for key in ("writing", "waiting"):
+                box, _ = await boxes.create(OWNER, key, SIZE)
+                run = await life.submit(OWNER, f"run-{key}", replace(plain, box_id=box.id))
+                await life.bind_supervisor_boot(OWNER, life.identity, run.id, 1, None, boot)
+                request = EnsureRequest.from_request(await life.load_request(run.id))
+                runs.append((box, run, request))
+
+            async def attach(request: EnsureRequest) -> None:
+                async with workspaces.attached(request):
+                    raise AssertionError("attached an abandoned run")
+
+            attempts = [asyncio.create_task(attach(request)) for _, _, request in runs]
+            await asyncio.to_thread(entered.wait, 10)
+            await asyncio.sleep(0.1)
+            for attempt in attempts:
+                attempt.cancel()
+            await asyncio.gather(*attempts, return_exceptions=True)
+            for box, run, _ in runs:
+                await remove(life, run.id, boot)
+                await boxes.delete(OWNER, box.id)
+            collecting = asyncio.create_task(workspaces.collect())
+            await asyncio.sleep(0.1)
+            assert not collecting.done()
+            release.set()
+            await collecting
+            assert await workspaces.records.deleting() == []
+            await asyncio.gather(*workspaces._preparing, return_exceptions=True)
+            assert list(root.iterdir()) == []
 
     asyncio.run(exercise())
 

@@ -36,12 +36,22 @@ class BoxWorkspaces:
     ) -> None:
         self.records, self.docker, self.root = records, docker, root
         self.identity, self.idle = identity, idle
+        self._files = asyncio.Lock()
+        self._preparing: set[asyncio.Task[None]] = set()
 
     def _image(self, box_id: UUID) -> Path:
         return self.root / f"{box_id}.img"
 
     def _volume(self, box_id: UUID) -> str:
         return f"boxie-{self.identity.installation_id.hex}-box-{box_id.hex}"
+
+    async def _prepare(self, request: EnsureRequest, box_id: UUID) -> None:
+        async with self._files:
+            # The run may have ended, and its box been deleted, while this waited.
+            box = await self.records.reserved(request.principal, request.ref.id, box_id)
+            if not box.initialized:
+                await asyncio.to_thread(create_image, self._image(box_id), box.workspace_bytes)
+                await self.records.initialized(box_id)
 
     @asynccontextmanager
     async def attached(self, request: EnsureRequest) -> AsyncIterator[dict[str, Any]]:
@@ -56,8 +66,11 @@ class BoxWorkspaces:
         box = await self.records.reserved(request.principal, request.ref.id, box_id)
         image = self._image(box.id)
         if not box.initialized:
-            await asyncio.to_thread(create_image, image, box.workspace_bytes)
-            await self.records.initialized(box.id)
+            # A cancelled run cannot stop the thread, so deletion waits for it instead.
+            preparing = asyncio.create_task(self._prepare(request, box.id))
+            self._preparing.add(preparing)
+            preparing.add_done_callback(self._preparing.discard)
+            await asyncio.shield(preparing)
         attaching = asyncio.create_task(asyncio.to_thread(attach_image, image, box.device))
         try:
             descriptor = await asyncio.shield(attaching)
@@ -90,8 +103,9 @@ class BoxWorkspaces:
         for box in await self.records.deleting():
             try:
                 await self.docker.delete_volume(self._volume(box.id))
-                await asyncio.to_thread(delete_image, self._image(box.id), box.device)
-                await self.records.collected(box.id)
+                async with self._files:
+                    await asyncio.to_thread(delete_image, self._image(box.id), box.device)
+                    await self.records.collected(box.id)
             except Exception:
                 logger.warning("box deletion failed; retry pending: %s", box.id)
         await self.records.purge(RETENTION)
