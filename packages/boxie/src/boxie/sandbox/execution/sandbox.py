@@ -1,6 +1,7 @@
 """One execution's process-local ownership, provisioning and terminal-session lifetime."""
 
 import asyncio
+import logging
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
@@ -23,6 +24,8 @@ from boxie.sandbox.docker import (
 from boxie.sandbox.execution.journal import ExecutionRecord
 from boxie.sandbox.execution.reconcile import owned_container
 from boxie.sandbox.terminal.pty import ExecutionTerminal
+
+logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
     from boxie.sandbox.execution.supervisor import Supervisor
@@ -157,6 +160,7 @@ class SandboxExecution:
         except asyncio.CancelledError:
             raise
         except Exception:
+            logger.warning("provisioning failed: %s", record.id, exc_info=True)
             await owner.remove(record.ref, TerminationReason.PROVISIONING_FAILED)
 
     async def _launch(

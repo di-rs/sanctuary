@@ -122,7 +122,10 @@ jobs:
           [[ -z $(ls -A "$BOXIE_OUTPUT") ]] && ./tool && cat crash
           SCRIPT
           job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/first.sh" --box "$box" --detach | tail -n 1)
-          until [[ -n $(docker ps --quiet --filter "label=boxie.box=$box") ]]; do sleep 1; done
+          for _ in $(seq 60); do
+            [[ -n $(docker ps --quiet --filter "label=boxie.box=$box") ]] && break
+            sleep 1
+          done
           sleep 3
           if run second; then exit 1; fi
           uv run --locked sdev boxie restart --crash
