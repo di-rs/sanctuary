@@ -34,6 +34,7 @@ async fn read_commands(shared: &ShellRef, editor: &mut impl InputBackend) -> any
             if run_prompt_commands(&mut shell).await? {
                 return Ok(());
             }
+            crate::interrupt::clear(&shell);
             let prompt = InteractivePrompt {
                 prompt: shell.compose_prompt().await?,
                 alt_side_prompt: shell.compose_alt_side_prompt().await?,
@@ -42,6 +43,7 @@ async fn read_commands(shared: &ShellRef, editor: &mut impl InputBackend) -> any
             drop(shell);
             prompt
         };
+        crate::interrupt::clear(&*shared.lock().await);
         let input = editor.read_line(shared, prompt).await?;
         let mut shell = shared.lock().await;
         let line = match input {
@@ -91,6 +93,7 @@ async fn execute(
     } else if editing {
         editor.set_read_buffer(String::new(), 0);
     }
+    crate::interrupt::clear(shell);
     match result {
         Ok(result) => Ok(result.is_exit()),
         Err(error) => {

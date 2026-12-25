@@ -448,8 +448,6 @@ dependencies = [
 [[package]]
 name = "brush-core"
 version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "396ad7b0278bde970da6598d0d2c11eac2516d2b17bae188d1e7ba8ab9a5e886"
 dependencies = [
  "async-recursion",
  "async-trait",
@@ -4663,6 +4661,7 @@ dependencies = [
  "sha384sum",
  "sha512sum",
  "shuf",
+ "signal-hook 0.4.6",
  "size",
  "sleep",
  "sort",

@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{self, BufRead as _, IsTerminal as _};
 use std::os::fd::AsFd as _;
 
-use brush_core::{ExecutionControlFlow, Shell, ShellVariable, SourceInfo};
+use brush_core::{ExecutionControlFlow, RcLoadBehavior, Shell, ShellVariable, SourceInfo};
 
 use crate::{Args, Input};
 
@@ -27,6 +27,7 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         brush_builtins::BuiltinSet::ShMode
     });
     crate::jobs::register(&mut builtins);
+    crate::interrupt::register(&mut builtins);
     if !args.system_utilities {
         crate::builtins::register(&mut builtins);
     }
@@ -45,7 +46,7 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         .sh_mode(!args.bash)
         .posix(!args.bash)
         .profile(brush_core::ProfileLoadBehavior::Skip)
-        .rc(brush_core::RcLoadBehavior::Skip)
+        .rc(RcLoadBehavior::Skip)
         .fds(HashMap::from([(0, stdin.into())]))
         .var(
             "PS1",
@@ -54,18 +55,35 @@ pub async fn run(args: &Args, input: Input<'_>) -> anyhow::Result<u8> {
         .build()
         .await?;
 
-    if interactive {
-        shell
-            .load_config(
-                &brush_core::ProfileLoadBehavior::Skip,
-                &brush_core::RcLoadBehavior::Skip,
-            )
-            .await?;
-    }
-
     let _terminal = interactive_terminal
         .then(brush_core::terminal::TerminalControl::acquire)
         .transpose()?;
+    if interactive_terminal {
+        crate::interrupt::watch(&mut shell)?;
+    }
+
+    if interactive {
+        // Brush's own startup file loading ignores an `exit` in the file.
+        if let Some(rcfile) = args.rcfile.as_ref().filter(|path| path.exists()) {
+            let mut params = shell.default_exec_params();
+            params.process_group_policy = brush_core::ProcessGroupPolicy::SameProcessGroup;
+            let result = shell
+                .source_script(rcfile, std::iter::empty::<String>(), &params)
+                .await?;
+            if matches!(result.next_control_flow, ExecutionControlFlow::ExitShell) {
+                shell.on_exit().await?;
+                return Ok(shell.last_exit_status());
+            }
+        }
+        shell
+            .load_config(
+                &brush_core::ProfileLoadBehavior::Skip,
+                &RcLoadBehavior::Skip,
+            )
+            .await?;
+        crate::interrupt::clear(&shell);
+    }
+
     match input {
         Input::Command(command) => Ok(shell
             .run_dash_c_command(command.to_owned())

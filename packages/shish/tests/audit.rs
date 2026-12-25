@@ -130,6 +130,20 @@ fn functions_control_flow_and_subshell_state() {
 }
 
 #[test]
+fn continue_in_a_loop_condition_matches_bash() {
+    let home = assert_fs::TempDir::new().unwrap();
+    let script = "n=0; while n=$((n+1)); [ $n -lt 3 ] && continue; [ $n -lt 5 ]; do echo $n; done; \
+        until continue; do echo body; done; \
+        for i in 1 2; do while continue 2; do :; done; echo unreachable; done; echo ended";
+    command(home.path())
+        .args(["-c", script])
+        .assert()
+        .code(0)
+        .stdout("3\n4\nended\n")
+        .stderr("");
+}
+
+#[test]
 fn exit_trap_preserves_explicit_exit_status() {
     let home = assert_fs::TempDir::new().unwrap();
     command(home.path())
@@ -260,7 +274,8 @@ fn foreground_interrupt_returns_control_to_shell() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
     let mut terminal = support::pty::Pty::new(home.path(), &["-i"], &[])?;
     terminal.expect("shish-test> ")?;
-    terminal.send("/bin/sh -c 'echo foreground-ready; sleep 30'\n")?;
+    // Without exec, dash can lose an interrupt that arrives while it starts sleep.
+    terminal.send("/bin/sh -c 'echo foreground-ready; exec sleep 30'\n")?;
     terminal.expect("\nforeground-ready")?;
     terminal.send("\x03")?;
     terminal.send("exit $?\n")?;
@@ -301,10 +316,11 @@ fn pty_input_backpressure_is_bounded() -> anyhow::Result<()> {
 #[test]
 fn pty_cursor_reply_backpressure_is_bounded() -> anyhow::Result<()> {
     let home = assert_fs::TempDir::new()?;
-    // A fixed burst fills the input queue with replies on both Linux and macOS.
+    // A fixed burst fills the input queue with replies on Linux, macOS and gVisor,
+    // which queues 128 KiB. The queries must also fit in one 128 KiB argument.
     // A shell loop can emit queries too slowly to reach backpressure before the
     // driver's overall read deadline, especially when process discovery is busy.
-    let queries = "\x1b[6n".repeat(16_384);
+    let queries = "\x1b[6n".repeat(24_576);
     let command = format!("stty raw -echo; /usr/bin/printf '%s' '{queries}'; sleep 30");
     let mut pty = support::pty::Pty::new(home.path(), &["-c", &command], &[])?;
     let started = std::time::Instant::now();
@@ -1963,4 +1979,345 @@ fn history_preserves_imported_timestamps_and_retries_failed_appends() -> anyhow:
     home.child("copy").assert("#1700000000\nrestored\n");
     home.child("saved").assert("new\n");
     Ok(())
+}
+
+fn interrupt(command: &str) -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(&format!("echo star''ted; {command}; touch ran\n"))?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    terminal.send("\x03")?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("echo status-$?\n")?;
+    terminal.expect("status-130")?;
+    anyhow::ensure!(
+        !home.path().join("ran").exists(),
+        "{command}: the rest of the line ran"
+    );
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupt_stops_loops_without_programs() -> anyhow::Result<()> {
+    interrupt("while :; do :; done")?;
+    interrupt("for ((;;)); do x=1; done")?;
+    interrupt("(until false; do :; done)")?;
+    interrupt("x=$(while :; do :; done)")?;
+    interrupt("while :; do echo y; done | while read -r x; do :; done")
+}
+
+#[test]
+fn interrupt_stops_everything_after_the_running_program() -> anyhow::Result<()> {
+    interrupt("for i in 1 2 3; do /bin/sleep 30; done")?;
+    interrupt("f() { /bin/sleep 30; touch ran; }; f")?;
+    interrupt("sleep 30 || touch ran")?;
+    interrupt("x=$(/bin/sleep 30)")
+}
+
+#[test]
+fn interrupt_stops_builtins_that_wait() -> anyhow::Result<()> {
+    interrupt("while :; do read -r x; done")?;
+    interrupt("mkfifo fifo; read -r x <>fifo")?;
+    interrupt("sleep 30 & wait")
+}
+
+#[test]
+fn interrupt_leaves_background_jobs_running() -> anyhow::Result<()> {
+    for job in [
+        "sleep 1 && touch ran",
+        "{ /bin/sleep 1 && touch ran; } | :",
+        ": | { /bin/sleep 1 && touch ran; }",
+        "/bin/sleep 1 | { /bin/sleep 1 && touch ran; }",
+        "f() { /bin/sleep 1 && touch ran; }; f | :",
+    ] {
+        let home = assert_fs::TempDir::new()?;
+        let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+        terminal.expect("shish-test> ")?;
+        terminal.send(&format!("{job} & echo star''ted; while :; do :; done\n"))?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        terminal.send("\x03")?;
+        terminal.expect_line("shish-test> ")?;
+        terminal.send("while [[ ! -e ran ]]; do :; done; echo was-''running\n")?;
+        terminal.expect("was-running")?;
+        terminal.send("exit 0\n")?;
+        terminal.finish(0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn interrupt_leaves_jobs_started_in_a_pipeline_running() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send("{ { /bin/sleep 1 && touch ran; } & echo star''ted >&2; wait; } | /bin/cat\n")?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    terminal.send("\x03")?;
+    terminal.expect_line("shish-test> ")?;
+    terminal.send("while [[ ! -e ran ]]; do :; done; echo was-''running\n")?;
+    terminal.expect("was-running")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupt_runs_the_int_trap() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap 'done=1' INT; echo star''ted; while [[ ! $done ]]; do :; done; echo trap''ped\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("trapped")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn the_line_continues_after_an_int_trap_ends_a_wait_or_read() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    for (command, after) in [
+        ("sleep 30 & wait", "carried-on:130"),
+        ("read", "carried-on"),
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+        terminal.expect("shish-test> ")?;
+        terminal.send(&format!(
+            "trap 'echo caught' INT; echo star''ted; {command}; echo carr''ied-on:$?\n"
+        ))?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect(after)?;
+        terminal.send("kill $! 2>/dev/null; exit 0\n")?;
+        terminal.finish(0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn ignored_interrupts_do_not_end_wait_or_read() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap '' INT; { sleep 1; echo slept > slept; } & echo star''ted; wait; cat slept; read line; echo \"got:$line\"\n",
+    )?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    terminal.expect_screen_line("slept")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("typed\n")?;
+    terminal.expect("got:typed")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn a_program_that_handles_the_interrupt_does_not_stop_the_line() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "/bin/bash -c 'trap \"exit 0\" INT; echo star\"\"ted; while :; do :; done'; echo car''ried-on\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("carried-on")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupting_a_command_substitution_does_not_run_its_command() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    for (marker, command) in [
+        (
+            "first",
+            "echo ran > \"$(echo fi''rst >&2; while :; do :; done)output\"",
+        ),
+        (
+            "second",
+            "X=$(echo se''cond >&2; while :; do :; done) /bin/sh -c 'echo ran > output'",
+        ),
+        (
+            "third",
+            "for i in a$(echo th''ird >&2; while :; do :; done); do echo ran > output; done",
+        ),
+    ] {
+        terminal.send(&format!("{command}\n"))?;
+        terminal.expect(marker)?;
+        terminal.send("\x03")?;
+        terminal.expect_line("shish-test> ")?;
+    }
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)?;
+    home.child("output").assert(predicates::path::missing());
+    Ok(())
+}
+
+#[test]
+fn break_in_an_int_trap_leaves_only_the_loop() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    for command in [
+        "while :; do :; done",
+        "sleep 30",
+        "f() { sleep 30; echo ret''urned; }; for i in 1; do f; done",
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+        terminal.expect("shish-test> ")?;
+        terminal.send(&format!(
+            "trap break INT; echo star''ted; {command}; echo le''ft\n"
+        ))?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect("left")?;
+        terminal.send("exit 0\n")?;
+        terminal.finish(0)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn continue_in_an_int_trap_resumes_a_loop_reading_input() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap continue INT; echo star''ted; while read -r x; do echo \"got <$x>\"; done; echo fin''ished\n",
+    )?;
+    terminal.expect("started")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("\x03")?;
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    terminal.send("line\n")?;
+    terminal.expect("got <line>")?;
+    terminal.send("\x04")?;
+    terminal.expect("finished")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn interrupt_stops_programs_with_redirected_input() -> anyhow::Result<()> {
+    interrupt("/bin/sleep 30 </dev/null")?;
+    interrupt("/bin/sleep 30 </dev/null | /bin/cat")?;
+    interrupt("(/bin/sleep 30) <<<text")?;
+    interrupt("while :; do /bin/sleep 30 </dev/null; done")
+}
+
+#[test]
+fn interrupt_reaches_every_stage_of_a_pipeline() -> anyhow::Result<()> {
+    interrupt("/bin/sleep 30 | { /bin/sleep 30; }")?;
+    interrupt("{ /bin/sleep 30; } | { /bin/sleep 30; }")?;
+    interrupt("/bin/sleep 30 | { :; /bin/sleep 30; }")?;
+    interrupt("/bin/sleep 30 | while :; do :; done")?;
+    interrupt("/bin/true | (/bin/sleep 30)")?;
+    interrupt("f() { /bin/sleep 30; }; f | /bin/sleep 30")?;
+    interrupt("mkfifo fifo; /bin/true | { read -r x <>fifo; } | /bin/sleep 30")?;
+    interrupt("mkfifo fifo; /bin/true | { read -r x <>fifo; }")?;
+    interrupt("/bin/true | { /bin/sleep 30 & wait; }")?;
+    interrupt("/bin/true | { sleep 30; }")?;
+    interrupt("/bin/true | (sleep 30)")?;
+    interrupt("/bin/true | command sleep 30")
+}
+
+#[test]
+fn the_exit_trap_runs_after_an_interrupt() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let commands =
+        "trap 'echo cleaned $?; /bin/echo done' EXIT; echo started; /bin/sleep 30; echo resumed";
+    let script = home.child("script");
+    script.write_str(commands)?;
+    let path = script.path().to_str().unwrap();
+    for args in [
+        &["--bash", "-i", "-c", commands][..],
+        &["--bash", "-i", path],
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), args, &[])?;
+        terminal.expect("started")?;
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        terminal.send("\x03")?;
+        terminal.expect("cleaned 130")?;
+        terminal.expect("done")?;
+        terminal.finish(130)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn a_subshell_leaves_the_int_trap_to_its_parent() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let mut terminal = support::pty::Pty::new(home.path(), &["--bash", "-i"], &[])?;
+    terminal.expect("shish-test> ")?;
+    terminal.send(
+        "trap 'echo cau''ght' INT; echo \"[$(echo star''ted >&2; while :; do :; done)]\"\n",
+    )?;
+    terminal.expect("started")?;
+    terminal.send("\x03")?;
+    terminal.expect("[]")?;
+    terminal.expect("caught")?;
+    terminal.send("exit 0\n")?;
+    terminal.finish(0)
+}
+
+#[test]
+fn startup_file_utilities_can_read_the_terminal() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("echo rea''dy; cat /dev/tty > answer; PS1='after> '\n")?;
+    let path = startup.path().to_str().unwrap();
+    let mut terminal =
+        support::pty::Pty::new(home.path(), &["--bash", "-i", "--rcfile", path], &[])?;
+    terminal.expect("ready")?;
+    terminal.send("typed\n\x04")?;
+    terminal.expect("after> ")?;
+    terminal.send("exit\n")?;
+    terminal.finish(0)?;
+    home.child("answer").assert("typed\n");
+    Ok(())
+}
+
+#[test]
+fn exit_in_the_rcfile_ends_the_shell() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("trap 'echo cleaned' EXIT; exit 42\n")?;
+    let path = startup.path().to_str().unwrap();
+    for args in [
+        &["--bash", "-i", "--rcfile", path][..],
+        &["--bash", "-i", "--rcfile", path, "-c", "touch ran"],
+    ] {
+        let mut terminal = support::pty::Pty::new(home.path(), args, &[])?;
+        terminal.expect("cleaned")?;
+        terminal.finish(42)?;
+    }
+    anyhow::ensure!(!home.path().join("ran").exists(), "the command ran");
+    Ok(())
+}
+
+#[test]
+fn rcfile_is_sourced_before_the_first_prompt() -> anyhow::Result<()> {
+    let home = assert_fs::TempDir::new()?;
+    let startup = home.child("startup");
+    startup.write_str("PS1='from-rcfile> '\n")?;
+    let path = startup.path().to_str().unwrap();
+    let mut terminal =
+        support::pty::Pty::new(home.path(), &["--bash", "-i", "--rcfile", path], &[])?;
+    terminal.expect("from-rcfile> ")?;
+    terminal.send("exit\n")?;
+    terminal.finish(0)
 }
