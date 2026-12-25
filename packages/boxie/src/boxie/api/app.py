@@ -15,10 +15,16 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from boxie.api.auth import ConsumerAuth
 from boxie.api.downloads import JobDownloads
-from boxie.api.routes import job_routes, routes
+from boxie.api.routes import box_routes, job_routes, routes
 from boxie.api.terminal import terminal_routes
-from boxie.application.admission import JobPolicy
-from boxie.application.ports import ArtifactAccess, JobAccess, ReadyLifecycle, TerminalAccess
+from boxie.application.admission import BoxPolicy, JobPolicy
+from boxie.application.ports import (
+    ArtifactAccess,
+    BoxAccess,
+    JobAccess,
+    ReadyLifecycle,
+    TerminalAccess,
+)
 from boxie.domain.errors import BoxieError
 from boxie.http import boxie_error_response, buffer_post_body, create_private_app
 from boxie.observability.logging import RequestLogging
@@ -31,6 +37,7 @@ class ApiConfig(BaseModel):
     consumers: Mapping[str, bytes] = Field(repr=False)
     consumer_key_directory: Path | None = None
     job_policy: JobPolicy = Field(default_factory=JobPolicy)
+    box_policy: BoxPolicy = Field(default_factory=BoxPolicy)
 
     @field_validator("consumers")
     @classmethod
@@ -54,6 +61,7 @@ def create_app(
     *,
     installation_id: UUID | None = None,
     jobs: JobAccess | None = None,
+    boxes: BoxAccess | None = None,
     deliver: Callable[[UUID], Awaitable[None]] | None = None,
     request_completed: Callable[[str, str, str, float], None] | None = None,
 ) -> FastAPI:
@@ -103,6 +111,8 @@ def create_app(
         downloads = JobDownloads(config.job_policy)
         app.include_router(job_routes(jobs, deliver, downloads))
         app.add_middleware(downloads.middleware)
+    if boxes is not None:
+        app.include_router(box_routes(boxes))
     app.include_router(terminal_routes(lifecycle, terminal, auth))
     app.add_middleware(
         RequestLogging,

@@ -20,6 +20,8 @@ RUN uv pip install --python /app/bin/python --no-deps ./tools/cli-playground
 FROM python:3.15-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS runtime
 ENV PATH=/app/bin:/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 FROM runtime AS boxie
+RUN apt-get update && apt-get install -y --no-install-recommends e2fsprogs \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=boxie-build /app /app
 FROM runtime AS playground
 COPY --from=playground-build /app /app

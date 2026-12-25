@@ -37,6 +37,8 @@ class ProfileMetadata(WireModel):
     image_digest: str
     artifact_target: str
     limits: LimitsWire
+    # Preserve stored snapshots of profiles that replace no system files.
+    files: dict[str, str] = Field(default_factory=dict, exclude_if=lambda value: not value)
 
     def snapshot(
         self, profile_id: str, command: tuple[str, ...], env: Mapping[str, str]
@@ -49,6 +51,7 @@ class ProfileMetadata(WireModel):
             env,
             self.artifact_target,
             self.limits.domain(),
+            self.files,
         )
 
 

@@ -3,7 +3,8 @@
 Boxie runs shell scripts and terminals in isolated Linux sandboxes. A running
 script keeps going when Boxie's supervisor restarts or crashes, and its output,
 saved files and exit status are stored for collection by job ID. An open terminal
-keeps going too, and its client can reconnect to the same shell.
+keeps going too, and its client can reconnect to the same shell. A saved box keeps
+its files from one run to the next.
 
 Boxie works through a private API. The browser playground is one consumer, and
 Boxie can also run independently.
@@ -63,6 +64,7 @@ Passing local tests does not establish production readiness.
 ## Documentation
 
 - [Run a script as a durable job](docs/run-a-script.md)
+- [Keep files in a saved box](docs/boxes.md)
 - [Architecture](docs/architecture.md)
 - [Consumer API](docs/consumer-api.md)
 - [Configuration](docs/configuration.md)

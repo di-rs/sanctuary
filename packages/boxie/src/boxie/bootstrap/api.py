@@ -61,6 +61,7 @@ def load_configuration(path: Path) -> ApiProcessConfig:
             "consumers": consumers,
             "consumer_key_directory": data.pop("consumer_key_directory", None),
             "job_policy": data.pop("job_policy", {}),
+            "box_policy": data.pop("box_policy", {}),
         },
     )
     if "lifecycle" not in data or "identity" not in data:
@@ -81,6 +82,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
     from boxie.observability.process import api_dependencies, background
     from boxie.observability.snapshot import refresh_snapshots
     from boxie.observability.telemetry.logging import install_asyncio_handler, log_dispatcher
+    from boxie.persistence.boxes import PostgresBoxes
     from boxie.persistence.outbox import PostgresOutbox
     from boxie.persistence.postgres import PostgresLifecycle
     from boxie.sandbox.transport.client import SupervisorClient
@@ -123,6 +125,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 supervisor,
                 installation_id=config.identity.installation_id,
                 jobs=lifecycle,
+                boxes=PostgresBoxes(sessions, config.api.box_policy),
                 request_completed=metrics.http_completed,
                 deliver=CommandDelivery(
                     PostgresOutbox(sessions, config.identity),

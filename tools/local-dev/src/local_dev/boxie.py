@@ -90,4 +90,7 @@ class BoxieStack:
         sandboxes = docker_output("ps", "-aq", "--filter", f"label=boxie.host={self.project}")
         if sandboxes:
             docker_output("rm", "--force", *sandboxes.split())
+        boxes = docker_output("volume", "ls", "-q", "--filter", f"label=boxie.host={self.project}")
+        if boxes:
+            docker_output("volume", "rm", *boxes.split())
         self.run("down", "--volumes")

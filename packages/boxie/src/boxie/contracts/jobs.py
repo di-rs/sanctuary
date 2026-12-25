@@ -20,9 +20,17 @@ class JobProfileRequest(WireModel):
 
 class CreateJob(JobProfileRequest):
     artifact_id: UUID
+    box_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
     def domain(self) -> SandboxSpec:
-        return SandboxSpec(self.artifact_id, self.profile_id, self.command, {}, is_job=True)
+        return SandboxSpec(
+            self.artifact_id,
+            self.profile_id,
+            self.command,
+            {},
+            is_job=True,
+            box_id=self.box_id,
+        )
 
 
 class JobState(StrEnum):

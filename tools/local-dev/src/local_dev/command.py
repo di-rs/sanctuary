@@ -40,6 +40,7 @@ def boxie_parser(command: argparse.ArgumentParser) -> None:
     for name, help_text in [
         ("run", "run a script as a job; see run --help"),
         ("wait", "rejoin a job by ID; see wait --help"),
+        ("box", "manage boxes, which keep files between runs; see box --help"),
     ]:
         # The Boxie client owns every argument, including --help.
         sub.add_parser(name, help=help_text, add_help=False)
@@ -56,7 +57,7 @@ def boxie(root: Path, args: argparse.Namespace, client: list[str]) -> int:
     match args.boxie:
         case "up":
             stack.start(build=not args.no_build)
-        case "run" | "wait":
+        case "run" | "wait" | "box":
             return stack.client(args.boxie, *client)
         case "restart":
             stack.restart(crash=args.crash)
@@ -73,7 +74,7 @@ def boxie(root: Path, args: argparse.Namespace, client: list[str]) -> int:
 def main() -> int:
     cli = parser()
     args, client = cli.parse_known_args()
-    if client and not (args.action == "boxie" and args.boxie in {"run", "wait"}):
+    if client and not (args.action == "boxie" and args.boxie in {"run", "wait", "box"}):
         cli.error("unrecognized arguments: " + " ".join(client))
     try:
         root = repository(args.root)

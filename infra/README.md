@@ -105,16 +105,17 @@ After the reboot, run `docker compose -p sanctuary start api`. The other service
 and the timer start on their own.
 
 To retire a server, stop the timer and the services, then remove the sandboxes,
-because scripts and open terminals outlive the supervisor:
+because scripts and open terminals outlive the supervisor, and the saved boxes' volumes:
 
 ```sh
 systemctl disable --now sanctuary-update.timer
 docker compose -p sanctuary stop
 docker ps -aq --filter label=boxie.host=sanctuary | xargs -r docker rm --force
+docker volume ls -q --filter label=boxie.host=sanctuary | xargs -r docker volume rm
 ```
 
-`docker compose -p sanctuary down --volumes` then deletes the database, uploads
-and credentials for good.
+`docker compose -p sanctuary down --volumes` then deletes the database, uploads,
+saved boxes and credentials for good.
 
 ## What the services can reach
 
@@ -128,8 +129,10 @@ the key that signs certificates.
   other's database.
 - Only the supervisor has the Docker socket, which is equivalent to root on the
   host.
-- Docker's data directory holds the database, uploads, credentials and the
-  output of running scripts. Protect and dispose of it accordingly. Terminal output
+- The supervisor attaches [saved boxes](../packages/boxie/docs/boxes.md) to the
+  host's loop devices, so it may create and open those device files.
+- Docker's data directory holds the database, uploads, saved boxes, credentials and
+  the output of running scripts. Protect and dispose of it accordingly. Terminal output
   stays in the sandbox's memory.
 
 Certificates are valid for ten years and are not rotated. The

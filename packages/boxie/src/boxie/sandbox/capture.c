@@ -22,8 +22,6 @@
 #include <time.h>
 #include <unistd.h>
 
-#define OUTPUT_DIRECTORY "/workspace/output"
-
 enum {
     FAILURE = 125,
     CHUNK_SIZE = 32768,
@@ -48,6 +46,7 @@ struct saved_files {
 };
 
 static struct output outputs[2] = {{.type = FRAME_STDOUT}, {.type = FRAME_STDERR}};
+static const char *output_directory;
 static uint64_t remaining;
 static uint8_t plain[3 * 16384];
 static size_t plain_size;
@@ -221,7 +220,7 @@ static void save_directory(int fd, char *path, size_t length, int depth, struct 
 static struct saved_files save_outputs(void) {
     struct saved_files saved = {0, 0, 0};
     char path[PATH_MAX] = "";
-    int fd = open(OUTPUT_DIRECTORY, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    int fd = open(output_directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     if (fd >= 0) save_directory(fd, path, 0, 0, &saved);
     else if (errno != ENOENT) saved.omitted = 1;
     return saved;
@@ -242,7 +241,8 @@ static int64_t seconds(clockid_t clock) {
 }
 
 int main(int argc, char **argv) {
-    if (getpid() != 1 || argc < 5 || strcmp(argv[3], "--") || argv[4][0] != '/') return FAILURE;
+    if (getpid() != 1 || argc < 6 || strcmp(argv[4], "--") || argv[5][0] != '/') return FAILURE;
+    output_directory = argv[3];
     remaining = parse_count(argv[1]);
     /* The supervisor enforces the exact deadline. This bounds a job whose
      * supervisor never comes back, however long it queued before it started. */
@@ -251,7 +251,7 @@ int main(int argc, char **argv) {
     /* Block the same-UID workload from reopening PID 1's Docker output via procfs. */
     if (prctl(PR_SET_DUMPABLE, 0, 0, 0, 0) < 0) return FAILURE;
     close_inherited();
-    if (mkdir(OUTPUT_DIRECTORY, 0700) < 0 && errno != EEXIST) return FAILURE;
+    if (mkdir(output_directory, 0700) < 0 && errno != EEXIST) return FAILURE;
     int output[2], error[2], exec_status[2];
     if (pipe2(output, O_CLOEXEC) || pipe2(error, O_CLOEXEC) || pipe2(exec_status, O_CLOEXEC))
         return FAILURE;
@@ -272,7 +272,7 @@ int main(int argc, char **argv) {
     if (child == 0) {
         if (dup2(output[1], STDOUT_FILENO) >= 0 && dup2(error[1], STDERR_FILENO) >= 0 &&
             sigprocmask(SIG_SETMASK, &prior, NULL) == 0) {
-            execv(argv[4], argv + 4);
+            execv(argv[5], argv + 5);
         }
         write_all(exec_status[1], (const uint8_t *)"!", 1);
         _exit(FAILURE);

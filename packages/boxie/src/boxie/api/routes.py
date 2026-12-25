@@ -11,7 +11,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from boxie.api.downloads import JobDownloads
-from boxie.application.ports import ArtifactAccess, JobAccess, Lifecycle
+from boxie.application.ports import ArtifactAccess, BoxAccess, JobAccess, Lifecycle
+from boxie.contracts.boxes import BoxList, BoxView, CreateBox
 from boxie.contracts.consumer import ConsumerView, CreateSandboxWire, ViewWire
 from boxie.contracts.jobs import CreateJob, JobCancellationView, JobResultView, JobState, JobView
 from boxie.domain.models import Principal, TerminationReason
@@ -128,5 +129,35 @@ def job_routes(
                 "X-Content-SHA256": hashlib.sha256(files).hexdigest(),
             },
         )
+
+    return router
+
+
+def box_routes(boxes: BoxAccess) -> APIRouter:
+    router = APIRouter(prefix="/v1/boxes")
+
+    @router.post("", status_code=201)
+    async def create_box(
+        body: CreateBox,
+        request: Request,
+        response: Response,
+        idempotency_key: Annotated[str, Header(min_length=1, max_length=200)],
+    ) -> BoxView:
+        box, created = await boxes.create(principal(request), idempotency_key, body.workspace_bytes)
+        response.status_code = 201 if created else 200
+        return box
+
+    @router.get("")
+    async def list_boxes(request: Request) -> BoxList:
+        return BoxList(boxes=await boxes.owned(principal(request)))
+
+    @router.get("/{box_id}")
+    async def get_box(box_id: UUID, request: Request) -> BoxView:
+        return await boxes.get(principal(request), box_id)
+
+    @router.delete("/{box_id}", status_code=204)
+    async def delete_box(box_id: UUID, request: Request) -> Response:
+        await boxes.delete(principal(request), box_id)
+        return Response(status_code=204)
 
     return router

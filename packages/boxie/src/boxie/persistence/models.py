@@ -24,6 +24,9 @@ from sqlmodel.sql.expression import SelectOfScalar
 
 from boxie.domain.models import Principal, SupervisorIdentity
 
+# Loop device minors stop at 2**20 - 1. The low ones belong to the host.
+MIN_DEVICE, MAX_DEVICE = 1024, 2**20 - 1
+
 
 class Artifact(SQLModel, table=True):
     __tablename__ = "artifacts"
@@ -217,6 +220,50 @@ class SandboxArtifactRef(SQLModel, table=True):
 
     sandbox_id: UUID = Field(primary_key=True, foreign_key="sandboxes.id", ondelete="RESTRICT")
     artifact_id: UUID = Field(foreign_key="artifacts.id", ondelete="RESTRICT")
+
+
+class Box(SQLModel, table=True):
+    """A saved workspace. Its loop device number is its own until its files are deleted."""
+
+    __tablename__ = "boxes"
+    __table_args__ = (
+        UniqueConstraint("consumer_id", "idempotency_key"),
+        CheckConstraint(column("workspace_bytes") > 0, name="box_workspace_bytes"),
+        CheckConstraint(column("device").between(MIN_DEVICE, MAX_DEVICE), name="box_device"),
+        CheckConstraint(
+            or_(column("collected_at").is_(None), column("deleting")), name="box_collected"
+        ),
+    )
+
+    id: UUID = Field(primary_key=True)
+    consumer_id: str
+    idempotency_key: str
+    workspace_bytes: int = Field(sa_type=BigInteger)
+    device: int = Field(unique=True)
+    initialized: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    deleting: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    created_at: datetime = Field(
+        default=None,
+        nullable=False,
+        sa_type=DateTime(timezone=True),
+        sa_column_kwargs={"server_default": func.clock_timestamp()},
+    )
+    last_used_at: datetime = Field(
+        default=None,
+        nullable=False,
+        sa_type=DateTime(timezone=True),
+        sa_column_kwargs={"server_default": func.clock_timestamp()},
+    )
+    collected_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+
+
+class BoxRun(SQLModel, table=True):
+    """The one sandbox using a box, held until Docker confirms the container is gone."""
+
+    __tablename__ = "box_runs"
+
+    sandbox_id: UUID = Field(primary_key=True, foreign_key="sandboxes.id", ondelete="RESTRICT")
+    box_id: UUID = Field(foreign_key="boxes.id", ondelete="RESTRICT", unique=True)
 
 
 class Outbox(SQLModel, table=True):

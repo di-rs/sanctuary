@@ -1,0 +1,254 @@
+"""A saved box has one owner, a reserved size and at most one run at a time."""
+
+import asyncio
+import subprocess
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import httpx
+import pytest
+from boxie.api.app import ApiConfig, create_app
+from boxie.application.admission import BoxPolicy
+from boxie.domain.errors import BoxieError
+from boxie.domain.lifecycle import EnsureRequest, SupervisorObservation
+from boxie.domain.models import Principal, SandboxSpec, SandboxState, SupervisorIdentity
+from boxie.persistence.boxes import BoxRecords, PostgresBoxes
+from boxie.persistence.database import SessionFactory
+from boxie.persistence.models import Box
+from boxie.persistence.postgres import PostgresLifecycle
+from boxie.persistence.start_guard import PostgresStartGuard
+from boxie.sandbox.execution import boxes as execution_boxes
+from boxie.sandbox.execution.boxes import BoxWorkspaces
+from boxie.sandbox.workspace import create_image
+from boxie_test_support.api import CONSUMER_AUTH, FOREIGN_AUTH, artifact, serve
+from database_support import OWNER, database, upload
+from sqlalchemy import update
+from sqlmodel import col
+
+MEBIBYTE = 1024 * 1024
+SIZE = 16 * MEBIBYTE
+KEY = {"Idempotency-Key": "first"}
+
+
+@asynccontextmanager
+async def installation(
+    dsn: str, root: Path, policy: BoxPolicy | None = None
+) -> AsyncIterator[
+    tuple[PostgresLifecycle, PostgresBoxes, SessionFactory, SandboxSpec, httpx.AsyncClient]
+]:
+    async with database(dsn, root) as (life, artifacts, sessions, _):
+        boxes = PostgresBoxes(sessions, policy)
+        app = create_app(
+            ApiConfig(
+                release="test",
+                consumers={"one": b"consumer-one-secret", "two": b"consumer-two-secret"},
+            ),
+            life,
+            artifacts,
+            None,  # type: ignore[arg-type]
+            jobs=life,
+            boxes=boxes,
+        )
+        async with (
+            serve(app) as url,
+            httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as client,
+        ):
+            yield life, boxes, sessions, await upload(artifacts), client
+
+
+async def remove(life: PostgresLifecycle, identifier: UUID, boot: UUID) -> None:
+    assert await life.record_observation(
+        SupervisorObservation(
+            identifier,
+            OWNER,
+            life.identity,
+            1,
+            boot,
+            1,
+            datetime.now(UTC),
+            SandboxState.TERMINATED,
+            False,
+            True,
+        )
+    )
+
+
+@pytest.mark.integration
+def test_box_api_ownership_retries_and_validation(tmp_path: Path, postgres_dsn: str) -> None:
+    async def exercise() -> None:
+        async with installation(postgres_dsn, tmp_path) as (_, _, _, _, client):
+            body = {"workspace_bytes": SIZE}
+            replies = await asyncio.gather(
+                *(client.post("/v1/boxes", json=body, headers=KEY) for _ in range(4))
+            )
+            assert sorted(reply.status_code for reply in replies) == [200, 200, 200, 201]
+            [box] = {reply.json()["id"] for reply in replies}
+            route = f"/v1/boxes/{box}"
+            view = (await client.get(route)).json()
+            assert (view["workspace_bytes"], view["run_id"]) == (SIZE, None)
+            assert (await client.get("/v1/boxes")).json() == {"boxes": [view]}
+            changed = await client.post(
+                "/v1/boxes", json={"workspace_bytes": SIZE + 4096}, headers=KEY
+            )
+            assert changed.status_code == 409
+            for invalid in (SIZE - 4096, SIZE + 1, 2**40, "16M"):
+                reply = await client.post(
+                    "/v1/boxes", json={"workspace_bytes": invalid}, headers={"Idempotency-Key": "x"}
+                )
+                assert reply.status_code == 422
+            assert (await client.get("/v1/boxes", headers=FOREIGN_AUTH)).json() == {"boxes": []}
+            for method in ("GET", "DELETE"):
+                reply = await client.request(method, route, headers=FOREIGN_AUTH)
+                assert reply.status_code == 404
+            foreign = {"artifact_id": await artifact(client), "box_id": str(uuid4())}
+            reply = await client.post("/v1/sandboxes", json=foreign, headers=KEY)
+            assert (reply.status_code, reply.json()["detail"]) == (404, "box not found")
+            assert (await client.delete(route)).status_code == 204
+            assert (await client.delete(route)).status_code == 204
+            assert (await client.get(route)).status_code == 404
+            assert (await client.post("/v1/boxes", json=body, headers=KEY)).status_code == 410
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.integration
+def test_one_run_holds_a_box_until_its_container_is_gone(tmp_path: Path, postgres_dsn: str) -> None:
+    async def exercise() -> None:
+        async with installation(postgres_dsn, tmp_path) as (life, boxes, sessions, plain, _):
+            box, _ = await boxes.create(OWNER, "box", SIZE)
+            spec = replace(plain, box_id=box.id)
+            foreign, _ = await boxes.create(Principal("two"), "box", SIZE)
+            with pytest.raises(BoxieError, match="box not found"):
+                await life.submit(OWNER, "foreign", replace(plain, box_id=foreign.id))
+            outcomes = await asyncio.gather(
+                *(life.submit(OWNER, f"run-{number}", spec) for number in range(4)),
+                return_exceptions=True,
+            )
+            [run] = [item for item in outcomes if not isinstance(item, BaseException)]
+            refused = [item for item in outcomes if isinstance(item, BoxieError)]
+            assert [error.status for error in refused] == [409] * 3
+            assert (await boxes.get(OWNER, box.id)).run_id == run.id
+            with pytest.raises(BoxieError, match="in use"):
+                await boxes.delete(OWNER, box.id)
+
+            records, boot = BoxRecords(sessions), uuid4()
+            assert (await records.reserved(OWNER, run.id, box.id)).workspace_bytes == SIZE
+            with pytest.raises(BoxieError, match="not reserved"):
+                await records.reserved(OWNER, uuid4(), box.id)
+            assert await life.bind_supervisor_boot(OWNER, life.identity, run.id, 1, None, boot)
+            request = EnsureRequest.from_request(await life.load_request(run.id))
+            guard = PostgresStartGuard(sessions)
+            assert request.spec.box_id == box.id
+            assert await guard.initialization(request, boot) == "execute"
+            assert await guard.start_allowed(request, boot)
+            await records.expire(timedelta(0))
+            assert [item.id for item in await records.deleting()] == [foreign.id]
+
+            await remove(life, run.id, boot)
+            assert (await boxes.get(OWNER, box.id)).run_id is None
+            assert not await guard.start_allowed(request, boot)
+            again = await life.submit(OWNER, "again", spec)
+            assert again.id != run.id
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.integration
+def test_box_budgets_count_a_box_until_its_files_are_deleted(
+    tmp_path: Path, postgres_dsn: str
+) -> None:
+    async def exercise() -> None:
+        policy = BoxPolicy(
+            default_bytes=SIZE, maximum_bytes=SIZE, consumer_bytes=2 * SIZE, total_bytes=3 * SIZE
+        )
+        async with installation(postgres_dsn, tmp_path, policy) as (_, boxes, sessions, _, _):
+            outcomes = await asyncio.gather(
+                *(boxes.create(OWNER, str(number), None) for number in range(5)),
+                return_exceptions=True,
+            )
+            created = [item[0] for item in outcomes if not isinstance(item, BaseException)]
+            assert len(created) == 2
+            await boxes.create(Principal("two"), "one", None)
+            with pytest.raises(BoxieError, match="capacity"):
+                await boxes.create(Principal("two"), "two", None)
+            await boxes.delete(OWNER, created[0].id)
+            with pytest.raises(BoxieError, match="capacity"):
+                await boxes.create(OWNER, "next", None)
+            records = BoxRecords(sessions)
+            [deleted] = await records.deleting()
+            await records.collected(deleted.id)
+            await boxes.create(OWNER, "next", None)
+            await records.purge(timedelta(days=1))
+            with pytest.raises(BoxieError, match="deleted"):
+                await boxes.create(OWNER, deleted.idempotency_key, None)
+
+    asyncio.run(exercise())
+
+
+class Volumes:
+    def __init__(self) -> None:
+        self.failing = True
+
+    async def delete_volume(self, name: str) -> None:
+        if self.failing:
+            raise OSError("volume in use")
+
+
+@pytest.mark.integration
+def test_idle_boxes_are_deleted_only_after_docker_lets_go(
+    tmp_path: Path, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        execution_boxes, "delete_image", lambda image, device: image.unlink(missing_ok=True)
+    )
+
+    async def exercise() -> None:
+        async with installation(postgres_dsn, tmp_path) as (_, boxes, sessions, _, _):
+            idle, _ = await boxes.create(OWNER, "idle", SIZE)
+            recent, _ = await boxes.create(OWNER, "recent", SIZE)
+            async with sessions.begin() as session:
+                await session.exec(
+                    update(Box)
+                    .where(col(Box.id) == idle.id)
+                    .values(last_used_at=datetime.now(UTC) - timedelta(days=31))
+                )
+            root, volumes = tmp_path / "boxes", Volumes()
+            root.mkdir()
+            image = root / f"{idle.id}.img"
+            image.touch()
+            workspaces = BoxWorkspaces(
+                BoxRecords(sessions),
+                volumes,
+                root,
+                SupervisorIdentity(uuid4(), "host"),
+                timedelta(days=30),
+            )
+            await workspaces.collect()
+            assert image.exists() and len(await workspaces.records.deleting()) == 1
+            volumes.failing = False
+            await workspaces.collect()
+            assert not image.exists() and await workspaces.records.deleting() == []
+            assert [box.id for box in await boxes.owned(OWNER)] == [recent.id]
+
+    asyncio.run(exercise())
+
+
+def test_a_new_workspace_is_empty_private_and_fully_reserved(tmp_path: Path) -> None:
+    image = tmp_path / "boxes" / "one.img"
+    create_image(image, SIZE)
+    info = image.stat()
+    assert info.st_size == SIZE and info.st_blocks * 512 >= SIZE
+
+    def inspect(command: str) -> str:
+        return subprocess.run(
+            ["debugfs", "-R", command, str(image)], check=True, capture_output=True, text=True
+        ).stdout
+
+    root = inspect("stat <2>")
+    assert "Mode:  0700" in root and "User: 65534   Group: 65534" in root
+    assert "lost+found" not in inspect("ls <2>")
+    assert list(image.parent.iterdir()) == [image]

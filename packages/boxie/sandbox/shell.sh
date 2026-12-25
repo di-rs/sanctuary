@@ -1,8 +1,9 @@
 #!/bin/bash
 set -eu
-cp -R /opt/fixtures/. /workspace/
-# This startup file is inside the disposable filesystem, never on the host.
-cat > /workspace/.shishrc <<'RC'
+# A saved box holds only what its runs put there.
+if [ -z "${BOXIE_BOX:-}" ]; then cp -R /opt/fixtures/. /workspace/; fi
+# Outside the workspace, so a full or damaged box still opens a terminal.
+cat > /tmp/shishrc <<'RC'
 export HOME=/workspace
 export PATH=/opt/artifact:/usr/local/bin:/usr/bin:/bin
 export PS1='\[\e]133;A\a\]\[\e[1m\]\w\[\e[0m\] $ \[\e]133;B\a\]'
@@ -13,4 +14,4 @@ export HISTFILE=/workspace/.shish_history
 . /opt/boxie/artifact-builtins.bash
 RC
 # Boxie enforces absolute, inactivity, and disconnect deadlines independently.
-exec shish --bash --system-utilities --rcfile /workspace/.shishrc -i
+exec shish --bash --system-utilities --rcfile /tmp/shishrc -i

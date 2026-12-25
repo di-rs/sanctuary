@@ -39,6 +39,7 @@ class SandboxSpec:
     env: Mapping[str, str]
     policy: LifetimePolicy = field(default_factory=LifetimePolicy)
     is_job: bool = False
+    box_id: UUID | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "env", MappingProxyType(dict(self.env)))
@@ -53,9 +54,11 @@ class ProfileSnapshot:
     env: Mapping[str, str]
     artifact_target: str
     limits: SandboxLimits
+    files: Mapping[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "env", MappingProxyType(dict(self.env)))
+        object.__setattr__(self, "files", MappingProxyType(dict(self.files)))
 
 
 class SandboxState(StrEnum):

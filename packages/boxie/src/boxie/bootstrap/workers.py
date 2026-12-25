@@ -16,6 +16,7 @@ from boxie.observability.activity_context import ActivityContextResolver
 from boxie.persistence.outbox import PostgresOutbox
 from boxie.persistence.postgres import PostgresLifecycle
 from boxie.persistence.postgres_artifacts import PostgresArtifactStore
+from boxie.sandbox.execution.boxes import BoxWorkspaces
 from boxie.sandbox.execution.supervisor import Supervisor
 from boxie.temporal.activities import LifecycleActivities, SafeActivityErrors
 from boxie.temporal.contracts import TASK_QUEUE, lifecycle_queue, maintenance_queue
@@ -67,6 +68,7 @@ async def embedded_workers(
     repository: PostgresLifecycle,
     supervisor: Supervisor,
     artifacts: PostgresArtifactStore,
+    boxes: BoxWorkspaces | None = None,
     *,
     context_resolver: ActivityContextResolver | None = None,
 ) -> AsyncIterator[None]:
@@ -111,10 +113,13 @@ async def embedded_workers(
             await ensure_schedules(client, identity)
             await supervisor.compact()
             async with asyncio.TaskGroup() as recovery:
-                relay = recovery.create_task(delivery.run())
+                background = [recovery.create_task(delivery.run())]
+                if boxes is not None:
+                    background.append(recovery.create_task(boxes.run()))
                 try:
                     yield
                 finally:
-                    relay.cancel()
+                    for task in background:
+                        task.cancel()
     finally:
         supervisor.observer = None

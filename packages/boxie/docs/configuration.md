@@ -79,6 +79,11 @@ available for use or retirement. Restart the supervisor to apply changes.
 See [the database guide](database.md#artifact-storage-and-collection) for upgrade
 and collection behavior.
 
+### Saved box lifetime
+
+`box_idle_days` in the supervisor configuration sets how long an unused
+[saved box](boxes.md) is kept. The default is 30.
+
 ## Start the API
 
 Run the separate consumer API without a Docker socket or artifact host mounts:
@@ -121,6 +126,21 @@ Its operator configuration contains:
   "bind_port": 8090
 }
 ```
+
+### Saved box storage
+
+`box_policy` in the API configuration bounds the disk that [saved boxes](boxes.md)
+reserve. Each box takes its full size when it is first used.
+
+| Field | Default | Scope |
+| --- | ---: | --- |
+| `default_bytes` | 1 GiB | A box created without a size |
+| `maximum_bytes` | 4 GiB | One box |
+| `consumer_bytes` | 8 GiB | Each consumer |
+| `total_bytes` | 16 GiB | Entire installation |
+
+Set `total_bytes` below the space that artifacts, the database and Docker leave
+free. Restart the API to apply changes.
 
 ### Consumer credentials and transport
 
@@ -207,6 +227,26 @@ before base64 encoding.
 Job profiles need `limits.pids` of at least 2 and `limits.nofile` of at least 9.
 The capture program runs alongside the command and opens three pipes before launch.
 Boxie rejects new jobs below either minimum with HTTP 422.
+
+### Replace system files
+
+A profile can show its sandboxes other contents for chosen system files, for
+example to hide details of the host:
+
+```json
+{
+  "files": {
+    "/proc/cpuinfo": "processor : 0\nmodel name : Boxie\n",
+    "/etc/os-release": "NAME=Boxie\n"
+  }
+}
+```
+
+The files are mounted read-only. A path must be under `/etc`, or be one of `cpuinfo`,
+`diskstats`, `loadavg`, `meminfo`, `stat`, `swaps` and `uptime` in `/proc`. A profile
+can replace up to 64 files with 64 KiB of text in total. A path that the image
+does not have is added. The contents belong to the admitted snapshot, so a reload does not
+change a sandbox that already exists.
 
 ### Reload profiles
 

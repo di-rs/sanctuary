@@ -8,13 +8,17 @@ from uuid import uuid4
 
 import httpx
 import pytest
+from boxie.contracts.execution import SnapshotWire
 from boxie.contracts.jobs import CreateJob
 from boxie.domain.errors import BoxieError
 from boxie.domain.models import LifetimePolicy
+from boxie.sandbox.capture_binary import system_file_mounts
 from boxie.sandbox.profiles import ProfileRegistry
 from boxie.sandbox.transport.client import SupervisorClient
 from boxie_test_support.supervisor import AUTH, IMAGE, configuration
 from boxie_test_support.terminal_network import network
+
+COMMAND = ("/opt/boxie/shell.sh",)
 
 
 def test_reload_is_atomic_and_retains_approved_snapshot(tmp_path: Path) -> None:
@@ -37,6 +41,23 @@ def test_reload_is_atomic_and_retains_approved_snapshot(tmp_path: Path) -> None:
     assert profiles.resolve_profile("shell", ("/bin/sh",), {}).image_digest.endswith("2" * 64)
 
 
+def test_replaced_system_files_are_part_of_the_snapshot(tmp_path: Path) -> None:
+    config = configuration(tmp_path)
+    data = json.loads(config.profiles_file.read_text())
+    data["shell"]["files"] = {"/proc/cpuinfo": "model name: Boxie\n"}
+    config.profiles_file.write_text(json.dumps(data))
+    profiles = ProfileRegistry(config.profiles_file, config.data_dir / "profiles")
+    snapshot = profiles.resolve_profile("shell", ("/bin/sh",), {})
+    stored = SnapshotWire.from_domain(snapshot).model_dump(mode="json")
+    assert SnapshotWire.model_validate(stored).domain() == snapshot
+    plain = SnapshotWire.from_domain(profiles.resolve_profile("default", COMMAND, {}))
+    assert "files" not in plain.model_dump(mode="json")
+    [mount] = system_file_mounts(tmp_path, snapshot.files)
+    source = Path(str(mount["Source"]))
+    assert (mount["Target"], mount["ReadOnly"]) == ("/proc/cpuinfo", True)
+    assert source.read_text() == "model name: Boxie\n" and source.stat().st_mode & 0o777 == 0o444
+
+
 @pytest.mark.parametrize(
     "patch",
     [
@@ -47,6 +68,11 @@ def test_reload_is_atomic_and_retains_approved_snapshot(tmp_path: Path) -> None:
         {"env": {"BAD=KEY": ["value"]}},
         {"runtime": "runc"},
         {"limits": {"output_bytes": 0}},
+        {"files": {"/usr/bin/env": ""}},
+        {"files": {"/etc": ""}},
+        {"files": {"/etc/../opt/x": ""}},
+        {"files": {"/proc/self/status": ""}},
+        {"files": {"/etc/motd": "x" * 65537}},
     ],
 )
 def test_invalid_profiles_fail_closed(tmp_path: Path, patch: dict[str, object]) -> None:

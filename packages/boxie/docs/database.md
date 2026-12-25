@@ -83,6 +83,13 @@ and the seven-day window. The previous release can run against the migrated
 schema. Downgrading past this revision drops the saved files
 and releases the budget they held.
 
+Apply migrations through `0012_boxes` before starting an API or supervisor that
+offers [saved boxes](boxes.md). The record of a deleted box remains for seven days
+after its files are gone, and its key can then be used again. The previous release
+can run against the migrated schema, but it cannot run a job or terminal that was
+admitted with a box. Downgrading past this revision forgets every box and leaves
+its files in the supervisor's data directory.
+
 ## Artifact storage and collection
 
 Apply migrations through `0010_artifact_orphan_retry` with the old supervisor stopped,
