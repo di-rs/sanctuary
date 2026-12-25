@@ -16,6 +16,7 @@ that runs inside it.
 | Run a script as a job | [Works](../packages/boxie/docs/run-a-script.md), in Shish with Ubuntu's utilities |
 | Supervisor restart or crash | A running job continues and its result is recorded. An open terminal continues and can be rejoined |
 | Files a job writes | Saved with the result when written to `$BOXIE_OUTPUT` |
+| Files between runs | [Kept in a saved box](../packages/boxie/docs/boxes.md), on one host |
 | Terminal sessions | Run in Shish with Ubuntu's utilities |
 | Losing the host | Not recovered |
 

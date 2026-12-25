@@ -25,6 +25,12 @@ identifiers.
 | Inspect sandbox | `GET /v1/sandboxes/{uuid}`; 200 with status |
 | Stop sandbox | `DELETE /v1/sandboxes/{uuid}`; 200 with status |
 | Terminal | `WS /v1/sandboxes/{uuid}/terminal` |
+| Create box | `POST /v1/boxes`, `Idempotency-Key`, `{}` or `{"workspace_bytes":BYTES}`; 201 new, 200 exact retry |
+| List or inspect boxes | `GET /v1/boxes`, `GET /v1/boxes/{uuid}`; 200 |
+| Delete box | `DELETE /v1/boxes/{uuid}`; 204, or 409 while a run uses it |
+
+To keep files between runs, create a [saved box](boxes.md) and add its `box_id` to a
+sandbox or job request.
 
 ### Request sequence
 
@@ -49,7 +55,7 @@ released only after container deletion is confirmed.
 
 ### Creation and retries
 
-Sandbox POST accepts only `artifact_id`. Boxie resolves its default shell, TERM,
+Sandbox POST accepts only `artifact_id` and an optional `box_id`. Boxie resolves its default shell, TERM,
 limits and lifetime settings before admission and retains the accepted snapshot
 for retries and recovery. Profile, command, environment, policy, and other unknown
 fields are rejected.
@@ -60,8 +66,9 @@ with the previously accepted specification.
 | Status | Meaning |
 | --- | --- |
 | 422 | Invalid request body |
-| 409 | Retry conflicts with an accepted request |
+| 409 | Retry conflicts with an accepted request, or another run is using the box |
 | 429 | Sandbox capacity is exhausted |
+| 507 | The storage budget for boxes is exhausted; delete a box or ask the operator |
 | 503 | The supervisor is unavailable |
 
 Artifact UUIDs are unique across all consumers, while idempotency keys belong to

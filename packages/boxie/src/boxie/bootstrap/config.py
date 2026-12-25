@@ -85,6 +85,7 @@ class SupervisorConfig(FileOwnedSettings):
     postgres_dsn_file: Path | None = None
     lifecycle: LifecycleConfig | None = None
     artifact_quota: ArtifactQuota = Field(default_factory=ArtifactQuota)
+    box_idle_days: int = Field(default=30, ge=1, le=3650)
     # runc shares the host kernel with the workload. Only a disposable local stack may use it.
     container_runtime: Literal["runsc", "runc"] = "runsc"
 

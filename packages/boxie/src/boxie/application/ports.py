@@ -5,6 +5,7 @@ from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 from uuid import UUID
 
+from boxie.contracts.boxes import BoxView
 from boxie.contracts.jobs import JobCancellationView, JobResultView, JobView
 from boxie.contracts.terminal import TerminalEvent
 from boxie.domain.models import (
@@ -36,6 +37,15 @@ class JobAccess(Protocol):
     async def cancel_job(self, principal: Principal, identifier: UUID) -> JobCancellationView: ...
     async def get_result(self, principal: Principal, identifier: UUID) -> JobResultView: ...
     async def get_files(self, principal: Principal, identifier: UUID) -> bytes: ...
+
+
+class BoxAccess(Protocol):
+    async def create(
+        self, owner: Principal, key: str, workspace_bytes: int | None
+    ) -> tuple[BoxView, bool]: ...
+    async def get(self, owner: Principal, identifier: UUID) -> BoxView: ...
+    async def owned(self, owner: Principal) -> list[BoxView]: ...
+    async def delete(self, owner: Principal, identifier: UUID) -> None: ...
 
 
 class ArtifactAccess(Protocol):

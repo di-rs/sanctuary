@@ -67,6 +67,21 @@ jobs:
           BASH
           diff -u <(printf 'Boxie sandbox ready\n') "$smoke_dir/stdout"
 
+          install -d -m 0777 "$smoke_dir/box"
+          mkfifo -m 0666 "$smoke_dir/box/.shish_history"
+          printf 'exit 1\n' > "$smoke_dir/box/.shishrc"
+          printf 'model name : Boxie\n' > "$smoke_dir/cpuinfo"
+          timeout 30 docker run --rm --interactive --platform linux/amd64 --runtime=runsc \
+            --network=none --read-only --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=16m,uid=65534,gid=65534,mode=700 --env BOXIE_BOX=1 \
+            --mount "type=bind,src=$smoke_dir/box,dst=/workspace" \
+            --mount "type=bind,src=$smoke_dir/cpuinfo,dst=/proc/cpuinfo,readonly" \
+            boxie-sandbox:pr-smoke > "$smoke_dir/stdout" <<'BASH'
+          [[ $HISTFILE == /tmp/* && $(ls -A) == $'.shish_history\n.shishrc' ]] || exit 1
+          exec cat /proc/cpuinfo
+          BASH
+          diff -u "$smoke_dir/cpuinfo" "$smoke_dir/stdout"
+
   durable-job:
     if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'run-ci') && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
     name: 🧪 Finish a script across a supervisor crash
@@ -104,6 +119,36 @@ jobs:
           [[ $status == 3 ]]
           diff -u <(printf 'finished 30 steps\n') "$RUNNER_TEMP/stdout"
           diff -u <(seq -f 'step %g' 30) "$RUNNER_TEMP/result/steps.txt"
+      - name: 📦 Keep a box's files across runs, a full disk and a crash
+        timeout-minutes: 5
+        run: |
+          box=$(uv run --locked sdev boxie box create --megabytes 32 --key smoke | tail -n 1)
+          run() { uv run --locked sdev boxie run "$RUNNER_TEMP/$1.sh" --box "$box"; }
+          cat > "$RUNNER_TEMP/first.sh" <<'SCRIPT'
+          [[ -z $(ls -A) ]] || exit 1
+          printf '#!/bin/sh\necho kept\n' > tool
+          chmod +x tool
+          echo result > "$BOXIE_OUTPUT/file"
+          sleep 75
+          echo survived > crash
+          SCRIPT
+          cat > "$RUNNER_TEMP/second.sh" <<'SCRIPT'
+          if head -c 64M /dev/zero > fill 2>/dev/null; then exit 1; fi
+          [[ -z $(ls -A "$BOXIE_OUTPUT") ]] && ./tool && cat crash
+          SCRIPT
+          job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/first.sh" --box "$box" --detach | tail -n 1)
+          timeout 60 bash -c "until docker ps --quiet --filter label=boxie.box=$box | grep -q .; do sleep 1; done"
+          sleep 3
+          if run second 2> "$RUNNER_TEMP/refusal"; then exit 1; fi
+          grep "box is in use" "$RUNNER_TEMP/refusal"
+          uv run --locked sdev boxie restart --crash
+          docker ps --quiet --filter "label=boxie.box=$box" | grep -q .
+          uv run --locked sdev boxie wait "$job"
+          diff -u <(printf 'kept\nsurvived\n') <(run second)
+          # Between runs the box holds no loop device that the host could give away.
+          timeout 60 bash -c "while compgen -G '/dev/loop[0-9][0-9][0-9][0-9]*'; do sleep 2; done"
+          uv run --locked sdev boxie box delete "$box"
+          until [[ -z $(docker volume ls --quiet --filter "label=boxie.box=$box") ]]; do sleep 2; done
       - name: 🧾 Show service logs after a failure
         if: failure()
         run: uv run --locked sdev boxie logs --no-follow

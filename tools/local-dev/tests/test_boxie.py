@@ -36,14 +36,14 @@ def test_missing_gvisor_is_announced(
     assert ("run only code you trust" in capsys.readouterr().err) == (expected == "runc")
 
 
-def test_down_removes_jobs_that_outlive_the_supervisor(
+def test_down_removes_jobs_and_boxes_that_compose_does_not_know(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[tuple[str, ...]] = []
 
     def output(*args: str) -> str:
         calls.append(args)
-        return "one\ntwo" if args[0] == "ps" else ""
+        return {"ps": "one\ntwo", "volume": "box"}.get(args[0], "")
 
     def run(_stack: BoxieStack, *args: str, **_: object) -> str:
         calls.append(args)
@@ -57,6 +57,8 @@ def test_down_removes_jobs_that_outlive_the_supervisor(
         ("stop", "supervisor", "api"),
         ("ps", "-aq", "--filter", f"label=boxie.host={stack.project}"),
         ("rm", "--force", "one", "two"),
+        ("volume", "ls", "-q", "--filter", f"label=boxie.host={stack.project}"),
+        ("volume", "rm", "box"),
         ("down", "--volumes"),
     ]
 

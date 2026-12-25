@@ -115,9 +115,9 @@ def test_run_reports_the_scripts_output_files_and_exit_code(
     client = api.client()
     submit = client.submit
 
-    def recording(archive: bytes, key: str) -> UUID:
+    def recording(archive: bytes, key: str, box: UUID | None = None) -> UUID:
         sent.append(archive)
-        return submit(archive, key)
+        return submit(archive, key, box)
 
     monkeypatch.setattr(client, "submit", recording)
     assert execute(args, client) == 7
@@ -327,3 +327,77 @@ def test_unsafe_inputs_and_saved_names_are_rejected(tmp_path: Path) -> None:
     with pytest.raises(JobError, match="not empty"):
         save_files(bundle({"new": b"x"}), tmp_path / "out")
     assert FAILURE == 125
+
+
+def test_box_commands_and_a_run_in_a_box(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    box = str(uuid4())
+    seen: list[tuple[str, str, object]] = []
+    api = Api(final="succeeded")
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if not request.url.path.startswith("/v1/boxes"):
+            return api(request)
+        body = json.loads(request.read() or b"null")
+        seen.append((request.method, request.url.path, body))
+        view = {
+            "id": box,
+            "workspace_bytes": 32 * 1024 * 1024,
+            "last_used_at": "2026-12-25T10:00:00Z",
+            "run_id": None,
+        }
+        if request.method == "GET":
+            return httpx.Response(200, json={"boxes": [view]})
+        return httpx.Response(204 if request.method == "DELETE" else 201, json=view)
+
+    http = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://boxie")
+    client = JobClient(http, sleep=lambda _: None)
+    for arguments in (["create", "--megabytes", "32"], ["create"], ["list"], ["delete", box]):
+        assert execute(parser().parse_args(["box", *arguments]), client) == 0
+    assert seen == [
+        ("POST", "/v1/boxes", {"workspace_bytes": 32 * 1024 * 1024}),
+        ("POST", "/v1/boxes", {}),
+        ("GET", "/v1/boxes", None),
+        ("DELETE", f"/v1/boxes/{box}", None),
+    ]
+    assert capsys.readouterr().out.splitlines() == [
+        box,
+        box,
+        f"{box} 32M 2026-12-25T10:00:00Z idle",
+    ]
+    script = tmp_path / "job.sh"
+    script.write_text("true\n")
+    execute(parser().parse_args(["run", str(script), "--box", box, "--detach"]), client)
+    [job] = api.jobs.values()
+    assert job["box_id"] == box
+
+
+def test_a_run_waits_briefly_for_its_box_but_not_for_storage() -> None:
+    def in_use(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(409, json={"detail": "box is in use by another run"})
+
+    api = Api()
+    client = api.client()
+    archive = pack(b"echo hi\n", {})
+    client.submit(archive, "first")
+    refusals = [2]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/boxes":
+            return httpx.Response(507, json={"detail": "box storage capacity reached"})
+        if request.url.path == "/v1/jobs" and refusals[0]:
+            refusals[0] -= 1
+            return in_use(request)
+        return api(request)
+
+    client.http = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://boxie")
+    assert client.submit(archive, "first") == JOB and refusals == [0]
+    refusals[0] = 1000
+    with pytest.raises(JobError, match="box is in use") as refusal:
+        client.submit(archive, "first")
+    assert refusal.value.refused and refusals[0] > 980
+    started = client.monotonic()
+    with pytest.raises(JobError, match="HTTP 507"):
+        client.create_box(None, "box")
+    assert client.monotonic() == started

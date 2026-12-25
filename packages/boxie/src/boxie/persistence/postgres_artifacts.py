@@ -27,7 +27,7 @@ from boxie.persistence.artifacts import ArtifactLimits, ArtifactQuota
 from boxie.persistence.atomic import sync_directory
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.models import Artifact, ArtifactUpload, SandboxArtifactRef
-from boxie.persistence.postgres import keyed_lock
+from boxie.persistence.session import keyed_lock
 
 OPERATION_SECONDS = 20.0
 

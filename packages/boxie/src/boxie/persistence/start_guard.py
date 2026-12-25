@@ -16,6 +16,7 @@ from boxie.domain.models import TerminationReason
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.models import (
     Artifact,
+    BoxRun,
     CapacitySlot,
     Sandbox,
     SandboxArtifactRef,
@@ -36,6 +37,11 @@ def matches(row: Sandbox, request: EnsureRequest) -> bool:
         and row.accepted_at == request.accepted_at
         and row.absolute_deadline == request.absolute_deadline
     )
+
+
+async def holds_box(session: AsyncSession, request: EnsureRequest) -> bool:
+    box = await session.scalar(select(BoxRun.box_id).where(BoxRun.sandbox_id == request.ref.id))
+    return box == request.spec.box_id
 
 
 class PostgresStartGuard:
@@ -59,6 +65,8 @@ class PostgresStartGuard:
             )
         ).one_or_none()
         if row is None or not matches(row, request):
+            return False
+        if not await holds_box(session, request):
             return False
         return (
             await session.exec(
@@ -95,10 +103,11 @@ class PostgresStartGuard:
                     )
                 )
             ).one_or_none()
+            boxed = await holds_box(session, request)
         if result is None:
             return None
         row, fresh, reserved, retained = result
-        if not matches(row, request) or not reserved or not retained:
+        if not matches(row, request) or not reserved or not retained or not boxed:
             return None
         if fresh and not row.desired_stop and row.state in ("accepted", "provisioning", "ready"):
             return "execute"

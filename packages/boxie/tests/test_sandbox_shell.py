@@ -33,6 +33,7 @@ def test_default_shell_supports_files_and_uploaded_builtins(
     shish.chmod(0o755)
     script = (ROOT / "packages/boxie/sandbox/shell.sh").read_text()
     script = script.replace("/opt/boxie", str(ROOT / "packages/boxie/sandbox"))
+    script = script.replace("/tmp/shishrc", str(tmp_path / "shishrc"))
     script = script.replace("/opt/fixtures", str(ROOT / "packages/boxie/sandbox/fixtures"))
     script = script.replace("/workspace", str(workspace)).replace("/opt/artifact", str(artifact))
     result = subprocess.run(

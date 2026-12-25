@@ -15,6 +15,14 @@ from boxie.domain.models import ProfileSnapshot
 from boxie.domain.policy import validate_job_limits, validate_limits
 from boxie.persistence.atomic import atomic_write
 
+# Replacement files travel as JSON in a resolved profile, within the 64 KiB control message limit.
+MAX_FILES, MAX_FILES_JSON = 64, 32 * 1024
+# The container runtimes refuse a mount over any other file in /proc.
+PROC_FILES = frozenset(
+    f"/proc/{name}"
+    for name in ("cpuinfo", "diskstats", "loadavg", "meminfo", "stat", "swaps", "uptime")
+)
+
 
 class ProfileConfig(WireModel):
     image_digest: str
@@ -22,6 +30,7 @@ class ProfileConfig(WireModel):
     env: dict[str, tuple[str, ...]] = Field(default_factory=dict)
     artifact_target: str = "/opt/artifact"
     limits: LimitsWire = Field(default_factory=LimitsWire)
+    files: dict[str, str] = Field(default_factory=dict)
 
     @field_validator("image_digest")
     @classmethod
@@ -36,6 +45,22 @@ class ProfileConfig(WireModel):
         path = PurePosixPath(value)
         if not value.startswith("/opt/") or ".." in path.parts or str(path) != value:
             raise ValueError("artifact target must be a normalized path under /opt")
+        return value
+
+    @field_validator("files")
+    @classmethod
+    def replaceable_files(cls, value: dict[str, str]) -> dict[str, str]:
+        size = len(json.dumps(value, ensure_ascii=False).encode())
+        if len(value) > MAX_FILES or size > MAX_FILES_JSON:
+            raise ValueError("replacement system files exceed their limit")
+        for name in value:
+            path = PurePosixPath(name)
+            if str(path) != name or ".." in path.parts or "\x00" in name or len(name) > 255:
+                raise ValueError("a replacement system file needs a normalized path")
+            if name not in PROC_FILES and (path.parts[:2] != ("/", "etc") or len(path.parts) < 3):
+                raise ValueError(
+                    "a replacement system file must be under /etc or a known /proc file"
+                )
         return value
 
     @model_validator(mode="after")
@@ -125,6 +150,7 @@ class ProfileRegistry:
             env,
             profile.artifact_target,
             profile.limits.domain(),
+            profile.files,
         )
 
     def validate_snapshot(self, snapshot: ProfileSnapshot) -> ProfileSnapshot:

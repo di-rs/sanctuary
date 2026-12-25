@@ -46,6 +46,10 @@ from the same output sequence. See
 Shish, each from its own target in the [sandbox Dockerfile](../sandbox/Dockerfile). The
 [durability plan](../../shish/docs/durability.md) covers the remaining work.
 
+The workspace of a [saved box](boxes.md) is a disk image in the supervisor's data
+directory, so it does not depend on any container. PostgreSQL records who owns
+the box and which sandbox may use it.
+
 Database migrations and retention belong to [database operations](database.md).
 Temporal server maintenance is a [separate operating task](temporal.md), independent
 of ordinary Boxie releases. [Deployment](deployment.md) covers installation and

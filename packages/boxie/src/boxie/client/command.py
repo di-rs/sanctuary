@@ -47,6 +47,7 @@ def parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--key", help="name this submission; repeating it never runs the script twice")
     run.add_argument("--detach", action="store_true", help="print the job ID and return")
+    run.add_argument("--box", type=UUID, help="run in this saved box; its files are in /workspace")
     wait = actions.add_parser("wait", help="wait for a submitted job and print its output")
     wait.add_argument("job", type=UUID)
     for action in (run, wait):
@@ -56,6 +57,15 @@ def parser() -> argparse.ArgumentParser:
             metavar="DIR",
             help="save what the job wrote to $BOXIE_OUTPUT into this new or empty directory",
         )
+    box = actions.add_parser("box", help="manage saved boxes, which keep /workspace between runs")
+    box_actions = box.add_subparsers(dest="box_action", required=True)
+    create = box_actions.add_parser("create", help="create an empty box and print its ID")
+    create.add_argument("--megabytes", type=int, metavar="N", help="size of the workspace")
+    create.add_argument("--key", help="name this box; repeating it returns the same box")
+    box_actions.add_parser("list", help="print each box's ID, size, last use and current run")
+    box_actions.add_parser("delete", help="delete a box and its files").add_argument(
+        "id", type=UUID
+    )
     return command
 
 
@@ -84,7 +94,23 @@ def report(job: UUID, outcome: JobOutcome, files: Path | None) -> int:
     return outcome.exit_code
 
 
+def manage_box(args: argparse.Namespace, client: JobClient) -> int:
+    match args.box_action:
+        case "create":
+            size = None if args.megabytes is None else args.megabytes * 1024 * 1024
+            print(client.create_box(size, args.key or str(uuid4())))
+        case "list":
+            for box in client.boxes():
+                megabytes = box["workspace_bytes"] // (1024 * 1024)
+                print(box["id"], f"{megabytes}M", box["last_used_at"], box["run_id"] or "idle")
+        case _:
+            client.delete_box(args.id)
+    return 0
+
+
 def execute(args: argparse.Namespace, client: JobClient) -> int:
+    if args.action == "box":
+        return manage_box(args, client)
     if args.files is not None:
         prepare_directory(args.files)
     if args.action == "run":
@@ -99,7 +125,7 @@ def execute(args: argparse.Namespace, client: JobClient) -> int:
         archive = pack(args.script.read_bytes(), inputs)
         key = args.key or str(uuid4())
         try:
-            job = client.submit(archive, key)
+            job = client.submit(archive, key, args.box)
         except BaseException as error:
             if not (isinstance(error, JobError) and error.refused):
                 print(

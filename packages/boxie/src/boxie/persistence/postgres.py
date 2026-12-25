@@ -3,17 +3,12 @@
 import asyncio
 import hashlib
 import json
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
-import psycopg
 from sqlalchemy import delete, func, update
-from sqlalchemy.exc import DBAPIError
-from sqlalchemy.exc import TimeoutError as PoolTimeout
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -37,10 +32,12 @@ from boxie.domain.models import (
 )
 from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import current_request_id
+from boxie.persistence.boxes import release_box, reserve_box
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.jobs import RETENTION, job_files, job_result, job_view, settle_interrupted
 from boxie.persistence.models import (
     Artifact,
+    BoxRun,
     CapacitySlot,
     Job,
     JobResult,
@@ -50,27 +47,7 @@ from boxie.persistence.models import (
     SupervisorObservationRecord,
     select_owned_sandbox_for_update,
 )
-
-
-@asynccontextmanager
-async def consumer_session(sessions: SessionFactory) -> AsyncIterator[AsyncSession]:
-    """Translate availability failures through commit acknowledgement; never retry."""
-    try:
-        async with sessions() as session, session.begin():
-            yield session
-    except PoolTimeout:
-        raise BoxieError(503, "persistence unavailable") from None
-    except DBAPIError as error:
-        original = error.orig
-        if isinstance(original, psycopg.OperationalError):
-            state = original.sqlstate
-            if (
-                (type(original) is psycopg.OperationalError and state is None)
-                or (state is not None and state.startswith(("08", "53")))
-                or state in {"40001", "40P01", "55P03", "57014", "57P01", "57P02", "57P03"}
-            ):
-                raise BoxieError(503, "persistence unavailable") from None
-        raise
+from boxie.persistence.session import consumer_session, keyed_lock
 
 
 def view(row: Sandbox) -> SandboxView:
@@ -82,12 +59,6 @@ def view(row: Sandbox) -> SandboxView:
         reason=row.reason,
         cleanup_pending=row.cleanup_pending,
     ).domain()
-
-
-async def keyed_lock(session: AsyncSession, key: str) -> None:
-    # Collisions only serialize unrelated keys; unique constraints remain authoritative.
-    number = int.from_bytes(hashlib.sha256(key.encode()).digest()[:8], signed=True)
-    await session.exec(select(func.pg_advisory_xact_lock(number)))
 
 
 class PostgresLifecycle:
@@ -240,6 +211,8 @@ class PostgresLifecycle:
                     raise BoxieError(404, "artifact not found")
                 if artifact.retired:
                     raise BoxieError(409, "artifact is retired")
+                if spec.box_id is not None:
+                    await reserve_box(session, principal, spec.box_id)
                 if spec.is_job:
                     await self._check_output_budget(
                         session, principal, snapshot.limits.output_bytes
@@ -295,6 +268,8 @@ class PostgresLifecycle:
                 await session.flush()
                 slot.sandbox_id = identifier
                 session.add(SandboxArtifactRef(sandbox_id=identifier, artifact_id=spec.artifact_id))
+                if spec.box_id is not None:
+                    session.add(BoxRun(sandbox_id=identifier, box_id=spec.box_id))
                 await self._enqueue(
                     session, identifier, "start", request_id=row.creation_request_id
                 )
@@ -598,6 +573,7 @@ class PostgresLifecycle:
                 reference = await session.get(SandboxArtifactRef, item.sandbox_id)
                 if reference is not None:
                     await session.delete(reference)
+                await release_box(session, item.sandbox_id)
                 events.append(
                     Transition(
                         event="cleanup.completed",

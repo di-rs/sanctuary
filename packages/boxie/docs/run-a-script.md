@@ -79,7 +79,8 @@ reads it at `/opt/artifact/FILE`. Use `--directory DIR` to send a whole folder,
 which keeps its layout under `/opt/artifact`.
 
 Files written to `$BOXIE_OUTPUT` are kept with the result. Everything else in
-the workspace is discarded when the job ends. Output and saved files share one
+the workspace is discarded when the job ends, unless the script runs in a
+[saved box](boxes.md). Output and saved files share one
 [size limit](execution.md#files-a-job-saves).
 
 A job survives a supervisor restart on the same host. It does not survive losing

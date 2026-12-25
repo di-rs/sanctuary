@@ -42,6 +42,7 @@ class SpecWire(ProfileRequest):
     policy: PolicyWire = Field(default_factory=PolicyWire)
     # Preserve the canonical spec and idempotency hashes of existing terminal admissions.
     is_job: bool = Field(default=False, exclude_if=lambda value: not value)
+    box_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
 
     def domain(self) -> SandboxSpec:
         return SandboxSpec(
@@ -51,11 +52,13 @@ class SpecWire(ProfileRequest):
             self.env,
             self.policy.domain(),
             self.is_job,
+            self.box_id,
         )
 
 
 class CreateSandboxWire(WireModel):
     artifact_id: UUID
+    box_id: UUID | None = None
 
     def domain(self) -> SandboxSpec:
         return SandboxSpec(
@@ -63,6 +66,7 @@ class CreateSandboxWire(WireModel):
             "default",
             ("/opt/boxie/shell.sh",),
             {"TERM": "xterm-256color"},
+            box_id=self.box_id,
         )
 
 
@@ -99,4 +103,5 @@ def spec_wire(spec: SandboxSpec) -> SpecWire:
         env=dict(spec.env),
         policy=PolicyWire(**asdict(spec.policy)),
         is_job=spec.is_job,
+        box_id=spec.box_id,
     )

@@ -9,7 +9,7 @@ import signal
 import time
 from collections.abc import AsyncIterator, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, nullcontext
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -83,11 +83,13 @@ def _main(metrics: Metrics, config_path: Path) -> None:
         supervisor_dependencies,
     )
     from boxie.observability.telemetry.logging import install_asyncio_handler, log_dispatcher
+    from boxie.persistence.boxes import BoxRecords
     from boxie.persistence.database import database
     from boxie.persistence.jobs import JobReceipts
     from boxie.persistence.postgres import PostgresLifecycle
     from boxie.persistence.start_guard import PostgresStartGuard
     from boxie.sandbox.docker import DockerBackend
+    from boxie.sandbox.execution.boxes import BoxWorkspaces
     from boxie.sandbox.execution.job import JobRunner
     from boxie.sandbox.execution.ownership import acquire_owner_lock
     from boxie.sandbox.execution.supervisor import Supervisor
@@ -123,6 +125,13 @@ def _main(metrics: Metrics, config_path: Path) -> None:
             )
             await artifacts.prepare()
             docker = DockerBackend(config.docker_timeout)
+            boxes = BoxWorkspaces(
+                BoxRecords(sessions),
+                docker,
+                config.data_dir / "boxes",
+                config.identity,
+                timedelta(days=config.box_idle_days),
+            )
             supervisor = Supervisor(
                 config,
                 docker,
@@ -131,6 +140,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 lambda: datetime.now(UTC),
                 time.monotonic,
                 jobs=JobRunner(docker, JobReceipts(sessions)),
+                boxes=boxes,
                 diagnostics=metrics.transition,
             )
 
@@ -152,6 +162,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                     repository,
                     supervisor,
                     artifacts,
+                    boxes,
                     context_resolver=build_activity_context_resolver(telemetry_sessions),
                 ),
             )

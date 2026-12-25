@@ -146,6 +146,9 @@ services:
       namespace: {condition: service_completed_successfully}
     restart: unless-stopped
     command: [boxie-supervisor, --config, /state/supervisor.json]
+    # Saved boxes are disk images that the supervisor attaches to the host's loop devices.
+    cap_add: [MKNOD]
+    device_cgroup_rules: ["c 10:237 rmw", "b 7:* rmw"]
     environment:
       # Setup writes these into the configuration. A change must recreate this container.
       BOXIE_CONFIGURED_WITH: ${BOXIE_JOB_IMAGE_ID:-} ${BOXIE_TERMINAL_IMAGE_ID:-} ${BOXIE_RUNTIME:-} ${BOXIE_RELEASE:-}

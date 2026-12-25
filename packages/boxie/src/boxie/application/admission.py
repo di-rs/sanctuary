@@ -2,12 +2,14 @@
 
 from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from boxie.contracts.boxes import MIN_WORKSPACE_BYTES
 from boxie.contracts.common import ConsumerId, Positive
 
+Workspace = Annotated[int, Field(strict=True, ge=MIN_WORKSPACE_BYTES, multiple_of=4096)]
 DependencyCheck = Callable[[], Awaitable[bool]]
 
 
@@ -17,6 +19,23 @@ class AdmissionReadiness(BaseModel):
     oldest_command_seconds: int = Field(default=30, gt=0)
     max_backlog: int = Field(default=100, gt=0)
     dependency_timeout_seconds: float = Field(default=5, gt=0, allow_inf_nan=False)
+
+
+class BoxPolicy(BaseModel):
+    """Operator budgets for saved workspaces, which reserve their full size on disk."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
+
+    default_bytes: Workspace = 1024**3
+    maximum_bytes: Workspace = 4 * 1024**3
+    consumer_bytes: Positive = 8 * 1024**3
+    total_bytes: Positive = 16 * 1024**3
+
+    @model_validator(mode="after")
+    def default_fits(self) -> Self:
+        if self.default_bytes > self.maximum_bytes:
+            raise ValueError("default box size exceeds the maximum")
+        return self
 
 
 class JobPolicy(BaseModel):

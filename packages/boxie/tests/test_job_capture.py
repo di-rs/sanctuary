@@ -209,6 +209,31 @@ def test_collector_rereads_the_log_and_retries_publication(
     asyncio.run(exercise())
 
 
+def test_a_job_in_a_box_keeps_its_output_apart(tmp_path: Path) -> None:
+    profile = ProfileSnapshot(
+        "batch", "1" * 64, POSTGRES_IMAGE, ("/bin/true",), {}, "/opt/artifact", SandboxLimits()
+    )
+    box = {"Type": "volume", "Source": "box", "Target": "/workspace"}
+    outputs = []
+    for workspace in (None, box):
+        config = container_config(
+            profile,
+            tmp_path,
+            {},
+            terminal=False,
+            capture_root=tmp_path,
+            deadline=datetime.now(UTC) + timedelta(seconds=60),
+            workspace=workspace,
+        )
+        host, output = config["HostConfig"], config["Entrypoint"][3]
+        assert f"BOXIE_OUTPUT={output}" in config["Env"]
+        assert ("BOXIE_BOX=1" in config["Env"]) == (box in host["Mounts"]) == (workspace == box)
+        assert ("/workspace" in host["Tmpfs"]) == (workspace is None)
+        assert ("/output" in host["Tmpfs"]) == (workspace == box)
+        outputs.append(output)
+    assert outputs == ["/workspace/output", "/output"]
+
+
 @asynccontextmanager
 async def native_job(
     root: Path, argv: tuple[str, ...], *, output_bytes: int = 64, seconds: int = 60

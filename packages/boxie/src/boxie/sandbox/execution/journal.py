@@ -92,6 +92,7 @@ class ExecutionRecord(WireModel):
             "boxie.consumer": self.consumer_id,
             "boxie.deadline": self.absolute_deadline.isoformat(),
             "boxie.artifact": str(self.spec.artifact_id),
+            **({"boxie.box": str(self.spec.box_id)} if self.spec.box_id else {}),
             "boxie.boot": str(self.container_boot_id or self.boot_id),
         }
 

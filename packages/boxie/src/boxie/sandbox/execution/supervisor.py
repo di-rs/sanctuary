@@ -3,9 +3,10 @@
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager, nullcontext
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
 from uuid import UUID, uuid4
 
 from boxie.domain.errors import BoxieError
@@ -40,6 +41,7 @@ from boxie.sandbox.execution.sandbox import Deadlines, SandboxExecution, Termina
 from boxie.sandbox.profiles import ProfileRegistry
 
 if TYPE_CHECKING:
+    from boxie.sandbox.execution.boxes import BoxWorkspaces
     from boxie.sandbox.execution.job import JobRunner
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,7 @@ class Supervisor:
         monotonic: Callable[[], float],
         *,
         jobs: JobRunner | None = None,
+        boxes: BoxWorkspaces | None = None,
         diagnostics: DiagnosticSink = emit,
     ) -> None:
         self.config, self.docker, self.artifact_path, self.guard = (
@@ -89,7 +92,7 @@ class Supervisor:
         )
         self.clock, self.monotonic, self.boot_id = clock, monotonic, uuid4()
         self.diagnostics = diagnostics
-        self.jobs = jobs
+        self.jobs, self.boxes = jobs, boxes
         self.profiles = ProfileRegistry(config.profiles_file, config.data_dir / "profiles")
         self.journal = ExecutionJournal(config.data_dir / "execution.json", config.identity)
         self.records = self.journal.records
@@ -111,6 +114,15 @@ class Supervisor:
         return self.profiles.resolve_profile(
             spec.profile_id, spec.command, spec.env, job=spec.is_job
         ), policy
+
+    def workspace(
+        self, request: EnsureRequest
+    ) -> AbstractAsyncContextManager[dict[str, Any] | None]:
+        if request.spec.box_id is None:
+            return nullcontext()
+        if self.boxes is None:
+            raise RuntimeError("saved boxes unavailable")
+        return self.boxes.attached(request)
 
     def _record(self, ref: SandboxRef) -> ExecutionRecord:
         record = self.records.get(ref.id)

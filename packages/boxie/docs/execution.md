@@ -34,7 +34,8 @@ the image entrypoint.
 | `/tmp` tmpfs | 16 MiB |
 | Total terminal output | 16 MiB |
 
-Both tmpfs mounts use `nosuid,nodev,noexec`.
+Both tmpfs mounts use `nosuid,nodev,noexec`. A run in a [saved box](boxes.md) has
+the box's disk at `/workspace` instead. Programs stored there can be executed.
 
 ### Deadlines and shutdown
 
@@ -113,7 +114,8 @@ as well as in PostgreSQL. Terminals keep Docker logging disabled.
 A job can write files to `/workspace/output`, also named by `BOXIE_OUTPUT`. When
 the command exits, Boxie ends any processes it left behind and saves the regular
 files as one ZIP with the result. Links, devices, pipes and empty directories
-are skipped. The rest of the workspace is discarded.
+are skipped. The rest of the workspace is discarded. In a [saved box](boxes.md),
+`BOXIE_OUTPUT` is `/output`, which starts empty for every job.
 
 Files share the `output_bytes` limit with stdout and stderr, which are counted
 first. Each file also uses 128 bytes plus twice its path length. If the files

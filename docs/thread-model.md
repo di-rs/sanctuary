@@ -57,6 +57,12 @@ Advisory secret scans must not publish credential values and run without credent
   conflict checks on retries and recovery. Strip the sidecar before sending the
   executable bundle to Boxie. [Publication contracts](../tools/cli-playground/docs/previews.md#build-and-comparison-contract)
   define the limits and unavailable-baseline behavior.
+- **Saved boxes to host kernel:** Sandboxes write files into a box, never the disk
+  image itself, so the host kernel only mounts images that the
+  [supervisor](../packages/boxie/src/boxie/sandbox/workspace.py) formatted. Mount them
+  `nosuid,nodev`, and never run host programs on their contents. Give each box its own
+  loop device and allow one run at a time, so no sandbox can open another box. Treat
+  everything in a box as untrusted input to the next run, including startup files.
 - **Catalog to browser and terminal:** Render metadata as text, never HTML.
   Shell-quote inserted tokens and reject control characters; never append Enter
   or placeholder operands. Changing the explorer must not replace a session or
