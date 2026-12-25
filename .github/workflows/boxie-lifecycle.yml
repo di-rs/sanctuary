@@ -66,7 +66,7 @@ jobs:
           from boxie.sandbox.capture_binary import job_capture_mount, terminal_holder_mount
           terminal_holder_mount(Path("/tmp"))
           program = job_capture_mount(Path("/tmp"))["Source"]
-          os.execv(program, [program, "4096", str(int(time.time()) + 60), "--", "/bin/true"])
+          os.execv(program, [program, "4096", str(int(time.time()) + 60), "/workspace/output", "--", "/bin/true"])
           PYTHON
       - name: ⏳ Verify Python imports and pinned Temporal test server
         timeout-minutes: 3
