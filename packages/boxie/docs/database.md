@@ -92,6 +92,11 @@ not start while its journal holds a run in a box, and never releases that box.
 Downgrading past this revision forgets every box and leaves
 its files in the supervisor's data directory.
 
+Apply migrations through `0013_dry_runs` before starting an API or supervisor that
+offers dry runs. Upgrade the supervisor before the API. An older supervisor rejects a
+dry run instead of running it in the box. Downgrading past this revision drops
+the recorded changes and releases the budget they held.
+
 ## Artifact storage and collection
 
 Apply migrations through `0010_artifact_orphan_retry` with the old supervisor stopped,

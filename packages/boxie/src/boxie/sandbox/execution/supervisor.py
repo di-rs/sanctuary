@@ -117,7 +117,7 @@ class Supervisor:
 
     def workspace(
         self, request: EnsureRequest
-    ) -> AbstractAsyncContextManager[dict[str, Any] | None]:
+    ) -> AbstractAsyncContextManager[list[dict[str, Any]] | None]:
         if request.spec.box_id is None:
             return nullcontext()
         if self.boxes is None:

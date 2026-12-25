@@ -15,6 +15,7 @@ JOB_CAPTURE_PATH = "/.boxie-job-capture"
 TERMINAL_HOLDER_PATH = "/.boxie-terminal-holder"
 JOB_OUTPUT_DIRECTORY = "/workspace/output"
 BOX_OUTPUT_DIRECTORY = "/output"
+BOX_ORIGINAL_DIRECTORY = "/.boxie-original"
 ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64"}
 
 

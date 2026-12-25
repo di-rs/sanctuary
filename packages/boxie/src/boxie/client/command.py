@@ -48,6 +48,11 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--key", help="name this submission; repeating it never runs the script twice")
     run.add_argument("--detach", action="store_true", help="print the job ID and return")
     run.add_argument("--box", type=UUID, help="run in this saved box; its files are in /workspace")
+    run.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="run on a copy of the box and print what would change; the box stays as it is",
+    )
     wait = actions.add_parser("wait", help="wait for a submitted job and print its output")
     wait.add_argument("job", type=UUID)
     for action in (run, wait):
@@ -75,6 +80,17 @@ def report(job: UUID, outcome: JobOutcome, files: Path | None) -> int:
         stream.buffer.flush()
     if outcome.truncated:
         print("boxie: output passed the limit; the rest was dropped", file=sys.stderr)
+    if outcome.changes is not None:
+        found = "the script would change:" if outcome.changes else "the script changes nothing"
+        print(f"boxie: dry run, the box is unchanged; {found}", file=sys.stderr)
+        for change in outcome.changes:
+            # A script chooses these names, so they must not reach the terminal as control codes.
+            path = "".join(
+                letter if letter.isprintable() else ascii(letter)[1:-1] for letter in change["path"]
+            )
+            print(f"  {change['kind']:<9}{path}", file=sys.stderr)
+        if outcome.changes_omitted:
+            print("boxie: the list is incomplete", file=sys.stderr)
     if outcome.files_omitted:
         print("boxie: the job's files could not be saved; see the output limit", file=sys.stderr)
     if outcome.files is not None:
@@ -114,6 +130,8 @@ def execute(args: argparse.Namespace, client: JobClient) -> int:
     if args.files is not None:
         prepare_directory(args.files)
     if args.action == "run":
+        if args.dry_run and args.box is None:
+            raise JobError("a dry run needs --box")
         inputs = {path.name: path.read_bytes() for path in args.input}
         if len(inputs) != len(args.input):
             raise JobError("two input files have the same name; rename one")
@@ -125,7 +143,7 @@ def execute(args: argparse.Namespace, client: JobClient) -> int:
         archive = pack(args.script.read_bytes(), inputs)
         key = args.key or str(uuid4())
         try:
-            job = client.submit(archive, key, args.box)
+            job = client.submit(archive, key, args.box, dry_run=args.dry_run)
         except BaseException as error:
             if not (isinstance(error, JobError) and error.refused):
                 print(

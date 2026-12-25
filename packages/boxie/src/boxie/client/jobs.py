@@ -46,6 +46,8 @@ class JobOutcome:
     truncated: bool
     files: bytes | None
     files_omitted: bool
+    changes: list[dict[str, str]] | None = None
+    changes_omitted: bool = False
 
 
 def read_tree(directory: Path) -> dict[str, bytes]:
@@ -158,7 +160,9 @@ class JobClient:
     def delete_box(self, box: UUID) -> None:
         self._send_when_released(lambda: self.http.delete(f"/v1/boxes/{box}"))
 
-    def submit(self, archive: bytes, key: str, box: UUID | None = None) -> UUID:
+    def submit(
+        self, archive: bytes, key: str, box: UUID | None = None, *, dry_run: bool = False
+    ) -> UUID:
         """Submit once per key. Repeating a key returns the job it already created."""
         digest = hashlib.sha256(archive).hexdigest()
         consumer = self._send(lambda: self.http.get("/v1/consumer")).json()["id"]
@@ -172,6 +176,8 @@ class JobClient:
         }
         if box is not None:
             body["box_id"] = str(box)
+        if dry_run:
+            body["dry_run"] = True
 
         def create() -> httpx.Response:
             return self._send_when_released(
@@ -238,4 +244,6 @@ class JobClient:
             result["truncated"],
             files,
             result.get("files_omitted", False),
+            result.get("changes"),
+            result.get("changes_omitted", False),
         )

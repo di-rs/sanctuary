@@ -148,10 +148,15 @@ def test_job_migration_preserves_receipts_and_rebuilds_reservations(
                     stderr=b"err",
                     truncated=False,
                     files=b"zip",
+                    changes=b"Anew\0",
                 ),
             )
             config = migration_config(postgres_dsn)
-            for revision, expected in (("0011_job_files", 9), ("0010_artifact_orphan_retry", 6)):
+            for revision, expected in (
+                ("0012_boxes", 9),
+                ("0011_job_files", 9),
+                ("0010_artifact_orphan_retry", 6),
+            ):
                 await asyncio.to_thread(command.downgrade, config, revision)
                 async with sessions() as session:
                     finished = await session.get(Sandbox, done.id)

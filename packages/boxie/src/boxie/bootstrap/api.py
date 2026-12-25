@@ -117,6 +117,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 ),
                 diagnostics=metrics.transition,
                 job_policy=config.api.job_policy,
+                box_policy=config.api.box_policy,
             )
             app = create_app(
                 config.api,

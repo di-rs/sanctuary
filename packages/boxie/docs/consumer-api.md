@@ -30,7 +30,8 @@ identifiers.
 | Delete box | `DELETE /v1/boxes/{uuid}`; 204, or 409 while a run uses it |
 
 To keep files between runs, create a [saved box](boxes.md) and add its `box_id` to a
-sandbox or job request.
+sandbox or job request. A job can also set `"dry_run": true` to
+[leave the box unchanged](boxes.md#try-a-script-without-keeping-its-changes).
 
 ### Request sequence
 
@@ -107,6 +108,10 @@ The supervisor continues draining terminal output independently.
    `X-Content-SHA256`. `files_omitted` means the job left files that Boxie could
    not save. Treat names and contents as untrusted when you extract them.
    [What a job can save](execution.md#files-a-job-saves)
+6. After a dry run, `changes` lists each `path` in the box with its `kind`: `added`,
+   `modified` or `deleted`. It is `null` for every other job. `changes_omitted` means
+   that the list is incomplete. Bytes that are not UTF-8 appear as `\\xNN`. Treat the
+   paths as untrusted.
 
 | State | What the client can establish |
 | --- | --- |

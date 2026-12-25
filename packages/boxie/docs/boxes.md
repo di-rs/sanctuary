@@ -6,6 +6,7 @@ survive a finished run, a crash and a reboot of the host. Running programs do no
 only files carry over.
 
 - [Use a box](#use-a-box)
+- [Try a script without keeping its changes](#try-a-script-without-keeping-its-changes)
 - [What a run sees](#what-a-run-sees)
 - [Limits and deletion](#limits-and-deletion)
 - [How the files are stored](#how-the-files-are-stored)
@@ -30,6 +31,41 @@ second one. Through the [API](consumer-api.md#manage-artifacts-and-sandboxes), a
 One run uses a box at a time. A second one is refused with HTTP 409 until Boxie has
 confirmed that the first run's container is gone, shortly after its result is ready.
 The command retries for five seconds, so one run can directly follow another.
+
+## Try a script without keeping its changes
+
+A dry run executes a script on a throwaway copy of the box, then lists the files it
+added, modified and deleted:
+
+```sh
+uv run --locked sdev boxie run clean-up.sh --box BOX_ID --dry-run
+```
+
+```text
+boxie: dry run, the box is unchanged; the script would change:
+  deleted  cache/
+  modified settings.json
+```
+
+The script really runs, with the same files, free space and limits as in the box.
+Its output, exit code and `$BOXIE_OUTPUT` files are returned as usual. The box itself
+stays as it was, and the copy is deleted.
+
+- Names ending in `/` are directories. A deleted directory is listed once, without
+  its contents.
+- A file counts as modified when its contents, type or permissions changed. A new
+  timestamp alone does not count.
+- The list shares the job's output limit and holds at most 10,000 changes. The
+  command says when the list is incomplete, for example because the script made a
+  directory unreadable or nested directories more than 32 deep.
+- A dry run holds the box like any other run, and its copy counts toward the storage
+  budget while it runs.
+- Terminals have no dry run.
+
+Only the box is protected. Boxie's sandboxes have no network, so a script cannot
+change anything elsewhere. A dry run could not undo such a change.
+
+Through the API, add `"dry_run": true` next to `box_id` in a job request.
 
 ## What a run sees
 
@@ -77,6 +113,11 @@ Between runs the supervisor removes the box's loop device from the host. If anot
 program still takes the device in the meantime, runs in that box fail until it lets go.
 Use one Boxie installation per host, because installations do not coordinate their
 device numbers.
+
+A dry run gets a second image, copied from the first, on a loop device of its own. The
+original is mounted read-only beside it, so the program that captures the job's output
+can compare the two once the script's processes are gone. The supervisor
+deletes the copy after the run, or after its own restart.
 
 The host needs the `loop` kernel module, which common Linux distributions include.
 Without it, runs in a box fail and everything else works.

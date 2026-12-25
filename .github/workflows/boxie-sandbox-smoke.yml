@@ -134,7 +134,7 @@ jobs:
           SCRIPT
           cat > "$RUNNER_TEMP/second.sh" <<'SCRIPT'
           if head -c 64M /dev/zero > fill 2>/dev/null; then exit 1; fi
-          [[ -z $(ls -A "$BOXIE_OUTPUT") ]] && ./tool && cat crash
+          [[ -z $(ls -A "$BOXIE_OUTPUT") ]] && ./tool && cat crash && rm fill
           SCRIPT
           job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/first.sh" --box "$box" --detach | tail -n 1)
           timeout 60 bash -c "until docker ps --quiet --filter label=boxie.box=$box | grep -q .; do sleep 1; done"
@@ -144,6 +144,15 @@ jobs:
           uv run --locked sdev boxie restart --crash
           docker ps --quiet --filter "label=boxie.box=$box" | grep -q .
           uv run --locked sdev boxie wait "$job"
+          diff -u <(printf 'kept\nsurvived\n') <(run second)
+          cat > "$RUNNER_TEMP/dry.sh" <<'SCRIPT'
+          rm crash && echo changed >> tool && mkdir new && sleep 10
+          SCRIPT
+          job=$(uv run --locked sdev boxie run "$RUNNER_TEMP/dry.sh" --box "$box" --dry-run --detach | tail -n 1)
+          timeout 60 bash -c "until docker ps --quiet --filter label=boxie.box=$box | grep -q .; do sleep 1; done"
+          uv run --locked sdev boxie restart --crash
+          uv run --locked sdev boxie wait "$job" 2> "$RUNNER_TEMP/changes"
+          diff -u <(printf '  deleted  crash\n  added    new/\n  modified tool\n') <(grep '^  ' "$RUNNER_TEMP/changes")
           diff -u <(printf 'kept\nsurvived\n') <(run second)
           # Between runs the box holds no loop device that the host could give away.
           timeout 60 bash -c "while compgen -G '/dev/loop[0-9][0-9][0-9][0-9]*'; do sleep 2; done"

@@ -14,6 +14,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from boxie.application.admission import (
     AdmissionReadiness,
+    BoxPolicy,
     DependencyCheck,
     JobPolicy,
 )
@@ -32,7 +33,7 @@ from boxie.domain.models import (
 )
 from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import current_request_id
-from boxie.persistence.boxes import release_box, reserve_box
+from boxie.persistence.boxes import release_box, reserve_box, reserve_scratch
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.jobs import RETENTION, job_files, job_result, job_view, settle_interrupted
 from boxie.persistence.models import (
@@ -72,10 +73,12 @@ class PostgresLifecycle:
         *,
         diagnostics: DiagnosticSink = emit,
         job_policy: JobPolicy | None = None,
+        box_policy: BoxPolicy | None = None,
     ) -> None:
         self.sessions, self.resolver, self.identity = sessions, resolver, identity
         self.diagnostics = diagnostics
         self.job_policy = job_policy or JobPolicy()
+        self.box_policy = box_policy or BoxPolicy()
         self.dependencies, self.readiness = dependencies, readiness or AdmissionReadiness()
 
     async def _ready(self, session: AsyncSession) -> bool:
@@ -211,8 +214,13 @@ class PostgresLifecycle:
                     raise BoxieError(404, "artifact not found")
                 if artifact.retired:
                     raise BoxieError(409, "artifact is retired")
+                scratch_device = None
                 if spec.box_id is not None:
-                    await reserve_box(session, principal, spec.box_id)
+                    box = await reserve_box(session, principal, spec.box_id)
+                    if spec.dry_run:
+                        scratch_device = await reserve_scratch(
+                            session, principal, box, self.box_policy
+                        )
                 if spec.is_job:
                     await self._check_output_budget(
                         session, principal, snapshot.limits.output_bytes
@@ -269,7 +277,13 @@ class PostgresLifecycle:
                 slot.sandbox_id = identifier
                 session.add(SandboxArtifactRef(sandbox_id=identifier, artifact_id=spec.artifact_id))
                 if spec.box_id is not None:
-                    session.add(BoxRun(sandbox_id=identifier, box_id=spec.box_id))
+                    session.add(
+                        BoxRun(
+                            sandbox_id=identifier,
+                            box_id=spec.box_id,
+                            scratch_device=scratch_device,
+                        )
+                    )
                 await self._enqueue(
                     session, identifier, "start", request_id=row.creation_request_id
                 )

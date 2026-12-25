@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, update
+from sqlalchemy import delete, func, or_, update
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -42,7 +42,7 @@ async def _in_use(session: AsyncSession, identifier: UUID) -> bool:
     ) is not None
 
 
-async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID) -> None:
+async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID) -> Box:
     """Hold the box row through admission, so its deletion and another run cannot interleave."""
     box = await _lock_box(session, owner, identifier)
     if box.deleting:
@@ -50,6 +50,45 @@ async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID)
     if await _in_use(session, identifier):
         raise BoxieError(409, "box is in use by another run")
     box.last_used_at = cast(datetime, await session.scalar(select(func.clock_timestamp())))
+    return box
+
+
+async def _reserved_bytes(session: AsyncSession, owner: Principal) -> tuple[int, int]:
+    """Count every box, and every copy that a dry run is using, under the storage lock."""
+    await keyed_lock(session, "boxie/box-storage")
+    size = col(Box.workspace_bytes)
+    boxes, consumer = (
+        await session.exec(
+            select(
+                func.coalesce(func.sum(size), 0),
+                func.coalesce(func.sum(size).filter(col(Box.consumer_id) == owner.consumer_id), 0),
+            ).where(col(Box.collected_at).is_(None))
+        )
+    ).one()
+    copies = await session.scalar(
+        select(func.coalesce(func.sum(size), 0))
+        .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
+        .where(col(BoxRun.scratch_device).is_not(None))
+    )
+    return int(boxes) + int(copies or 0), int(consumer)
+
+
+async def _free_device(session: AsyncSession) -> int:
+    while True:
+        device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
+        used = select(Box.id).where(Box.device == device).exists()
+        copied = select(BoxRun.box_id).where(BoxRun.scratch_device == device).exists()
+        if not await session.scalar(select(or_(used, copied))):
+            return device
+
+
+async def reserve_scratch(
+    session: AsyncSession, owner: Principal, box: Box, policy: BoxPolicy
+) -> int:
+    total, _ = await _reserved_bytes(session, owner)
+    if total + box.workspace_bytes > policy.total_bytes:
+        raise BoxieError(507, "box storage capacity reached")
+    return await _free_device(session)
 
 
 async def release_box(session: AsyncSession, sandbox_id: UUID) -> None:
@@ -86,34 +125,18 @@ class PostgresBoxes:
             size = workspace_bytes or self.policy.default_bytes
             if size > self.policy.maximum_bytes:
                 raise BoxieError(422, "box workspace exceeds the largest allowed size")
-            await keyed_lock(session, "boxie/box-storage")
-            reserved = col(Box.workspace_bytes)
-            total, consumer = (
-                await session.exec(
-                    select(
-                        func.coalesce(func.sum(reserved), 0),
-                        func.coalesce(
-                            func.sum(reserved).filter(col(Box.consumer_id) == owner.consumer_id), 0
-                        ),
-                    ).where(col(Box.collected_at).is_(None))
-                )
-            ).one()
+            total, consumer = await _reserved_bytes(session, owner)
             if (
                 total + size > self.policy.total_bytes
                 or consumer + size > self.policy.consumer_bytes
             ):
                 raise BoxieError(507, "box storage capacity reached")
-            device = None
-            while device is None or await session.scalar(
-                select(Box.id).where(Box.device == device)
-            ):
-                device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
             box = Box(
                 id=uuid4(),
                 consumer_id=owner.consumer_id,
                 idempotency_key=key,
                 workspace_bytes=size,
-                device=device,
+                device=await _free_device(session),
             )
             session.add(box)
             await session.flush()
@@ -152,20 +175,28 @@ class BoxRecords:
     def __init__(self, sessions: SessionFactory) -> None:
         self.sessions = sessions
 
-    async def reserved(self, owner: Principal, sandbox_id: UUID, box_id: UUID) -> Box:
+    async def reserved(
+        self, owner: Principal, sandbox_id: UUID, box_id: UUID
+    ) -> tuple[Box, int | None]:
         async with self.sessions() as session:
-            box = await session.scalar(
-                select(Box)
-                .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
-                .where(
-                    BoxRun.sandbox_id == sandbox_id,
-                    Box.id == box_id,
-                    Box.consumer_id == owner.consumer_id,
+            row = (
+                await session.exec(
+                    select(Box, BoxRun.scratch_device)
+                    .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
+                    .where(
+                        BoxRun.sandbox_id == sandbox_id,
+                        Box.id == box_id,
+                        Box.consumer_id == owner.consumer_id,
+                    )
                 )
-            )
-            if box is None:
+            ).one_or_none()
+            if row is None:
                 raise BoxieError(409, "box is not reserved for this run")
-            return box
+            return row[0], row[1]
+
+    async def running(self, sandbox_id: UUID) -> bool:
+        async with self.sessions() as session:
+            return await session.get(BoxRun, sandbox_id) is not None
 
     async def initialized(self, box_id: UUID) -> None:
         async with self.sessions.begin() as session:

@@ -1,6 +1,7 @@
 """A saved box has one owner, a reserved size and at most one run at a time."""
 
 import asyncio
+import os
 import subprocess
 import threading
 from collections.abc import AsyncIterator
@@ -24,7 +25,7 @@ from boxie.persistence.postgres import PostgresLifecycle
 from boxie.persistence.start_guard import PostgresStartGuard
 from boxie.sandbox.execution import boxes as execution_boxes
 from boxie.sandbox.execution.boxes import BoxWorkspaces
-from boxie.sandbox.workspace import create_image
+from boxie.sandbox.workspace import copy_image, create_image
 from boxie_test_support.api import CONSUMER_AUTH, FOREIGN_AUTH, artifact, serve
 from database_support import OWNER, database, upload
 from sqlalchemy import update
@@ -137,7 +138,8 @@ def test_one_run_holds_a_box_until_its_container_is_gone(tmp_path: Path, postgre
                 await boxes.delete(OWNER, box.id)
 
             records, boot = BoxRecords(sessions), uuid4()
-            assert (await records.reserved(OWNER, run.id, box.id)).workspace_bytes == SIZE
+            reserved, scratch = await records.reserved(OWNER, run.id, box.id)
+            assert (reserved.workspace_bytes, scratch) == (SIZE, None)
             with pytest.raises(BoxieError, match="not reserved"):
                 await records.reserved(OWNER, uuid4(), box.id)
             assert await life.bind_supervisor_boot(OWNER, life.identity, run.id, 1, None, boot)
@@ -304,6 +306,97 @@ def test_a_cancelled_run_leaves_no_image_after_its_box_is_deleted(
             assert list(root.iterdir()) == []
 
     asyncio.run(exercise())
+
+
+def test_a_dry_run_works_on_a_counted_copy_that_is_deleted_after_it(
+    tmp_path: Path, postgres_dsn: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attached: list[tuple[str, int]] = []
+
+    def attach(image: Path, device: int) -> int:
+        attached.append((image.name, device))
+        return os.open(image, os.O_RDONLY)
+
+    monkeypatch.setattr(execution_boxes, "attach_image", attach)
+    monkeypatch.setattr(
+        execution_boxes, "create_image", lambda image, size: image.write_bytes(b"saved")
+    )
+    monkeypatch.setattr(
+        execution_boxes, "delete_image", lambda image, device: image.unlink(missing_ok=True)
+    )
+    monkeypatch.setattr(execution_boxes, "remove_device", lambda device: None)
+
+    async def exercise() -> None:
+        async with installation(postgres_dsn, tmp_path) as (life, boxes, sessions, plain, client):
+            body = {"artifact_id": str(plain.artifact_id), "profile_id": "shell"}
+            body |= {"command": ["/bin/sh"], "dry_run": True}  # type: ignore[dict-item]
+            reply = await client.post("/v1/jobs", json=body, headers=KEY)
+            assert reply.status_code == 422
+
+            box, _ = await boxes.create(OWNER, "box", SIZE)
+            spec = replace(plain, box_id=box.id, is_job=True, dry_run=True)
+            life.box_policy = BoxPolicy(
+                default_bytes=SIZE, maximum_bytes=SIZE, total_bytes=2 * SIZE - 1
+            )
+            with pytest.raises(BoxieError, match="capacity") as refusal:
+                await life.submit_job(OWNER, "run", spec)
+            assert refusal.value.status == 507
+            life.box_policy = BoxPolicy(
+                default_bytes=SIZE, maximum_bytes=SIZE, total_bytes=2 * SIZE
+            )
+            run = await life.submit_job(OWNER, "run", spec)
+            with pytest.raises(BoxieError, match="capacity"):
+                await PostgresBoxes(sessions, life.box_policy).create(OWNER, "other", SIZE)
+            boot = uuid4()
+            await life.bind_supervisor_boot(OWNER, life.identity, run.id, 1, None, boot)
+            request = EnsureRequest.from_request(await life.load_request(run.id))
+            assert request.spec.dry_run
+
+            root, volumes = tmp_path / "boxes", Volumes()
+            root.mkdir()
+            volumes.failing = False
+            workspaces = BoxWorkspaces(
+                BoxRecords(sessions), volumes, root, life.identity, timedelta(days=30)
+            )
+            async with workspaces.attached(request) as mounts:
+                assert [(mount["Target"], mount["ReadOnly"]) for mount in mounts] == [
+                    ("/.boxie-original", True),
+                    ("/workspace", False),
+                ]
+                assert len({mount["Source"] for mount in mounts}) == 2
+            [original, copy] = attached
+            assert original[0] == f"{box.id}.img" and original[1] != copy[1]
+            (root / copy[0]).write_bytes(b"changed by the run")
+            async with workspaces.attached(request):
+                assert (root / copy[0]).read_bytes() == b"changed by the run"
+            assert (root / original[0]).read_bytes() == b"saved"
+
+            abandoned = root / f"dry-run-{uuid4()}-5000.partial"
+            abandoned.touch()
+            await workspaces.collect()
+            assert (root / copy[0]).exists()
+            await remove(life, run.id, boot)
+            await workspaces.collect()
+            assert [path.name for path in root.glob("*.img")] == [original[0]]
+            await PostgresBoxes(sessions, life.box_policy).create(OWNER, "other", SIZE)
+
+    asyncio.run(exercise())
+
+
+def test_a_copied_workspace_keeps_its_contents_and_reserves_its_size(tmp_path: Path) -> None:
+    source, target = tmp_path / "source.img", tmp_path / "target.img"
+    with source.open("wb") as file:
+        file.write(b"start")
+        file.seek(SIZE // 2)
+        file.write(b"middle")
+        file.truncate(SIZE)
+    copy_image(source, target)
+    assert target.read_bytes() == source.read_bytes()
+    assert target.stat().st_blocks * 512 >= SIZE
+    target.write_bytes(b"used")
+    copy_image(source, target)
+    assert target.read_bytes() == b"used"
+    assert sorted(tmp_path.iterdir()) == [source, target]
 
 
 def test_a_new_workspace_is_empty_private_and_fully_reserved(tmp_path: Path) -> None:
