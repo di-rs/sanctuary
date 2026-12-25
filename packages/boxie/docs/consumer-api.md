@@ -25,7 +25,7 @@ identifiers.
 | Inspect sandbox | `GET /v1/sandboxes/{uuid}`; 200 with status |
 | Stop sandbox | `DELETE /v1/sandboxes/{uuid}`; 200 with status |
 | Terminal | `WS /v1/sandboxes/{uuid}/terminal` |
-| Create box | `POST /v1/boxes`, `Idempotency-Key`, optional `{"workspace_bytes":BYTES}`; 201 new, 200 exact retry |
+| Create box | `POST /v1/boxes`, `Idempotency-Key`, `{}` or `{"workspace_bytes":BYTES}`; 201 new, 200 exact retry |
 | List or inspect boxes | `GET /v1/boxes`, `GET /v1/boxes/{uuid}`; 200 |
 | Delete box | `DELETE /v1/boxes/{uuid}`; 204, or 409 while a run uses it |
 
@@ -68,6 +68,7 @@ with the previously accepted specification.
 | 422 | Invalid request body |
 | 409 | Retry conflicts with an accepted request, or another run is using the box |
 | 429 | Sandbox capacity is exhausted |
+| 507 | The storage budget for boxes is exhausted; delete a box or ask the operator |
 | 503 | The supervisor is unavailable |
 
 Artifact UUIDs are unique across all consumers, while idempotency keys belong to

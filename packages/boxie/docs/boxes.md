@@ -28,7 +28,8 @@ second one. Through the [API](consumer-api.md#manage-artifacts-and-sandboxes), a
 `box_id` to a job or sandbox request.
 
 One run uses a box at a time. A second one is refused with HTTP 409 until Boxie has
-confirmed that the first run's container is gone.
+confirmed that the first run's container is gone, shortly after its result is ready.
+The command retries for five seconds, so one run can directly follow another.
 
 ## What a run sees
 
@@ -37,8 +38,8 @@ confirmed that the first run's container is gone.
 - `/tmp` and every other path start clean on each run.
 - A job's `$BOXIE_OUTPUT` is `/output`. It starts empty, so a result never includes
   files from an earlier run.
-- Terminals do not read startup files from the box, so nothing saved in it can
-  prevent a terminal from opening.
+- Terminals read no startup files or command history from the box, so nothing saved
+  in it can prevent a terminal from opening. Command history lasts for one terminal.
 
 If a run ends partway, for example because the host lost power, the box keeps what
 had been written by then. Boxie does not undo a partial run.
@@ -49,11 +50,14 @@ A box reserves its full size on the host's disk, so a full server cannot break a
 that already exists. A run that fills its box gets "No space left on device"; free
 space in the next run or terminal. The size cannot be changed later. The operator sets the
 [storage budgets](configuration.md#saved-box-storage), and a box over budget is
-refused with HTTP 429.
+refused with HTTP 507.
 
 Deleting a box removes its files for good, usually within a minute. A box that no run
 has used for 30 days is deleted the same way. The operator can
 [change that period](configuration.md#saved-box-lifetime).
+
+Runs share the disk's speed with everything else on the host. Boxie limits how much
+a box can store, not how fast a run reads or writes it.
 
 Boxes exist only on their host. They are not backed up, and losing the host's disk
 loses them.
@@ -68,6 +72,11 @@ too, and a container started late fails instead of opening another box.
 
 The first run creates the image. If the image of a used box is missing, the run fails
 rather than starting with an empty workspace.
+
+Between runs the supervisor removes the box's loop device from the host. If another
+program still takes the device in the meantime, runs in that box fail until it lets go.
+Use one Boxie installation per host, because installations do not coordinate their
+device numbers.
 
 The host needs the `loop` kernel module, which common Linux distributions include.
 Without it, runs in a box fail and everything else works.

@@ -70,7 +70,6 @@ class PostgresBoxes:
     async def create(
         self, owner: Principal, key: str, workspace_bytes: int | None
     ) -> tuple[BoxView, bool]:
-        size = workspace_bytes or self.policy.default_bytes
         async with consumer_session(self.sessions) as session:
             _ = await session.connection(execution_options={"isolation_level": "READ COMMITTED"})
             await keyed_lock(session, json.dumps(["box", owner.consumer_id, key]))
@@ -78,12 +77,13 @@ class PostgresBoxes:
                 select(Box).where(Box.consumer_id == owner.consumer_id, Box.idempotency_key == key)
             )
             if old is not None:
-                if old.workspace_bytes != size:
+                if workspace_bytes not in (None, old.workspace_bytes):
                     raise BoxieError(409, "idempotency key reused for different request")
                 if old.deleting:
                     raise BoxieError(410, "box was deleted")
                 run = await session.scalar(select(BoxRun.sandbox_id).where(BoxRun.box_id == old.id))
                 return _view(old, run), False
+            size = workspace_bytes or self.policy.default_bytes
             if size > self.policy.maximum_bytes:
                 raise BoxieError(422, "box workspace exceeds the largest allowed size")
             await keyed_lock(session, "boxie/box-storage")
@@ -102,7 +102,7 @@ class PostgresBoxes:
                 total + size > self.policy.total_bytes
                 or consumer + size > self.policy.consumer_bytes
             ):
-                raise BoxieError(429, "box storage capacity reached")
+                raise BoxieError(507, "box storage capacity reached")
             device = None
             while device is None or await session.scalar(
                 select(Box.id).where(Box.device == device)
@@ -181,6 +181,18 @@ class BoxRecords:
                     ~select(BoxRun).where(BoxRun.box_id == Box.id).exists(),
                 )
                 .values(deleting=True)
+            )
+
+    async def idle_devices(self) -> list[int]:
+        async with self.sessions() as session:
+            return list(
+                await session.exec(
+                    select(Box.device).where(
+                        col(Box.initialized).is_(True),
+                        col(Box.deleting).is_(False),
+                        ~select(BoxRun).where(BoxRun.box_id == Box.id).exists(),
+                    )
+                )
             )
 
     async def deleting(self, limit: int = 100) -> list[Box]:

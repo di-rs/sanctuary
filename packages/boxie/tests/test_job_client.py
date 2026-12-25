@@ -371,3 +371,33 @@ def test_box_commands_and_a_run_in_a_box(
     execute(parser().parse_args(["run", str(script), "--box", box, "--detach"]), client)
     [job] = api.jobs.values()
     assert job["box_id"] == box
+
+
+def test_a_run_waits_briefly_for_its_box_but_not_for_storage() -> None:
+    def in_use(_: httpx.Request) -> httpx.Response:
+        return httpx.Response(409, json={"detail": "box is in use by another run"})
+
+    api = Api()
+    client = api.client()
+    archive = pack(b"echo hi\n", {})
+    client.submit(archive, "first")
+    refusals = [2]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/v1/boxes":
+            return httpx.Response(507, json={"detail": "box storage capacity reached"})
+        if request.url.path == "/v1/jobs" and refusals[0]:
+            refusals[0] -= 1
+            return in_use(request)
+        return api(request)
+
+    client.http = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://boxie")
+    assert client.submit(archive, "first") == JOB and refusals == [0]
+    refusals[0] = 1000
+    with pytest.raises(JobError, match="box is in use") as refusal:
+        client.submit(archive, "first")
+    assert refusal.value.refused and refusals[0] > 980
+    started = client.monotonic()
+    with pytest.raises(JobError, match="HTTP 507"):
+        client.create_box(None, "box")
+    assert client.monotonic() == started

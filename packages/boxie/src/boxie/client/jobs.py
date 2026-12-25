@@ -22,6 +22,7 @@ FINISHED = {"succeeded", "failed"}
 UNFINISHED = {"queued", "starting", "running"}
 POLL_SECONDS = 0.5
 OUTAGE_SECONDS = 300
+RELEASE_SECONDS = 5
 
 
 class JobError(Exception):
@@ -133,6 +134,17 @@ class JobClient:
             raise JobError(detail(response), response.status_code)
         return response
 
+    def _send_when_released(self, request: Callable[[], httpx.Response]) -> httpx.Response:
+        """A finished job holds its box until Boxie has confirmed that its container is gone."""
+        deadline = self.monotonic() + RELEASE_SECONDS
+        while True:
+            try:
+                return self._send(request)
+            except JobError as error:
+                if "box is in use" not in str(error) or self.monotonic() >= deadline:
+                    raise
+            self.sleep(POLL_SECONDS)
+
     def create_box(self, workspace_bytes: int | None, key: str) -> UUID:
         body = {} if workspace_bytes is None else {"workspace_bytes": workspace_bytes}
         response = self._send(
@@ -144,7 +156,7 @@ class JobClient:
         return list(self._send(lambda: self.http.get("/v1/boxes")).json()["boxes"])
 
     def delete_box(self, box: UUID) -> None:
-        self._send(lambda: self.http.delete(f"/v1/boxes/{box}"))
+        self._send_when_released(lambda: self.http.delete(f"/v1/boxes/{box}"))
 
     def submit(self, archive: bytes, key: str, box: UUID | None = None) -> UUID:
         """Submit once per key. Repeating a key returns the job it already created."""
@@ -162,7 +174,7 @@ class JobClient:
             body["box_id"] = str(box)
 
         def create() -> httpx.Response:
-            return self._send(
+            return self._send_when_released(
                 lambda: self.http.post("/v1/jobs", json=body, headers={"Idempotency-Key": key})
             )
 

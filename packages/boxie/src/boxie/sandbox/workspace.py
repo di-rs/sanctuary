@@ -82,35 +82,45 @@ def _run(*command: str) -> str:
 
 def attach_image(image: Path, device: int) -> int:
     """Attach the image until the last user is gone: this descriptor, or Docker's mount."""
+    with image.open("r+b") as backing:
+        config = LOOP_CONFIG.pack(backing.fileno(), BLOCK_SIZE, LO_FLAGS_AUTOCLEAR)
+        give_up = time.monotonic() + DETACH_SECONDS
+        while True:
+            try:
+                return _configure(device, config)
+            except OSError as error:
+                # The kernel may still be detaching the previous run or removing its device.
+                if error.errno not in (errno.EBUSY, errno.ENXIO) or time.monotonic() > give_up:
+                    raise
+            time.sleep(0.05)
+
+
+def _configure(device: int, config: bytes) -> int:
     with contextlib.suppress(FileExistsError):
         _control(LOOP_CTL_ADD, device)
     path = _device(f"loop{device}", stat.S_IFBLK, os.makedev(LOOP_MAJOR, device))
-    with image.open("r+b") as backing:
-        descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC)
-        try:
-            config = LOOP_CONFIG.pack(backing.fileno(), BLOCK_SIZE, LO_FLAGS_AUTOCLEAR)
-            give_up = time.monotonic() + DETACH_SECONDS
-            while True:
-                try:
-                    fcntl.ioctl(descriptor, LOOP_CONFIGURE, config)
-                    return descriptor
-                except OSError as error:
-                    # The kernel may still be detaching the previous run.
-                    if error.errno != errno.EBUSY or time.monotonic() > give_up:
-                        raise
-                time.sleep(0.05)
-        except BaseException:
-            os.close(descriptor)
-            raise
+    # Keeping this open between attempts would stop the kernel from detaching the previous run.
+    descriptor = os.open(path, os.O_RDWR | os.O_CLOEXEC)
+    try:
+        fcntl.ioctl(descriptor, LOOP_CONFIGURE, config)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
 
 
-def delete_image(image: Path, device: int) -> None:
-    """Fail while anything still uses the device, before any file is gone."""
+def remove_device(device: int) -> None:
+    """Fail while anything uses the device."""
     try:
         _control(LOOP_CTL_REMOVE, device)
     except OSError as error:
         if error.errno != errno.ENODEV:
             raise
+
+
+def delete_image(image: Path, device: int) -> None:
+    """Fail while anything still uses the device, before any file is gone."""
+    remove_device(device)
     with contextlib.suppress(FileNotFoundError):
         os.unlink(f"/dev/loop{device}")
     image.with_suffix(".partial").unlink(missing_ok=True)

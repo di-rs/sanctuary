@@ -173,8 +173,11 @@ def test_box_budgets_count_a_box_until_its_files_are_deleted(
             created = [item[0] for item in outcomes if not isinstance(item, BaseException)]
             assert len(created) == 2
             await boxes.create(Principal("two"), "one", None)
-            with pytest.raises(BoxieError, match="capacity"):
+            with pytest.raises(BoxieError, match="capacity") as refusal:
                 await boxes.create(Principal("two"), "two", None)
+            assert refusal.value.status == 507
+            changed = PostgresBoxes(sessions, BoxPolicy(default_bytes=2 * SIZE))
+            assert (await changed.create(Principal("two"), "one", None))[1] is False
             await boxes.delete(OWNER, created[0].id)
             with pytest.raises(BoxieError, match="capacity"):
                 await boxes.create(OWNER, "next", None)
@@ -204,9 +207,11 @@ def test_idle_boxes_are_deleted_only_after_docker_lets_go(
     monkeypatch.setattr(
         execution_boxes, "delete_image", lambda image, device: image.unlink(missing_ok=True)
     )
+    removed: list[int] = []
+    monkeypatch.setattr(execution_boxes, "remove_device", removed.append)
 
     async def exercise() -> None:
-        async with installation(postgres_dsn, tmp_path) as (_, boxes, sessions, _, _):
+        async with installation(postgres_dsn, tmp_path) as (life, boxes, sessions, plain, _):
             idle, _ = await boxes.create(OWNER, "idle", SIZE)
             recent, _ = await boxes.create(OWNER, "recent", SIZE)
             async with sessions.begin() as session:
@@ -232,6 +237,15 @@ def test_idle_boxes_are_deleted_only_after_docker_lets_go(
             await workspaces.collect()
             assert not image.exists() and await workspaces.records.deleting() == []
             assert [box.id for box in await boxes.owned(OWNER)] == [recent.id]
+            assert removed == []
+            await workspaces.records.initialized(recent.id)
+            await workspaces.collect()
+            async with sessions() as session:
+                stored = await session.get(Box, recent.id)
+            assert stored is not None and removed == [stored.device]
+            await life.submit(OWNER, "run", replace(plain, box_id=recent.id))
+            await workspaces.collect()
+            assert removed == [stored.device]
 
     asyncio.run(exercise())
 

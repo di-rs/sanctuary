@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Protocol
@@ -13,7 +13,7 @@ from uuid import UUID
 from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import SupervisorIdentity
 from boxie.persistence.boxes import BoxRecords
-from boxie.sandbox.workspace import attach_image, create_image, delete_image
+from boxie.sandbox.workspace import attach_image, create_image, delete_image, remove_device
 
 logger = logging.getLogger(__name__)
 
@@ -100,6 +100,10 @@ class BoxWorkspaces:
 
     async def collect(self) -> None:
         await self.records.expire(self.idle)
+        # The host gives any unused loop device to whoever asks for one.
+        for device in await self.records.idle_devices():
+            with suppress(OSError):
+                await asyncio.to_thread(remove_device, device)
         for box in await self.records.deleting():
             try:
                 await self.docker.delete_volume(self._volume(box.id))
