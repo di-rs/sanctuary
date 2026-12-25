@@ -1,0 +1,91 @@
+---
+import DocPage from "../components/DocPage.astro"
+import { read, repositoryFile } from "../lib/repository"
+const guide = "packages/boxie/docs/run-a-script.md"
+// The script and commands come from the walkthrough so the two cannot drift apart.
+const blocks = [...read(guide).matchAll(/```sh\n([\s\S]*?)```/gu)].map((match) => (match[1] ?? "").trimEnd())
+const [up, script, run, crash, wait] = blocks
+if (!up || !script || !run || !crash || !wait) throw new Error(`Expected five shell examples in ${guide}`)
+const headings = [
+  { id: "need", text: "What you need" }, { id: "start", text: "1. Start Boxie" }, { id: "submit", text: "2. Submit a script" },
+  { id: "crash", text: "3. Crash the supervisor" }, { id: "collect", text: "4. Collect the result" }, { id: "next", text: "Where to go next" },
+]
+const steps = [
+  { id: "start", title: "Start Boxie", command: up, text: "From the repository root. This builds the images, creates private credentials and a database for this checkout, and starts PostgreSQL, Temporal, the Boxie API and its supervisor.", note: "The first start compiles Shish inside Docker, which can take several minutes. The command returns when the API is ready.", state: ["idle", "running", "none"] },
+  { id: "submit", title: "Submit a script", command: run, text: "Save the script below as steps.sh. It works for 30 seconds, saves a file and exits with status 3. Submit it without waiting.", note: "The command prints a job ID. Keep it.", state: ["submitted, then gone", "running", "step 1 of 30"] },
+  { id: "crash", title: "Crash the supervisor", command: crash, text: "While the script is running, kill the supervisor and start a replacement.", note: "The script continues in its own container. The new supervisor takes the job over and records the result when the script ends.", state: ["gone", "killed, then replaced", "still counting"] },
+  { id: "collect", title: "Collect the result", command: wait, text: "Pass the job ID that run printed.", note: "It prints “finished 30 steps”, saves result/steps.txt and exits with the script’s own status, 3. The file has 30 lines, one for each step, because the script ran once.", state: ["has the result", "replacement running", "exited 3"] },
+] as const
+---
+<DocPage title="Start" description="Start Boxie on your machine, submit a shell script, crash the supervisor while it runs and collect the result." headings={headings} source={repositoryFile(guide)}>
+  <article class="start">
+    <h1>Crash Boxie under a running script</h1>
+    <p class="lead">Four commands. You start Boxie, hand it a script that takes half a minute, kill the supervisor partway through, and still get the script’s output, file and exit status.</p>
+
+    <section id="need" class="need">
+      <h2>What you need</h2>
+      <ul>
+        <li><strong>A Linux machine</strong> with a checkout of <a href="https://github.com/di-rs/sanctuary">the repository</a>. Docker Desktop on macOS has not been tested.</li>
+        <li><strong>uv</strong>, <strong>Docker Engine</strong> and the <strong>Compose plugin</strong>.</li>
+        <li><strong>gVisor, for real isolation.</strong> Register <a href="https://gvisor.dev/docs/user_guide/install/">gVisor</a> with Docker as <code>runsc</code>. Without it the launcher warns you and uses Docker’s default runtime, so run only scripts you trust.</li>
+      </ul>
+    </section>
+
+    <ol class="steps">
+      {steps.map(({ id, title, command, text, note, state }, index) => <li id={id}>
+        <h2><span aria-hidden="true">{index + 1}</span>{title}</h2>
+        <p>{text}</p>
+        {id === "submit" && <div class="prose"><pre data-title="steps.sh"><code>{script}</code></pre></div>}
+        <div class="prose"><pre><code>{command}</code></pre></div>
+        <p class="note">{note}</p>
+        <dl class="state" aria-label="State after this step">
+          <div class="client"><dt>Your client</dt><dd>{state[0]}</dd></div>
+          <div class="supervisor"><dt>Supervisor</dt><dd>{state[1]}</dd></div>
+          <div class="sandbox"><dt>Sandbox</dt><dd>{state[2]}</dd></div>
+        </dl>
+      </li>)}
+    </ol>
+
+    <section id="next" class="next">
+      <h2>Where to go next</h2>
+      <ul>
+        <li><a href="/boxie/run-a-script/#what-a-script-can-use"><strong>What a script can use</strong><span>Input files, saved files, limits, and cleaning up afterwards.</span></a></li>
+        <li><a href="/boxie/"><strong>How Boxie works</strong><span>What happened between your four commands.</span></a></li>
+        <li><a href="/boxie/api/"><strong>Call the API yourself</strong><span>Submit jobs and attach terminals from your own service.</span></a></li>
+        <li><a href="/shish/"><strong>Meet Shish</strong><span>The shell that ran the script.</span></a></li>
+      </ul>
+    </section>
+  </article>
+</DocPage>
+<style>
+  .start h2 { font-size: 1.6rem; }
+  .need { margin-top: 2.25rem; padding: 1.25rem 1.4rem; border: 1px solid var(--line); border-radius: .8rem; background: var(--panel); }
+  .need h2 { font-size: 1.2rem; }
+  .need ul { margin-top: .75rem; display: grid; gap: .6rem; color: var(--copy); line-height: 1.55; }
+  .need strong { color: var(--ink); }
+  .need a { color: var(--accent); text-decoration: underline; }
+  .need code { font-size: .9em; padding: .1rem .3rem; background: var(--code); border-radius: .25rem; }
+  .steps { margin-top: 2.5rem; }
+  .steps > li { position: relative; padding: 0 0 2.75rem 3.5rem; }
+  .steps > li::before { content: ""; position: absolute; left: 1.05rem; top: 2.4rem; bottom: .2rem; border-left: 2px solid var(--line); }
+  .steps > li:last-child::before { display: none; }
+  .steps h2 span { position: absolute; left: 0; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; background: var(--accent); color: var(--paper); font-size: 1.1rem; }
+  .steps p { color: var(--copy); line-height: 1.6; margin-top: .6rem; max-width: 62ch; }
+  .steps .prose { margin-top: .9rem; }
+  .steps pre[data-title]::before { content: attr(data-title); display: block; margin: -1.05rem -1.15rem .9rem; padding: .5rem 1.15rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .84rem; }
+  .steps .note { color: var(--ink); }
+  .state { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin-top: 1rem; }
+  .state div { padding: .55rem .75rem; border-radius: .5rem; border-left: 4px solid; background: var(--panel); }
+  .state dt { font-size: .82rem; color: var(--muted); }
+  .state dd { font: .88rem var(--font-mono); color: var(--ink); }
+  .state .client { border-color: var(--client); }
+  .state .supervisor { border-color: var(--muted); }
+  .state .sandbox { border-color: var(--accent); }
+  #crash .state .supervisor { border-color: var(--amber); background: var(--amber-surface); }
+  .next { border-top: 1px solid var(--line); padding-top: 2rem; }
+  .next ul { margin-top: .5rem; }
+  .next a { display: grid; gap: .15rem; padding-block: .8rem; border-bottom: 1px solid var(--line); }
+  .next strong { color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+  .next :where(span) { color: var(--copy); font-size: .95rem; }
+  @media (max-width: 40rem) { .steps > li { padding-left: 0; } .steps > li::before { display: none; } .steps h2 span { position: static; display: inline-grid; margin-right: .6rem; } .state { grid-template-columns: 1fr; } }
+</style>

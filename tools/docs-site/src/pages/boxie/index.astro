@@ -1,0 +1,72 @@
+---
+import DocPage from "../../components/DocPage.astro"
+import Lifecycle from "../../components/visual/Lifecycle.astro"
+import Survives from "../../components/visual/Survives.astro"
+import { sections } from "../../lib/navigation"
+import { repositoryFile, tableUnder } from "../../lib/repository"
+const execution = "packages/boxie/docs/execution.md"
+const limits = tableUnder(execution, "Isolation and lifetime")
+const deadlines = tableUnder(execution, "Deadlines and shutdown")
+const groups = sections.find(({ id }) => id === "boxie")?.groups ?? []
+const about: Record<string, string> = {
+  "/boxie/run-a-script/": "The full walkthrough, with inputs, saved files and cleanup.",
+  "/boxie/api/": "Upload artifacts, submit jobs and attach terminals over HTTP and WebSocket.",
+  "/boxie/architecture/": "The components and which of them owns what.",
+  "/boxie/execution/": "Isolation, deadlines and the recovery contract, case by case.",
+  "/boxie/admission/": "Why accepting a request stays inside the API process.",
+  "/boxie/dispatch/": "Why the supervisor is the target of all dispatch.",
+  "/boxie/temporal/": "What Temporal is used for and how its namespace is set up.",
+  "/boxie/deployment/": "Start Boxie on a laptop, in CI and on a server.",
+  "/boxie/configuration/": "Supervisor and API settings, with examples.",
+  "/boxie/database/": "The PostgreSQL databases, logins and migrations.",
+  "/boxie/observability/": "Logs, request IDs and what to look at first.",
+}
+const headings = [{ id: "lifecycle", text: "A job from start to finish" }, { id: "survives", text: "What survives" }, { id: "two-ways", text: "Scripts and terminals" }, { id: "limits", text: "Limits inside a sandbox" }, { id: "documentation", text: "All Boxie pages" }]
+---
+<DocPage title="Boxie" description="How Boxie runs a shell script as a durable job in an isolated sandbox, what survives a restart and where its limits are." headings={headings} source={repositoryFile("packages/boxie/README.md")} wide>
+  <article class="designed">
+    <h1>Boxie</h1>
+    <p class="lead">Boxie runs shell scripts and terminals in isolated Linux sandboxes. A running script keeps going when Boxie’s supervisor restarts or crashes, and its output, saved files and exit status are stored for you to collect by job ID.</p>
+    <p class="actions"><a class="primary" href="/start/">Try it on your machine</a><a class="text-link" href="/boxie/api/">Use the API</a></p>
+
+    <h2 id="lifecycle">A job from start to finish</h2>
+    <p>Accepting a request and running its container are separate jobs done by separate processes. That separation is why a crash in one does not lose the other’s work.</p>
+    <Lifecycle />
+    <p><a class="text-link" href="/boxie/architecture/">The components in detail</a></p>
+
+    <h2 id="survives">What survives</h2>
+    <p>Durable here means one thing: Boxie’s own processes can fail on a host without losing the work on it.</p>
+    <div class="block"><Survives /></div>
+    <p>When Boxie cannot establish what happened, it reports an unknown outcome and leaves the decision to run again with you. <a class="text-link" href="/boxie/execution/#noninteractive-job-recovery">Every case in the recovery contract</a></p>
+
+    <h2 id="two-ways">Scripts and terminals</h2>
+    <div class="ways">
+      <section>
+        <h3>A script job</h3>
+        <p>You send a script and collect its result later. It runs in <a href="/shish/">Shish</a> with Ubuntu’s utilities, and files it writes to <code>$BOXIE_OUTPUT</code> are kept with the result.</p>
+        <a class="text-link" href="/boxie/api/#submit-a-job-and-retrieve-its-result">Submit a job</a>
+      </section>
+      <section>
+        <h3>A terminal</h3>
+        <p>You attach to a live Bash shell over a WebSocket, with files you uploaded. If the connection drops, you reconnect to the same shell and missed output is replayed.</p>
+        <a class="text-link" href="/boxie/api/#connect-a-terminal">Connect a terminal</a>
+      </section>
+    </div>
+
+    <h2 id="limits">Limits inside a sandbox</h2>
+    <p>Every sandbox runs under gVisor as an unprivileged user, with a read-only root filesystem and no network. These are the defaults.</p>
+    <div class="facts">
+      <dl>{limits.map(([name, value]) => <div><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      <dl>{deadlines.map(([name, value, when]) => <div><dt>{name?.replace(/ \(.*\)$/u, "")}<small>Counted from when {when?.charAt(0).toLowerCase()}{when?.slice(1).split(";")[0]}</small></dt><dd>{value}</dd></div>)}</dl>
+    </div>
+    <p><a class="text-link" href="/boxie/execution/#isolation-and-lifetime">Isolation and lifetime in full</a></p>
+
+    <h2 id="documentation">All Boxie pages</h2>
+    <div class="pages">
+      {groups.map(({ title, links }) => <section>
+        <h3>{title}</h3>
+        <ul>{links.filter(({ href }) => href !== "/boxie/").map(({ label, href }) => <li><a href={href}><strong>{label}</strong><span>{about[href]}</span></a></li>)}</ul>
+      </section>)}
+    </div>
+  </article>
+</DocPage>

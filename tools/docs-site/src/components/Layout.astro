@@ -1,18 +1,10 @@
 ---
 import "../styles/site.css"
 import { repositoryFile } from "../lib/repository"
-interface Props { title: string; description: string }
-const { title, description } = Astro.props
-const nav = [
-  ["Boxie", "/boxie/"],
-  ["Agent workflow", "/harness/"],
-  ["TOML tests", "/testing/"],
-  ["Toolchain", "/tools/"],
-  ["Architecture", "/architecture/"],
-  ["Commands", "/commands/"],
-  ["Measurements", "/measurements/"],
-] as const
-const path = Astro.url.pathname
+import { locate, sections } from "../lib/navigation"
+interface Props { title: string; description: string; diagrams?: boolean }
+const { title, description, diagrams = false } = Astro.props
+const { section } = locate(Astro.url.pathname)
 ---
 <!doctype html>
 <html lang="en">
@@ -20,29 +12,202 @@ const path = Astro.url.pathname
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
-    <meta name="theme-color" content="#10121a" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>{title} · Sanctuary</title>
+    <script is:inline>
+      try {
+        const saved = localStorage.getItem("theme")
+        if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved
+      } catch {}
+    </script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="masthead">
       <div class="frame bar">
-        <a class="wordmark" href="/" aria-label="Sanctuary home"><span aria-hidden="true">⌁</span> Sanctuary</a>
-        <nav class="flex flex-wrap gap-x-6 gap-y-2" aria-label="Main navigation">
-          {nav.map(([label, href]) => <a href={href} aria-current={path.startsWith(href) ? "location" : undefined}>{label}</a>)}
+        <a class="wordmark" href="/" aria-label="Sanctuary home">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M8 12h8" /></svg>
+          Sanctuary
+        </a>
+        <nav class="sections" aria-label="Sections">
+          {sections.map(({ id, label, href }) => <a href={href} aria-current={section?.id === id ? "true" : undefined}>{label}</a>)}
         </nav>
-        <a class="github" href="https://github.com/di-rs/sanctuary">GitHub <span aria-hidden="true">↗</span></a>
+        <div class="bar-tools">
+          <button type="button" class="search-open" data-search-open aria-haspopup="dialog"><span>Search the docs</span><kbd>/</kbd><svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg></button>
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Switch between light and dark">
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" /></svg>
+          </button>
+          <a href="https://github.com/di-rs/sanctuary" aria-label="Sanctuary on GitHub"><span class="github-label">GitHub</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg></a>
+        </div>
       </div>
     </header>
     <main id="main" class="frame"><slot /></main>
-    <footer class="frame flex flex-wrap items-center justify-between gap-4">
-      <a class="wordmark" href="/">Sanctuary</a>
-      <div class="flex flex-wrap gap-5">
-        <a href="/architecture/">Architecture</a>
-        <a href="/roadmap/">Command roadmap</a>
-        <a href={repositoryFile("LICENSE")}>License</a>
+    <footer class="frame">
+      <div class="footer-map">
+        {sections.filter(({ groups }) => groups.length).map(({ label, groups }) => <div>
+          <p>{label}</p>
+          {groups.flatMap(({ links }) => links).slice(0, 5).map(({ label: name, href }) => <a href={href}>{name}</a>)}
+        </div>)}
+        <div>
+          <p>Sanctuary</p>
+          <a href="/start/">Start</a>
+          <a href="/commands/">Commands</a>
+          <a href="https://github.com/di-rs/sanctuary">GitHub</a>
+          <a href={repositoryFile("LICENSE")}>License</a>
+        </div>
       </div>
     </footer>
+    <dialog class="search" data-search aria-label="Search the docs">
+      <form method="dialog">
+        <input type="search" placeholder="Search pages, commands and headings" aria-label="Search" autocomplete="off" spellcheck="false" />
+        <button type="submit" aria-label="Close search">Esc</button>
+      </form>
+      <ol data-search-results></ol>
+      <p data-search-status>Type a command name, a page or a topic such as “recovery”.</p>
+    </dialog>
+    {diagrams && <script>
+      const blocks = document.querySelectorAll<HTMLElement>("pre.mermaid")
+      if (blocks.length) {
+        const { default: mermaid } = await import("mermaid")
+        const dark = getComputedStyle(document.documentElement).colorScheme === "dark" || (document.documentElement.dataset["theme"] !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
+        await document.fonts.ready
+        mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", fontFamily: getComputedStyle(document.body).fontFamily })
+        await mermaid.run({ nodes: blocks })
+      }
+    </script>}
   </body>
 </html>
+<script>
+  const root = document.documentElement
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    const dark = root.dataset["theme"] ? root.dataset["theme"] === "dark" : matchMedia("(prefers-color-scheme: dark)").matches
+    root.dataset["theme"] = dark ? "light" : "dark"
+    try { localStorage.setItem("theme", root.dataset["theme"]) } catch {}
+  })
+
+  // Copy buttons for code in rendered Markdown.
+  for (const block of document.querySelectorAll<HTMLPreElement>(".prose pre:not(.mermaid, [data-slot])")) {
+    const button = document.createElement("button")
+    button.type = "button"
+    button.className = "copy-code"
+    button.textContent = "Copy"
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(block.querySelector("code")?.textContent ?? "")
+        button.textContent = "Copied"
+      } catch {
+        button.textContent = "Select the text to copy"
+      }
+      setTimeout(() => { button.textContent = "Copy" }, 2000)
+    })
+    block.append(button)
+  }
+
+  // Long reference tables get a filter.
+  for (const wrap of document.querySelectorAll<HTMLElement>(".prose .table-wrap")) {
+    const rows = Array.from(wrap.querySelectorAll<HTMLTableRowElement>("tbody tr"))
+    if (rows.length < 12) continue
+    const label = document.createElement("label")
+    label.className = "table-filter"
+    const input = document.createElement("input")
+    input.type = "search"
+    input.placeholder = "Filter rows"
+    const count = document.createElement("output")
+    const update = () => {
+      const term = input.value.toLowerCase().trim()
+      let shown = 0
+      for (const row of rows) {
+        row.hidden = !row.textContent?.toLowerCase().includes(term)
+        if (!row.hidden) shown++
+      }
+      count.textContent = `${shown} of ${rows.length} rows`
+    }
+    input.addEventListener("input", update)
+    label.append(input, count)
+    wrap.prepend(label)
+    update()
+  }
+
+  // Search
+  interface Entry { title: string; url: string; section: string; text: string; headings: [string, string][] }
+  const dialog = document.querySelector<HTMLDialogElement>("[data-search]")
+  const input = dialog?.querySelector("input")
+  const list = dialog?.querySelector<HTMLOListElement>("[data-search-results]")
+  const status = dialog?.querySelector<HTMLElement>("[data-search-status]")
+  let entries: Entry[] | undefined
+  async function open() {
+    if (!dialog || dialog.open) return
+    dialog.showModal()
+    input?.select()
+    if (!entries) {
+      try {
+        entries = await (await fetch("/search.json")).json() as Entry[]
+        search()
+      } catch {
+        if (status) status.textContent = "Search could not load. Check your connection and try again."
+      }
+    }
+  }
+  function search() {
+    if (!entries || !input || !list || !status) return
+    const terms = input.value.toLowerCase().split(/\s+/u).filter(Boolean)
+    list.replaceChildren()
+    if (!terms.length) { status.hidden = false; status.textContent = "Type a command name, a page or a topic such as “recovery”."; return }
+    const hits: { score: number; title: string; url: string; context: string }[] = []
+    for (const entry of entries) {
+      const title = entry.title.toLowerCase()
+      const every = (text: string) => terms.every((term) => text.includes(term))
+      if (every(title)) hits.push({ score: title === terms.join(" ") ? 0 : title.startsWith(terms[0] ?? "") ? 1 : 2, title: entry.title, url: entry.url, context: `${entry.section} · ${entry.text}` })
+      else if (every(`${title} ${entry.text.toLowerCase()}`)) hits.push({ score: 4, title: entry.title, url: entry.url, context: `${entry.section} · ${entry.text}` })
+      for (const [id, heading] of entry.headings) {
+        if (every(heading.toLowerCase())) hits.push({ score: 3, title: heading, url: `${entry.url}#${id}`, context: `${entry.section} · ${entry.title}` })
+      }
+    }
+    hits.sort((a, b) => a.score - b.score || a.title.length - b.title.length)
+    for (const hit of hits.slice(0, 30)) {
+      const item = document.createElement("li")
+      const link = document.createElement("a")
+      link.href = hit.url
+      const name = document.createElement("strong")
+      name.textContent = hit.title
+      const context = document.createElement("span")
+      context.textContent = hit.context
+      link.append(name, context)
+      item.append(link)
+      list.append(item)
+    }
+    status.hidden = hits.length > 0
+    status.textContent = `Nothing matches “${input.value}”. Try a shorter word, or browse the sections above.`
+  }
+  input?.addEventListener("input", search)
+  input?.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowDown") { event.preventDefault(); list?.querySelector("a")?.focus() }
+    if (event.key === "Enter") { const first = list?.querySelector("a"); if (first) { event.preventDefault(); location.href = first.href } }
+  })
+  list?.addEventListener("keydown", (event) => {
+    const item = (event.target as HTMLElement).closest("li")
+    if (event.key === "ArrowDown") { event.preventDefault(); item?.nextElementSibling?.querySelector("a")?.focus() }
+    if (event.key === "ArrowUp") { event.preventDefault(); (item?.previousElementSibling?.querySelector("a") ?? input)?.focus() }
+  })
+  dialog?.addEventListener("click", (event) => { if (event.target === dialog) dialog.close() })
+  document.querySelector("[data-search-open]")?.addEventListener("click", open)
+  document.addEventListener("keydown", (event) => {
+    const typing = event.target instanceof HTMLElement && (event.target.matches("input, textarea, select") || event.target.isContentEditable)
+    if ((event.key === "/" && !typing) || (event.key === "k" && (event.metaKey || event.ctrlKey))) { event.preventDefault(); open() }
+  })
+</script>
+<style is:global>
+  dialog.search { width: min(42rem, calc(100vw - 2rem)); max-height: min(34rem, 80dvh); margin: 10dvh auto auto; padding: 0; border: 1px solid var(--panel-edge); border-radius: .8rem; background: var(--panel); color: var(--ink); box-shadow: 0 2rem 5rem rgb(0 0 0 / .3); }
+  dialog.search[open] { display: flex; flex-direction: column; }
+  dialog.search::backdrop { background: rgb(0 0 0 / .45); }
+  dialog.search form { display: flex; gap: .75rem; padding: .8rem; border-bottom: 1px solid var(--line); }
+  dialog.search input { flex: 1; min-width: 0; padding: .55rem .7rem; font-size: 1.05rem; background: transparent; color: var(--ink); }
+  dialog.search input:focus-visible { outline: none; }
+  dialog.search form button { font: .78rem var(--font-mono); color: var(--muted); border: 1px solid var(--line); border-radius: .3rem; padding-inline: .5rem; cursor: pointer; }
+  dialog.search ol { overflow-y: auto; padding: .4rem; }
+  dialog.search ol:empty { display: none; }
+  dialog.search li a { display: grid; gap: .1rem; padding: .55rem .7rem; border-radius: .45rem; }
+  dialog.search li a:hover, dialog.search li a:focus-visible { background: var(--accent-surface); color: var(--ink); outline: none; }
+  dialog.search li span { font-size: .86rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dialog.search p { padding: 1.1rem 1.5rem 1.4rem; color: var(--muted); font-size: .95rem; }
+</style>

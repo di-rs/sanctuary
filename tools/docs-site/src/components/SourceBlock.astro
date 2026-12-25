@@ -9,7 +9,7 @@ const {title, code, lang} = Astro.props
 ---
 <figure class="source-block">
   <figcaption>{title}</figcaption>
-  <Code code={code.trimEnd()} lang={lang} theme="rose-pine-moon" wrap />
+  <Code code={code.trimEnd()} lang={lang} themes={{ light: "github-light", dark: "github-dark-dimmed" }} defaultColor={false} wrap />
 </figure>
 <style>
   .source-block { min-width: 0; margin: 1.25rem 0; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: .65rem; }

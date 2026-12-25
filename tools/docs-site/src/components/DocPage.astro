@@ -1,0 +1,126 @@
+---
+import Layout from "./Layout.astro"
+import { locate } from "../lib/navigation"
+import type { Heading } from "../lib/repository"
+interface Props {
+  title: string
+  description: string
+  headings?: readonly Heading[]
+  diagrams?: boolean
+  source?: string
+  wide?: boolean
+}
+const { title, description, headings = [], diagrams = false, source, wide = false } = Astro.props
+const { path, section, group, previous, next } = locate(Astro.url.pathname)
+const menu = section?.groups ?? []
+---
+<Layout title={title} description={description} diagrams={diagrams}>
+  <div class:list={["doc", { "doc-wide": wide, "doc-bare": !menu.length && !Astro.slots.has("menu") }]}>
+    <nav class="doc-menu" aria-label={section ? `${section.label} pages` : "Pages"}>
+      <slot name="menu">
+        {menu.map(({ title: name, links }) => <section>
+          <p>{name}</p>
+          {links.map(({ label, href }) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
+        </section>)}
+      </slot>
+    </nav>
+    {headings.length > 1 && <nav class="doc-toc" aria-label="On this page">
+      <p>On this page</p>
+      {headings.map(({ id, text }) => <a href={`#${id}`}>{text}</a>)}
+    </nav>}
+    <div class="doc-body">
+      <div class="doc-path">
+        {section && <a href={section.href}>{section.label}</a>}
+        {group && <span>{group.title}</span>}
+      </div>
+      <details class="doc-jump">
+        <summary>Browse {section?.label ?? "pages"} and sections</summary>
+        <slot name="jump">
+          {menu.flatMap(({ links }) => links).map(({ label, href }) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>)}
+        </slot>
+        {headings.length > 1 && <strong>On this page</strong>}
+        {headings.length > 1 && headings.map(({ id, text }) => <a href={`#${id}`}>{text}</a>)}
+      </details>
+      <slot />
+      {(previous || next || source) && <div class="doc-end">
+        {source && <a class="doc-source" href={source}>Edit this page’s source on GitHub</a>}
+        <div class="doc-pager">
+          {previous ? <a href={previous.href} rel="prev"><span>Previous</span>{previous.label}</a> : <span />}
+          {next && <a href={next.href} rel="next"><span>Next</span>{next.label}</a>}
+        </div>
+      </div>}
+    </div>
+  </div>
+</Layout>
+<script>
+  const jump = document.querySelector<HTMLDetailsElement>(".doc-jump")
+  jump?.addEventListener("click", event => {
+    if (event.target instanceof HTMLAnchorElement) jump.open = false
+  })
+  document.querySelector(".doc-menu a[aria-current]")?.scrollIntoView({ block: "nearest" })
+  const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>(".doc-toc a"))
+  const targets = anchors.map(a => document.getElementById(decodeURIComponent(a.hash.slice(1))))
+  let active: HTMLAnchorElement | undefined
+  function markSection() {
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+    const index = atEnd ? targets.length - 1 : targets.findLastIndex(h => h && h.getBoundingClientRect().top <= 130)
+    const current = anchors[index]
+    if (current === active) return
+    active?.removeAttribute("aria-current")
+    current?.setAttribute("aria-current", "location")
+    active = current
+  }
+  if (anchors.length) {
+    window.addEventListener("scroll", markSection, {passive: true})
+    markSection()
+  }
+</script>
+<style is:global>
+  .doc { padding-top: 2.25rem; display: grid; grid-template-columns: 13.5rem minmax(0, 1fr) 12rem; gap: clamp(1.75rem, 3.4vw, 3.25rem); align-items: start; }
+  .doc-body { grid-area: 1 / 2; min-width: 0; width: 100%; max-width: 47rem; }
+  .doc-body h1 { font-size: clamp(2.1rem, 4vw, 3rem); margin: 0 0 1rem; }
+  .doc-body > .prose { max-width: none; }
+  .doc-path { display: flex; gap: .6rem; align-items: center; margin-bottom: .9rem; color: var(--muted); font-size: .88rem; min-height: 1.4rem; }
+  .doc-path a { color: var(--accent); font-weight: 600; }
+  .doc-path span::before { content: "/"; margin-right: .6rem; color: var(--panel-edge); }
+  .doc-menu, .doc-toc { position: sticky; top: calc(var(--bar) + 1.5rem); max-height: calc(100dvh - var(--bar) - 3rem); overflow-y: auto; font-size: .93rem; scrollbar-width: thin; }
+  .doc-menu { grid-column: 1; grid-row: 1; }
+  .doc-toc { grid-column: 3; grid-row: 1; }
+  .doc-bare { grid-template-columns: minmax(0, 1fr) 12rem; }
+  .doc-bare .doc-menu { display: none; }
+  .doc-bare .doc-body { grid-column: 1; }
+  .doc-bare .doc-toc { grid-column: 2; }
+  .doc-wide { grid-template-columns: 13.5rem minmax(0, 1fr); }
+  .doc-wide .doc-body { max-width: 62rem; }
+  .doc-wide .doc-toc { display: none; }
+  .doc-menu p, .doc-toc p { margin: 0 0 .45rem; font-size: .84rem; font-weight: 650; color: var(--ink); }
+  .doc-menu p { padding-left: .7rem; }
+  .doc-menu section + section { margin-top: 1.5rem; }
+  .doc-menu a { display: block; color: var(--copy); padding: .36rem .7rem; border-radius: .4rem; margin-block: .08rem; }
+  .doc-menu a[aria-current] { color: var(--accent-hover); background: var(--accent-surface); font-weight: 600; }
+  .doc-menu a:hover, .doc-toc a:hover { color: var(--ink); }
+  .doc-menu a:focus-visible, .doc-toc a:focus-visible { outline-offset: -2px; }
+  .doc-toc :where(a) { display: block; font-size: .87rem; line-height: 1.35; color: var(--muted); border-left: 2px solid var(--line); padding: .32rem 0 .32rem .85rem; }
+  .doc-toc a[aria-current] { color: var(--accent); border-color: var(--accent); }
+  .doc-jump { display: none; }
+  .doc-end { margin-top: 3.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+  .doc-source { font-size: .9rem; color: var(--muted); text-decoration: underline; text-decoration-color: var(--panel-edge); }
+  .doc-pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1.25rem; }
+  .doc-pager :where(a) { display: grid; gap: .15rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: .6rem; font-weight: 600; background: var(--panel); }
+  .doc-pager a:hover { border-color: var(--accent); }
+  .doc-pager a[rel="next"] { text-align: end; grid-column: 2; }
+  .doc-pager span { font-size: .82rem; font-weight: 400; color: var(--muted); }
+  @media (max-width: 76rem) {
+    .doc { grid-template-columns: 13rem minmax(0, 1fr); }
+    .doc-bare { grid-template-columns: minmax(0, 1fr); }
+    .doc-toc { display: none; }
+    .doc-jump { display: block; color: var(--copy); font-size: .93rem; margin-bottom: 1.5rem; border-block: 1px solid var(--line); padding-block: .55rem; }
+    .doc-jump summary { cursor: pointer; }
+    .doc-jump strong, .doc-jump a { display: block; padding-block: .3rem; }
+    .doc-jump > a[aria-current] { color: var(--accent); font-weight: 600; }
+  }
+  @media (max-width: 56rem) {
+    .doc { display: block; padding-top: 1.5rem; }
+    .doc-menu { display: none; }
+  }
+</style>

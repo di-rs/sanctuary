@@ -18,6 +18,16 @@ on:
       - buildins/echo/tests/expected/**
       - packages/boxie/sandbox/fixtures/people.csv
       - packages/*/README.md
+      - packages/boxie/docs/**
+      - packages/shish/docs/**
+      - docs/architecture.md
+      - docs/platform-direction.md
+      - docs/thread-model.md
+      - docs/local-development.md
+      - docs/cli-development.md
+      - docs/cli-release-builds.md
+      - docs/merge-policy.md
+      - docs/dependency-updates.md
       - tools/cli-testing/README.md
       - docs/cli-roadmap.md
       - docs/cli-measurements.md

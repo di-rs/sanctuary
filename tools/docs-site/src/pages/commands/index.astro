@@ -1,31 +1,73 @@
 ---
 import Layout from "../../components/Layout.astro"
 import { commands } from "../../lib/repository"
+const utilities = commands.filter(({ file }) => file.startsWith("buildins/"))
+const applications = commands.filter(({ file }) => !file.startsWith("buildins/"))
+const letters = Map.groupBy(utilities, ({ name }) => name.charAt(0).toLowerCase())
 ---
 <Layout title="Command reference" description="Usage, compatibility notes and independent test fixtures for Sanctuary's commands.">
-  <header class="page-head"><h1>Command reference</h1><p class="lead">Each page comes from the README maintained beside the executable. Check its documented options and compatibility limits before substituting it in a script.</p></header>
-  <div class="filter">
-    <input type="search" aria-label="Filter commands by name or purpose" placeholder="Filter by name or purpose" aria-controls="commands" />
-    <output aria-live="polite">{commands.length} commands</output>
+  <header class="page-head">
+    <h1>Commands</h1>
+    <p class="lead">{utilities.length} Unix utilities and {applications.length} larger programs, written in Rust. Each manual comes from the README kept beside the code. Check its options and limits before swapping a command into a script.</p>
+  </header>
+  <div class="finder">
+    <div class="filter">
+      <input type="search" aria-label="Filter commands by name or purpose" placeholder="Filter by name or purpose" aria-controls="commands" />
+      <output aria-live="polite">{commands.length} commands</output>
+    </div>
+    <nav class="letters" aria-label="Jump to a letter">{[...letters.keys()].map((letter) => <a href={`#letter-${letter}`}>{letter}</a>)}</nav>
   </div>
-  <ul id="commands" class="directory grid md:grid-cols-2">
-    {commands.map(({ name, purpose }) => <li><a href={`/commands/${name}/`}><strong>{name}</strong><span>{purpose}</span></a></li>)}
-  </ul>
+  <div id="commands">
+    <section class="group" aria-labelledby="applications">
+      <h2 id="applications">Programs</h2>
+      <ul class="directory">{applications.map(({ name, purpose }) => <li><a href={`/commands/${name}/`}><strong>{name}</strong><span>{purpose}</span></a></li>)}</ul>
+    </section>
+    {[...letters].map(([letter, entries]) => <section class="group" aria-labelledby={`letter-${letter}`}>
+      <h2 id={`letter-${letter}`}>{letter}</h2>
+      <ul class="directory">{entries.map(({ name, purpose }) => <li><a href={`/commands/${name}/`}><strong>{name}</strong><span>{purpose}</span></a></li>)}</ul>
+    </section>)}
+    <p class="empty" hidden>No command matches. Try part of a name, such as “sum”, or a purpose, such as “archive”.</p>
+  </div>
+  <p class="more">Looking for a command that is not here? See the <a class="text-link" href="/roadmap/">command roadmap</a>.</p>
 <script>
   const search = document.querySelector<HTMLInputElement>(".filter input")
   const count = document.querySelector<HTMLOutputElement>(".filter output")
-  const entries = Array.from(document.querySelectorAll<HTMLLIElement>("#commands li"))
+  const groups = Array.from(document.querySelectorAll<HTMLElement>("#commands .group"))
+  const empty = document.querySelector<HTMLElement>("#commands .empty")
   function filterCommands() {
     if (!search || !count) return
     const term = search.value.toLowerCase().trim()
     let matches = 0
-    for (const entry of entries) {
-      entry.hidden = !entry.textContent.toLowerCase().includes(term)
-      if (!entry.hidden) matches++
+    for (const group of groups) {
+      let shown = 0
+      for (const entry of group.querySelectorAll("li")) {
+        entry.hidden = !entry.textContent.toLowerCase().includes(term)
+        if (!entry.hidden) shown++
+      }
+      group.hidden = shown === 0
+      matches += shown
     }
     count.value = matches === 1 ? "1 command" : `${matches} commands`
+    if (empty) empty.hidden = matches > 0
   }
   search?.addEventListener("input", filterCommands)
   window.addEventListener("pageshow", filterCommands)
 </script>
 </Layout>
+<style>
+  .finder { position: sticky; top: var(--bar); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: .8rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .letters { display: flex; flex-wrap: wrap; gap: .1rem; font: .95rem var(--font-mono); }
+  .letters a { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: .3rem; color: var(--copy); }
+  .letters a:hover { background: var(--accent-surface); color: var(--accent-hover); }
+  .group { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding-block: 1.5rem; border-bottom: 1px solid var(--line); }
+  .group[hidden] { display: none; }
+  .group h2 { font-size: 1.6rem; color: var(--muted); scroll-margin-top: calc(var(--bar) + 5rem); }
+  .group h2#applications { font-size: 1.15rem; color: var(--ink); padding-top: .3rem; }
+  .directory { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .35rem 1.5rem; }
+  .directory :where(a) { display: block; padding: .5rem .7rem; margin-inline: -.7rem; border-radius: .5rem; }
+  .directory a:hover { background: var(--panel); }
+  .directory strong { font: 600 1.02rem var(--font-mono); color: var(--accent); }
+  .directory span { display: block; margin-top: .1rem; font-size: .92rem; line-height: 1.45; color: var(--copy); }
+  .empty, .more { padding-block: 1.5rem; color: var(--copy); }
+  @media (max-width: 44rem) { .group { grid-template-columns: 1fr; gap: .5rem; } .letters { display: none; } }
+</style>

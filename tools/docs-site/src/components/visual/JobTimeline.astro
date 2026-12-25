@@ -1,0 +1,187 @@
+---
+// An illustration of the walkthrough in packages/boxie/docs/run-a-script.md.
+// The markup below is the finished run, so the story reads without JavaScript.
+const job = "68533484-a6b7-4767-a9a6-53c11d7d33f4"
+---
+<figure class="timeline" data-timeline data-job={job}>
+  <div class="tl-head">
+    <p><code>steps.sh</code> takes 30 one-second steps, then exits with status 3</p>
+    <div class="tl-controls" hidden>
+      <button type="button" data-crash>Crash the supervisor</button>
+      <button type="button" data-replay>Run again</button>
+    </div>
+  </div>
+  <div class="tl-lanes">
+    <div class="lane lane-client">
+      <span class="lane-name">Your client</span>
+      <div class="track" data-track="client">
+        <i class="seg up" style="left:0%;width:4%"></i><i class="seg away" style="left:4%;width:76%"></i><i class="seg up" style="left:80%;width:20%"></i>
+      </div>
+      <span class="lane-state" data-state="client">has the result</span>
+    </div>
+    <div class="lane lane-supervisor">
+      <span class="lane-name">Boxie supervisor</span>
+      <div class="track" data-track="supervisor">
+        <i class="seg up" style="left:0%;width:40%"></i><i class="seg down" style="left:40%;width:8%"></i><i class="seg up" style="left:48%;width:52%"></i>
+      </div>
+      <span class="lane-state" data-state="supervisor">replacement running</span>
+    </div>
+    <div class="lane lane-sandbox">
+      <span class="lane-name">Sandbox running your script</span>
+      <div class="track" data-track="sandbox">
+        <i class="seg up" style="left:0%;width:100%"></i>
+      </div>
+      <span class="lane-state" data-state="sandbox">exited with status 3</span>
+    </div>
+    <div class="axis" aria-hidden="true"><span>0 s</span><span>10 s</span><span>20 s</span><span>30 s</span></div>
+  </div>
+  <pre class="tl-log" data-log><span class="cmd">$ sdev boxie run steps.sh --detach</span>
+{job}
+<span class="cmd crash">$ sdev boxie restart --crash</span>
+<span class="note"># the script keeps running; a new supervisor takes the job over</span>
+<span class="cmd">$ sdev boxie wait 68533484… --files result</span>
+finished 30 steps
+<span class="note"># exit status 3, and result/steps.txt has all 30 lines</span></pre>
+  <figcaption>An illustration of <a href="/start/">the walkthrough</a>, sped up. It is not connected to a running Boxie.</figcaption>
+</figure>
+<script>
+  const figure = document.querySelector<HTMLElement>("[data-timeline]")
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches
+  if (figure && !still) {
+    const length = 30
+    const outage = 2.4
+    const speed = length / 13000
+    const job = figure.dataset["job"] ?? ""
+    const track = (name: string) => figure.querySelector<HTMLElement>(`[data-track="${name}"]`)
+    const state = (name: string) => figure.querySelector<HTMLElement>(`[data-state="${name}"]`)
+    const log = figure.querySelector<HTMLElement>("[data-log]")
+    const crash = figure.querySelector<HTMLButtonElement>("[data-crash]")
+    const replay = figure.querySelector<HTMLButtonElement>("[data-replay]")
+    const controls = figure.querySelector<HTMLElement>(".tl-controls")
+    let time = 0
+    let last = 0
+    let crashes: number[] = []
+    let pressed = false
+    let lines: [number, string, string][] = []
+
+    const segment = (kind: string, from: number, to: number) => {
+      const bar = document.createElement("i")
+      bar.className = `seg ${kind}`
+      bar.style.left = `${(from / length) * 100}%`
+      bar.style.width = `${(Math.max(to - from, 0) / length) * 100}%`
+      return bar
+    }
+    const down = () => crashes.some((at) => time >= at && time < at + outage)
+
+    function draw() {
+      const client = [segment("up", 0, Math.min(time, 1.2))]
+      if (time > 1.2) client.push(segment("away", 1.2, Math.min(time, 24)))
+      if (time > 24) client.push(segment("up", 24, time))
+      track("client")?.replaceChildren(...client)
+
+      const supervisor: HTMLElement[] = []
+      let from = 0
+      for (const at of crashes) {
+        supervisor.push(segment("up", from, at), segment("down", at, Math.min(at + outage, time)))
+        from = at + outage
+      }
+      if (time > from) supervisor.push(segment("up", from, time))
+      track("supervisor")?.replaceChildren(...supervisor)
+      track("sandbox")?.replaceChildren(segment("up", 0, time))
+
+      const done = time >= length
+      const set = (name: string, text: string) => { const node = state(name); if (node && node.textContent !== text) node.textContent = text }
+      set("client", done ? "has the result" : time < 1.2 ? "submitting" : time < 24 ? "disconnected" : "waiting for the result")
+      set("supervisor", down() ? "down" : crashes.some((at) => time >= at) ? "replacement running" : "running")
+      set("sandbox", done ? "exited with status 3" : `step ${Math.min(Math.floor(time) + 1, length)} of ${length}`)
+      figure?.classList.toggle("is-down", down())
+      if (crash) crash.disabled = done || down() || time < 1.2
+      if (replay) replay.hidden = !done
+
+      if (log) {
+        const shown = lines.filter(([at]) => at <= time)
+        if (log.childElementCount + log.childNodes.length === 0 || log.dataset["count"] !== String(shown.length)) {
+          log.replaceChildren(...shown.flatMap(([, kind, text], index) => {
+            const line = document.createElement("span")
+            if (kind) line.className = kind
+            line.textContent = text
+            return index ? ["\n", line] : [line]
+          }))
+          log.dataset["count"] = String(shown.length)
+        }
+      }
+    }
+
+    function crashNow() {
+      if (down() || time >= length) return
+      crashes.push(time)
+      lines.push([time, "cmd crash", "$ sdev boxie restart --crash"], [time + outage, "note", "# the script keeps running; a new supervisor takes the job over"])
+      lines.sort((a, b) => a[0] - b[0])
+    }
+
+    function frame(now: number) {
+      time = Math.min(time + (now - last) * speed, length)
+      last = now
+      if (!pressed && !crashes.length && time >= 12) crashNow()
+      draw()
+      if (time < length) requestAnimationFrame(frame)
+    }
+
+    function start() {
+      time = 0
+      crashes = []
+      pressed = false
+      lines = [
+        [0, "cmd", "$ sdev boxie run steps.sh --detach"],
+        [1.2, "", job],
+        [24, "cmd", `$ sdev boxie wait ${job.slice(0, 8)}… --files result`],
+        [length, "", "finished 30 steps"],
+        [length, "note", "# exit status 3, and result/steps.txt has all 30 lines"],
+      ]
+      last = performance.now()
+      requestAnimationFrame(frame)
+    }
+
+    crash?.addEventListener("click", () => { pressed = true; crashNow() })
+    replay?.addEventListener("click", start)
+    if (controls) controls.hidden = false
+    new IntersectionObserver((seen, observer) => {
+      if (seen.some((entry) => entry.isIntersecting)) { observer.disconnect(); start() }
+    }, { threshold: .4 }).observe(figure)
+  }
+</script>
+<style is:global>
+  .timeline { border: 1px solid var(--panel-edge); border-radius: .9rem; background: var(--panel); overflow: hidden; }
+  .timeline .tl-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; padding: .9rem 1.25rem; border-bottom: 1px solid var(--line); color: var(--copy); font-size: .95rem; }
+  .timeline .tl-head code { font-size: .92em; color: var(--ink); }
+  .timeline .tl-controls { display: flex; gap: .5rem; }
+  .timeline .tl-controls[hidden] { display: none; }
+  .timeline .tl-controls button { padding: .45rem .85rem; border-radius: .45rem; font-size: .92rem; font-weight: 600; cursor: pointer; border: 1px solid var(--amber); color: var(--amber); background: var(--amber-surface); }
+  .timeline .tl-controls button[data-replay] { border-color: var(--control-edge); color: var(--ink); background: transparent; }
+  .timeline .tl-controls button:disabled { opacity: .45; cursor: default; }
+  .timeline .tl-lanes { display: grid; gap: .9rem; padding: 1.4rem 1.25rem 1rem; }
+  .timeline .lane { display: grid; grid-template-columns: 13rem minmax(0, 1fr) 12.5rem; align-items: center; gap: 1rem; }
+  .timeline .lane-name { font-weight: 600; font-size: .95rem; }
+  .timeline .lane-state { font: .86rem var(--font-mono); color: var(--muted); }
+  .timeline .track { position: relative; height: 1.6rem; border-radius: .35rem; background: var(--code); }
+  .timeline .seg { position: absolute; inset-block: 0; border-radius: .3rem; }
+  .timeline .lane-client .up { background: var(--client); }
+  .timeline .lane-supervisor .up { background: var(--muted); }
+  .timeline .lane-sandbox .up { background: var(--accent); }
+  .timeline .seg.away { inset-block: calc(50% - 1px); height: 0; border-top: 2px dashed var(--client); border-radius: 0; opacity: .6; }
+  .timeline .seg.down { background: repeating-linear-gradient(-45deg, var(--amber) 0 5px, transparent 5px 10px); outline: 1px solid var(--amber); outline-offset: -1px; }
+  .timeline .lane-supervisor .lane-state { transition: color .15s; }
+  .timeline.is-down .lane-supervisor .lane-state { color: var(--amber); font-weight: 700; }
+  .timeline .axis { display: flex; justify-content: space-between; margin: -.3rem 13.5rem 0 14rem; font: .75rem var(--font-mono); color: var(--muted); }
+  .timeline .tl-log { margin: 0; padding: 1rem 1.25rem; min-height: 11.5rem; border-top: 1px solid var(--line); background: var(--panel-light); font: .88rem/1.65 var(--font-mono); color: var(--copy); overflow-x: auto; }
+  .timeline .tl-log .cmd { color: var(--ink); font-weight: 600; }
+  .timeline .tl-log .crash { color: var(--amber); }
+  .timeline .tl-log .note { color: var(--muted); }
+  .timeline figcaption { padding: .75rem 1.25rem; border-top: 1px solid var(--line); font-size: .88rem; color: var(--muted); }
+  .timeline figcaption a { text-decoration: underline; }
+  @media (max-width: 52rem) {
+  .timeline .lane { grid-template-columns: minmax(0, 1fr) auto; gap: .3rem 1rem; }
+  .timeline .lane .track { grid-column: 1 / -1; grid-row: 2; }
+  .timeline .axis { margin-inline: 0; }
+  }
+</style>

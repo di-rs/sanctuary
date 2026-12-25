@@ -1,8 +1,8 @@
 ---
-import Layout from "../../components/Layout.astro"
-import { renderPage } from "../../lib/repository"
+import DocPage from "../../components/DocPage.astro"
+import { renderDocument, repositoryFile } from "../../lib/repository"
+const page = renderDocument("docs/linux-tail-method.md")
 ---
-<Layout title="Linux tail measurements" description="The Linux guest setup, inputs, and timing driver for the tail comparison.">
-  <div class="breadcrumbs"><a href="/measurements/">Measurements</a> / Linux tail</div>
-  <article class="prose" set:html={renderPage("docs/linux-tail-method.md")} />
-</Layout>
+<DocPage title={page.title || "Linux tail method"} description="The Linux guest setup, inputs, and timing driver for the tail comparison." headings={page.headings} source={repositoryFile("docs/linux-tail-method.md")}>
+  <article class="prose" set:html={page.html} />
+</DocPage>
