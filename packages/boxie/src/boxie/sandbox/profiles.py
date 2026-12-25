@@ -15,7 +15,8 @@ from boxie.domain.models import ProfileSnapshot
 from boxie.domain.policy import validate_job_limits, validate_limits
 from boxie.persistence.atomic import atomic_write
 
-MAX_FILES, MAX_BYTES = 64, 64 * 1024
+# Replacement files travel as JSON in a resolved profile, within the 64 KiB control message limit.
+MAX_FILES, MAX_FILES_JSON = 64, 32 * 1024
 # The container runtimes refuse a mount over any other file in /proc.
 PROC_FILES = frozenset(
     f"/proc/{name}"
@@ -49,7 +50,8 @@ class ProfileConfig(WireModel):
     @field_validator("files")
     @classmethod
     def replaceable_files(cls, value: dict[str, str]) -> dict[str, str]:
-        if len(value) > MAX_FILES or sum(len(text.encode()) for text in value.values()) > MAX_BYTES:
+        size = len(json.dumps(value, ensure_ascii=False).encode())
+        if len(value) > MAX_FILES or size > MAX_FILES_JSON:
             raise ValueError("replacement system files exceed their limit")
         for name in value:
             path = PurePosixPath(name)

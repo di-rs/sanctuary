@@ -11,7 +11,7 @@ import pytest
 from boxie.contracts.execution import SnapshotWire
 from boxie.contracts.jobs import CreateJob
 from boxie.domain.errors import BoxieError
-from boxie.domain.models import LifetimePolicy
+from boxie.domain.models import LifetimePolicy, SandboxSpec
 from boxie.sandbox.capture_binary import system_file_mounts
 from boxie.sandbox.profiles import ProfileRegistry
 from boxie.sandbox.transport.client import SupervisorClient
@@ -72,7 +72,7 @@ def test_replaced_system_files_are_part_of_the_snapshot(tmp_path: Path) -> None:
         {"files": {"/etc": ""}},
         {"files": {"/etc/../opt/x": ""}},
         {"files": {"/proc/self/status": ""}},
-        {"files": {"/etc/motd": "x" * 65537}},
+        {"files": {"/etc/motd": "\n" * 16384}},
     ],
 )
 def test_invalid_profiles_fail_closed(tmp_path: Path, patch: dict[str, object]) -> None:
@@ -118,6 +118,24 @@ def test_job_profile_resolution_fits_a_full_size_command(tmp_path: Path) -> None
                 snapshot, effective = await resolver.resolve_admission(job.domain())
                 assert snapshot.command == job.command and effective == policy
                 assert (snapshot, effective) == await net.supervisor.resolve_admission(job.domain())
+
+    asyncio.run(exercise())
+
+
+def test_profile_resolution_fits_the_largest_system_files(tmp_path: Path) -> None:
+    async def exercise() -> None:
+        async with network(tmp_path) as net:
+            files = {"/etc/motd": "\n" * 16300}
+            profile = {"image_digest": IMAGE, "commands": [["/bin/true"]], "files": files}
+            net.config.profiles_file.write_text(json.dumps({"batch": profile}))
+            net.supervisor.profiles.reload()
+            policy = LifetimePolicy(max_seconds=900, idle_seconds=300, disconnect_seconds=60)
+            net.supervisor.config = net.config.model_copy(update={"policy_maximum": policy})
+            async with SupervisorClient(net.supervisor_url, b"supervisor-test-secret") as resolver:
+                for is_job in (True, False):
+                    spec = SandboxSpec(uuid4(), "batch", ("/bin/true",), {}, policy, is_job=is_job)
+                    snapshot, _ = await resolver.resolve_admission(spec)
+                    assert snapshot.files == files
 
     asyncio.run(exercise())
 

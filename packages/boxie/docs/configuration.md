@@ -244,9 +244,9 @@ example to hide details of the host:
 
 The files are mounted read-only. A path must be under `/etc`, or be one of `cpuinfo`,
 `diskstats`, `loadavg`, `meminfo`, `stat`, `swaps` and `uptime` in `/proc`. A profile
-can replace up to 64 files with 64 KiB of text in total. A path that the image
-does not have is added. The contents belong to the admitted snapshot, so a reload does not
-change a sandbox that already exists.
+can replace up to 64 files. Their paths and text, encoded as JSON, are limited to 32 KiB
+in total. A path that the image does not have is added. The contents belong to the admitted
+snapshot, so a reload does not change a sandbox that already exists.
 
 ### Reload profiles
 
