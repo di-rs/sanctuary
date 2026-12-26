@@ -11,7 +11,7 @@ from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel.sql.expression import SelectOfScalar
 
-from boxie.contracts.jobs import JobResultView, JobState, JobView
+from boxie.contracts.jobs import ChangeKind, ChangeView, JobResultView, JobState, JobView
 from boxie.domain.errors import BoxieError
 from boxie.domain.lifecycle import EnsureRequest, SandboxRef
 from boxie.domain.models import Principal
@@ -19,6 +19,19 @@ from boxie.persistence.database import SessionFactory
 from boxie.persistence.models import Job, JobResult, Sandbox, SupervisorObservationRecord
 
 RETENTION = timedelta(days=7)
+
+
+CHANGE_KINDS = {"A": ChangeKind.ADDED, "M": ChangeKind.MODIFIED, "D": ChangeKind.DELETED}
+
+
+def _changes(stored: bytes | None) -> list[ChangeView] | None:
+    if stored is None:
+        return None
+    entries = [entry.decode(errors="backslashreplace") for entry in stored.split(b"\0")[:-1]]
+    return sorted(
+        (ChangeView(kind=CHANGE_KINDS[entry[0]], path=entry[1:]) for entry in entries),
+        key=lambda change: (change.path, change.kind == ChangeKind.ADDED),
+    )
 
 
 async def job_view(session: AsyncSession, owner: Principal, identifier: UUID) -> JobView:
@@ -66,6 +79,8 @@ async def job_result(session: AsyncSession, owner: Principal, identifier: UUID) 
         truncated=row.truncated,
         files_bytes=files_bytes or 0,
         files_omitted=row.files_omitted,
+        changes=_changes(row.changes),
+        changes_omitted=row.changes_omitted,
     )
 
 
@@ -185,7 +200,10 @@ class JobReceipts:
             )
             if published.rowcount != 1:
                 raise BoxieError(409, "job attempt no longer owns completion")
-            size = len(result.stdout) + len(result.stderr) + len(result.files or b"")
+            size = sum(
+                len(part or b"")
+                for part in (result.stdout, result.stderr, result.files, result.changes)
+            )
             if size > current.reserved_result_bytes:
                 raise BoxieError(409, "job result exceeds its reservation")
             current.reserved_result_bytes = size

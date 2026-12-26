@@ -74,6 +74,41 @@ def create_image(image: Path, size: int) -> None:
         partial.unlink(missing_ok=True)
 
 
+def copy_image(source: Path, target: Path) -> None:
+    """Copy a detached image, so a dry run finds the same files, free space and timestamps."""
+    if target.exists():
+        return
+    partial = target.with_suffix(".partial")
+    partial.unlink(missing_ok=True)
+    try:
+        with source.open("rb") as original, partial.open("xb") as copy:
+            os.fchmod(copy.fileno(), 0o600)
+            size = os.fstat(original.fileno()).st_size
+            os.posix_fallocate(copy.fileno(), 0, size)
+            offset = 0
+            while offset < size:
+                try:
+                    offset = os.lseek(original.fileno(), offset, os.SEEK_DATA)
+                except OSError as error:
+                    # Nothing but holes is left.
+                    if error.errno != errno.ENXIO:
+                        raise
+                    break
+                end = os.lseek(original.fileno(), offset, os.SEEK_HOLE)
+                while offset < end:
+                    copied = os.copy_file_range(
+                        original.fileno(), copy.fileno(), end - offset, offset, offset
+                    )
+                    if not copied:
+                        raise RuntimeError("box image ended early")
+                    offset += copied
+            os.fsync(copy.fileno())
+        os.replace(partial, target)
+        sync_directory(target.parent)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def _run(*command: str) -> str:
     return subprocess.run(
         command, check=True, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL

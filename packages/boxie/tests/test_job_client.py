@@ -11,8 +11,8 @@ from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from boxie.client.command import FAILURE, execute, parser
-from boxie.client.jobs import COMMAND, JobClient, JobError, pack, read_tree, save_files
+from boxie.client.command import FAILURE, execute, parser, report
+from boxie.client.jobs import COMMAND, JobClient, JobError, JobOutcome, pack, read_tree, save_files
 
 JOB = UUID("11111111-1111-4111-8111-111111111111")
 
@@ -115,9 +115,11 @@ def test_run_reports_the_scripts_output_files_and_exit_code(
     client = api.client()
     submit = client.submit
 
-    def recording(archive: bytes, key: str, box: UUID | None = None) -> UUID:
+    def recording(
+        archive: bytes, key: str, box: UUID | None = None, *, dry_run: bool = False
+    ) -> UUID:
         sent.append(archive)
-        return submit(archive, key, box)
+        return submit(archive, key, box, dry_run=dry_run)
 
     monkeypatch.setattr(client, "submit", recording)
     assert execute(args, client) == 7
@@ -370,7 +372,27 @@ def test_box_commands_and_a_run_in_a_box(
     script.write_text("true\n")
     execute(parser().parse_args(["run", str(script), "--box", box, "--detach"]), client)
     [job] = api.jobs.values()
-    assert job["box_id"] == box
+    assert job["box_id"] == box and "dry_run" not in job
+    with pytest.raises(JobError, match="needs --box"):
+        execute(parser().parse_args(["run", str(script), "--dry-run"]), client)
+    execute(
+        parser().parse_args(["run", str(script), "--box", box, "--dry-run", "--detach"]), client
+    )
+    assert [job.get("dry_run") for job in api.jobs.values()] == [None, True]
+
+
+def test_a_dry_run_lists_changes_without_terminal_control_codes(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    changes = [{"kind": "added", "path": "é\x1b[2J\n"}, {"kind": "deleted", "path": "old/"}]
+    report(uuid4(), JobOutcome(0, b"", b"", False, None, False, changes, True), None)
+    assert capsys.readouterr().err.splitlines()[1:] == [
+        "  added    é\\x1b[2J\\n",
+        "  deleted  old/",
+        "boxie: the list is incomplete",
+    ]
+    report(uuid4(), JobOutcome(0, b"", b"", False, None, False, []), None)
+    assert "changes nothing" in capsys.readouterr().err
 
 
 def test_a_run_waits_briefly_for_its_box_but_not_for_storage() -> None:

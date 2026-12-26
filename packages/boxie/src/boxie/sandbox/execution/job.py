@@ -104,6 +104,7 @@ async def captured_result(log: AsyncIterator[str], job_id: UUID, limit: int) -> 
     nonce = await reader.read(16)
     outputs = (bytearray(), bytearray())
     saved = _SavedFiles()
+    changes, changes_omitted = bytearray(), None
     while True:
         kind, size = struct.unpack(">BI", await reader.read(5))
         if not 0 < size <= MAX_FRAME_BYTES or (saved.missing and kind != 5):
@@ -118,9 +119,13 @@ async def captured_result(log: AsyncIterator[str], job_id: UUID, limit: int) -> 
                 saved.begin(payload)
             case 5:
                 saved.append(payload)
+            case 6 if payload[0] in b"AMD" and size > 1 and b"\0" not in payload:
+                changes.extend(payload + b"\0")
+            case 7 if size == 1:
+                changes_omitted = bool(payload[0])
             case _:
                 raise RuntimeError("invalid job output frame")
-        if sum(map(len, outputs)) + saved.size > limit:
+        if sum(map(len, outputs)) + saved.size + len(changes) > limit:
             raise RuntimeError("job output exceeds its limit")
     (
         token,
@@ -145,6 +150,8 @@ async def captured_result(log: AsyncIterator[str], job_id: UUID, limit: int) -> 
         truncated=(stdout_total, stderr_total) != (stdout_size, stderr_size),
         files=None if omitted else archive,
         files_omitted=bool(omitted) or saved.unsupported_name,
+        changes=None if changes_omitted is None else bytes(changes),
+        changes_omitted=bool(changes_omitted),
     )
 
 

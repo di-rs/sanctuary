@@ -13,7 +13,14 @@ from uuid import UUID
 from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import SupervisorIdentity
 from boxie.persistence.boxes import BoxRecords
-from boxie.sandbox.workspace import attach_image, create_image, delete_image, remove_device
+from boxie.sandbox.capture_binary import BOX_ORIGINAL_DIRECTORY
+from boxie.sandbox.workspace import (
+    attach_image,
+    copy_image,
+    create_image,
+    delete_image,
+    remove_device,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,16 +52,57 @@ class BoxWorkspaces:
     def _volume(self, box_id: UUID) -> str:
         return f"boxie-{self.identity.installation_id.hex}-box-{box_id.hex}"
 
+    def _copy(self, sandbox_id: UUID) -> Path:
+        return self.root / f"dry-run-{sandbox_id}.img"
+
+    def _copy_volume(self, sandbox_id: UUID) -> str:
+        return f"boxie-{self.identity.installation_id.hex}-dry-run-{sandbox_id.hex}"
+
     async def _prepare(self, request: EnsureRequest, box_id: UUID) -> None:
         async with self._files:
             # The run may have ended, and its box been deleted, while this waited.
-            box = await self.records.reserved(request.principal, request.ref.id, box_id)
+            box, copy = await self.records.reserved(request.principal, request.ref.id, box_id)
             if not box.initialized:
                 await asyncio.to_thread(create_image, self._image(box_id), box.workspace_bytes)
                 await self.records.initialized(box_id)
+            if copy is not None:
+                await asyncio.to_thread(copy_image, self._image(box_id), self._copy(request.ref.id))
 
     @asynccontextmanager
-    async def attached(self, request: EnsureRequest) -> AsyncIterator[dict[str, Any]]:
+    async def _held(self, image: Path, device: int) -> AsyncIterator[None]:
+        attaching = asyncio.create_task(asyncio.to_thread(attach_image, image, device))
+        try:
+            descriptor = await asyncio.shield(attaching)
+        except asyncio.CancelledError:
+            attaching.add_done_callback(_abandon)
+            raise
+        try:
+            yield
+        finally:
+            os.close(descriptor)
+
+    def _mount(self, box_id: UUID, volume: str, device: int, target: str) -> dict[str, Any]:
+        return {
+            "Type": "volume",
+            "Source": volume,
+            "Target": target,
+            "ReadOnly": target != "/workspace",
+            "VolumeOptions": {
+                "NoCopy": True,
+                "Labels": {"boxie.host": self.identity.host_id, "boxie.box": str(box_id)},
+                "DriverConfig": {
+                    "Name": "local",
+                    "Options": {
+                        "type": "ext4",
+                        "device": f"/dev/loop{device}",
+                        "o": "nosuid,nodev",
+                    },
+                },
+            },
+        }
+
+    @asynccontextmanager
+    async def attached(self, request: EnsureRequest) -> AsyncIterator[list[dict[str, Any]]]:
         """Keep the workspace attached while Docker creates and starts its container.
 
         Docker's mount holds it afterwards. Without either, the kernel detaches it, so a
@@ -63,42 +111,33 @@ class BoxWorkspaces:
         box_id = request.spec.box_id
         if box_id is None:
             raise ValueError("the run has no box")
-        box = await self.records.reserved(request.principal, request.ref.id, box_id)
-        image = self._image(box.id)
-        if not box.initialized:
+        box, copy = await self.records.reserved(request.principal, request.ref.id, box_id)
+        if not box.initialized or copy is not None:
             # A cancelled run cannot stop the thread, so deletion waits for it instead.
             preparing = asyncio.create_task(self._prepare(request, box.id))
             self._preparing.add(preparing)
             preparing.add_done_callback(self._preparing.discard)
             await asyncio.shield(preparing)
-        attaching = asyncio.create_task(asyncio.to_thread(attach_image, image, box.device))
-        try:
-            descriptor = await asyncio.shield(attaching)
-        except asyncio.CancelledError:
-            attaching.add_done_callback(_abandon)
-            raise
-        try:
-            yield {
-                "Type": "volume",
-                "Source": self._volume(box.id),
-                "Target": "/workspace",
-                "VolumeOptions": {
-                    "NoCopy": True,
-                    "Labels": {"boxie.host": self.identity.host_id, "boxie.box": str(box.id)},
-                    "DriverConfig": {
-                        "Name": "local",
-                        "Options": {
-                            "type": "ext4",
-                            "device": f"/dev/loop{box.device}",
-                            "o": "nosuid,nodev",
-                        },
-                    },
-                },
-            }
-        finally:
-            os.close(descriptor)
+        original = self._held(self._image(box.id), box.device)
+        if copy is None:
+            async with original:
+                yield [self._mount(box.id, self._volume(box.id), box.device, "/workspace")]
+            return
+        async with original, self._held(self._copy(request.ref.id), copy.device):
+            yield [
+                self._mount(box.id, self._volume(box.id), box.device, BOX_ORIGINAL_DIRECTORY),
+                self._mount(box.id, self._copy_volume(request.ref.id), copy.device, "/workspace"),
+            ]
 
     async def collect(self) -> None:
+        for copy in await self.records.unused_copies():
+            try:
+                await self.docker.delete_volume(self._copy_volume(copy.sandbox_id))
+                async with self._files:
+                    await asyncio.to_thread(delete_image, self._copy(copy.sandbox_id), copy.device)
+                    await self.records.discarded(copy.sandbox_id)
+            except Exception:
+                logger.warning("dry run copy deletion failed; retry pending: %s", copy.sandbox_id)
         await self.records.expire(self.idle)
         # The host gives any unused loop device to whoever asks for one.
         for device in await self.records.idle_devices():

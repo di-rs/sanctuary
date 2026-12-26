@@ -202,6 +202,9 @@ class JobResult(SQLModel, table=True):
     truncated: bool
     files: bytes | None = Field(default=None, repr=False)
     files_omitted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
+    # A dry run's changes: a kind letter and a path each, ended by a zero byte.
+    changes: bytes | None = Field(default=None, repr=False)
+    changes_omitted: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
 
 
 class CapacitySlot(SQLModel, table=True):
@@ -264,6 +267,20 @@ class BoxRun(SQLModel, table=True):
 
     sandbox_id: UUID = Field(primary_key=True, foreign_key="sandboxes.id", ondelete="RESTRICT")
     box_id: UUID = Field(foreign_key="boxes.id", ondelete="RESTRICT", unique=True)
+
+
+class BoxCopy(SQLModel, table=True):
+    """A dry run's copy of its box. It counts as storage until its files are deleted."""
+
+    __tablename__ = "box_copies"
+    __table_args__ = (
+        CheckConstraint(column("device").between(MIN_DEVICE, MAX_DEVICE), name="box_copy_device"),
+    )
+
+    # The sandbox's own record can expire while Docker still refuses to let go of the copy.
+    sandbox_id: UUID = Field(primary_key=True)
+    workspace_bytes: int = Field(sa_type=BigInteger)
+    device: int = Field(unique=True)
 
 
 class Outbox(SQLModel, table=True):

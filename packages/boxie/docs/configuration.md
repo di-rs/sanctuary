@@ -130,7 +130,8 @@ Its operator configuration contains:
 ### Saved box storage
 
 `box_policy` in the API configuration bounds the disk that [saved boxes](boxes.md)
-reserve. Each box takes its full size when it is first used.
+reserve. Each box takes its full size when it is first used. A dry run counts the size
+of its box a second time toward `total_bytes` until its copy is deleted.
 
 | Field | Default | Scope |
 | --- | ---: | --- |

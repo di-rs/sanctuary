@@ -43,6 +43,7 @@ class SpecWire(ProfileRequest):
     # Preserve the canonical spec and idempotency hashes of existing terminal admissions.
     is_job: bool = Field(default=False, exclude_if=lambda value: not value)
     box_id: UUID | None = Field(default=None, exclude_if=lambda value: value is None)
+    dry_run: bool = Field(default=False, exclude_if=lambda value: not value)
 
     def domain(self) -> SandboxSpec:
         return SandboxSpec(
@@ -53,6 +54,7 @@ class SpecWire(ProfileRequest):
             self.policy.domain(),
             self.is_job,
             self.box_id,
+            self.dry_run,
         )
 
 
@@ -104,4 +106,5 @@ def spec_wire(spec: SandboxSpec) -> SpecWire:
         policy=PolicyWire(**asdict(spec.policy)),
         is_job=spec.is_job,
         box_id=spec.box_id,
+        dry_run=spec.dry_run,
     )

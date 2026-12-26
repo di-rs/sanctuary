@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, Mock
 from uuid import uuid4
 
@@ -107,6 +108,27 @@ def test_capture_requires_every_byte_of_the_authenticated_completion() -> None:
             False,
         )
         assert silent.files is None and not silent.files_omitted
+
+    asyncio.run(exercise())
+
+
+def test_a_dry_run_reports_changes_within_the_output_limit() -> None:
+    async def capture(body: bytes, limit: int = 64) -> JobResult:
+        end = completion((0, 0), (0, 0), 0)
+        return await captured_result(log([encode(b"BXJ2" + COOKIE + body + end)]), uuid4(), limit)
+
+    async def exercise() -> None:
+        body = frame(6, b"Anew/") + frame(6, b"Dold\xff")
+        result = await capture(body + frame(7, b"\0"))
+        assert (result.changes, result.changes_omitted) == (b"Anew/\0Dold\xff\0", False)
+        assert (await capture(frame(7, b"\1"))).changes_omitted
+        assert (await capture(frame(7, b"\0"))).changes == b""
+        assert (await capture(b"")).changes is None
+        with pytest.raises(RuntimeError, match="exceeds"):
+            await capture(body, 11)
+        for invalid in (b"A", b"Xname", b"Aa\0b"):
+            with pytest.raises(RuntimeError, match="invalid job output frame"):
+                await capture(frame(6, invalid))
 
     asyncio.run(exercise())
 
@@ -223,7 +245,7 @@ def test_a_job_in_a_box_keeps_its_output_apart(tmp_path: Path) -> None:
             terminal=False,
             capture_root=tmp_path,
             deadline=datetime.now(UTC) + timedelta(seconds=60),
-            workspace=workspace,
+            workspace=None if workspace is None else [workspace],
         )
         host, output = config["HostConfig"], config["Entrypoint"][3]
         assert f"BOXIE_OUTPUT={output}" in config["Env"]
@@ -236,7 +258,12 @@ def test_a_job_in_a_box_keeps_its_output_apart(tmp_path: Path) -> None:
 
 @asynccontextmanager
 async def native_job(
-    root: Path, argv: tuple[str, ...], *, output_bytes: int = 64, seconds: int = 60
+    root: Path,
+    argv: tuple[str, ...],
+    *,
+    output_bytes: int = 64,
+    seconds: int = 60,
+    workspace: list[dict[str, Any]] | None = None,
 ) -> AsyncIterator[tuple[DockerBackend, DockerContainer]]:
     artifact = root / "artifact"
     artifact.mkdir()
@@ -256,6 +283,7 @@ async def native_job(
         terminal=False,
         capture_root=root,
         deadline=datetime.now(UTC) + timedelta(seconds=seconds),
+        workspace=workspace,
     )
     config["HostConfig"]["Runtime"] = os.environ.get("BOXIE_JOB_TEST_RUNTIME", "runc")
     async with Docker() as docker:
@@ -382,5 +410,80 @@ def test_native_helper_saves_regular_files(
             with zipfile.ZipFile(io.BytesIO(result.files)) as archive:
                 assert {name: archive.read(name) for name in archive.namelist()} == expected
                 assert archive.getinfo("tool").external_attr >> 16 & 0o100
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.integration
+@pytest.mark.usefixtures("postgres_server")
+@pytest.mark.parametrize(
+    ("script", "expected"),
+    [
+        ("cat same > /dev/null; touch same; printf same > rewritten", set()),
+        (
+            "printf SAME > same; cp tool t; chmod 700 t; mv -f t tool; rm -r gone; mkdir -p new/deep; : > new/deep/file; "
+            "rm swap; mkdir swap; : > swap/in; ln -sf other link; mkfifo pipe; "
+            "printf x > \"$(printf 'a\\nb')\"",
+            {
+                *("Msame", "Mtool", "Dgone/", "Anew/", "Anew/deep/", "Anew/deep/file"),
+                *("Mswap/", "Aswap/in", "Mlink", "Apipe", "Aa\nb"),
+            },
+        ),
+        (":", {"M./"}),
+        ("mkdir locked; : > locked/file; chmod 000 locked", None),
+        ("for i in $(seq 2000); do : > long-file-name-$i; done", None),
+        ("cd /; rm -rf /.boxie-original/same; test -e /.boxie-original/same", set()),
+    ],
+    ids=[
+        "unchanged",
+        "changes",
+        "workspace-mode",
+        "unreadable",
+        "too-many",
+        "original-is-read-only",
+    ],
+)
+def test_native_helper_reports_what_a_dry_run_changed(
+    tmp_path: Path, script: str, expected: set[str] | None
+) -> None:
+    mounts = []
+    for name, target in (("before", "/.boxie-original"), ("after", "/workspace")):
+        root = tmp_path / name
+        (root / "gone").mkdir(parents=True)
+        (root / "gone" / "file").touch()
+        for file in ("same", "rewritten", "tool", "swap"):
+            (root / file).write_text("same")
+            (root / file).chmod(0o666)
+        (root / "link").symlink_to("same")
+        # The sandbox's user owns none of these, whoever runs the test.
+        for directory in (root, root / "gone"):
+            directory.chmod(0o777)
+        if name == "before" and expected == {"M./"}:
+            root.chmod(0o755)
+        mounts.append(
+            {
+                "Type": "bind",
+                "Source": str(root),
+                "Target": target,
+                "ReadOnly": name == "before",
+            }
+        )
+
+    async def exercise() -> None:
+        async with (
+            native_job(
+                tmp_path,
+                ("/bin/sh", "-c", f"cd /workspace; {script}"),
+                output_bytes=4096,
+                workspace=mounts,
+            ) as (docker, container),
+            asyncio.timeout(20),
+        ):
+            result = await captured_result(docker.job_log(container.id), uuid4(), 4096)
+            assert result.exit_code == 0 and result.changes is not None
+            assert result.changes_omitted is (expected is None)
+            if expected is not None:
+                changes = [change.decode() for change in result.changes.split(b"\0")[:-1]]
+                assert sorted(changes) == sorted(expected)
 
     asyncio.run(exercise())

@@ -172,7 +172,7 @@ class SupervisorClient:
                 snapshot = approval.profile.snapshot(spec.profile_id, spec.command, {})
                 return snapshot, approval.policy.domain()
             body = spec_wire(spec).model_dump(
-                mode="json", exclude={"artifact_id", "is_job", "box_id"}
+                mode="json", exclude={"artifact_id", "is_job", "box_id", "dry_run"}
             )
             _, response = await self._request("POST", "/v1/profiles/resolve", json=body)
             return SnapshotWire.model_validate_json(response).domain(), spec.policy

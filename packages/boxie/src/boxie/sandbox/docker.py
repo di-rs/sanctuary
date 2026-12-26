@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 from boxie.domain.models import ProfileSnapshot
 from boxie.sandbox.capture_binary import (
+    BOX_ORIGINAL_DIRECTORY,
     BOX_OUTPUT_DIRECTORY,
     JOB_CAPTURE_PATH,
     JOB_OUTPUT_DIRECTORY,
@@ -54,8 +55,9 @@ def _has_job_capture(data: dict[str, Any]) -> bool:
     entrypoint = data["Config"].get("Entrypoint") or []
     host = data.get("HostConfig", {})
     return (
-        # Containers created before saved boxes have no output directory argument.
-        len(entrypoint) in (4, 5)
+        # Containers created before saved boxes have no output directory argument. Only a dry
+        # run has the original's directory.
+        len(entrypoint) in (4, 5, 6)
         and (entrypoint[0], entrypoint[-1]) == (JOB_CAPTURE_PATH, "--")
         and host.get("Init") is False
         and host.get("LogConfig", {}).get("Type") == "local"
@@ -200,7 +202,7 @@ def container_config(
     capture_root: Path | None = None,
     deadline: datetime | None = None,
     runtime: str = "runsc",
-    workspace: dict[str, Any] | None = None,
+    workspace: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     limits = snapshot.limits
     config: dict[str, Any] = {
@@ -248,15 +250,17 @@ def container_config(
     expires = math.ceil(deadline.timestamp())
     config["HostConfig"]["Init"] = False
     config["HostConfig"]["Mounts"].extend(system_file_mounts(capture_root, snapshot.files))
-    output = JOB_OUTPUT_DIRECTORY
+    directories = [JOB_OUTPUT_DIRECTORY]
     if workspace is not None:
-        config["HostConfig"]["Mounts"].append(workspace)
+        config["HostConfig"]["Mounts"].extend(workspace)
         config["Env"].append("BOXIE_BOX=1")
         scratch = config["HostConfig"]["Tmpfs"].pop("/workspace")
         if not terminal:
             # What one run hands back must not include files an earlier run left in the box.
-            output = BOX_OUTPUT_DIRECTORY
-            config["HostConfig"]["Tmpfs"][output] = scratch
+            directories = [BOX_OUTPUT_DIRECTORY]
+            config["HostConfig"]["Tmpfs"][BOX_OUTPUT_DIRECTORY] = scratch
+            if any(mount["Target"] == BOX_ORIGINAL_DIRECTORY for mount in workspace):
+                directories.append(BOX_ORIGINAL_DIRECTORY)
     if terminal:
         config["Entrypoint"] = [TERMINAL_HOLDER_PATH, str(expires), "--"]
         config["HostConfig"]["Mounts"].append(terminal_holder_mount(capture_root))
@@ -265,10 +269,10 @@ def container_config(
             JOB_CAPTURE_PATH,
             str(limits.output_bytes),
             str(expires),
-            output,
+            *directories,
             "--",
         ]
-        config["Env"].append(f"BOXIE_OUTPUT={output}")
+        config["Env"].append(f"BOXIE_OUTPUT={directories[0]}")
         # Docker keeps the log until the container is deleted, so a later supervisor
         # can read all of it. Capture bounds the bytes; rotation must never drop any.
         config["HostConfig"]["LogConfig"] = {

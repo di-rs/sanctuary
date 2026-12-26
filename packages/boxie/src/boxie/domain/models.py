@@ -40,6 +40,7 @@ class SandboxSpec:
     policy: LifetimePolicy = field(default_factory=LifetimePolicy)
     is_job: bool = False
     box_id: UUID | None = None
+    dry_run: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "env", MappingProxyType(dict(self.env)))

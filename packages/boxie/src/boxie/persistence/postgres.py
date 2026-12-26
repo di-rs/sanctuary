@@ -14,6 +14,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from boxie.application.admission import (
     AdmissionReadiness,
+    BoxPolicy,
     DependencyCheck,
     JobPolicy,
 )
@@ -32,7 +33,7 @@ from boxie.domain.models import (
 )
 from boxie.observability.events import DiagnosticSink, Transition, deliver, emit
 from boxie.observability.telemetry.context import current_request_id
-from boxie.persistence.boxes import release_box, reserve_box
+from boxie.persistence.boxes import release_box, reserve_box, reserve_copy
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.jobs import RETENTION, job_files, job_result, job_view, settle_interrupted
 from boxie.persistence.models import (
@@ -72,10 +73,12 @@ class PostgresLifecycle:
         *,
         diagnostics: DiagnosticSink = emit,
         job_policy: JobPolicy | None = None,
+        box_policy: BoxPolicy | None = None,
     ) -> None:
         self.sessions, self.resolver, self.identity = sessions, resolver, identity
         self.diagnostics = diagnostics
         self.job_policy = job_policy or JobPolicy()
+        self.box_policy = box_policy or BoxPolicy()
         self.dependencies, self.readiness = dependencies, readiness or AdmissionReadiness()
 
     async def _ready(self, session: AsyncSession) -> bool:
@@ -211,8 +214,11 @@ class PostgresLifecycle:
                     raise BoxieError(404, "artifact not found")
                 if artifact.retired:
                     raise BoxieError(409, "artifact is retired")
+                identifier = uuid4()
                 if spec.box_id is not None:
-                    await reserve_box(session, principal, spec.box_id)
+                    box = await reserve_box(session, principal, spec.box_id)
+                    if spec.dry_run:
+                        await reserve_copy(session, principal, identifier, box, self.box_policy)
                 if spec.is_job:
                     await self._check_output_budget(
                         session, principal, snapshot.limits.output_bytes
@@ -240,7 +246,6 @@ class PostgresLifecycle:
                 if slot is None:
                     raise BoxieError(429, "sandbox capacity reached")
                 accepted = cast(datetime, await session.scalar(select(func.clock_timestamp())))
-                identifier = uuid4()
                 row = Sandbox(
                     id=identifier,
                     consumer_id=principal.consumer_id,

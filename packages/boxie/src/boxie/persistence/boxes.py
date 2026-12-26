@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import cast
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete, func, update
+from sqlalchemy import delete, func, or_, update
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -15,7 +15,7 @@ from boxie.contracts.boxes import BoxView
 from boxie.domain.errors import BoxieError
 from boxie.domain.models import Principal
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.models import MAX_DEVICE, MIN_DEVICE, Box, BoxRun
+from boxie.persistence.models import MAX_DEVICE, MIN_DEVICE, Box, BoxCopy, BoxRun
 from boxie.persistence.session import consumer_session, keyed_lock
 
 
@@ -42,7 +42,7 @@ async def _in_use(session: AsyncSession, identifier: UUID) -> bool:
     ) is not None
 
 
-async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID) -> None:
+async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID) -> Box:
     """Hold the box row through admission, so its deletion and another run cannot interleave."""
     box = await _lock_box(session, owner, identifier)
     if box.deleting:
@@ -50,6 +50,48 @@ async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID)
     if await _in_use(session, identifier):
         raise BoxieError(409, "box is in use by another run")
     box.last_used_at = cast(datetime, await session.scalar(select(func.clock_timestamp())))
+    return box
+
+
+async def _reserved_bytes(session: AsyncSession, owner: Principal) -> tuple[int, int]:
+    """Count every box, and every dry run's copy, under the storage lock."""
+    await keyed_lock(session, "boxie/box-storage")
+    size = col(Box.workspace_bytes)
+    boxes, consumer = (
+        await session.exec(
+            select(
+                func.coalesce(func.sum(size), 0),
+                func.coalesce(func.sum(size).filter(col(Box.consumer_id) == owner.consumer_id), 0),
+            ).where(col(Box.collected_at).is_(None))
+        )
+    ).one()
+    copies = await session.scalar(select(func.sum(col(BoxCopy.workspace_bytes))))
+    return int(boxes) + int(copies or 0), int(consumer)
+
+
+async def _free_device(session: AsyncSession) -> int:
+    while True:
+        device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
+        used = select(Box.id).where(Box.device == device).exists()
+        copied = select(BoxCopy.sandbox_id).where(BoxCopy.device == device).exists()
+        if not await session.scalar(select(or_(used, copied))):
+            return device
+
+
+async def reserve_copy(
+    session: AsyncSession, owner: Principal, sandbox_id: UUID, box: Box, policy: BoxPolicy
+) -> None:
+    total, _ = await _reserved_bytes(session, owner)
+    if total + box.workspace_bytes > policy.total_bytes:
+        raise BoxieError(507, "box storage capacity reached")
+    session.add(
+        BoxCopy(
+            sandbox_id=sandbox_id,
+            workspace_bytes=box.workspace_bytes,
+            device=await _free_device(session),
+        )
+    )
+    await session.flush()
 
 
 async def release_box(session: AsyncSession, sandbox_id: UUID) -> None:
@@ -86,34 +128,18 @@ class PostgresBoxes:
             size = workspace_bytes or self.policy.default_bytes
             if size > self.policy.maximum_bytes:
                 raise BoxieError(422, "box workspace exceeds the largest allowed size")
-            await keyed_lock(session, "boxie/box-storage")
-            reserved = col(Box.workspace_bytes)
-            total, consumer = (
-                await session.exec(
-                    select(
-                        func.coalesce(func.sum(reserved), 0),
-                        func.coalesce(
-                            func.sum(reserved).filter(col(Box.consumer_id) == owner.consumer_id), 0
-                        ),
-                    ).where(col(Box.collected_at).is_(None))
-                )
-            ).one()
+            total, consumer = await _reserved_bytes(session, owner)
             if (
                 total + size > self.policy.total_bytes
                 or consumer + size > self.policy.consumer_bytes
             ):
                 raise BoxieError(507, "box storage capacity reached")
-            device = None
-            while device is None or await session.scalar(
-                select(Box.id).where(Box.device == device)
-            ):
-                device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
             box = Box(
                 id=uuid4(),
                 consumer_id=owner.consumer_id,
                 idempotency_key=key,
                 workspace_bytes=size,
-                device=device,
+                device=await _free_device(session),
             )
             session.add(box)
             await session.flush()
@@ -152,7 +178,9 @@ class BoxRecords:
     def __init__(self, sessions: SessionFactory) -> None:
         self.sessions = sessions
 
-    async def reserved(self, owner: Principal, sandbox_id: UUID, box_id: UUID) -> Box:
+    async def reserved(
+        self, owner: Principal, sandbox_id: UUID, box_id: UUID
+    ) -> tuple[Box, BoxCopy | None]:
         async with self.sessions() as session:
             box = await session.scalar(
                 select(Box)
@@ -165,7 +193,21 @@ class BoxRecords:
             )
             if box is None:
                 raise BoxieError(409, "box is not reserved for this run")
-            return box
+            return box, await session.get(BoxCopy, sandbox_id)
+
+    async def unused_copies(self) -> list[BoxCopy]:
+        async with self.sessions() as session:
+            return list(
+                await session.exec(
+                    select(BoxCopy).where(
+                        ~select(BoxRun).where(BoxRun.sandbox_id == BoxCopy.sandbox_id).exists()
+                    )
+                )
+            )
+
+    async def discarded(self, sandbox_id: UUID) -> None:
+        async with self.sessions.begin() as session:
+            await session.exec(delete(BoxCopy).where(col(BoxCopy.sandbox_id) == sandbox_id))
 
     async def initialized(self, box_id: UUID) -> None:
         async with self.sessions.begin() as session:

@@ -168,7 +168,7 @@ class SandboxExecution:
         request: EnsureRequest,
         artifact: Path,
         info: ContainerInfo | None,
-        workspace: dict[str, Any] | None,
+        workspace: list[dict[str, Any]] | None,
     ) -> None:
         owner, record = self.owner, self.record
         docker, guard = owner.docker, owner.guard

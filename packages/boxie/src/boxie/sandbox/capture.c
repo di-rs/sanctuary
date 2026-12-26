@@ -28,9 +28,18 @@ enum {
     NONCE_SIZE = 16,
     MAX_DEPTH = 32,
     MAX_FILES = 1000,
+    MAX_CHANGES = 10000,
     ARCHIVE_ENTRY_SIZE = 128
 };
-enum { FRAME_STDOUT = 1, FRAME_STDERR, FRAME_END, FRAME_FILE, FRAME_FILE_DATA };
+enum {
+    FRAME_STDOUT = 1,
+    FRAME_STDERR,
+    FRAME_END,
+    FRAME_FILE,
+    FRAME_FILE_DATA,
+    FRAME_CHANGE,
+    FRAME_CHANGES_END
+};
 
 struct output {
     uint8_t type;
@@ -43,6 +52,11 @@ struct saved_files {
     uint32_t count;
     uint64_t bytes;
     uint8_t omitted;
+};
+
+struct changes {
+    uint32_t count;
+    uint8_t omitted, full;
 };
 
 static struct output outputs[2] = {{.type = FRAME_STDOUT}, {.type = FRAME_STDERR}};
@@ -226,6 +240,158 @@ static struct saved_files save_outputs(void) {
     return saved;
 }
 
+static void report(uint8_t kind, const char *path, size_t length, mode_t mode, struct changes *changes) {
+    size_t slash = S_ISDIR(mode) ? 1 : 0;
+    /* The supervisor stores each change with its kind and a terminator. */
+    uint64_t size = 2 + (uint64_t)length + slash;
+    if (changes->count == MAX_CHANGES || size > remaining) {
+        changes->omitted = changes->full = 1;
+        return;
+    }
+    remaining -= size;
+    uint8_t change[2 + PATH_MAX];
+    change[0] = kind;
+    memcpy(change + 1, path, length);
+    change[1 + length] = '/';
+    write_frame(FRAME_CHANGE, change, (uint32_t)(1 + length + slash));
+    changes->count++;
+}
+
+static size_t read_part(int fd, uint8_t *buf, size_t size, int *failed) {
+    size_t filled = 0;
+    while (filled < size) {
+        ssize_t part = read(fd, buf + filled, size - filled);
+        if (part < 0 && errno == EINTR) continue;
+        if (part < 0) *failed = 1;
+        if (part <= 0) break;
+        filled += (size_t)part;
+    }
+    return filled;
+}
+
+/* Return whether the contents differ, or -1 if they cannot be read. */
+static int files_differ(int before, int after, const char *name) {
+    static uint8_t old[CHUNK_SIZE], new[CHUNK_SIZE];
+    int flags = O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK;
+    int first = openat(before, name, flags), second = openat(after, name, flags);
+    int failed = first < 0 || second < 0, differ = 0;
+    while (!failed && !differ) {
+        size_t size = read_part(first, old, sizeof(old), &failed);
+        differ = read_part(second, new, sizeof(new), &failed) != size || memcmp(old, new, size);
+        if (size < sizeof(old)) break;
+    }
+    if (first >= 0) close(first);
+    if (second >= 0) close(second);
+    return failed ? -1 : differ;
+}
+
+static int links_differ(int before, int after, const char *name) {
+    static char old[PATH_MAX], new[PATH_MAX];
+    ssize_t first = readlinkat(before, name, old, sizeof(old));
+    ssize_t second = readlinkat(after, name, new, sizeof(new));
+    if (first < 0 || second < 0) return -1;
+    return first != second || memcmp(old, new, (size_t)first);
+}
+
+static int entries_differ(int before, int after, const char *name, const struct stat *old,
+                          const struct stat *new) {
+    if (old->st_mode != new->st_mode) return 1;
+    if (S_ISLNK(new->st_mode)) return links_differ(before, after, name);
+    if (!S_ISREG(new->st_mode)) return 0;
+    if (old->st_size != new->st_size) return 1;
+    /* The copy started with the original's change times, which a workload cannot set. */
+    if (old->st_ctim.tv_sec == new->st_ctim.tv_sec && old->st_ctim.tv_nsec == new->st_ctim.tv_nsec)
+        return 0;
+    return files_differ(before, after, name);
+}
+
+static DIR *open_directory(int parent, const char *name) {
+    int fd = openat(parent, name, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
+    DIR *directory = fd < 0 ? NULL : fdopendir(fd);
+    if (directory == NULL && fd >= 0) close(fd);
+    return directory;
+}
+
+/* Return the next entry after appending its name to the path, or NULL at the end. */
+static const char *next_entry(DIR *directory, char *path, size_t length, size_t *next,
+                              struct changes *changes) {
+    while (!changes->full) {
+        errno = 0;
+        struct dirent *entry = readdir(directory);
+        if (entry == NULL) {
+            if (errno) changes->omitted = 1;
+            return NULL;
+        }
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) continue;
+        size_t size = strlen(entry->d_name);
+        *next = length + (length != 0) + size;
+        if (*next >= PATH_MAX) {
+            changes->omitted = 1;
+            continue;
+        }
+        if (length) path[length] = '/';
+        memcpy(path + *next - size, entry->d_name, size + 1);
+        return path + *next - size;
+    }
+    return NULL;
+}
+
+/* Without a directory from before, everything in the other one was added. */
+static void compare(DIR *before, DIR *after, char *path, size_t length, int depth,
+                    struct changes *changes) {
+    const char *name;
+    size_t next;
+    while ((name = next_entry(after, path, length, &next, changes))) {
+        struct stat old, new;
+        if (fstatat(dirfd(after), name, &new, AT_SYMLINK_NOFOLLOW) < 0) {
+            changes->omitted = 1;
+            continue;
+        }
+        int existed = before && fstatat(dirfd(before), name, &old, AT_SYMLINK_NOFOLLOW) == 0;
+        if (before && !existed && errno != ENOENT) {
+            changes->omitted = 1;
+            continue;
+        }
+        if (existed) {
+            int differ = entries_differ(dirfd(before), dirfd(after), name, &old, &new);
+            if (differ < 0) changes->omitted = 1;
+            if (differ > 0) report('M', path, next, new.st_mode, changes);
+        } else {
+            report('A', path, next, new.st_mode, changes);
+        }
+        if (!S_ISDIR(new.st_mode)) continue;
+        int compared = existed && S_ISDIR(old.st_mode);
+        DIR *current = depth < MAX_DEPTH ? open_directory(dirfd(after), name) : NULL;
+        DIR *previous = current && compared ? open_directory(dirfd(before), name) : NULL;
+        if (current == NULL || (compared && previous == NULL)) changes->omitted = 1;
+        else compare(previous, current, path, next, depth + 1, changes);
+        if (current) closedir(current);
+        if (previous) closedir(previous);
+    }
+    while (before && (name = next_entry(before, path, length, &next, changes))) {
+        struct stat old, new;
+        if (fstatat(dirfd(after), name, &new, AT_SYMLINK_NOFOLLOW) == 0) continue;
+        if (errno != ENOENT || fstatat(dirfd(before), name, &old, AT_SYMLINK_NOFOLLOW) < 0)
+            changes->omitted = 1;
+        else report('D', path, next, old.st_mode, changes);
+    }
+}
+
+static void report_changes(const char *original) {
+    struct changes changes = {0, 0, 0};
+    char path[PATH_MAX] = "";
+    DIR *before = open_directory(AT_FDCWD, original);
+    DIR *after = open_directory(AT_FDCWD, "/workspace");
+    struct stat old, new;
+    if (before && after && fstat(dirfd(before), &old) == 0 && fstat(dirfd(after), &new) == 0) {
+        if (old.st_mode != new.st_mode) report('M', ".", 1, new.st_mode, &changes);
+        compare(before, after, path, 0, 0, &changes);
+    } else {
+        changes.omitted = 1;
+    }
+    write_frame(FRAME_CHANGES_END, &changes.omitted, 1);
+}
+
 static uint64_t parse_count(const char *text) {
     char *end;
     errno = 0;
@@ -241,7 +407,11 @@ static int64_t seconds(clockid_t clock) {
 }
 
 int main(int argc, char **argv) {
-    if (getpid() != 1 || argc < 6 || strcmp(argv[4], "--") || argv[5][0] != '/') return FAILURE;
+    if (getpid() != 1 || argc < 6) return FAILURE;
+    /* Only a dry run names the original that its workspace was copied from. */
+    const char *original = strcmp(argv[4], "--") ? argv[4] : NULL;
+    char **command = argv + (original ? 6 : 5);
+    if (strcmp(command[-1], "--") || command[0] == NULL || command[0][0] != '/') return FAILURE;
     output_directory = argv[3];
     remaining = parse_count(argv[1]);
     /* The supervisor enforces the exact deadline. This bounds a job whose
@@ -272,7 +442,7 @@ int main(int argc, char **argv) {
     if (child == 0) {
         if (dup2(output[1], STDOUT_FILENO) >= 0 && dup2(error[1], STDERR_FILENO) >= 0 &&
             sigprocmask(SIG_SETMASK, &prior, NULL) == 0) {
-            execv(argv[5], argv + 5);
+            execv(command[0], command);
         }
         write_all(exec_status[1], (const uint8_t *)"!", 1);
         _exit(FAILURE);
@@ -319,6 +489,7 @@ int main(int argc, char **argv) {
     }
     flush_output(&outputs[0]);
     flush_output(&outputs[1]);
+    if (original) report_changes(original);
     struct saved_files saved = save_outputs();
     uint8_t *field = end + NONCE_SIZE;
     put_count(field, outputs[0].total);
