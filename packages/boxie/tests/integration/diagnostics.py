@@ -17,7 +17,7 @@ with httpx.Client(timeout=2, trust_env=False) as client:
         values = response.json().get('dependencies', {})
         result['supervisor'] = {'status': response.status_code, 'dependencies': {
             name: values.get(name) if type(values.get(name)) is bool else None
-            for name in ('docker', 'postgres', 'execution')
+            for name in ('docker', 'postgres', 'execution', 'dispatch')
         }}
     except Exception as error:
         result['supervisor'] = {'error_type': type(error).__name__}
@@ -30,7 +30,7 @@ with httpx.Client(timeout=2, trust_env=False) as client:
         for family in text_string_to_metric_families(response.text):
             for sample in family.samples:
                 name = sample.labels.get('dependency')
-                if sample.name in ('boxie_dependency_known', 'boxie_dependency_ready') and name in ('supervisor', 'temporal', 'namespace', 'workflow_poller', 'activity_poller', 'maintenance_workflow_poller', 'maintenance_activity_poller') and sample.value in (0, 1):
+                if sample.name in ('boxie_dependency_known', 'boxie_dependency_ready') and name in ('supervisor', 'postgres') and sample.value in (0, 1):
                     result['dependencies'].setdefault(sample.name, {})[name] = sample.value
     except Exception as error:
         result['metrics_error_type'] = type(error).__name__

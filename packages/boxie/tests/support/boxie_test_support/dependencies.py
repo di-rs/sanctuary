@@ -92,15 +92,3 @@ def postgres_dsn(postgres_server: str, postgres_role: tuple[str, str]) -> Iterat
     finally:
         with psycopg.connect(postgres_server, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
-
-
-@pytest.fixture(scope="session")
-def temporal_stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[object]:
-    from run_integration import ProductionStack
-
-    stack = ProductionStack(tmp_path_factory.mktemp("boxie-production"))
-    try:
-        stack.start()
-        yield stack
-    finally:
-        stack.close()

@@ -860,12 +860,11 @@ def test_terminal_receipt_survives_prior_boot_and_retry_row_purge(
 def test_failed_restart_journal_projection_waits_for_local_inspection(
     postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from boxie.dispatch.operations import CleanupPending, LifecycleOperations
     from boxie.domain.lifecycle import EnsureRequest
     from boxie.persistence.start_guard import PostgresStartGuard
     from boxie.sandbox.execution.supervisor import Supervisor
-    from boxie.temporal.activities import LifecycleActivities
     from boxie_test_support.execution import Daemon
-    from temporalio.exceptions import ApplicationError
 
     async def exercise() -> None:
         async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
@@ -874,8 +873,8 @@ def test_failed_restart_journal_projection_waits_for_local_inspection(
             clock.now = datetime.now(UTC)
             guard = PostgresStartGuard(sessions)
             original = Supervisor(config, daemon, artifacts.path, guard, clock, clock.monotonic)
-            first = LifecycleActivities(life, original)
-            await first.ensure_sandbox(str(view.id))
+            first = LifecycleOperations(life, original)
+            await first.ensure(view.id)
             old = await original.inspect(
                 EnsureRequest.from_request(await life.load_request(view.id)).ref
             )
@@ -890,15 +889,16 @@ def test_failed_restart_journal_projection_waits_for_local_inspection(
                 await replacement.reconcile()
                 assert not daemon.resources
                 assert (await life.get(OWNER, view.id)).state == SandboxState.READY
-                activities = LifecycleActivities(life, replacement)
-                facts = await activities.inspect_and_renew(str(view.id))
+                operations = LifecycleOperations(life, replacement)
+                await operations.inspect_and_renew(view.id)
+                facts = await operations.facts(view.id)
                 assert facts.desired_stop and not facts.cleaned
                 assert not await life.record_observation(old)
-                with pytest.raises(ApplicationError, match="cleanup pending"):
-                    await activities.remove_sandbox(str(view.id))
+                with pytest.raises(CleanupPending, match="cleanup pending"):
+                    await operations.remove(view.id)
                 assert (await counts(sessions))[1:3] == (1, 1)
                 monkeypatch.setattr(replacement.journal, "save", save)
-                await activities.remove_sandbox(str(view.id))
+                await operations.remove(view.id)
                 assert (await counts(sessions))[1:3] == (0, 0)
             finally:
                 monkeypatch.setattr(replacement.journal, "save", save)

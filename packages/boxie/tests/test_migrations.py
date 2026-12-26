@@ -218,3 +218,35 @@ def test_job_migration_preserves_receipts_and_rebuilds_reservations(
             assert (await life.submit_job(OWNER, "done", spec)).id == done.id
 
     asyncio.run(exercise())
+
+
+@pytest.mark.integration
+def test_capacity_migration_keeps_slots_that_the_old_limit_allows(postgres_dsn: str) -> None:
+    import asyncio
+
+    from boxie.persistence.database import database
+    from boxie.persistence.models import CapacitySlot
+    from sqlalchemy.exc import IntegrityError
+    from sqlmodel import select
+
+    config = migration_config(postgres_dsn)
+
+    async def exercise() -> None:
+        async with database(postgres_dsn) as sessions:
+
+            async def slots() -> list[int]:
+                async with sessions() as session:
+                    return sorted((await session.exec(select(CapacitySlot.slot))).all())
+
+            await asyncio.to_thread(command.upgrade, config, "0013_dry_runs")
+            with pytest.raises(IntegrityError, match="capacity_range"):
+                async with sessions.begin() as session:
+                    session.add(CapacitySlot(slot=9))
+            await asyncio.to_thread(command.upgrade, config, "0014_capacity")
+            assert await slots() == list(range(1, 9))
+            async with sessions.begin() as session:
+                session.add_all([CapacitySlot(slot=9), CapacitySlot(slot=10)])
+            await asyncio.to_thread(command.downgrade, config, "0013_dry_runs")
+            assert await slots() == list(range(1, 9))
+
+    asyncio.run(exercise())

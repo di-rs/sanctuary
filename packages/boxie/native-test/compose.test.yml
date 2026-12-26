@@ -19,9 +19,6 @@ services:
       - ${BOXIE_CONSUMER_CREDENTIAL_FILE}:/run/secrets/consumer:ro
       - ${BOXIE_SUPERVISOR_CREDENTIAL_FILE}:/run/secrets/supervisor:ro
       - ${BOXIE_POSTGRES_DSN_FILE}:/run/secrets/postgres-dsn:ro
-      - ${BOXIE_TEMPORAL_CA_FILE}:/run/secrets/temporal-ca.pem:ro
-      - ${BOXIE_API_TEMPORAL_CERT_FILE}:/run/secrets/temporal-client.pem:ro
-      - ${BOXIE_API_TEMPORAL_KEY_FILE}:/run/secrets/temporal-client.key:ro
     networks: [control, consumer]
   supervisor:
     <<: *runtime
@@ -38,9 +35,6 @@ services:
       - ${BOXIE_PROFILES_FILE}:/etc/boxie/profiles.json:ro
       - ${BOXIE_SUPERVISOR_CREDENTIAL_FILE}:/run/secrets/supervisor:ro
       - ${BOXIE_TEST_ROOT}/supervisor-dsn:/run/secrets/postgres-dsn:ro
-      - ${BOXIE_TEMPORAL_CA_FILE}:/run/secrets/temporal-ca.pem:ro
-      - ${BOXIE_SUPERVISOR_TEMPORAL_CERT_FILE}:/run/secrets/temporal-client.pem:ro
-      - ${BOXIE_SUPERVISOR_TEMPORAL_KEY_FILE}:/run/secrets/temporal-client.key:ro
     networks: [control]
   faults:
     image: ${BOXIE_IMAGE}

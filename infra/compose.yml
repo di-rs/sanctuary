@@ -1,4 +1,4 @@
-# Boxie with everything it needs: API, supervisor, PostgreSQL and Temporal.
+# Boxie with everything it needs: API, supervisor and PostgreSQL.
 # Laptops and CI start it with `sdev boxie up`. The server starts it with `infra/server/apply.sh`.
 x-boxie: &boxie
   image: ${BOXIE_IMAGE:-${COMPOSE_PROJECT_NAME}-boxie}
@@ -27,12 +27,6 @@ x-postgres-state: &postgres-state
   target: /state
   read_only: true
   volume: {subpath: postgres}
-x-temporal-state: &temporal-state
-  type: volume
-  source: state
-  target: /state
-  read_only: true
-  volume: {subpath: temporal}
 services:
   job-image:
     profiles: [images]
@@ -56,6 +50,7 @@ services:
       BOXIE_TERMINAL_IMAGE_ID: ${BOXIE_TERMINAL_IMAGE_ID:-}
       BOXIE_RUNTIME: ${BOXIE_RUNTIME:-runsc}
       BOXIE_RELEASE: ${BOXIE_RELEASE:-local}
+      BOXIE_CAPACITY: ${BOXIE_CAPACITY:-8}
     network_mode: none
     volumes:
       - ./stack/setup.sh:/setup.sh:ro
@@ -86,64 +81,16 @@ services:
       - ./stack/databases.sh:/databases.sh:ro
       - *postgres-state
     networks: [internal]
-  temporal-schema:
-    image: temporalio/admin-tools:1.33.0@sha256:6a92ffde3fd4d949204e3216b0c749bcc536b2902ec808ea665059762fcca27f
-    user: "1000:1000"
-    depends_on:
-      databases: {condition: service_completed_successfully}
-    entrypoint: [/bin/sh, /schema.sh]
-    volumes:
-      - ./stack/temporal-schema.sh:/schema.sh:ro
-      - *temporal-state
-    networks: [internal]
-  temporal:
-    image: temporalio/server:1.33.0@sha256:186e82429c2c22489a82cd1ef38f22b101d3b9e06a4e1d88b662061587182518
-    depends_on:
-      temporal-schema: {condition: service_completed_successfully}
-    restart: unless-stopped
-    entrypoint: [/bin/sh, -c, 'POSTGRES_PWD=$$(cat /state/password) exec /etc/temporal/entrypoint.sh']
-    environment:
-      BIND_ON_IP: 0.0.0.0
-      TEMPORAL_BROADCAST_ADDRESS: 127.0.0.1
-      DB: postgres12
-      DB_PORT: "5432"
-      POSTGRES_SEEDS: postgres
-      POSTGRES_USER: temporal
-      DBNAME: temporal
-      VISIBILITY_DBNAME: temporal_visibility
-      NUM_HISTORY_SHARDS: "4"
-      TEMPORAL_TLS_REQUIRE_CLIENT_AUTH: "true"
-      TEMPORAL_TLS_SERVER_CERT: /state/temporal.pem
-      TEMPORAL_TLS_SERVER_KEY: /state/temporal.key
-      TEMPORAL_TLS_SERVER_CA_CERT: /state/ca.pem
-      TEMPORAL_TLS_INTERNODE_SERVER_NAME: temporal
-      TEMPORAL_TLS_FRONTEND_CERT: /state/temporal.pem
-      TEMPORAL_TLS_FRONTEND_KEY: /state/temporal.key
-      TEMPORAL_TLS_CLIENT1_CA_CERT: /state/ca.pem
-      TEMPORAL_TLS_CLIENT2_CA_CERT: /state/ca.pem
-      TEMPORAL_TLS_FRONTEND_SERVER_NAME: temporal
-    volumes:
-      - *temporal-state
-      - ./stack/temporal-dynamic.yaml:/etc/temporal/config/dynamicconfig/docker.yaml:ro
-    networks: [internal]
   migrate:
     <<: *boxie
     depends_on:
       databases: {condition: service_completed_successfully}
     command: [python, -m, boxie.persistence.migrate, --dsn-file, /state/dsn]
     volumes: [*supervisor-state]
-  namespace:
-    <<: *boxie
-    depends_on:
-      temporal: {condition: service_started}
-    restart: on-failure:30
-    command: [python, -m, boxie.bootstrap.temporal, --address, "temporal:7233", --namespace, boxie, --server-name, temporal, --ca-file, /state/ca.pem, --cert-file, /state/supervisor.pem, --key-file, /state/supervisor.key]
-    volumes: [*supervisor-state]
   supervisor:
     <<: *boxie
     depends_on:
       migrate: {condition: service_completed_successfully}
-      namespace: {condition: service_completed_successfully}
     restart: unless-stopped
     command: [boxie-supervisor, --config, /state/supervisor.json]
     # Saved boxes are disk images that the supervisor attaches to the host's loop devices.
@@ -151,7 +98,7 @@ services:
     device_cgroup_rules: ["c 10:237 rmw", "b 7:* rmw"]
     environment:
       # Setup writes these into the configuration. A change must recreate this container.
-      BOXIE_CONFIGURED_WITH: ${BOXIE_JOB_IMAGE_ID:-} ${BOXIE_TERMINAL_IMAGE_ID:-} ${BOXIE_RUNTIME:-} ${BOXIE_RELEASE:-}
+      BOXIE_CONFIGURED_WITH: ${BOXIE_JOB_IMAGE_ID:-} ${BOXIE_TERMINAL_IMAGE_ID:-} ${BOXIE_RUNTIME:-} ${BOXIE_RELEASE:-} ${BOXIE_CAPACITY:-8}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - *supervisor-state

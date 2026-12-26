@@ -31,7 +31,7 @@ flowchart LR
     Playground --> Boxie[Private Boxie API]
     Boxie --> BoxieDB[(Boxie database)]
     Boxie --> Supervisor[Boxie supervisor]
-    Supervisor <--> Temporal[Temporal]
+    Supervisor <--> BoxieDB
     Supervisor --> Sandbox[Docker and gVisor sandbox]
 ```
 
@@ -43,7 +43,7 @@ collects them by job ID.
 The playground chooses a preview and asks Boxie to execute its uploaded artifact.
 Boxie owns execution policy and isolation; the playground receives neither Docker
 access nor supervisor credentials. Each service owns its application state.
-Temporal coordinates runtime work, while the supervisor owns physical execution
+The supervisor takes accepted work from the Boxie database and owns physical execution
 and terminal connections.
 
 For implementation and recovery details, read [Boxie architecture](../packages/boxie/docs/architecture.md)

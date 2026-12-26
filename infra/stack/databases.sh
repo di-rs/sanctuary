@@ -1,6 +1,5 @@
 #!/bin/sh
-# Give Boxie and Temporal separate logins that cannot open each other's databases.
-# Everything here can be repeated.
+# Give Boxie a login that can open only its own database. Everything here can be repeated.
 set -eu
 role() {
     printf "SELECT 'CREATE ROLE %s' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '%s')\\\\gexec\n" "$1" "$1"
@@ -14,8 +13,5 @@ PGPASSWORD=$(cat /state/admin)
 export PGPASSWORD
 {
     role boxie
-    role temporal
     database boxie boxie
-    database temporal temporal
-    database temporal_visibility temporal
 } | psql -Xq -v ON_ERROR_STOP=1 -h postgres -U postgres -d postgres

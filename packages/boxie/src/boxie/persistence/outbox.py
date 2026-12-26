@@ -1,14 +1,14 @@
-"""Transactional command handoff; duplicate deliveries are safe."""
+"""Committed commands waiting for the supervisor; reading one twice is safe."""
 
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func
+from sqlalchemy import func, update
 from sqlmodel import col, select
 
 from boxie.domain.models import SupervisorIdentity
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.models import CapacitySlot, Outbox, Sandbox, SandboxArtifactRef
+from boxie.persistence.models import CapacitySlot, Outbox, Sandbox
 
 
 class OutboxEvent(BaseModel):
@@ -43,29 +43,26 @@ class PostgresOutbox:
                 for row in rows
             ]
 
-    async def acknowledge(self, event: OutboxEvent) -> bool:
+    async def acknowledge(self, events: list[OutboxEvent]) -> None:
         async with self.sessions() as session, session.begin():
-            row = (
-                await session.exec(select(Outbox).where(Outbox.id == event.id).with_for_update())
-            ).one_or_none()
-            if row is None:
-                return False
-            if row.delivered_at is None:
-                row.delivered_at = await session.scalar(select(func.clock_timestamp()))
-            return True
-
-    async def confirmed_terminal(self, sandbox_id: UUID) -> bool:
-        async with self.sessions() as session:
-            return (
-                await session.exec(
-                    select(Sandbox.id).where(
-                        Sandbox.id == sandbox_id,
-                        col(Sandbox.cleaned_at).is_not(None),
-                        col(Sandbox.cleanup_pending).is_(False),
-                        ~select(CapacitySlot).where(CapacitySlot.sandbox_id == Sandbox.id).exists(),
-                        ~select(SandboxArtifactRef)
-                        .where(SandboxArtifactRef.sandbox_id == Sandbox.id)
-                        .exists(),
-                    )
+            await session.exec(
+                update(Outbox)
+                .where(
+                    col(Outbox.id).in_([event.id for event in events]),
+                    col(Outbox.delivered_at).is_(None),
                 )
-            ).first() is not None
+                .values(delivered_at=func.clock_timestamp())
+            )
+
+    async def unfinished(self) -> list[UUID]:
+        """Every sandbox that still holds capacity, whatever happened to its commands."""
+        async with self.sessions() as session:
+            query = select(Sandbox.id).join(
+                CapacitySlot, col(CapacitySlot.sandbox_id) == col(Sandbox.id)
+            )
+            if self.identity is not None:
+                query = query.where(
+                    Sandbox.installation_id == self.identity.installation_id,
+                    Sandbox.host_id == self.identity.host_id,
+                )
+            return list((await session.exec(query.order_by(col(Sandbox.accepted_at)))).all())

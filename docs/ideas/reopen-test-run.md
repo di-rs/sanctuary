@@ -30,7 +30,7 @@ client saw build 41 still running. After both checks exited 1, looking
 up build 42's saved job ID returned `test_part_number`.
 Taking the last run to finish as the answer for build 42 would have sent
 the engineer to fix the header. The trial used short synthetic checks,
-Docker Desktop's `runc` runtime and Boxie's Temporal test server.
+Docker Desktop's `runc` runtime.
 
 An operator can retrieve the same assertion failure today with Bash,
 curl and jq. On the private consumer host, set `BOXIE_URL` to the API

@@ -32,7 +32,7 @@ Run `make verify-boxie` on a disposable Linux x86-64 machine with a local Docker
 Engine, Compose, gVisor registered as `runsc`, rustup, uv, pnpm, Node and the
 Chromium system libraries. The target builds the sandbox, Boxie, playground,
 and release echo executable from the checkout. It runs the native lifecycle and
-browser scenarios with PostgreSQL, Temporal, and the sandbox supervisor.
+browser scenarios with PostgreSQL and the sandbox supervisor.
 
 On macOS, `BOXIE_VM=sanctuary-test make verify-boxie` copies the current
 working tree, including untracked files outside Git's ignore rules, into a
@@ -69,7 +69,7 @@ Docker volume that supports Linux access ACLs, including Kara's atomic saves.
 ## Run scripts on a local Boxie
 
 `uv run --locked sdev boxie up` starts the real Boxie API and supervisor for this
-worktree, with its own PostgreSQL and Temporal. Use it to submit scripts and to try
+worktree, with its own PostgreSQL. Use it to submit scripts and to try
 restarts. It runs beside the playground stack above, and each has its own `down`.
 [Run a script as a durable job](../packages/boxie/docs/run-a-script.md) covers
 submission, recovery and cleanup.
@@ -141,7 +141,7 @@ one worktree share a non-root container. Only the UI's dynamically assigned
 loopback port is published; PostgreSQL is private to that Compose network.
 
 This portable setup is for trusted local code and disposable data. It does not
-run production Boxie sandbox isolation, gVisor, or Temporal. For those components,
+run the Boxie API, its supervisor or gVisor. For those components,
 use [`sdev boxie`](#run-scripts-on-a-local-boxie) or the native Linux setup below. Local previews have no merge-base comparison.
 
 ## Troubleshooting
@@ -202,12 +202,12 @@ runtime registered. Docker Desktop can build the images but does not validate
 these production boundaries.
 
 Start with [Boxie's native Linux setup](../packages/boxie/docs/deployment.md#configure-a-disposable-native-linux-host).
-It covers private PostgreSQL and Temporal services, certificates, database
+It covers a private PostgreSQL service, database
 migrations, approved profiles, and separate API/supervisor configuration. Then
 connect the [playground to that Boxie service](../tools/cli-playground/README.md#run-against-a-real-boxie-service)
 with its own database and consumer credential. Those services use their own
 Compose projects; `local-dev down` does not manage them.
 
 This setup is deliberately separate from the portable playground shortcut, which
-exercises neither gVisor nor Temporal. Shared-host provisioning and releases remain in the
+exercises neither gVisor nor the Boxie supervisor. Shared-host provisioning and releases remain in the
 [infrastructure guide](../infra/README.md).

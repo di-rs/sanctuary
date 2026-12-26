@@ -7,7 +7,7 @@ from contextvars import ContextVar
 
 _context: ContextVar[dict[str, str | int | float] | None] = ContextVar("log_context", default=None)
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\Z")
-_IDS = ("request_id", "sandbox_id", "run_id", "operation_id")
+_IDS = ("request_id", "sandbox_id", "operation_id")
 
 
 def validated(fields: Mapping[str, object]) -> dict[str, str | int | float]:
@@ -17,15 +17,7 @@ def validated(fields: Mapping[str, object]) -> dict[str, str | int | float]:
         value = fields.get(key)
         if type(value) is str and len(value) == 36 and _UUID.fullmatch(value):
             result[key] = value
-    workflow = fields.get("workflow_id")
-    if (
-        type(workflow) is str
-        and len(workflow) == 50
-        and workflow.startswith("boxie/sandbox/")
-        and _UUID.fullmatch(workflow[14:])
-    ):
-        result["workflow_id"] = workflow
-    for key in ("activity_attempt", "generation"):
+    for key in ("attempt", "generation"):
         value = fields.get(key)
         if type(value) is int and 0 <= value <= 2**31 - 1:
             result[key] = value

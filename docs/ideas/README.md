@@ -56,7 +56,7 @@ Time the hands-on work from redelivery to one correct intake row. Multiply
 the difference in minutes by the team's count of comparable redeliveries
 last quarter. Compare those potential savings with the extra time to set
 up Boxie and the operator's estimate for a quarter of upkeep. A new
-installation needs PostgreSQL, Temporal and a native Linux host with Docker
+installation needs PostgreSQL and a native Linux host with Docker
 and gVisor.
 [Boxie deployment requirements](../../packages/boxie/README.md#run-a-deployment)
 
@@ -71,7 +71,6 @@ the team's requirements with less work.
 | What a team can show you | Proposal |
 | --- | --- |
 | A missing image cost the operator another approved transfer into a disconnected network. | [Bring Boxie and a first job onto one Linux host](disconnected-boxie-trial.md) |
-| A worker alert fires on a private Boxie host, and the support engineer can see only the ticket. | [Share the four worker checks from that host](worker-alert-handoff.md) |
 | A private Boxie host passes its health check after a restore, and the operator needs to verify an earlier upload. | [Read the restored file from a new job](check-restored-upload.md) |
 | An analyst needs to free a sandbox slot overnight and resume at the next candidate with their review flags intact. | [Pause a private Python review between shifts](pause-python-review.md) |
 | CI checks fill a private Boxie host just as a reviewer opens a pull request preview. | [Keep one sandbox slot for review terminals](reserve-review-terminal.md) |

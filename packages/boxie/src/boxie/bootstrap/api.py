@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field
 
 from boxie.api.app import ApiConfig
-from boxie.bootstrap.config import FileOwnedSettings, LifecycleConfig, validate_file_model
+from boxie.bootstrap.config import FileOwnedSettings, validate_file_model
 from boxie.domain.models import SupervisorIdentity
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ class ApiProcessConfig(FileOwnedSettings):
     api: ApiConfig
     supervisor_url: str
     supervisor_credential: bytes = Field(repr=False)
-    lifecycle: LifecycleConfig
+    postgres_dsn_file: Path
     identity: SupervisorIdentity
     bind_host: str = "127.0.0.1"
     bind_port: int = 8090
@@ -34,7 +34,7 @@ def load_configuration(path: Path) -> ApiProcessConfig:
     from pydantic import TypeAdapter, ValidationError
 
     from boxie.bootstrap.config import read_credential
-    from boxie.bootstrap.dependencies import lifecycle_config, supervisor_identity
+    from boxie.bootstrap.dependencies import supervisor_identity
     from boxie.contracts.common import ConsumerId
 
     data = json.loads(path.read_text())
@@ -64,9 +64,8 @@ def load_configuration(path: Path) -> ApiProcessConfig:
             "box_policy": data.pop("box_policy", {}),
         },
     )
-    if "lifecycle" not in data or "identity" not in data:
-        raise ValueError("lifecycle configuration and supervisor identity required")
-    data["lifecycle"] = lifecycle_config(data.pop("lifecycle"))
+    if "identity" not in data:
+        raise ValueError("supervisor identity required")
     data["identity"] = supervisor_identity(data.pop("identity"))
     return validate_file_model(
         ApiProcessConfig, {"api": api, "supervisor_credential": supervisor, **data}
@@ -77,28 +76,21 @@ def _main(metrics: Metrics, config_path: Path) -> None:
     import uvicorn
 
     from boxie.api.app import create_app
-    from boxie.bootstrap.dependencies import Dependencies, database_for, temporal_client
-    from boxie.bootstrap.schedules import check_schedules
+    from boxie.bootstrap.dependencies import database_for
     from boxie.observability.process import api_dependencies, background
     from boxie.observability.snapshot import refresh_snapshots
     from boxie.observability.telemetry.logging import install_asyncio_handler, log_dispatcher
     from boxie.persistence.boxes import PostgresBoxes
-    from boxie.persistence.outbox import PostgresOutbox
     from boxie.persistence.postgres import PostgresLifecycle
     from boxie.sandbox.transport.client import SupervisorClient
-    from boxie.temporal.contracts import lifecycle_queue
-    from boxie.temporal.dispatcher import CommandDelivery
 
     config = load_configuration(config_path)
 
     async def run() -> None:
         install_asyncio_handler(log_dispatcher())
-        # SQL-backed retry/status/stop and observations must remain reachable
-        # during Temporal outages. Readiness connects with a bounded timeout;
-        # only new admission depends on that probe. Worker startup stays eager.
-        temporal = await temporal_client(config.lifecycle, lazy=True)
+        # Status, retries and stops need only PostgreSQL. New admission also needs the supervisor.
         async with (
-            database_for(config.lifecycle.postgres_dsn_file) as sessions,
+            database_for(config.postgres_dsn_file) as sessions,
             SupervisorClient(
                 config.supervisor_url,
                 config.supervisor_credential,
@@ -109,12 +101,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 sessions,
                 supervisor,
                 config.identity,
-                Dependencies(
-                    supervisor,
-                    temporal,
-                    config.identity,
-                    lambda: check_schedules(temporal, config.identity),
-                ),
+                supervisor.ready,
                 diagnostics=metrics.transition,
                 job_policy=config.api.job_policy,
                 box_policy=config.api.box_policy,
@@ -128,11 +115,6 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 jobs=lifecycle,
                 boxes=PostgresBoxes(sessions, config.api.box_policy),
                 request_completed=metrics.http_completed,
-                deliver=CommandDelivery(
-                    PostgresOutbox(sessions, config.identity),
-                    temporal,
-                    lifecycle_queue(config.identity),
-                ).deliver_pending,
             )
             server = uvicorn.Server(
                 uvicorn.Config(
@@ -148,8 +130,8 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 )
             )
             async with background(
-                refresh_snapshots(metrics, config.lifecycle.postgres_dsn_file),
-                api_dependencies(metrics, supervisor, temporal, config.identity),
+                refresh_snapshots(metrics, config.postgres_dsn_file),
+                api_dependencies(metrics, supervisor),
             ):
                 await server.serve()
 

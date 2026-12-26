@@ -19,7 +19,7 @@ uv run --locked sdev boxie up
 ```
 
 This builds the images, creates private credentials and a database for this
-worktree, and starts PostgreSQL, Temporal, the Boxie API and its supervisor. It
+worktree, and starts PostgreSQL, the Boxie API and its supervisor. It
 returns when the API is ready.
 
 ## Submit a script

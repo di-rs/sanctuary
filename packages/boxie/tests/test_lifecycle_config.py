@@ -1,29 +1,11 @@
-"""Deployment configuration requires a verified Temporal server identity."""
+"""Supervisor configuration comes only from the operator's file."""
 
 import json
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
-from boxie.bootstrap.config import LifecycleConfig, SupervisorConfig
-from pydantic import ValidationError
-
-
-def test_lifecycle_configuration_requires_verified_tls_and_explicit_dsn(tmp_path: Path) -> None:
-    settings = LifecycleConfig(
-        postgres_dsn_file=tmp_path / "db",
-        temporal_address="temporal:7233",
-        temporal_server_name="temporal",
-        temporal_ca_file=tmp_path / "ca",
-        temporal_cert_file=tmp_path / "cert",
-        temporal_key_file=tmp_path / "key",
-    )
-    with pytest.raises(ValueError):
-        LifecycleConfig.model_validate({**settings.model_dump(), "temporal_address": ""})
-    with pytest.raises(ValueError):
-        LifecycleConfig.model_validate({**settings.model_dump(), "temporal_server_name": ""})
-    with pytest.raises(ValueError):
-        LifecycleConfig.model_validate({**settings.model_dump(), "temporal_namespace": ""})
+from boxie.bootstrap.config import SupervisorConfig
 
 
 def test_supervisor_file_ignores_environment_and_rejects_unknown_keys(
@@ -57,14 +39,19 @@ def test_supervisor_file_ignores_environment_and_rejects_unknown_keys(
     assert raised.value.__context__ is None
 
 
-def test_lifecycle_model_validation_rejects_invalid_intervals(tmp_path: Path) -> None:
-    values = {
-        "postgres_dsn_file": tmp_path / "db",
-        "temporal_address": "temporal:7233",
-        "temporal_server_name": "temporal",
-        "temporal_ca_file": tmp_path / "ca",
-        "temporal_cert_file": tmp_path / "cert",
-        "temporal_key_file": tmp_path / "key",
+@pytest.mark.parametrize("capacity", [0, 65, "many"])
+def test_capacity_is_a_bounded_operator_setting(tmp_path: Path, capacity: object) -> None:
+    path = tmp_path / "supervisor.json"
+    data = {
+        "data_dir": str(tmp_path),
+        "profiles_file": str(tmp_path / "profiles.json"),
+        "credential_file": str(tmp_path / "credential"),
+        "identity": {"installation_id": str(uuid4()), "host_id": "host-one"},
     }
-    with pytest.raises(ValidationError):
-        LifecycleConfig.model_validate({**values, "temporal_namespace": ""})
+    path.write_text(json.dumps(data))
+    assert SupervisorConfig.from_file(path).capacity == 8
+    path.write_text(json.dumps({**data, "capacity": 64}))
+    assert SupervisorConfig.from_file(path).capacity == 64
+    path.write_text(json.dumps({**data, "capacity": capacity}))
+    with pytest.raises(ValueError, match="capacity"):
+        SupervisorConfig.from_file(path)

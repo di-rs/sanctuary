@@ -1,7 +1,7 @@
 """Construct an unprivileged private API from injected application ports."""
 
 import hashlib
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from types import MappingProxyType
 from typing import Self
@@ -62,7 +62,6 @@ def create_app(
     installation_id: UUID | None = None,
     jobs: JobAccess | None = None,
     boxes: BoxAccess | None = None,
-    deliver: Callable[[UUID], Awaitable[None]] | None = None,
     request_completed: Callable[[str, str, str, float], None] | None = None,
 ) -> FastAPI:
     app = create_private_app()
@@ -106,10 +105,10 @@ def create_app(
             status_code=200 if ready else 503,
         )
 
-    app.include_router(routes(lifecycle, artifacts, deliver))
+    app.include_router(routes(lifecycle, artifacts))
     if jobs is not None:
         downloads = JobDownloads(config.job_policy)
-        app.include_router(job_routes(jobs, deliver, downloads))
+        app.include_router(job_routes(jobs, downloads))
         app.add_middleware(downloads.middleware)
     if boxes is not None:
         app.include_router(box_routes(boxes))

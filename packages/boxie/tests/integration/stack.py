@@ -50,11 +50,6 @@ class LifecycleStack(ProductionStack):
             BOXIE_SUPERVISOR_CREDENTIAL_FILE=str(root / "supervisor.secret"),
             BOXIE_CONSUMER_CREDENTIAL_FILE=str(root / "consumer.secret"),
             BOXIE_POSTGRES_DSN_FILE=str(root / "postgres-dsn"),
-            BOXIE_TEMPORAL_CA_FILE=str(root / "clients/frontend-ca.pem"),
-            BOXIE_API_TEMPORAL_CERT_FILE=str(root / "clients/boxie-api.pem"),
-            BOXIE_API_TEMPORAL_KEY_FILE=str(root / "clients/boxie-api.key"),
-            BOXIE_SUPERVISOR_TEMPORAL_CERT_FILE=str(root / "clients/boxie-supervisor.pem"),
-            BOXIE_SUPERVISOR_TEMPORAL_KEY_FILE=str(root / "clients/boxie-supervisor.key"),
             BOXIE_CONSUMER_NETWORK=self.name + "-consumer",
         )
 
@@ -215,13 +210,13 @@ with httpx.Client(headers={'Authorization': 'Bearer ' + credential}, timeout=1, 
             path.unlink(missing_ok=True)
 
     def process(self, service: str, action: str) -> None:
-        if service not in {"api", "supervisor", "temporal"} or action not in {
+        if service not in {"api", "supervisor", "postgres"} or action not in {
             "kill",
             "start",
         }:
             raise ValueError("unknown owned process action")
-        if service == "temporal":
-            self.compose("temporal", action, service)
+        if service == "postgres":
+            self.compose(action, service)
         else:
             self.runtime_command(action, service)
 

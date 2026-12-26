@@ -15,17 +15,8 @@ from boxie.observability.telemetry.metrics import ProcessMetrics
 
 STATES = tuple(state.value for state in SandboxState)
 KINDS = ("start", "stop")
-API_DEPENDENCIES = (
-    "postgres",
-    "supervisor",
-    "temporal",
-    "namespace",
-    "workflow_poller",
-    "activity_poller",
-    "maintenance_workflow_poller",
-    "maintenance_activity_poller",
-)
-SUPERVISOR_DEPENDENCIES = ("postgres", "docker", "execution")
+API_DEPENDENCIES = ("postgres", "supervisor")
+SUPERVISOR_DEPENDENCIES = ("postgres", "docker", "execution", "dispatch")
 ROUTES = (
     "/v1/jobs",
     "/v1/jobs/{job_id}",
@@ -206,11 +197,11 @@ class Metrics(ProcessMetrics):
             )
         pending = GaugeMetricFamily(
             "boxie_outbox_pending",
-            "Undelivered outbox entries including leased retries",
+            "Commands the supervisor has not picked up",
             labels=["kind"],
         )
         oldest = GaugeMetricFamily(
-            "boxie_outbox_oldest_age_seconds", "Oldest undelivered outbox entry", labels=["kind"]
+            "boxie_outbox_oldest_age_seconds", "Oldest command not picked up", labels=["kind"]
         )
         for name, (count, seconds) in zip(KINDS, sample.outbox, strict=True):
             pending.add_metric([name], count)

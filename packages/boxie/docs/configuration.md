@@ -1,7 +1,6 @@
 # Configure Boxie processes
 
-Configure the supervisor and API separately. Provision PostgreSQL, Temporal,
-and a native Linux/gVisor host using the [infrastructure guide](deployment.md)
+Configure the supervisor and API separately. Provision PostgreSQL and a native Linux/gVisor host using the [infrastructure guide](deployment.md)
 before running these commands. Both endpoints must remain private.
 
 ## Start the supervisor
@@ -19,14 +18,6 @@ An operator configuration file contains:
 {
   "data_dir": "/var/lib/boxie",
   "postgres_dsn_file": "/run/secrets/postgres-dsn",
-  "lifecycle": {
-    "postgres_dsn_file": "/run/secrets/postgres-dsn",
-    "temporal_address": "temporal:7233",
-    "temporal_server_name": "temporal",
-    "temporal_ca_file": "/run/secrets/temporal-ca.pem",
-    "temporal_cert_file": "/run/secrets/temporal-client.pem",
-    "temporal_key_file": "/run/secrets/temporal-client.key"
-  },
   "profiles_file": "/etc/boxie/profiles.json",
   "credential_file": "/run/secrets/boxie-supervisor",
   "identity": {
@@ -52,6 +43,22 @@ Sandboxes run under gVisor. For local development on a Docker engine without
 `runsc`, set `container_runtime` to `runc` in the supervisor JSON. Sandboxes then
 share the host kernel, so run only code you trust. The supervisor logs a warning
 at startup. Never use this setting on a deployed host.
+
+### Capacity
+
+`capacity` sets how many sandboxes can exist at once, from 1 to 64. The default is 8. A
+sandbox counts from admission until Boxie confirms that its container is gone. Restart the
+supervisor to apply a change. After a lower setting, sandboxes above it finish normally
+and their slots then disappear.
+
+A sandbox can use one CPU and 512 MiB of memory, so 8 of them can need 4 GiB. Raise the
+setting only when the host has that much memory to spare for each addition. With the
+[Compose file](../../../infra/README.md), set `BOXIE_CAPACITY` instead.
+
+The API's `job_policy` can divide the slots between consumers. `reserved_slots` keeps that
+many for the consumers named in `priority_consumers` and must stay below `capacity`.
+`per_consumer_slots` limits how many every other consumer can hold and is not set by
+default.
 
 ### Artifact storage budgets
 
@@ -113,14 +120,7 @@ Its operator configuration contains:
     "installation_id": "b18283b1-dc32-46e7-8da5-7aa380043685",
     "host_id": "sandbox-1"
   },
-  "lifecycle": {
-    "postgres_dsn_file": "/run/secrets/postgres-dsn",
-    "temporal_address": "temporal:7233",
-    "temporal_server_name": "temporal",
-    "temporal_ca_file": "/run/secrets/temporal-ca.pem",
-    "temporal_cert_file": "/run/secrets/temporal-client.pem",
-    "temporal_key_file": "/run/secrets/temporal-client.key"
-  },
+  "postgres_dsn_file": "/run/secrets/postgres-dsn",
   "request_timeout": 20,
   "bind_host": "127.0.0.1",
   "bind_port": 8090

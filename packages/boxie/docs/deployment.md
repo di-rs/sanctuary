@@ -5,8 +5,7 @@ laptop, in CI and on a server, and publishing a release. All three use one
 [Compose file](../../../infra/compose.yml).
 
 The supervisor owns Docker and the gVisor sandbox data directory. The API owns
-consumer authentication. Each has its own Temporal client certificate and
-receives its database credential and Temporal address through private files.
+consumer authentication. Each receives its database credential through a private file.
 
 ## Configure a disposable native Linux host
 

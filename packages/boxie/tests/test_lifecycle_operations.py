@@ -1,4 +1,4 @@
-"""Activity success must prove the final journal write succeeded after the last external RPC."""
+"""A finished step must prove that SQL and the journal both settled."""
 
 import asyncio
 import json
@@ -12,21 +12,20 @@ from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
+from boxie.dispatch.operations import CleanupPending, LifecycleOperations
 from boxie.domain.lifecycle import SupervisorObservation
 from boxie.domain.models import SandboxState, TerminationReason
 from boxie.persistence.start_guard import PostgresStartGuard
 from boxie.sandbox.execution.supervisor import Supervisor
-from boxie.temporal.activities import LifecycleActivities
 from boxie_test_support.dependencies import postgres_dsn as postgres_dsn
 from boxie_test_support.dependencies import postgres_server as postgres_server
 from boxie_test_support.execution import Daemon
 from database_support import OWNER, counts, database, upload
-from temporalio.exceptions import ApplicationError
 
 pytestmark = pytest.mark.integration
 
 
-@pytest.mark.parametrize("completion", ["remove_sandbox", "load_request"])
+@pytest.mark.parametrize("completion", ["remove", "facts"])
 def test_cleanup_completion_waits_for_sessions_before_forgetting_journal(
     postgres_dsn: str, tmp_path: Path, completion: str
 ) -> None:
@@ -42,27 +41,27 @@ def test_cleanup_completion_waits_for_sessions_before_forgetting_journal(
                 lambda: datetime.now(UTC),
                 time.monotonic,
             )
-            activities = LifecycleActivities(life, supervisor)
-            finish = getattr(activities, completion)
+            operations = LifecycleOperations(life, supervisor)
+            finish = getattr(operations, completion)
             try:
-                await activities.ensure_sandbox(str(sandbox.id))
+                await operations.ensure(sandbox.id)
                 record = supervisor.records[sandbox.id]
                 with supervisor.terminal_session(record.ref):
                     await life.terminate(OWNER, sandbox.id, TerminationReason.REQUESTED)
-                    if completion == "load_request":
+                    if completion == "facts":
                         assert await life.record_observation(
                             await supervisor.remove(record.ref, TerminationReason.REQUESTED)
                         )
-                    with pytest.raises(ApplicationError, match="cleanup pending"):
-                        await finish(str(sandbox.id))
+                    with pytest.raises(CleanupPending, match="cleanup pending"):
+                        await finish(sandbox.id)
                     assert (await counts(sessions))[1:3] == (0, 0)
                     assert not daemon.resources
                     assert sandbox.id in supervisor.records
                     assert len(json.loads(supervisor.journal.path.read_bytes())["records"]) == 1
-                await finish(str(sandbox.id))
+                await finish(sandbox.id)
                 assert not supervisor.records and not supervisor.executions
                 assert json.loads(supervisor.journal.path.read_bytes())["records"] == []
-                await finish(str(sandbox.id))
+                await finish(sandbox.id)
                 assert daemon.creates == 1
             finally:
                 await supervisor.close()
@@ -70,7 +69,7 @@ def test_cleanup_completion_waits_for_sessions_before_forgetting_journal(
     asyncio.run(exercise())
 
 
-def test_removal_activity_retries_until_terminal_report_is_persisted(
+def test_removal_retries_until_terminal_report_is_persisted(
     postgres_dsn: str, tmp_path: Path
 ) -> None:
     async def exercise() -> None:
@@ -110,19 +109,17 @@ def test_removal_activity_retries_until_terminal_report_is_persisted(
                 recover=AsyncMock(return_value=False),
                 remove=AsyncMock(side_effect=[stale, replace(stale, event_version=3)]),
             )
-            activities = LifecycleActivities(life, cast(Supervisor, control))
-            with pytest.raises(ApplicationError, match="cleanup pending"):
-                await activities.remove_sandbox(str(sandbox.id))
+            operations = LifecycleOperations(life, cast(Supervisor, control))
+            with pytest.raises(CleanupPending, match="cleanup pending"):
+                await operations.remove(sandbox.id)
             assert await counts(sessions) == (1, 1, 1, 2)
-            await activities.remove_sandbox(str(sandbox.id))
+            await operations.remove(sandbox.id)
             assert await counts(sessions) == (1, 0, 0, 2)
 
     asyncio.run(exercise())
 
 
-def test_cleanup_observations_do_not_grow_workflow_notifications(
-    postgres_dsn: str, tmp_path: Path
-) -> None:
+def test_cleanup_observations_do_not_grow_commands(postgres_dsn: str, tmp_path: Path) -> None:
     from boxie.persistence.models import Outbox
     from sqlalchemy import func
     from sqlmodel import col, select

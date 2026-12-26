@@ -229,7 +229,7 @@ def test_unicode_messages_and_context_ids_stay_intact() -> None:
 from boxie.observability.telemetry.logging import bootstrap_logging, LogSettings
 from boxie.observability.telemetry.context import bind_context
 dispatcher = bootstrap_logging(LogSettings(service="boxie", role="api"), events={"multiline": "é\\n" * 64})
-with bind_context(request_id="11111111-1111-1111-1111-111111111111", workflow_id="boxie/sandbox/11111111-1111-1111-1111-111111111111"):
+with bind_context(request_id="11111111-1111-1111-1111-111111111111", operation_id="11111111-1111-1111-1111-111111111111"):
     dispatcher.emit("multiline")
 dispatcher.close()
 """
@@ -248,7 +248,7 @@ def test_oversize_record_is_dropped_whole(tmp_path: Path) -> None:
     output = tmp_path / "events.jsonl"
     with output.open("wb") as sink:
         dispatcher = LogDispatcher(
-            LogSettings(service="boxie", role="api"), {}, {}, os.dup(sink.fileno()), 512, "enabled"
+            LogSettings(service="boxie", role="api"), {}, {}, os.dup(sink.fileno()), 384, "enabled"
         )
         try:
             identifier = "11111111-1111-1111-1111-111111111111"
@@ -257,8 +257,6 @@ def test_oversize_record_is_dropped_whole(tmp_path: Path) -> None:
                 request_id=identifier,
                 sandbox_id=identifier,
                 operation_id=identifier,
-                run_id=identifier,
-                workflow_id="boxie/sandbox/" + identifier,
             )
         finally:
             dispatcher.close()
@@ -330,7 +328,7 @@ Path({str(evidence)!r}).write_text(json.dumps(asdict(dispatcher.stats)))
 def test_real_http_and_pty_progress_while_log_pipe_is_unread(tmp_path: Path) -> None:
     evidence = tmp_path / "progress.json"
     # Real API HTTP and OS PTY; application ports only are minimal injected doubles.
-    # Full Temporal + supervisor/WebSocket path is exercised separately by the live fixture.
+    # Full supervisor/WebSocket path is exercised separately by the live fixture.
     code = (
         PRELUDE
         + f'''
@@ -392,24 +390,17 @@ assert dispatcher.stats.dropped_count == dropped + 1
 
 
 @pytest.mark.integration
-def test_real_temporal_history_and_http_terminal_logs_are_private(
+def test_real_dispatch_and_http_logs_are_private(
     postgres_dsn: str,
-    temporal_stack: object,
     tmp_path: Path,
 ) -> None:
     """Run the existing real boundary scenario inside an early-bootstrapped process.
 
-    Parent fixtures own disposable SQL/Temporal resources. The scenario verifies
-    real HTTP/WS and worker replacement, scans decoded history wire payloads and
-    replays it. Only the supervisor's Docker port is substituted by that fixture.
+    The parent fixture owns the disposable database. Only the supervisor's Docker port
+    is substituted by the scenario.
     """
-    from typing import Any, cast
-
-    fixture = cast(Any, temporal_stack)
     config = tmp_path / "fixture.json"
-    config.write_text(
-        json.dumps({"dsn": postgres_dsn, "address": fixture.address, "root": str(fixture.root)})
-    )
+    config.write_text(json.dumps({"dsn": postgres_dsn}))
     config.chmod(0o600)
     scenario_root = tmp_path / "scenario"
     scenario_root.mkdir()
@@ -417,18 +408,16 @@ def test_real_temporal_history_and_http_terminal_logs_are_private(
     code = f"""
 import sys, json
 from pathlib import Path
-from types import SimpleNamespace
 sys.path.insert(0, {str(tests)!r})
 from boxie.observability.logging import process_logging
 dispatcher = process_logging("supervisor")
 import pytest
-from test_outbox import test_committed_command_recovers_without_api_delivery
+from test_dispatch import test_commands_survive_lost_notifications_and_acknowledgements
 settings = json.loads(Path({str(config)!r}).read_text())
-fixture = SimpleNamespace(address=settings["address"], root=Path(settings["root"]))
 # Existing caplog check is supplemented by the parent's actual output check.
 with pytest.MonkeyPatch.context() as patch:
-    test_committed_command_recovers_without_api_delivery(
-        settings["dsn"], fixture, Path({str(scenario_root)!r}), False, patch
+    test_commands_survive_lost_notifications_and_acknowledgements(
+        settings["dsn"], Path({str(scenario_root)!r}), False, patch
     )
 dispatcher.emit("request.completed", outcome="succeeded")
 dispatcher.close()

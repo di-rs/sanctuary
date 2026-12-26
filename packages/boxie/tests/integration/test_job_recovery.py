@@ -25,11 +25,8 @@ from boxie.domain.models import LifetimePolicy
 from boxie.persistence.database import database
 from boxie.persistence.migrate import migrate
 from boxie.persistence.models import JobResult, Outbox, Sandbox
-from boxie.persistence.outbox import PostgresOutbox
 from boxie.persistence.postgres import PostgresLifecycle
 from boxie.sandbox.transport.client import SupervisorClient
-from boxie.temporal.contracts import lifecycle_queue
-from boxie.temporal.dispatcher import CommandDelivery
 from boxie_test_support.api import CONSUMER_AUTH, FOREIGN_AUTH, artifact, serve
 from boxie_test_support.dependencies import POSTGRES_IMAGE, docker
 from boxie_test_support.supervisor import configuration
@@ -37,9 +34,6 @@ from database_support import counts
 from fastapi import FastAPI
 from sqlalchemy import func, update
 from sqlmodel import col
-from temporal_test_server import test_server_path as pinned_server
-from temporalio.contrib.pydantic import pydantic_data_converter
-from temporalio.testing import WorkflowEnvironment
 
 from integration.job_supervisor import run_supervisor
 
@@ -50,7 +44,6 @@ pytestmark = pytest.mark.integration
 async def supervisor_process(
     config: SupervisorConfig,
     dsn: str,
-    address: str,
     listener: socket.socket,
     root: Path,
     interrupt: str | None,
@@ -60,7 +53,6 @@ async def supervisor_process(
         args=(
             config,
             dsn,
-            address,
             listener,
             root,
             interrupt,
@@ -96,12 +88,8 @@ async def supervisor_process(
 @asynccontextmanager
 async def job_api(
     config: SupervisorConfig, dsn: str, listener: socket.socket
-) -> AsyncIterator[tuple[FastAPI, WorkflowEnvironment, PostgresLifecycle]]:
+) -> AsyncIterator[tuple[FastAPI, PostgresLifecycle]]:
     async with (
-        await WorkflowEnvironment.start_time_skipping(
-            test_server_existing_path=str(pinned_server()),
-            data_converter=pydantic_data_converter,
-        ) as env,
         database(dsn) as sessions,
         SupervisorClient(
             f"http://127.0.0.1:{listener.getsockname()[1]}", b"supervisor-test-secret"
@@ -114,11 +102,6 @@ async def job_api(
             control.ready,
             job_policy=JobPolicy(profile_grants={"one": frozenset({"batch"})}),
         )
-        delivery = CommandDelivery(
-            PostgresOutbox(sessions, config.identity),
-            env.client,
-            lifecycle_queue(config.identity),
-        )
         app = create_app(
             ApiConfig(
                 release="test",
@@ -128,9 +111,8 @@ async def job_api(
             control,
             control,
             jobs=life,
-            deliver=delivery.deliver_pending,
         )
-        yield app, env, life
+        yield app, life
 
 
 async def wait_for_cleanup(
@@ -147,21 +129,10 @@ async def wait_for_cleanup(
     assert status.status_code == 200 and status.json()["state"] == expected
 
 
-async def wait_for_provision_ack(env: WorkflowEnvironment, identifier: UUID) -> None:
-    handle = env.client.get_workflow_handle(f"boxie/sandbox/{identifier}")
+async def wait_until_ready(life: PostgresLifecycle, identifier: UUID) -> None:
     async with asyncio.timeout(20):
-        while True:
-            scheduled = None
-            completed = False
-            for event in (await handle.fetch_history()).events:
-                activity = event.activity_task_scheduled_event_attributes
-                if activity.activity_type.name == "ensure_sandbox":
-                    scheduled = event.event_id
-                if event.activity_task_completed_event_attributes.scheduled_event_id == scheduled:
-                    completed = True
-                if completed and event.HasField("timer_started_event_attributes"):
-                    return
-            await asyncio.sleep(0.1)
+        while not (await life.load_request(identifier)).was_ready:
+            await asyncio.sleep(0.05)
 
 
 def assert_result(result: httpx.Response, state: str, exit_code: int, truncated: bool) -> None:
@@ -289,15 +260,12 @@ def test_private_job_recovery(
     async def exercise(listener: socket.socket) -> None:
         key = {"Idempotency-Key": "one-operation"}
         async with (
-            job_api(config, postgres_dsn, listener) as (app, env, life),
+            job_api(config, postgres_dsn, listener) as (app, life),
             AsyncExitStack() as api,
         ):
             url = await api.enter_async_context(serve(app))
-            address = env.client.service_client.config.target_host
             async with (
-                supervisor_process(
-                    config, postgres_dsn, address, listener, tmp_path, boundary
-                ) as original,
+                supervisor_process(config, postgres_dsn, listener, tmp_path, boundary) as original,
                 httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as first,
             ):
                 body: dict[str, object] = {
@@ -321,7 +289,7 @@ def test_private_job_recovery(
                 deadline = admitted.accepted_at + timedelta(seconds=policy.max_seconds)
                 assert admitted.absolute_deadline == deadline
                 if boundary == "cancel_running" or running:
-                    await wait_for_provision_ack(env, identifier)
+                    await wait_until_ready(life, identifier)
                     async with asyncio.timeout(20):
                         while not (counter / "effects").exists():
                             await asyncio.sleep(0.05)
@@ -340,8 +308,8 @@ def test_private_job_recovery(
                     await wait_for_cleanup(first, route, life, expected)
                     assert (await first.get(route + "/result")).status_code == 409
                 if boundary == "after_effect":
-                    # No provisioning activity remains to drive boot handover on redelivery.
-                    await wait_for_provision_ack(env, identifier)
+                    # Provisioning is settled, so only inspection can drive the boot handover.
+                    await wait_until_ready(life, identifier)
                 if boundary == "after_result":
                     cancelled = await first.delete(route)
                     assert cancelled.status_code == 200 and cancelled.json() == {
@@ -388,7 +356,7 @@ def test_private_job_recovery(
                 assert (await counts(life.sessions))[1:3] == (1, 1)
                 assert docker("ps", "-q", "--filter", installation_filter)
             async with (
-                supervisor_process(replacement, postgres_dsn, address, listener, tmp_path, None),
+                supervisor_process(replacement, postgres_dsn, listener, tmp_path, None),
                 serve(app) if boundary == "graceful_shutdown" else nullcontext(url) as restored_url,
                 httpx.AsyncClient(base_url=restored_url, headers=CONSUMER_AUTH) as fresh,
             ):
@@ -432,26 +400,8 @@ def test_private_job_recovery(
                     assert foreign.status_code == 404
                 elif expected != "outcome_unknown":
                     assert (await fresh.get(route + "/files")).status_code == 404
-                history = await env.client.get_workflow_handle(
-                    f"boxie/sandbox/{identifier}"
-                ).fetch_history()
                 retried = await life.load_request(identifier)
                 assert retried.spec == admitted.spec and retried.absolute_deadline == deadline
-                provision_deadlines = []
-                for event in history.events:
-                    payload = event.SerializeToString()
-                    assert all(
-                        value not in payload
-                        for value in (b"/evidence/effects", b"out\xff", b"b3V0/w==")
-                    )
-                    activity = event.activity_task_scheduled_event_attributes
-                    if activity.activity_type.name == "ensure_sandbox":
-                        provision_deadlines.append(
-                            event.event_time.ToMilliseconds() / 1000
-                            + activity.schedule_to_close_timeout.ToTimedelta().total_seconds()
-                        )
-                # Temporal can redeliver provisioning throughout the original admission window.
-                assert provision_deadlines == [pytest.approx(deadline.timestamp(), abs=2, rel=0)]
                 if boundary == "after_result":
                     await assert_expired_receipt(life, fresh, identifier, body, key)
                 observed = (

@@ -25,7 +25,7 @@ concurrency:
 jobs:
   sandbox:
     if: ${{ (github.event.action != 'labeled' || github.event.label.name == 'run-ci') && (!github.event.pull_request.draft || contains(github.event.pull_request.labels.*.name, 'run-ci')) }}
-    name: 🧪 Verify PostgreSQL and Temporal lifecycle
+    name: 🧪 Verify Boxie lifecycle
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
@@ -68,30 +68,6 @@ jobs:
           program = job_capture_mount(Path("/tmp"))["Source"]
           os.execv(program, [program, "4096", str(int(time.time()) + 60), "/workspace/output", "--", "/bin/true"])
           PYTHON
-      - name: ⏳ Verify Python imports and pinned Temporal test server
-        timeout-minutes: 3
-        run: |
-          uv run python -c 'import temporalio.bridge.temporal_sdk_bridge; import boxie.bootstrap.workers'
-          uv run python - <<'PYTHON'
-          import hashlib, io, json, os, pathlib, tarfile, urllib.request
-          pins = json.loads(pathlib.Path("packages/boxie/tests/test-server-pins.json").read_text())
-          pin = next(p for p in pins["artifacts"] if p["variant"] == "linux_amd64")
-          with urllib.request.urlopen(pin["url"], timeout=60) as source:
-              archive = source.read()
-          assert hashlib.sha256(archive).hexdigest() == pin["archive_sha256"]
-          with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-              source = tar.extractfile(pin["archive_member"])
-              assert source is not None
-              executable = source.read()
-          assert hashlib.sha256(executable).hexdigest() == pin["binary_sha256"]
-          path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "boxie-test-server"
-          path.write_bytes(executable)
-          path.chmod(0o700)
-          with open(os.environ["GITHUB_ENV"], "a") as output:
-              output.write(f"BOXIE_TEST_SERVER={path}\n")
-          PYTHON
-          export BOXIE_TEST_SERVER="$RUNNER_TEMP/boxie-test-server"
-          uv run pytest -m integration packages/boxie/tests/test_temporal_lifecycle.py -vv --durations=10
       - name: 🧪 Recover jobs and terminals across supervisor crashes
         timeout-minutes: 8
         env:
@@ -106,12 +82,11 @@ jobs:
           sudo mkdir -p /var/log/journal
           sudo systemd-tmpfiles --create --prefix /var/log/journal
           sudo journalctl --flush
-      - name: 🧪 Test PostgreSQL and Temporal cancellation, replay and diagnostics
+      - name: 🧪 Test command dispatch, cancellation and diagnostics
         timeout-minutes: 9
         run: >-
           uv run --locked pytest -m integration
-          packages/boxie/tests/test_temporal_deployment.py
-          packages/boxie/tests/test_outbox.py
+          packages/boxie/tests/test_dispatch.py
           packages/boxie/tests/integration/test_artifact_commit.py
           packages/boxie/tests/test_profiles.py
           packages/boxie/tests/test_observability_lifecycle.py
@@ -128,8 +103,8 @@ jobs:
           packages/boxie/tests/test_postgres.py
           packages/boxie/tests/test_api.py
           packages/boxie/tests/test_boxes.py
-          packages/boxie/tests/test_activity_cleanup.py
-          packages/boxie/tests/test_activity_context.py
+          packages/boxie/tests/test_lifecycle_operations.py
+          packages/boxie/tests/test_origins.py
           packages/boxie/tests/test_migrations.py
           -vv --durations=10
       - name: 🎭 Run optional native lifecycle tests

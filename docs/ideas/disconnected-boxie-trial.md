@@ -35,25 +35,22 @@ Docker. Hauler can pack images and files into a portable archive and serve the
 images from a read-only registry. The kit would include the Hauler binary
 alongside the archive. [Hauler quickstart](https://docs.hauler.dev/docs/getting-started/quickstart)
 
-1. On a connected machine, collect the Boxie and PostgreSQL images along with
-   Temporal's server and the admin tools that initialize its schemas.
+1. On a connected machine, collect the Boxie and PostgreSQL images.
    Add the sandbox image named in the job profile.
    The supervisor creates that container directly through Docker, so a list of
    Compose services alone would miss it. Pack the Compose definitions and
    bootstrap files for these services, offline instructions and a small job
    client with its sample ZIP.
-   [Temporal services](https://github.com/di-rs/sanctuary/blob/1e93c53752ac3c721a3d235629ca5585a8d94e6b/infra/services/compose.temporal.yml) and
-   [sandbox container configuration](../../packages/boxie/src/boxie/sandbox/docker.py)
+   [Sandbox container configuration](../../packages/boxie/src/boxie/sandbox/docker.py)
 2. On the target, use a previously trusted public key to verify the signed
    inventory for that release. Check the archive and Hauler binary against the
    listed hashes before using either. Bind the read-only registry to loopback.
    Point the Compose services and the sandbox profile at images in that registry
    by digest. Pull each one before initializing a database.
    [Hauler registry configuration](https://docs.hauler.dev/docs/hauler-usage/store/serve/registry)
-3. Generate the service credentials and Temporal certificates on site. Configure
+3. Generate the service credentials on site. Configure
    a batch profile for the byte-count command and grant it to the trial
-   consumer. Start PostgreSQL, set up the Temporal schemas, start Temporal and
-   create its namespace. Apply the Boxie migration before starting the
+   consumer. Start PostgreSQL. Apply the Boxie migration before starting the
    supervisor and API on their private networks.
    [Boxie deployment prerequisites](../../packages/boxie/docs/deployment.md)
 

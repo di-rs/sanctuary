@@ -144,11 +144,9 @@ repository without a credential. Images are pinned by digest in
 `infra/release.env`. Only the publish workflow on `master` holds a registry write
 token.
 
-PostgreSQL, Temporal and Boxie share an internal Docker network. Boxie and Temporal
-have separate database logins, and each service mounts only its own credentials.
-The signing key stays in the installation's private volume, which only the setup
-container mounts whole. Certificates last ten years and are not rotated. No backup
-exists yet.
+PostgreSQL and Boxie share an internal Docker network, and traffic on it is not
+encrypted. Each service mounts only its own credentials from the installation's private
+volume, which only the setup container mounts whole. No backup exists yet.
 
 On a developer's machine the same file is for trusted scripts and disposable data. Without
 `runsc`, `sdev boxie` falls back to `runc`, so sandboxes share the host kernel. The server
@@ -158,7 +156,7 @@ The opt-in [playground development Compose stack](../tools/cli-playground/compos
 uses real CLI binaries and PTYs inside one non-root container, backed by the
 terminal transport test harness. It is for trusted local code and disposable data,
 not untrusted PR execution: sessions share a container and its private development
-network, and have no gVisor or Temporal isolation. Publish only its loopback UI
+network, and have no gVisor isolation. Publish only its loopback UI
 port; never mount host directories, production credentials, or the Docker socket.
 Local Linux command verification runs trusted checkout code as an unprivileged
 BuildKit user. Native Boxie verification uses a disposable Linux amd64 Docker
@@ -179,7 +177,7 @@ is unchanged. Its runner lives outside the installed playground package and
 production images.
 
 Only the playground should be public on the application host. Confirm that Boxie,
-Docker, PostgreSQL, Temporal, and metrics remain private; verify TLS, proxy/Host
+Docker, PostgreSQL, and metrics remain private; verify TLS, proxy/Host
 handling, authentication, and operator-only writes to profiles and storage.
 Confirm native Linux/gVisor enforcement rather than assuming container isolation.
 

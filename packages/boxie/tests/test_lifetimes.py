@@ -62,7 +62,7 @@ def test_watchdog_does_not_schedule_normal_cleanup_or_retention(tmp_path: Path) 
         await supervisor.start()
         try:
             await asyncio.sleep(0.04)
-            assert daemon.resources, "normal cleanup belongs to Temporal retries"
+            assert daemon.resources, "normal cleanup belongs to the dispatcher"
             assert request.ref.id in supervisor.records
             await supervisor.remove(request.ref, TerminationReason.REQUESTED)
             assert not daemon.resources

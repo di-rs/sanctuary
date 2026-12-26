@@ -27,6 +27,7 @@ from boxie.domain.lifecycle import SandboxRequest, SupervisorObservation
 from boxie.domain.models import (
     Principal,
     SandboxSpec,
+    SandboxState,
     SandboxView,
     SupervisorIdentity,
     TerminationReason,
@@ -48,6 +49,7 @@ from boxie.persistence.models import (
     SupervisorObservationRecord,
     select_owned_sandbox_for_update,
 )
+from boxie.persistence.notifications import COMMANDS_CHANNEL
 from boxie.persistence.session import consumer_session, keyed_lock
 
 
@@ -74,7 +76,9 @@ class PostgresLifecycle:
         diagnostics: DiagnosticSink = emit,
         job_policy: JobPolicy | None = None,
         box_policy: BoxPolicy | None = None,
+        capacity: int | None = None,
     ) -> None:
+        self.capacity = capacity
         self.sessions, self.resolver, self.identity = sessions, resolver, identity
         self.diagnostics = diagnostics
         self.job_policy = job_policy or JobPolicy()
@@ -202,7 +206,7 @@ class PostgresLifecycle:
                 ):
                     raise BoxieError(403, "job profile not granted to consumer")
                 if not await self._ready(session):
-                    raise BoxieError(503, "orchestration not ready for new admission")
+                    raise BoxieError(503, "supervisor not ready for new admission")
                 async with asyncio.timeout(self.readiness.dependency_timeout_seconds):
                     snapshot, policy = await self.resolver.resolve_admission(spec)
                 artifact = (
@@ -226,7 +230,7 @@ class PostgresLifecycle:
                 available = select(CapacitySlot).where(col(CapacitySlot.sandbox_id).is_(None))
                 if principal.consumer_id not in self.job_policy.priority_consumers:
                     available = available.where(CapacitySlot.slot > self.job_policy.reserved_slots)
-                    if self.job_policy.per_consumer_slots < 8:
+                    if self.job_policy.per_consumer_slots is not None:
                         await keyed_lock(session, json.dumps(["slot-quota", principal.consumer_id]))
                         used = await session.scalar(
                             select(func.count())
@@ -338,6 +342,8 @@ class PostgresLifecycle:
                     request_id=request_id,
                 )
             )
+            # PostgreSQL sends this only when the surrounding transaction commits.
+            await session.exec(select(func.pg_notify(COMMANDS_CHANNEL, "")))
 
     async def get(
         self, principal: Principal, sandbox_id: UUID, *, include_jobs: bool = False
@@ -407,7 +413,7 @@ class PostgresLifecycle:
         )
 
     async def load_request(self, sandbox_id: UUID) -> SandboxRequest:
-        """Activity-side lookup only: spec/snapshot may contain secrets."""
+        """Supervisor-side lookup only: spec/snapshot may contain secrets."""
         async with self.sessions() as session:
             row = await session.get(Sandbox, sandbox_id)
             if row is None:
@@ -424,6 +430,9 @@ class PostgresLifecycle:
                 row.absolute_deadline,
                 row.desired_stop,
                 TerminationReason(row.reason) if row.reason else None,
+                SandboxState(row.state),
+                row.cleaned_at is not None,
+                row.provisioning_outcome == "ready",
             )
 
     async def bind_supervisor_boot(
@@ -574,7 +583,10 @@ class PostgresLifecycle:
                     )
                 ).one_or_none()
                 if slot is not None:
-                    slot.sandbox_id = None
+                    if self.capacity is not None and slot.slot > self.capacity:
+                        await session.delete(slot)
+                    else:
+                        slot.sandbox_id = None
                 reference = await session.get(SandboxArtifactRef, item.sandbox_id)
                 if reference is not None:
                     await session.delete(reference)
@@ -588,6 +600,24 @@ class PostgresLifecycle:
                 )
         deliver(self.diagnostics, *events)
         return True
+
+    async def apply_capacity(self) -> None:
+        """Match the shared slots to this supervisor's setting. Slots in use go when freed."""
+        if self.capacity is None:
+            return
+        async with self.sessions() as session, session.begin():
+            await keyed_lock(session, "boxie/capacity")
+            existing = set((await session.exec(select(CapacitySlot.slot))).all())
+            session.add_all(
+                CapacitySlot(slot=slot)
+                for slot in range(1, self.capacity + 1)
+                if slot not in existing
+            )
+            await session.exec(
+                delete(CapacitySlot).where(
+                    col(CapacitySlot.slot) > self.capacity, col(CapacitySlot.sandbox_id).is_(None)
+                )
+            )
 
     async def purge_retained(self) -> int:
         """Purge settled lifecycle data and expired results, keeping permanent job keys."""

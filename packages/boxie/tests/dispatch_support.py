@@ -1,4 +1,4 @@
-"""Real SQL, Temporal and HTTP with supervisor-owned embedded workers."""
+"""Real SQL and HTTP around a supervisor that dispatches its own work."""
 
 import json
 import time
@@ -12,26 +12,24 @@ from typing import Any
 import httpx
 from boxie.api.app import ApiConfig, create_app
 from boxie.bootstrap.supervisor import create_supervisor_app
+from boxie.bootstrap.workers import create_dispatcher
+from boxie.dispatch.dispatcher import Dispatcher
 from boxie.persistence.database import database
 from boxie.persistence.migrate import migrate
+from boxie.persistence.notifications import command_notifications
 from boxie.persistence.outbox import PostgresOutbox
 from boxie.persistence.postgres import PostgresLifecycle
 from boxie.persistence.postgres_artifacts import PostgresArtifactStore
 from boxie.persistence.start_guard import PostgresStartGuard
 from boxie.sandbox.execution.supervisor import Supervisor
 from boxie.sandbox.transport.client import SupervisorClient
-from boxie.temporal.activities import LifecycleActivities
-from boxie.temporal.contracts import lifecycle_queue
-from boxie.temporal.dispatcher import CommandDelivery
 from boxie_test_support.api import CONSUMER_AUTH, serve
 from boxie_test_support.execution import Daemon
 from boxie_test_support.supervisor import configuration
-from temporalio.client import Client
-from temporalio.service import TLSConfig
 
 
 @asynccontextmanager
-async def lifecycle_stack(dsn: str, root: Path, client: Client) -> AsyncIterator[Any]:
+async def lifecycle_stack(dsn: str, root: Path) -> AsyncIterator[Any]:
     migrate(dsn)
     config = configuration(root)
     profiles = json.loads(config.profiles_file.read_text())
@@ -55,16 +53,17 @@ async def lifecycle_stack(dsn: str, root: Path, client: Client) -> AsyncIterator
             SupervisorClient(origin, b"supervisor-test-secret") as control,
         ):
             life = PostgresLifecycle(sessions, control, config.identity, control.ready)
-            delivery = CommandDelivery(
-                PostgresOutbox(sessions), client, lifecycle_queue(config.identity)
-            )
             api = create_app(
                 ApiConfig(release="test", consumers={"one": b"consumer-one-secret"}),
                 life,
                 control,
                 control,
-                deliver=delivery.deliver_pending,
             )
+
+            def dispatcher(*, listening: bool = True, **options: Any) -> Dispatcher:
+                listen = (lambda: command_notifications(dsn)) if listening else None
+                return create_dispatcher(life, supervisor, listen=listen, **options)
+
             async with (
                 serve(api) as url,
                 httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH) as http,
@@ -76,18 +75,6 @@ async def lifecycle_stack(dsn: str, root: Path, client: Client) -> AsyncIterator
                     daemon=daemon,
                     sessions=sessions,
                     artifacts=artifacts,
-                    delivery=delivery,
-                    activities=LifecycleActivities(life, supervisor),
+                    outbox=PostgresOutbox(sessions, config.identity),
+                    dispatcher=dispatcher,
                 )
-
-
-def tls(stack: Any, identity: str, *, domain: str = "temporal") -> TLSConfig:
-    directory = (
-        "operator" if identity == "operator" else "ui" if identity == "ui-client" else "clients"
-    )
-    return TLSConfig(
-        server_root_ca_cert=(stack.root / "clients/frontend-ca.pem").read_bytes(),
-        domain=domain,
-        client_cert=(stack.root / directory / f"{identity}.pem").read_bytes(),
-        client_private_key=(stack.root / directory / f"{identity}.key").read_bytes(),
-    )

@@ -139,27 +139,6 @@ def test_private_listener_collision_recovers_and_closes() -> None:
         replacement.close()
 
 
-def test_sdk_exporter_bind_failure_keeps_safe_default_runtime() -> None:
-    import subprocess
-    import sys
-
-    code = """
-import socket
-from boxie.observability.logging import process_logging
-from temporalio.runtime import Runtime
-with socket.socket() as occupied:
-    occupied.bind(('127.0.0.1',9201))
-    occupied.listen()
-    logs = process_logging('api')
-    assert Runtime.default() is not None
-    assert logs.stats.configuration_errors == 1
-    assert process_logging('api') is logs
-    logs.close()
-"""
-    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=5)
-    assert result.returncode == 0, result.stderr
-
-
 def test_disabled_log_sink_is_visible_without_traffic() -> None:
     from boxie.observability.telemetry.logging import LogDispatcher, LogSettings
     from boxie.observability.telemetry.metrics import ProcessMetrics
@@ -234,96 +213,25 @@ def test_disconnect_completion_is_cancelled_once(
         os.close(read)
 
 
-@pytest.mark.parametrize(
-    "unready",
-    [
-        None,
-        "namespace",
-        "workflow_poller",
-        "activity_poller",
-        "maintenance_workflow_poller",
-        "maintenance_activity_poller",
-    ],
-)
-def test_dependency_probes_follow_configured_namespace_and_owned_queues(
-    unready: str | None,
-) -> None:
+@pytest.mark.parametrize("ready", [True, False])
+def test_api_reports_whether_its_supervisor_is_ready(ready: bool) -> None:
     import asyncio
-    from datetime import UTC, datetime, timedelta
     from types import SimpleNamespace
-    from uuid import uuid4
 
-    from boxie.domain.models import SupervisorIdentity
     from boxie.observability.metrics import Metrics
     from boxie.observability.process import api_dependencies
-    from boxie.temporal.contracts import lifecycle_queue, maintenance_queue
-    from google.protobuf.timestamp_pb2 import Timestamp
-    from temporalio.api.enums.v1 import TaskQueueType
-    from temporalio.api.taskqueue.v1 import PollerInfo
-    from temporalio.api.workflowservice.v1 import (
-        DescribeNamespaceRequest,
-        DescribeNamespaceResponse,
-        DescribeTaskQueueRequest,
-        DescribeTaskQueueResponse,
-    )
 
     async def exercise() -> None:
-        identity = SupervisorIdentity(uuid4(), "configured host")
-        workflow = TaskQueueType.TASK_QUEUE_TYPE_WORKFLOW
-        activity = TaskQueueType.TASK_QUEUE_TYPE_ACTIVITY
-        expected_polls = {
-            (lifecycle_queue(identity), workflow): "workflow_poller",
-            (lifecycle_queue(identity), activity): "activity_poller",
-            (maintenance_queue(identity), workflow): "maintenance_workflow_poller",
-            (maintenance_queue(identity), activity): "maintenance_activity_poller",
-        }
-        seen: list[tuple[str, TaskQueueType.ValueType]] = []
-        observed = asyncio.Event()
+        async def probe() -> bool:
+            return ready
 
-        async def ready() -> bool:
-            return True
-
-        async def namespace(
-            request: DescribeNamespaceRequest, *, timeout: timedelta
-        ) -> DescribeNamespaceResponse:
-            assert request.namespace == "configured-namespace"
-            assert timeout == timedelta(seconds=5)
-            if unready == "namespace":
-                raise RuntimeError("namespace unavailable")
-            return DescribeNamespaceResponse()
-
-        async def queue(
-            request: DescribeTaskQueueRequest, *, timeout: timedelta
-        ) -> DescribeTaskQueueResponse:
-            assert request.namespace == "configured-namespace"
-            assert timeout == timedelta(seconds=5)
-            poll = (request.task_queue.name, request.task_queue_type)
-            seen.append(poll)
-            if len(seen) == len(expected_polls):
-                observed.set()
-            timestamp = Timestamp()
-            age = 91 if expected_polls[poll] == unready else 1
-            timestamp.FromDatetime(datetime.now(UTC) - timedelta(seconds=age))
-            return DescribeTaskQueueResponse(pollers=[PollerInfo(last_access_time=timestamp)])
-
-        temporal: Any = SimpleNamespace(
-            namespace="configured-namespace",
-            service_client=SimpleNamespace(check_health=ready),
-            workflow_service=SimpleNamespace(
-                describe_namespace=namespace, describe_task_queue=queue
-            ),
-        )
-        supervisor: Any = SimpleNamespace(ready=ready)
+        supervisor: Any = SimpleNamespace(ready=probe)
         metrics = Metrics("api")
-        task = asyncio.create_task(api_dependencies(metrics, supervisor, temporal, identity))
+        task = asyncio.create_task(api_dependencies(metrics, supervisor))
         try:
-            await asyncio.wait_for(observed.wait(), 1)
-            await asyncio.sleep(0)
-            assert sorted(seen) == sorted(expected_polls)
-            rendered = metrics.render()
-            for name in ("supervisor", "temporal", "namespace", *expected_polls.values()):
-                value = "0.0" if name == unready else "1.0"
-                assert f'boxie_dependency_ready{{dependency="{name}"}} {value}'.encode() in rendered
+            await asyncio.sleep(0.01)
+            sample = f'boxie_dependency_ready{{dependency="supervisor"}} {float(ready)}'
+            assert sample.encode() in metrics.render()
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

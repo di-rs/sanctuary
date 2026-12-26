@@ -35,7 +35,7 @@ def parser() -> argparse.ArgumentParser:
 
 def boxie_parser(command: argparse.ArgumentParser) -> None:
     sub = command.add_subparsers(dest="boxie", required=True)
-    start = sub.add_parser("up", help="build and start Boxie, PostgreSQL and Temporal")
+    start = sub.add_parser("up", help="build and start Boxie and PostgreSQL")
     start.add_argument("--no-build", action="store_true", help="reuse existing images")
     for name, help_text in [
         ("run", "run a script as a job; see run --help"),

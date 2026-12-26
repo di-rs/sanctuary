@@ -38,7 +38,7 @@ file digest alongside the backup set's ID outside the host.
 
 Confirm the selected backup ID in the restore tool. A later backup can also
 contain an earlier marker. Bring up the copy on an isolated host with its
-own Docker daemon, databases and Temporal service. Connect to its private
+own Docker daemon and database. Connect to its private
 Boxie API as the consumer that created the marker.
 
 1. Look up the saved job with `GET /v1/jobs/{id}` and confirm it succeeded.
@@ -76,11 +76,9 @@ acknowledges the matching database record and discards the retry's temporary
 files.
 [Boxie artifact publication](../../packages/boxie/src/boxie/persistence/postgres_artifacts.py)
 
-The trial used Docker Desktop's `runc` and a fresh Temporal test server for
-each restore. Even the intact copy passed with the old workflow absent from
-Temporal. The result covers one upload. Boxie's full recovery rehearsal also
-requires restored Temporal persistence and visibility databases, workflow
-execution and application accounting.
+The trial used Docker Desktop's `runc` and an earlier Boxie that ran beside Temporal.
+The result covers one upload. Boxie's full recovery rehearsal also requires restored
+application accounting.
 [Production recovery requirements](https://github.com/di-rs/sanctuary/blob/1e93c53752ac3c721a3d235629ca5585a8d94e6b/infra/docs/releases.md#backups-and-recovery)
 
 ## Would operators keep the check?

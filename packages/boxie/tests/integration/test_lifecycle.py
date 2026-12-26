@@ -7,13 +7,12 @@ import os
 import subprocess
 import time
 from collections.abc import Iterator
-from datetime import timedelta
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
 import httpx
 import pytest
-from boxie.domain.models import SupervisorIdentity
 from boxie.persistence.models import (
     Artifact,
     CapacitySlot,
@@ -21,16 +20,9 @@ from boxie.persistence.models import (
     SandboxArtifactRef,
     SupervisorObservationRecord,
 )
-from boxie.temporal.contracts import maintenance_queue
-from boxie.temporal.maintenance import Maintenance
-from boxie.temporal.workflows import SandboxLifecycle
 from boxie_test_support.supervisor import bundle
 from sqlalchemy import and_, func
 from sqlmodel import col, select
-from temporal_support import tls
-from temporalio.client import Client, WorkflowHandle
-from temporalio.contrib.pydantic import pydantic_data_converter
-from temporalio.worker import Replayer
 
 from integration.stack import LifecycleStack
 
@@ -59,13 +51,18 @@ def lifecycle_stack(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Lifecy
         stack.close()
 
 
-async def operator_client(stack: LifecycleStack) -> Client:
-    return await Client.connect(
-        stack.address,
-        namespace="boxie",
-        tls=tls(stack, "operator"),
-        data_converter=pydantic_data_converter,
-    )
+async def collection_after(stack: LifecycleStack, seen: set[Path], suffix: str) -> Path:
+    """Return the marker of a collection that began after ``seen`` was recorded."""
+    async with asyncio.timeout(30):
+        while True:
+            fresh = markers(stack, suffix) - seen
+            if fresh:
+                return fresh.pop()
+            await asyncio.sleep(0.05)
+
+
+def markers(stack: LifecycleStack, suffix: str = ".entered") -> set[Path]:
+    return {path.with_suffix("") for path in (stack.root / "faults").glob("collection-*" + suffix)}
 
 
 async def until(client: httpx.AsyncClient, identifier: str, state: str) -> dict[str, Any]:
@@ -125,7 +122,7 @@ async def pending_after_restart(
     stack: LifecycleStack, client: httpx.AsyncClient, identifier: str
 ) -> None:
     boot = await asyncio.to_thread(stack.supervisor_boot)
-    # Failed journal saves deliberately suppress push reports. The workflow's
+    # Failed journal saves deliberately suppress push reports. The supervisor's
     # 30s authenticated inspection (or cleanup retry) binds the new boot and
     # repairs SQL; startup or a fixed 3s delay is not a projection barrier.
     # Cleanup may bind then fail its RPC before an observation can be saved.
@@ -160,17 +157,16 @@ async def pending_after_restart(
             await asyncio.sleep(0.2)
 
 
-def test_process_loss_failed_delete_and_history_replay(lifecycle_stack: LifecycleStack) -> None:
+def test_process_loss_and_failed_delete(lifecycle_stack: LifecycleStack) -> None:
     async def exercise() -> None:
         stack = lifecycle_stack
-        temporal = await operator_client(stack)
         async with httpx.AsyncClient(
             base_url=stack.api_url,
             headers={"Authorization": "Bearer " + stack.consumer},
             timeout=30,
         ) as client:
             artifact = await publish(client)
-            for service in ("api", "temporal", "supervisor"):
+            for service in ("api", "postgres", "supervisor"):
                 key = uuid4().hex
                 creation, termination = str(uuid4()), str(uuid4())
                 identifier = await create(client, artifact, key, request_id=creation)
@@ -179,7 +175,7 @@ def test_process_loss_failed_delete_and_history_replay(lifecycle_stack: Lifecycl
                 assert stack.children()
                 stack.fault("fail_delete", True)
                 await asyncio.to_thread(stack.process, service, "kill")
-                if service == "api":
+                if service != "supervisor":
                     await asyncio.to_thread(stack.process, service, "start")
                     await asyncio.to_thread(stack.wait_ready)
                     assert await create(client, artifact, key) == identifier
@@ -193,7 +189,7 @@ def test_process_loss_failed_delete_and_history_replay(lifecycle_stack: Lifecycl
                     and current["absolute_deadline"] == original["absolute_deadline"]
                 )
                 await accounting(stack, identifier, 1)
-                if service != "api":
+                if service == "supervisor":
                     await asyncio.to_thread(stack.process, service, "start")
                 async with asyncio.timeout(60):
                     while not (stack.root / "faults/delete_seen").exists():
@@ -210,13 +206,6 @@ def test_process_loss_failed_delete_and_history_replay(lifecycle_stack: Lifecycl
                         Sandbox.id == UUID(identifier)
                     )
                 ) == [{"creation_request_id": UUID(creation), "stop_request_id": UUID(termination)}]
-                handle = temporal.get_workflow_handle("boxie/sandbox/" + identifier)
-                await asyncio.wait_for(handle.result(), 60)
-                history = await handle.fetch_history()
-                (stack.root / f"history-{service}.json").write_text(history.to_json())
-                await Replayer(
-                    workflows=[SandboxLifecycle], data_converter=pydantic_data_converter
-                ).replay_workflow(history)
                 await asyncio.to_thread(stack.wait_ready)
             await client.delete(f"/v1/artifacts/{artifact}")
 
@@ -232,17 +221,6 @@ def test_successful_artifact_commit_lost_ack_collector_overlap_and_supervisor_re
             str(uuid4()),
             bundle({"proof.txt": b"committed bytes survive lost acknowledgment\n"}),
         )
-        temporal = await operator_client(stack)
-        queue = maintenance_queue(SupervisorIdentity(UUID(stack.installation), stack.host))
-
-        async def start_collection() -> WorkflowHandle[Maintenance, None]:
-            return await temporal.start_workflow(
-                Maintenance.run,
-                "artifacts",
-                id=f"test-artifacts-{uuid4()}",
-                task_queue=queue,
-                execution_timeout=timedelta(seconds=90),
-            )
 
         async with httpx.AsyncClient(
             base_url=stack.api_url,
@@ -275,12 +253,7 @@ def test_successful_artifact_commit_lost_ack_collector_overlap_and_supervisor_re
                 ).read_bytes() == b"committed bytes survive lost acknowledgment\n"
                 assert row["digest"] == hashlib.sha256(data).hexdigest()
                 os.utime(storage, (time.time() - 7200,) * 2)
-                collection = await start_collection()
-                assert collection.first_execution_run_id is not None
-                marker = stack.root / "faults" / f"collection-{collection.first_execution_run_id}"
-                async with asyncio.timeout(15):
-                    while not marker.with_suffix(".entered").exists():
-                        await asyncio.sleep(0.05)
+                marker = await collection_after(stack, markers(stack, ".completed"), ".entered")
                 assert not marker.with_suffix(".completed").exists()
                 assert not upload.done() and storage.exists()
                 # This collection overlaps the upload while its successful COMMIT
@@ -297,9 +270,9 @@ def test_successful_artifact_commit_lost_ack_collector_overlap_and_supervisor_re
                     headers={"X-Content-SHA256": hashlib.sha256(data).hexdigest()},
                 )
                 assert retry.status_code == 200
-                # The replacement worker must finish the interrupted collection,
-                # including its orphan scan of the deliberately aged directory.
-                await collection.result()
+                # The replacement must finish a collection, including its orphan scan of
+                # the deliberately aged directory, before the next one begins.
+                await collection_after(stack, markers(stack), ".entered")
                 assert (
                     storage / "files/proof.txt"
                 ).read_bytes() == b"committed bytes survive lost acknowledgment\n"
@@ -311,9 +284,9 @@ def test_successful_artifact_commit_lost_ack_collector_overlap_and_supervisor_re
                 assert (await client.delete(f"/v1/sandboxes/{identifier}")).status_code == 200
                 await until(client, identifier, "terminated")
                 await accounting(stack, identifier, 0)
-                final_collection = await start_collection()
-                await final_collection.result()
-                assert not storage.exists()
+                async with asyncio.timeout(30):
+                    while storage.exists():
+                        await asyncio.sleep(0.1)
             finally:
                 stack.fault("hold_commit", False)
                 upload.cancel()

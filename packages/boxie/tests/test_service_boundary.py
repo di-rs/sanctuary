@@ -65,7 +65,7 @@ def test_private_app_bounds_post_bodies_after_authentication(service: str) -> No
     asyncio.run(exercise())
 
 
-def test_standalone_api_requires_lifecycle_configuration(tmp_path: Path) -> None:
+def test_standalone_api_requires_a_database(tmp_path: Path) -> None:
     from boxie.bootstrap.api import load_configuration
 
     config = configuration(tmp_path)
@@ -80,10 +80,11 @@ def test_standalone_api_requires_lifecycle_configuration(tmp_path: Path) -> None
                 "supervisor_credential_file": str(config.credential_file),
                 "consumer_credential_files": {"one": str(consumer)},
                 "release": "process-release",
+                "identity": {"installation_id": str(uuid4()), "host_id": "test"},
             }
         )
     )
-    with pytest.raises(ValueError, match="lifecycle"):
+    with pytest.raises(ValueError, match="postgres_dsn_file"):
         load_configuration(path)
 
 
@@ -124,14 +125,7 @@ def test_api_file_errors_hide_credentials_and_copy_consumers(tmp_path: Path) -> 
         "supervisor_credential_file": str(config.credential_file),
         "consumer_credential_files": {"one": str(consumer)},
         "release": "process-release",
-        "lifecycle": {
-            "postgres_dsn_file": str(tmp_path / "db"),
-            "temporal_address": "temporal:7233",
-            "temporal_server_name": "temporal",
-            "temporal_ca_file": str(tmp_path / "ca"),
-            "temporal_cert_file": str(tmp_path / "cert"),
-            "temporal_key_file": str(tmp_path / "key"),
-        },
+        "postgres_dsn_file": str(tmp_path / "db"),
         "identity": {
             "installation_id": str(config.identity.installation_id),
             "host_id": config.identity.host_id,

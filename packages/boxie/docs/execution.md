@@ -2,8 +2,8 @@
 
 Boxie separates accepting a request from running its container. The API records
 ownership and admission in PostgreSQL; the supervisor owns Docker, terminal
-connections, and artifact files. Temporal coordinates work that must survive
-retries and restarts.
+connections, and artifact files. It takes accepted work from PostgreSQL, so
+nothing is lost when either process restarts.
 
 This guide explains those execution and recovery guarantees. For client requests,
 use the [consumer API](consumer-api.md); for process settings, use
@@ -13,7 +13,7 @@ use the [consumer API](consumer-api.md); for process settings, use
 - [Noninteractive job recovery](#noninteractive-job-recovery)
 - [Artifacts](#artifacts)
 - [Private protocol](#private-protocol)
-- [Embedded Temporal execution](#embedded-temporal-execution)
+- [Dispatch and lifecycle](#dispatch-and-lifecycle)
 - [Native maintenance](#native-maintenance)
 - [Ownership and retention](#ownership-and-retention)
 
@@ -80,7 +80,7 @@ command's recorded outcome independently of the client connection.
 
 | Interruption | Recovery under the original job ID |
 | --- | --- |
-| Before start authorization | A worker can continue the queued job under its original deadline and pinned profile when it can account for the earlier Docker create. |
+| Before start authorization | A replacement supervisor can continue the queued job under its original deadline and pinned profile when it can account for the earlier Docker create. |
 | After authorization but before Docker starts the container | The client sees `outcome_unknown`. Boxie can issue start only once. |
 | While the command runs, or after it finishes but before result commit | The replacement supervisor reads the job's log from the first byte and records the result. The command is not started again. |
 | While no supervisor is available past the deadline | A command that finished keeps its result. If PostgreSQL or Docker is also unavailable when the supervisor returns, the job waits for them for up to 90 seconds. A command still running is removed and settles as `outcome_unknown`. |
@@ -90,10 +90,10 @@ command's recorded outcome independently of the client connection.
 Admission pins the operator's lifetime policy, reserves the slot, artifact
 reference and output budget, and records the job and outbox command in one
 SQL transaction. The supervisor commits a one-time start authorization, then starts the container under the existing SQL
-stop lock. Temporal redelivery must pass the same authorization check.
+stop lock. A repeated attempt must pass the same authorization check.
 A live supervisor enforces the absolute
 deadline and control lease. The lease ends a job after 90 seconds without
-contact from Temporal or PostgreSQL. A restarted supervisor grants recovered
+contact with PostgreSQL. A restarted supervisor grants recovered
 jobs a new 90 seconds. If the supervisor stays offline, the capture program
 ends the job at about its original deadline. Idle and disconnect timers apply
 only to terminals.
@@ -123,13 +123,11 @@ do not fit, exceed 1000, nest deeper than 32 directories, cannot be read, or
 have a name that is not UTF-8, Boxie saves none of them and sets
 `files_omitted`. The exit code and output are still recorded.
 
-On restart, the supervisor takes over running jobs in PostgreSQL before polling
-Temporal. If PostgreSQL or Docker is unavailable then, workflow activities retry
-the takeover. A reconnecting client can see the outcome while the next workflow task is pending.
+On restart, the supervisor takes over running jobs in PostgreSQL before it
+reports ready. If PostgreSQL or Docker is unavailable then, it keeps retrying the takeover.
 `outcome_unknown` can precede physical cleanup. If repeating a side effect
 matters, have the operator confirm the old container was removed and check the
-external system before submitting another job. Operational logs and workflow
-history carry identifiers and lifecycle facts. The command output is available
+external system before submitting another job. Operational logs carry identifiers and lifecycle facts. The command output is available
 through the owner-authenticated result endpoint.
 
 The [restart test](../tests/integration/test_job_recovery.py) kills the supervisor
@@ -258,7 +256,7 @@ and policy alongside the artifact ID. Interactive clients supply the artifact
 ID. Job clients also select an operator-approved profile and argument vector.
 A repeated consumer/idempotency key returns the same ID only for the exact
 canonical specification; changed requests return 409. Capacity is eight sandboxes
-by default, including uncertain creation and pending deletion. The
+unless the operator [sets another limit](configuration.md#capacity), including uncertain creation and pending deletion. The
 [consumer API](consumer-api.md#request-sequence) describes the returned status.
 
 ### Prevent execution after a stop
@@ -292,97 +290,77 @@ epoch. Opening the private relay alone does not renew disconnect grace. PID 1
 in the container retains output until a supervisor first attaches, so initial
 output is preserved even without Docker logs.
 
-## Embedded Temporal execution
+## Dispatch and lifecycle
 
 Admission atomically reserves a capacity slot, artifact reference and command.
-After commit, the API attempts signal-with-start within one second. A crash or
-transport failure leaves a pending command; committed acceptance still succeeds.
-Status, matching retries and stop requests use SQL during Temporal outages.
+The commit notifies the supervisor, which also scans PostgreSQL every five seconds.
+Status, matching retries and stop requests use SQL while the supervisor is away.
+The [dispatch decision](dispatch-decision.md) explains this choice.
 
 The supervisor holds an exclusive OS lock on its data directory before opening
-execution resources. SDK workers poll stable installation/host lifecycle and
-maintenance queues. Activities invoke the Supervisor directly and validate ownership;
-boot/generation fences and SQL's final-start lock remain mandatory.
+execution resources. It runs one task for each sandbox that holds a capacity slot.
+Boot/generation fences and SQL's final-start lock remain mandatory.
 
-The lifecycle workflow awaits provisioning, inspects/renews every 30 seconds,
-and retries cleanup across worker restarts with a ten-second maximum retry interval
-and no overall cleanup timeout. Removal completes only when journaled physical
-absence is accepted by SQL with accounting release. Uncertain creation/deletion retains
-both capacity and artifact references. Local monotonic deadlines enforce absolute,
-idle, disconnect and control-lease limits during dependency outages. Safety retries
-cannot release accounting or assume that an unseen pending create was cancelled.
+| Step | Bounds |
+| --- | --- |
+| Provision | 30 seconds for each attempt. A terminal gets five attempts within 120 seconds. A job can retry until its deadline. |
+| Inspect and renew the lease | Every 30 seconds. A failed inspection repeats after 5 seconds. |
+| Stop and remove | Repeats until it succeeds, at most ten seconds apart, across supervisor restarts. |
 
-Attachment and termination events make a bounded direct SQL projection and
-workflow notification. Failed notifications are repaired by activity inspection.
-Input timestamps are journal-flushed on a one-second cadence and can lag in SQL
-by one inspection interval; expiry uses current local facts. PTY bytes never enter
-SQL observations or Temporal history. Terminal framing/replay remain unchanged.
+A sandbox that was once ready is never provisioned again. Removal completes only when
+journaled physical absence is accepted by SQL with accounting release. Uncertain
+creation or deletion retains both capacity and artifact references. Local monotonic
+deadlines enforce absolute, idle, disconnect and control-lease limits during
+dependency outages. Safety retries cannot release accounting or assume that an unseen
+pending create was cancelled.
+
+Attachment and termination events are written to SQL directly and wake the sandbox's
+task. The next inspection repairs a failed write. Input timestamps are journal-flushed
+on a one-second cadence and can lag in SQL by one inspection interval; expiry uses
+current local facts. PTY bytes never enter SQL observations.
 
 ## Native maintenance
 
-Pending start/stop delivery runs in a supervised loop in the supervisor process.
-It starts immediately, attempts up to 32 commands with eight concurrent deliveries
-and a 20-second deadline, then waits five seconds before the next pass. Failed
-deliveries stay pending and produce warnings; an empty pass creates no Temporal
-workflow or log event.
+Cleanup runs in the supervisor when it starts and every 12 hours after that. A failed
+pass repeats after one minute.
 
-Startup creates or verifies two installation/host-specific Temporal Schedules
-before serving. Both run at midnight and noon UTC, skip overlapping runs and
-have a 12-hour catch-up window:
+| Operation | Bounds |
+| --- | --- |
+| Artifact collection | Drain eligible artifacts in batches of 100, then scan orphan files |
+| SQL retention | Compact eligible journal records, then purge eligible SQL rows in batches of 1,000 |
 
-| Operation | Interval | Bounds |
-| --- | --- | --- |
-| Artifact collection | 12 hours | Drain eligible artifacts in batches of 100, then scan orphan files |
-| SQL retention | 12 hours | Compact eligible journal records, then purge eligible SQL rows in batches of 1,000 |
+The two run separately from each other and from sandbox tasks, so a slow or failing one
+does not delay lease renewal.
 
-Each activity attempt has a 20-second deadline and a 60-second overall retry
-deadline. Maintenance activity capacity is separate from lifecycle capacity;
-one failed operation does not suppress the other schedule or lease renewal.
-
-Startup upgrades the shipped 30-second and five-minute cleanup schedules and
-deletes the retired command and journal schedules at their known old intervals
-(5 or 15 seconds for commands, 30 or 60 seconds for journals). Other schedule
-changes, including pauses, are rejected. Handlers remain available for maintenance
-workflows that already started. Missing, paused or incompatible cleanup schedules
-close new admission.
-
-New admission also rejects an oldest pending command over 30 seconds or a backlog
-of 100. Readiness verifies SQL, supervisor health, schedule configuration and
-recent lifecycle pollers. Poller presence is evidence up to 90 seconds old, not
-instantaneous worker liveness.
+New admission rejects an oldest pending command over 30 seconds or a backlog of 100. It
+also needs a ready supervisor, which includes SQL, Docker, the journal and a completed
+scan in the last 30 seconds.
 
 ## Ownership and retention
 
-Before a lifecycle workflow finishes, its facts activity compacts the local journal
-record once SQL confirms cleanup. If the record still has unsettled work, the
-activity retries with `CleanupPending`. One startup compaction pass and the
-twice-daily retention schedule also reclaim eligible records from older completed
-workflows.
+Before a sandbox's task ends, it compacts the local journal record once SQL confirms
+cleanup. If the record still has unsettled work, the task retries. One startup
+compaction pass and the twice-daily retention pass also reclaim older eligible records.
 
 Only executions whose removal is saved in the journal, without pending create
-operations, uncertainty, active activities or terminal sessions, can be compacted.
+operations, uncertainty, running operations or terminal sessions, can be compacted.
 SQL must confirm the immutable request and terminal accounting release; unavailable SQL never permits
 forgetting. Normal admission stops at 128 retained journal records, with eight
 additional cleanup-only identities. Journal failures close new admission until a
 full save succeeds. An uncertain create plus lost journal writes may
 still require operator investigation.
 
-Worker execution shares the supervisor process and its Docker trust boundary.
-Jobs and open terminals outlive it. Shutdown closes terminal admission, drains SDK work within
-its 25-second grace, and retains uncertain physical operations for restart cleanup.
+Jobs and open terminals outlive the supervisor. Shutdown closes terminal admission, gives
+steps that already started up to 25 seconds, and retains uncertain physical operations for restart cleanup.
 
 ## Verification
 
-Time-skipping workflow tests use the checksum-pinned executable for your platform in
-[test-server-pins.json](../tests/test-server-pins.json), supplied as
-`BOXIE_TEST_SERVER`. Production tests use the pinned self-hosted Temporal image,
-mTLS and real PostgreSQL. Run the isolated native lifecycle harness using:
+Integration tests start their own PostgreSQL in Docker. Run the isolated native lifecycle harness using:
 
 ```sh
 uv run python packages/boxie/tests/run_integration.py --runtime runsc
 ```
 
 The [native lifecycle workflow](../../../.github/workflows/boxie-lifecycle.yml)
-provides Linux amd64/gVisor fault evidence. Local Docker/runc or time-skipping tests
-do not establish that gate or production activation readiness. Measure schedule
-volume and recovery latency without assuming a performance improvement.
+provides Linux amd64/gVisor fault evidence. Local Docker/runc tests
+do not establish that gate or production activation readiness.

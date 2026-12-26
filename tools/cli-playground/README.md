@@ -53,7 +53,7 @@ the assigned loopback URL when it prints `Ready`. Ctrl+C leaves services running
 The [local development guide](../../docs/local-development.md) explains prerequisites,
 components, exact Compose commands, rebuilding, logs, cleanup, and troubleshooting.
 The portable setup runs Bash instead of Shish, with PostgreSQL and a development
-Boxie transport. It does not exercise production Temporal or gVisor isolation.
+Boxie transport. It does not exercise the Boxie supervisor or gVisor isolation.
 
 ### Run against a real Boxie service
 
