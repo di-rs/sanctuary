@@ -15,7 +15,7 @@ from boxie.contracts.boxes import BoxView
 from boxie.domain.errors import BoxieError
 from boxie.domain.models import Principal
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.models import MAX_DEVICE, MIN_DEVICE, Box, BoxRun
+from boxie.persistence.models import MAX_DEVICE, MIN_DEVICE, Box, BoxCopy, BoxRun
 from boxie.persistence.session import consumer_session, keyed_lock
 
 
@@ -54,7 +54,7 @@ async def reserve_box(session: AsyncSession, owner: Principal, identifier: UUID)
 
 
 async def _reserved_bytes(session: AsyncSession, owner: Principal) -> tuple[int, int]:
-    """Count every box, and every copy that a dry run is using, under the storage lock."""
+    """Count every box, and every dry run's copy, under the storage lock."""
     await keyed_lock(session, "boxie/box-storage")
     size = col(Box.workspace_bytes)
     boxes, consumer = (
@@ -65,11 +65,7 @@ async def _reserved_bytes(session: AsyncSession, owner: Principal) -> tuple[int,
             ).where(col(Box.collected_at).is_(None))
         )
     ).one()
-    copies = await session.scalar(
-        select(func.coalesce(func.sum(size), 0))
-        .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
-        .where(col(BoxRun.scratch_device).is_not(None))
-    )
+    copies = await session.scalar(select(func.sum(col(BoxCopy.workspace_bytes))))
     return int(boxes) + int(copies or 0), int(consumer)
 
 
@@ -77,18 +73,25 @@ async def _free_device(session: AsyncSession) -> int:
     while True:
         device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
         used = select(Box.id).where(Box.device == device).exists()
-        copied = select(BoxRun.box_id).where(BoxRun.scratch_device == device).exists()
+        copied = select(BoxCopy.sandbox_id).where(BoxCopy.device == device).exists()
         if not await session.scalar(select(or_(used, copied))):
             return device
 
 
-async def reserve_scratch(
-    session: AsyncSession, owner: Principal, box: Box, policy: BoxPolicy
-) -> int:
+async def reserve_copy(
+    session: AsyncSession, owner: Principal, sandbox_id: UUID, box: Box, policy: BoxPolicy
+) -> None:
     total, _ = await _reserved_bytes(session, owner)
     if total + box.workspace_bytes > policy.total_bytes:
         raise BoxieError(507, "box storage capacity reached")
-    return await _free_device(session)
+    session.add(
+        BoxCopy(
+            sandbox_id=sandbox_id,
+            workspace_bytes=box.workspace_bytes,
+            device=await _free_device(session),
+        )
+    )
+    await session.flush()
 
 
 async def release_box(session: AsyncSession, sandbox_id: UUID) -> None:
@@ -177,26 +180,34 @@ class BoxRecords:
 
     async def reserved(
         self, owner: Principal, sandbox_id: UUID, box_id: UUID
-    ) -> tuple[Box, int | None]:
+    ) -> tuple[Box, BoxCopy | None]:
         async with self.sessions() as session:
-            row = (
+            box = await session.scalar(
+                select(Box)
+                .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
+                .where(
+                    BoxRun.sandbox_id == sandbox_id,
+                    Box.id == box_id,
+                    Box.consumer_id == owner.consumer_id,
+                )
+            )
+            if box is None:
+                raise BoxieError(409, "box is not reserved for this run")
+            return box, await session.get(BoxCopy, sandbox_id)
+
+    async def unused_copies(self) -> list[BoxCopy]:
+        async with self.sessions() as session:
+            return list(
                 await session.exec(
-                    select(Box, BoxRun.scratch_device)
-                    .join(BoxRun, col(BoxRun.box_id) == col(Box.id))
-                    .where(
-                        BoxRun.sandbox_id == sandbox_id,
-                        Box.id == box_id,
-                        Box.consumer_id == owner.consumer_id,
+                    select(BoxCopy).where(
+                        ~select(BoxRun).where(BoxRun.sandbox_id == BoxCopy.sandbox_id).exists()
                     )
                 )
-            ).one_or_none()
-            if row is None:
-                raise BoxieError(409, "box is not reserved for this run")
-            return row[0], row[1]
+            )
 
-    async def running(self, sandbox_id: UUID) -> bool:
-        async with self.sessions() as session:
-            return await session.get(BoxRun, sandbox_id) is not None
+    async def discarded(self, sandbox_id: UUID) -> None:
+        async with self.sessions.begin() as session:
+            await session.exec(delete(BoxCopy).where(col(BoxCopy.sandbox_id) == sandbox_id))
 
     async def initialized(self, box_id: UUID) -> None:
         async with self.sessions.begin() as session:

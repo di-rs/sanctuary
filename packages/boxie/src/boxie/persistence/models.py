@@ -264,16 +264,23 @@ class BoxRun(SQLModel, table=True):
     """The one sandbox using a box, held until Docker confirms the container is gone."""
 
     __tablename__ = "box_runs"
-    __table_args__ = (
-        CheckConstraint(
-            column("scratch_device").between(MIN_DEVICE, MAX_DEVICE), name="box_run_scratch_device"
-        ),
-    )
 
     sandbox_id: UUID = Field(primary_key=True, foreign_key="sandboxes.id", ondelete="RESTRICT")
     box_id: UUID = Field(foreign_key="boxes.id", ondelete="RESTRICT", unique=True)
-    # A dry run works on a copy of the box, attached to a device of its own.
-    scratch_device: int | None = Field(default=None, unique=True)
+
+
+class BoxCopy(SQLModel, table=True):
+    """A dry run's copy of its box. It counts as storage until its files are deleted."""
+
+    __tablename__ = "box_copies"
+    __table_args__ = (
+        CheckConstraint(column("device").between(MIN_DEVICE, MAX_DEVICE), name="box_copy_device"),
+    )
+
+    # The sandbox's own record can expire while Docker still refuses to let go of the copy.
+    sandbox_id: UUID = Field(primary_key=True)
+    workspace_bytes: int = Field(sa_type=BigInteger)
+    device: int = Field(unique=True)
 
 
 class Outbox(SQLModel, table=True):

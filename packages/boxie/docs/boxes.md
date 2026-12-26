@@ -59,7 +59,7 @@ stays as it was, and the copy is deleted.
   command says when the list is incomplete, for example because the script made a
   directory unreadable or nested directories more than 32 deep.
 - A dry run holds the box like any other run, and its copy counts toward the storage
-  budget while it runs.
+  budget until it is deleted, usually within a minute of the run's end.
 - Terminals have no dry run.
 
 Only the box is protected. Boxie's sandboxes have no network, so a script cannot

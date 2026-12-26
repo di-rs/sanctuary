@@ -371,11 +371,14 @@ def test_a_dry_run_works_on_a_counted_copy_that_is_deleted_after_it(
                 assert (root / copy[0]).read_bytes() == b"changed by the run"
             assert (root / original[0]).read_bytes() == b"saved"
 
-            abandoned = root / f"dry-run-{uuid4()}-5000.partial"
-            abandoned.touch()
             await workspaces.collect()
             assert (root / copy[0]).exists()
             await remove(life, run.id, boot)
+            volumes.failing = True
+            await workspaces.collect()
+            with pytest.raises(BoxieError, match="capacity"):
+                await life.submit_job(OWNER, "again", spec)
+            volumes.failing = False
             await workspaces.collect()
             assert [path.name for path in root.glob("*.img")] == [original[0]]
             await PostgresBoxes(sessions, life.box_policy).create(OWNER, "other", SIZE)

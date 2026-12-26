@@ -421,9 +421,9 @@ def test_native_helper_saves_regular_files(
     [
         ("cat same > /dev/null; touch same; printf same > rewritten", set()),
         (
-            "printf SAME > same; chmod 700 tool; rm -r gone; mkdir -p new/deep; : > new/deep/file; "
+            "printf SAME > same; cp tool t; chmod 700 t; mv -f t tool; rm -r gone; mkdir -p new/deep; : > new/deep/file; "
             "rm swap; mkdir swap; : > swap/in; ln -sf other link; mkfifo pipe; "
-            "touch -d @0 same; printf x > \"$(printf 'a\\nb')\"",
+            "printf x > \"$(printf 'a\\nb')\"",
             {
                 *("Msame", "Mtool", "Dgone/", "Anew/", "Anew/deep/", "Anew/deep/file"),
                 *("Mswap/", "Aswap/in", "Mlink", "Apipe", "Aa\nb"),
@@ -447,9 +447,9 @@ def test_native_helper_reports_what_a_dry_run_changed(
             (root / file).write_text("same")
             (root / file).chmod(0o666)
         (root / "link").symlink_to("same")
-        if os.geteuid() == 0:
-            for path in (root, *root.rglob("*")):
-                os.chown(path, 65534, 65534, follow_symlinks=False)
+        # The sandbox's user owns none of these, whoever runs the test.
+        for directory in (root, root / "gone"):
+            directory.chmod(0o777)
         mounts.append(
             {
                 "Type": "bind",

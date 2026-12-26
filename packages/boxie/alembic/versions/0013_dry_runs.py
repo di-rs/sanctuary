@@ -10,10 +10,13 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("box_runs", sa.Column("scratch_device", sa.Integer()))
-    op.create_unique_constraint("box_runs_scratch_device_key", "box_runs", ["scratch_device"])
-    op.create_check_constraint(
-        "box_run_scratch_device", "box_runs", sa.column("scratch_device").between(1024, 1048575)
+    op.create_table(
+        "box_copies",
+        sa.Column("sandbox_id", sa.Uuid(), primary_key=True),
+        sa.Column("workspace_bytes", sa.BigInteger(), nullable=False),
+        sa.Column("device", sa.Integer(), nullable=False),
+        sa.UniqueConstraint("device"),
+        sa.CheckConstraint(sa.column("device").between(1024, 1048575), name="box_copy_device"),
     )
     op.add_column("job_results", sa.Column("changes", sa.LargeBinary()))
     op.add_column(
@@ -35,6 +38,4 @@ def downgrade() -> None:
     )
     op.drop_column("job_results", "changes_omitted")
     op.drop_column("job_results", "changes")
-    op.drop_constraint("box_run_scratch_device", "box_runs", type_="check")
-    op.drop_constraint("box_runs_scratch_device_key", "box_runs", type_="unique")
-    op.drop_column("box_runs", "scratch_device")
+    op.drop_table("box_copies")
