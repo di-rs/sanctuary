@@ -382,8 +382,13 @@ static void report_changes(const char *original) {
     char path[PATH_MAX] = "";
     DIR *before = open_directory(AT_FDCWD, original);
     DIR *after = open_directory(AT_FDCWD, "/workspace");
-    if (before && after) compare(before, after, path, 0, 0, &changes);
-    else changes.omitted = 1;
+    struct stat old, new;
+    if (before && after && fstat(dirfd(before), &old) == 0 && fstat(dirfd(after), &new) == 0) {
+        if (old.st_mode != new.st_mode) report('M', ".", 1, new.st_mode, &changes);
+        compare(before, after, path, 0, 0, &changes);
+    } else {
+        changes.omitted = 1;
+    }
     write_frame(FRAME_CHANGES_END, &changes.omitted, 1);
 }
 

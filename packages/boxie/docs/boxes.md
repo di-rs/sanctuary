@@ -51,7 +51,7 @@ The script really runs, with the same files, free space and limits as in the box
 Its output, exit code and `$BOXIE_OUTPUT` files are returned as usual. The box itself
 stays as it was, and the copy is deleted.
 
-- Names ending in `/` are directories. A deleted directory is listed once, without
+- Names ending in `/` are directories, and `./` is the workspace itself. A deleted directory is listed once, without
   its contents.
 - A file counts as modified when its contents, type or permissions changed. A new
   timestamp alone does not count.

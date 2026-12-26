@@ -429,11 +429,19 @@ def test_native_helper_saves_regular_files(
                 *("Mswap/", "Aswap/in", "Mlink", "Apipe", "Aa\nb"),
             },
         ),
+        (":", {"M./"}),
         ("mkdir locked; : > locked/file; chmod 000 locked", None),
         ("for i in $(seq 2000); do : > long-file-name-$i; done", None),
         ("cd /; rm -rf /.boxie-original/same; test -e /.boxie-original/same", set()),
     ],
-    ids=["unchanged", "changes", "unreadable", "too-many", "original-is-read-only"],
+    ids=[
+        "unchanged",
+        "changes",
+        "workspace-mode",
+        "unreadable",
+        "too-many",
+        "original-is-read-only",
+    ],
 )
 def test_native_helper_reports_what_a_dry_run_changed(
     tmp_path: Path, script: str, expected: set[str] | None
@@ -450,6 +458,8 @@ def test_native_helper_reports_what_a_dry_run_changed(
         # The sandbox's user owns none of these, whoever runs the test.
         for directory in (root, root / "gone"):
             directory.chmod(0o777)
+        if name == "before" and expected == {"M./"}:
+            root.chmod(0o755)
         mounts.append(
             {
                 "Type": "bind",
