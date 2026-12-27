@@ -23,6 +23,7 @@ dependencies = [
 boxie = "boxie.client.command:main"
 boxie-supervisor = "boxie.bootstrap.supervisor:main"
 boxie-api = "boxie.bootstrap.api:main"
+boxie-box-backup = "boxie.bootstrap.box_backup:main"
 
 [project.optional-dependencies]
 telemetry = [

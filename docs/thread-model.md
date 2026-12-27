@@ -63,6 +63,12 @@ Advisory secret scans must not publish credential values and run without credent
   `nosuid,nodev`, and never run host programs on their contents. Give each box its own
   loop device and allow one run at a time, so no sandbox can open another box. Treat
   everything in a box as untrusted input to the next run, including startup files.
+- **Saved boxes to backup storage:** The optional [box backup
+  process](../packages/boxie/docs/configuration.md#back-up-saved-boxes) reads every
+  consumer's box and holds the storage keys and the encryption password. Keep it apart from
+  the supervisor, without the Docker socket or a published port. The storage provider sees
+  only encrypted data, but its keys can delete the copies. A restored image is mounted by
+  the host kernel, so restore only from storage that this installation wrote.
 - **Catalog to browser and terminal:** Render metadata as text, never HTML.
   Shell-quote inserted tokens and reject control characters; never append Enter
   or placeholder operands. Changing the explorer must not replace a session or

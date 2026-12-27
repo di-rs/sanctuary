@@ -9,6 +9,7 @@ only files carry over.
 - [Try a script without keeping its changes](#try-a-script-without-keeping-its-changes)
 - [What a run sees](#what-a-run-sees)
 - [Limits and deletion](#limits-and-deletion)
+- [Copies away from the host](#copies-away-from-the-host)
 - [How the files are stored](#how-the-files-are-stored)
 
 ## Use a box
@@ -95,8 +96,25 @@ has used for 30 days is deleted the same way. The operator can
 Runs share the disk's speed with everything else on the host. Boxie limits how much
 a box can store, not how fast a run reads or writes it.
 
-Boxes exist only on their host. They are not backed up, and losing the host's disk
-loses them.
+Without [copies away from the host](#copies-away-from-the-host), losing the host's disk
+loses every box.
+
+## Copies away from the host
+
+An operator can [turn on box backups](configuration.md#back-up-saved-boxes). Boxie then
+copies each box to other storage, usually within a minute of the end of a run. `box list`
+says `backed-up` when the copy includes the last run, and `not-backed-up` otherwise.
+
+- Only a box that no run is using is copied, so a long terminal session is copied after it
+  ends. A run that starts during a copy goes ahead, and the copy is made again later.
+- After a lost disk, the operator brings the boxes back with the same IDs, owners and
+  keys. Anything written after the last copy is gone. The API then returns
+  `restored_from`, the time of that box's last use before its copy.
+- Copies are for lost disks. There is no command to return a box to an earlier state.
+- Deleting a box deletes its copies too, usually within a minute and at the latest
+  within about a day. The storage frees the space in a daily clean-up.
+
+Through the API, a box is safe when `backed_up_at` is not older than `last_used_at`.
 
 ## How the files are stored
 

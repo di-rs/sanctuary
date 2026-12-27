@@ -3,6 +3,7 @@
 import argparse
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -67,7 +68,9 @@ def parser() -> argparse.ArgumentParser:
     create = box_actions.add_parser("create", help="create an empty box and print its ID")
     create.add_argument("--megabytes", type=int, metavar="N", help="size of the workspace")
     create.add_argument("--key", help="name this box; repeating it returns the same box")
-    box_actions.add_parser("list", help="print each box's ID, size, last use and current run")
+    box_actions.add_parser(
+        "list", help="print each box's ID, size, last use, current run and backup"
+    )
     box_actions.add_parser("delete", help="delete a box and its files").add_argument(
         "id", type=UUID
     )
@@ -118,7 +121,17 @@ def manage_box(args: argparse.Namespace, client: JobClient) -> int:
         case "list":
             for box in client.boxes():
                 megabytes = box["workspace_bytes"] // (1024 * 1024)
-                print(box["id"], f"{megabytes}M", box["last_used_at"], box["run_id"] or "idle")
+                saved = box.get("backed_up_at")
+                current = saved is not None and datetime.fromisoformat(
+                    saved
+                ) >= datetime.fromisoformat(box["last_used_at"])
+                print(
+                    box["id"],
+                    f"{megabytes}M",
+                    box["last_used_at"],
+                    box["run_id"] or "idle",
+                    "backed-up" if current else "not-backed-up",
+                )
         case _:
             client.delete_box(args.id)
     return 0

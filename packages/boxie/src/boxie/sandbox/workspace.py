@@ -74,7 +74,7 @@ def create_image(image: Path, size: int) -> None:
         partial.unlink(missing_ok=True)
 
 
-def copy_image(source: Path, target: Path) -> None:
+def copy_image(source: Path, target: Path, *, reserve: bool = True) -> None:
     """Copy a detached image, so a dry run finds the same files, free space and timestamps."""
     if target.exists():
         return
@@ -84,7 +84,10 @@ def copy_image(source: Path, target: Path) -> None:
         with source.open("rb") as original, partial.open("xb") as copy:
             os.fchmod(copy.fileno(), 0o600)
             size = os.fstat(original.fileno()).st_size
-            os.posix_fallocate(copy.fileno(), 0, size)
+            if reserve:
+                os.posix_fallocate(copy.fileno(), 0, size)
+            else:
+                os.ftruncate(copy.fileno(), size)
             offset = 0
             while offset < size:
                 try:

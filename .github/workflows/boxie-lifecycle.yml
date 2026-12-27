@@ -82,6 +82,13 @@ jobs:
           sudo mkdir -p /var/log/journal
           sudo systemd-tmpfiles --create --prefix /var/log/journal
           sudo journalctl --flush
+      - name: 🧪 Back up and restore saved boxes
+        timeout-minutes: 5
+        run: |
+          image=$(docker create boxie:lifecycle)
+          docker cp "$image:/usr/local/bin/restic" "$RUNNER_TEMP/restic"
+          docker rm "$image"
+          PATH="$RUNNER_TEMP:$PATH" uv run --locked pytest -m integration packages/boxie/tests/test_box_backups.py -vv --durations=4
       - name: 🧪 Test command dispatch, cancellation and diagnostics
         timeout-minutes: 9
         run: >-

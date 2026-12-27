@@ -258,6 +258,8 @@ class Box(SQLModel, table=True):
         sa_column_kwargs={"server_default": func.clock_timestamp()},
     )
     collected_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    backed_up_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    restored_from: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
 
 
 class BoxRun(SQLModel, table=True):

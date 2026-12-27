@@ -158,6 +158,35 @@ jobs:
           timeout 60 bash -c "while compgen -G '/dev/loop[0-9][0-9][0-9][0-9]*'; do sleep 2; done"
           uv run --locked sdev boxie box delete "$box"
           until [[ -z $(docker volume ls --quiet --filter "label=boxie.box=$box") ]]; do sleep 2; done
+      - name: 🛟 Bring a box back after its files are lost
+        timeout-minutes: 5
+        run: |
+          api=$(docker ps --quiet --filter label=com.docker.compose.service=api)
+          project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$api")
+          install -d -m 0700 "$RUNNER_TEMP/backup"
+          printf 'smoke password\n' > "$RUNNER_TEMP/backup/password"
+          sudo chown -R root:root "$RUNNER_TEMP/backup"
+          backup() {
+            docker run "$@" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
+              --user 0:0 --network "${project}_internal" --volume "$RUNNER_TEMP/backup:/backup" \
+              --volume "${project}_data:/data" \
+              --mount "type=volume,src=${project}_state,dst=/state,readonly,volume-subpath=supervisor" \
+              "${project}-boxie" boxie-box-backup --dsn-file /state/dsn --data-dir /data \
+              --repository /backup/boxes --password-file /backup/password "$action"
+          }
+          box=$(uv run --locked sdev boxie box create --megabytes 32 --key lost | tail -n 1)
+          echo 'echo kept > note' > "$RUNNER_TEMP/write.sh"
+          echo 'cat note' > "$RUNNER_TEMP/read.sh"
+          uv run --locked sdev boxie run "$RUNNER_TEMP/write.sh" --box "$box"
+          action=run backup --detach --name box-backup
+          timeout 90 bash -c "until uv run --locked sdev boxie box list | grep '^$box .* backed-up$'; do sleep 2; done"
+          docker rm --force box-backup
+          docker run --rm --volume "${project}_data:/data" --entrypoint rm "${project}-boxie" "/data/boxes/$box.img"
+          docker stop "$api"
+          action=restore backup --rm | grep "^$box restored as of"
+          docker start "$api"
+          timeout 60 bash -c "until uv run --locked sdev boxie box list; do sleep 1; done"
+          diff -u <(echo kept) <(uv run --locked sdev boxie run "$RUNNER_TEMP/read.sh" --box "$box")
       - name: 🧾 Show service logs after a failure
         if: failure()
         run: uv run --locked sdev boxie logs --no-follow

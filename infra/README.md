@@ -120,7 +120,8 @@ docker volume ls -q --filter label=boxie.host=sanctuary | xargs -r docker volume
 ```
 
 `docker compose -p sanctuary down --volumes` then deletes the database, uploads,
-saved boxes and credentials for good.
+saved boxes and credentials for good. [Copies of boxes](../packages/boxie/docs/configuration.md#back-up-saved-boxes)
+in other storage stay there.
 
 ## What the services can reach
 

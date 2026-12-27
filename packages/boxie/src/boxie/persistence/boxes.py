@@ -26,6 +26,8 @@ def _view(box: Box, run: UUID | None) -> BoxView:
         created_at=box.created_at,
         last_used_at=box.last_used_at,
         run_id=run,
+        backed_up_at=box.backed_up_at,
+        restored_from=box.restored_from,
     )
 
 
@@ -69,7 +71,7 @@ async def _reserved_bytes(session: AsyncSession, owner: Principal) -> tuple[int,
     return int(boxes) + int(copies or 0), int(consumer)
 
 
-async def _free_device(session: AsyncSession) -> int:
+async def free_device(session: AsyncSession) -> int:
     while True:
         device = MIN_DEVICE + secrets.randbelow(MAX_DEVICE - MIN_DEVICE + 1)
         used = select(Box.id).where(Box.device == device).exists()
@@ -88,7 +90,7 @@ async def reserve_copy(
         BoxCopy(
             sandbox_id=sandbox_id,
             workspace_bytes=box.workspace_bytes,
-            device=await _free_device(session),
+            device=await free_device(session),
         )
     )
     await session.flush()
@@ -139,7 +141,7 @@ class PostgresBoxes:
                 consumer_id=owner.consumer_id,
                 idempotency_key=key,
                 workspace_bytes=size,
-                device=await _free_device(session),
+                device=await free_device(session),
             )
             session.add(box)
             await session.flush()
@@ -261,5 +263,9 @@ class BoxRecords:
     async def purge(self, retention: timedelta) -> None:
         async with self.sessions.begin() as session:
             await session.exec(
-                delete(Box).where(col(Box.collected_at) < func.clock_timestamp() - retention)
+                delete(Box).where(
+                    col(Box.collected_at) < func.clock_timestamp() - retention,
+                    # The backup process still has to remove the copies of this box.
+                    col(Box.backed_up_at).is_(None),
+                )
             )
