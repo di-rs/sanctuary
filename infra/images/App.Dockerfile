@@ -4,7 +4,7 @@ WORKDIR /web
 COPY tools/cli-playground/frontend/ ./
 RUN npm install --global pnpm@12.29.0 && pnpm install --frozen-lockfile && pnpm build
 
-FROM python:3.15-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS source
+FROM python:3.15-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS source
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /src
 COPY . .
@@ -17,7 +17,7 @@ FROM source AS playground-build
 COPY --from=frontend /src/cli_playground/static/ tools/cli-playground/src/cli_playground/static/
 RUN uv pip install --python /app/bin/python --no-deps ./tools/cli-playground
 
-FROM python:3.15-slim-trixie@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS runtime
+FROM python:3.15-slim-trixie@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS runtime
 ENV PATH=/app/bin:/usr/local/bin:/usr/sbin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 FROM runtime AS boxie
 RUN apt-get update && apt-get install -y --no-install-recommends e2fsprogs \
