@@ -110,6 +110,21 @@ class BoxBackupRecords:
                 )
             )
 
+    async def collecting(self) -> set[UUID]:
+        async with self.sessions() as session:
+            return set(await session.exec(select(Box.id).where(col(Box.deleting).is_(True))))
+
+    async def kept(self, box_id: UUID) -> bool:
+        """Files still on this host can be newer than their record, so they are copied again."""
+        async with self.sessions.begin() as session:
+            known = await session.exec(
+                update(Box)
+                .where(col(Box.id) == box_id, col(Box.deleting).is_(False))
+                .values(initialized=True, backed_up_at=None, last_used_at=func.clock_timestamp())
+                .returning(col(Box.id))
+            )
+            return known.first() is not None
+
     async def refusal(self, description: Description) -> str | None:
         async with self.sessions() as session:
             box = await session.get(Box, description.id)

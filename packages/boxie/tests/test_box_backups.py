@@ -221,6 +221,30 @@ def test_files_that_survived_the_database_are_kept_and_copied_again(
     asyncio.run(exercise())
 
 
+def test_surviving_files_without_a_copy_are_kept_or_reported(
+    postgres_dsn: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        async with host(postgres_dsn, tmp_path) as subject:
+            unused, unknown, deleted = [await subject.box(key) for key in "abc"]
+            subject.write(unused, "written after the database backup")
+            await subject.boxes.delete(OWNER, deleted)
+            async with subject.sessions.begin() as session:
+                await session.exec(
+                    update(Box).where(col(Box.id) == unused).values(initialized=False)
+                )
+                await session.exec(delete(Box).where(col(Box.id) == unknown))
+            assert await subject.restore() == {
+                unused: "kept, its files are on this host",
+                unknown: "failed, neither the database nor a copy says whose files these are",
+            }
+            assert await subject.backups.records.used() == [unused]
+            assert [box.id for box in await subject.backups.records.due()] == [unused]
+            assert subject.read(unused) == "written after the database backup"
+
+    asyncio.run(exercise())
+
+
 def test_a_copy_that_was_never_recorded_is_still_deleted(
     postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

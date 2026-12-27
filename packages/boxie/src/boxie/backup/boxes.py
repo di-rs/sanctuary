@@ -6,6 +6,7 @@ import os
 import shutil
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
 from uuid import UUID
@@ -13,6 +14,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from boxie.backup.restic import Restic, ResticError, Snapshot
+from boxie.domain.errors import BoxieError
 from boxie.persistence.atomic import atomic_write, sync_directory
 from boxie.persistence.box_backups import BoxBackupRecords
 from boxie.persistence.models import Box
@@ -24,6 +26,7 @@ POLL_SECONDS = 15
 RETRY_SECONDS = 60
 PRUNE_SECONDS = 24 * 60 * 60
 IMAGE, DESCRIPTION = "workspace.img", "box.json"
+KEPT = "kept, its files are on this host"
 
 
 class BoxDescription(BaseModel):
@@ -146,7 +149,20 @@ class BoxBackups:
         os.link(restored, self._image(description.id))
         sync_directory(self.images)
 
-    async def _restore(self, box_id: UUID, snapshot: Snapshot) -> str:
+    def _present(self) -> list[UUID]:
+        found = []
+        for image in self.images.glob("*.img"):
+            with suppress(ValueError):
+                found.append(UUID(image.stem))
+        return found
+
+    async def _restore(self, box_id: UUID, snapshot: Snapshot | None) -> str:
+        if snapshot is None:
+            if not self._image(box_id).exists():
+                raise BoxieError(404, "it has no copy")
+            if not await self.records.kept(box_id):
+                raise BoxieError(404, "neither the database nor a copy says whose files these are")
+            return KEPT
         description = BoxDescription.model_validate_json(
             await self.restic.read(snapshot, DESCRIPTION)
         )
@@ -157,7 +173,7 @@ class BoxBackups:
             return refusal
         if self._image(box_id).exists():
             await self.records.restored(description, from_copy=False)
-            return "kept, its files are on this host"
+            return KEPT
         await self._place(description, snapshot)
         return f"restored as of {description.last_used_at.isoformat(timespec='seconds')}"
 
@@ -167,18 +183,11 @@ class BoxBackups:
         complete = True
         if not wanted:
             wanted = sorted(snapshots, key=lambda item: snapshots[item].time)
-            wanted += [
-                box_id
-                for box_id in await self.records.used()
-                if box_id not in snapshots and not self._image(box_id).exists()
-            ]
+            others = {*await self.records.used(), *await asyncio.to_thread(self._present)}
+            wanted += sorted(others - await self.records.collecting() - snapshots.keys())
         for box_id in wanted:
-            if box_id not in snapshots:
-                report(box_id, "failed, it has no copy")
-                complete = False
-                continue
             try:
-                report(box_id, await self._restore(box_id, snapshots[box_id]))
+                report(box_id, await self._restore(box_id, snapshots.get(box_id)))
             except Exception as error:
                 report(box_id, f"failed, {error}")
                 complete = False

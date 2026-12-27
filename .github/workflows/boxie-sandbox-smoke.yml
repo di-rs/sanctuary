@@ -182,9 +182,10 @@ jobs:
           timeout 90 bash -c "until uv run --locked sdev boxie box list | grep '^$box .* backed-up$'; do sleep 2; done"
           docker rm --force box-backup
           docker run --rm --volume "${project}_data:/data" --entrypoint rm "${project}-boxie" "/data/boxes/$box.img"
-          docker stop "$api"
+          supervisor=$(docker ps --quiet --filter label=com.docker.compose.service=supervisor)
+          docker stop "$api" "$supervisor"
           action=restore backup --rm | grep "^$box restored as of"
-          docker start "$api"
+          docker start "$supervisor" "$api"
           timeout 60 bash -c "until uv run --locked sdev boxie box list; do sleep 1; done"
           diff -u <(echo kept) <(uv run --locked sdev boxie run "$RUNNER_TEMP/read.sh" --box "$box")
       - name: 🧾 Show service logs after a failure

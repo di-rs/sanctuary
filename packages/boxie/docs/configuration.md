@@ -138,11 +138,13 @@ missing, is logged as `box_backup_pending`. Logs leave out the reason. The same 
 
 On the same host or a new one:
 
-1. Restore PostgreSQL from its own backup, if you have one, and apply the migrations. Boxes
+1. Stop the API, the supervisor and the `run` process, or do not start them yet. Otherwise a
+   run could start in a box before its files are back, and the supervisor could delete boxes
+   that look unused in an older database.
+2. Restore PostgreSQL from its own backup, if you have one, and apply the migrations. Boxes
    come back without it too, but other records do not.
-2. Stop the API, so that no run starts in a box before its files are back.
 3. Run the command above with `restore` instead of `run`.
-4. Start the API.
+4. Start the supervisor, the API and the `run` process.
 
 The command restores every box whose files are missing. It keeps files that are on the host,
 which are then copied again, and skips boxes that were deleted, so repeating it is safe. Run
@@ -151,7 +153,8 @@ and exits with status 1 if any box failed. Add `--box ID` to restore only that b
 
 A box that exists in PostgreSQL with neither files nor a copy is reported as
 `failed, it has no copy`. This includes a box that was deleted after the PostgreSQL backup
-was made. Delete it through the API.
+was made. Delete it through the API. Files that belong to no known box, in PostgreSQL or in
+the copies, are reported as failed too and stay where they are.
 
 The consumer IDs in the API configuration must match the old ones, because each box belongs
 to a consumer ID.
