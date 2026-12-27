@@ -221,14 +221,18 @@ class Supervisor:
         async with self._lock(ref):
             return self._observation(self._record(ref))
 
-    async def initialize(self, request: EnsureRequest) -> SupervisorObservation:
+    async def initialize(
+        self, request: EnsureRequest, *, cleanup: bool = False
+    ) -> SupervisorObservation:
+        """Own a sandbox. Cleanup works without the approvals, which can be lost with a host."""
         if request.identity != self.config.identity:
             raise BoxieError(404, "supervisor identity not found")
-        # Job admission pins the operator policy in SQL, including across later config changes.
-        validate_policy(
-            request.spec.policy, None if request.spec.is_job else self.config.policy_maximum
-        )
-        self.profiles.validate_snapshot(request.profile_snapshot)
+        if not cleanup:
+            # Job admission pins the operator policy in SQL, including across later config changes.
+            validate_policy(
+                request.spec.policy, None if request.spec.is_job else self.config.policy_maximum
+            )
+            self.profiles.validate_snapshot(request.profile_snapshot)
         snapshot, spec = request.profile_snapshot, request.spec
         if (snapshot.profile_id, snapshot.command, snapshot.env) != (
             spec.profile_id,
@@ -252,6 +256,8 @@ class Supervisor:
             mode = await self.guard.initialization(request, self.boot_id)
             if mode is None:
                 raise BoxieError(409, "committed admission unavailable")
+            if cleanup and mode == "execute":
+                raise BoxieError(409, "stop must be committed to SQL before removal")
             # Existing cleanup keeps progressing; only new identities consume headroom.
             limit = MAX_RECORDS if mode == "execute" else MAX_RECORDS + 8
             if (

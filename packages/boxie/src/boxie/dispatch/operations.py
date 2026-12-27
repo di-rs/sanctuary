@@ -148,7 +148,7 @@ class LifecycleOperations:
         if not request.desired_stop:
             raise BoxieError(409, "stop must be committed to SQL before removal")
         await self._bind(request)
-        await self.supervisor.initialize(EnsureRequest.from_request(request))
+        await self.supervisor.initialize(EnsureRequest.from_request(request), cleanup=True)
         observation = await self.supervisor.remove(
             SandboxRef(sandbox_id, request.generation),
             request.reason or TerminationReason.REQUESTED,
