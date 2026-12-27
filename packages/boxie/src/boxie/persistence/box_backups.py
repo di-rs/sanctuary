@@ -99,11 +99,6 @@ class BoxBackupRecords:
                 )
             )
 
-    async def initialized(self, box_id: UUID) -> bool:
-        async with self.sessions() as session:
-            box = await session.get(Box, box_id)
-            return box is not None and box.initialized
-
     async def used(self) -> list[UUID]:
         """Boxes that must have files on this host."""
         async with self.sessions() as session:
@@ -162,4 +157,5 @@ class BoxBackupRecords:
             box.last_used_at = now
             # Files still on this host can be newer than their copy, so they are copied again.
             box.backed_up_at = now if from_copy else None
-            box.restored_from = description.last_used_at if from_copy else None
+            if from_copy:
+                box.restored_from = description.last_used_at

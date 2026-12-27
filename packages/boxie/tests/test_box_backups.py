@@ -150,7 +150,12 @@ def test_a_lost_host_gets_its_boxes_back(
             assert await subject.restore(first, second) == dict.fromkeys(
                 (first, second), "kept, its files are on this host"
             )
-            assert {box.id for box in await subject.backups.records.due()} == unsaved
+            assert {box.id for box in await subject.backups.records.due()} == {
+                first,
+                second,
+                *unsaved,
+            }
+            assert (await subject.boxes.get(OWNER, first)).restored_from == safe
             assert os.listdir(subject.data / "box-backups") == []
 
     asyncio.run(exercise())
@@ -188,7 +193,7 @@ def test_an_interrupted_restore_can_be_repeated(
     asyncio.run(exercise())
 
 
-@pytest.mark.parametrize("record", ["missing", "older"])
+@pytest.mark.parametrize("record", ["missing", "unused", "backed up"])
 def test_files_that_survived_the_database_are_kept_and_copied_again(
     postgres_dsn: str, tmp_path: Path, record: str
 ) -> None:
@@ -201,13 +206,13 @@ def test_files_that_survived_the_database_are_kept_and_copied_again(
             async with subject.sessions.begin() as session:
                 if record == "missing":
                     await session.exec(delete(Box))
-                else:
+                elif record == "unused":
                     await session.exec(update(Box).values(initialized=False, backed_up_at=None))
             assert await subject.restore() == {box: "kept, its files are on this host"}
             assert subject.read(box) == "newer"
             view = await subject.boxes.get(OWNER, box)
             assert view.restored_from is None and not current(view)
-            assert await subject.backups.records.initialized(box)
+            assert await subject.backups.records.used() == [box]
             await subject.backups.back_up()
             await subject.lose(database=False)
             await subject.restore()

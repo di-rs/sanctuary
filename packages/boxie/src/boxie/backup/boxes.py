@@ -156,8 +156,7 @@ class BoxBackups:
         if refusal is not None:
             return refusal
         if self._image(box_id).exists():
-            if not await self.records.initialized(box_id):
-                await self.records.restored(description, from_copy=False)
+            await self.records.restored(description, from_copy=False)
             return "kept, its files are on this host"
         await self._place(description, snapshot)
         return f"restored as of {description.last_used_at.isoformat(timespec='seconds')}"

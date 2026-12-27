@@ -144,8 +144,9 @@ On the same host or a new one:
 3. Run the command above with `restore` instead of `run`.
 4. Start the API.
 
-The command restores every box whose files are missing. It keeps files that are on the host
-and skips boxes that were deleted, so repeating it is safe. It prints one line for each box
+The command restores every box whose files are missing. It keeps files that are on the host,
+which are then copied again, and skips boxes that were deleted, so repeating it is safe. Run
+it after every restore of PostgreSQL, even if no files were lost. It prints one line for each box
 and exits with status 1 if any box failed. Add `--box ID` to restore only that box.
 
 A box that exists in PostgreSQL with neither files nor a copy is reported as
