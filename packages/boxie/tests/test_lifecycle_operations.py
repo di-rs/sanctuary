@@ -69,6 +69,44 @@ def test_cleanup_completion_waits_for_sessions_before_forgetting_journal(
     asyncio.run(exercise())
 
 
+def test_a_sandbox_whose_journal_was_lost_with_its_host_is_ended(
+    postgres_dsn: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
+            sandbox = await life.submit(OWNER, "lost-host", await upload(artifacts))
+
+            def supervisor() -> Supervisor:
+                return Supervisor(
+                    config,
+                    Daemon(),
+                    artifacts.path,
+                    PostgresStartGuard(sessions),
+                    lambda: datetime.now(UTC),
+                    time.monotonic,
+                )
+
+            lost = supervisor()
+            replacement = None
+            try:
+                await LifecycleOperations(life, lost).ensure(sandbox.id)
+                lost.journal.path.unlink()
+                replacement = supervisor()
+                operations = LifecycleOperations(life, replacement)
+                await operations.inspect_and_renew(sandbox.id)
+                assert (await operations.facts(sandbox.id)).desired_stop
+                view = await life.get(OWNER, sandbox.id)
+                assert view.reason == TerminationReason.SUPERVISOR_RESTART
+                await operations.remove(sandbox.id)
+                assert (await operations.facts(sandbox.id)).cleaned
+            finally:
+                await lost.close()
+                if replacement is not None:
+                    await replacement.close()
+
+    asyncio.run(exercise())
+
+
 def test_removal_retries_until_terminal_report_is_persisted(
     postgres_dsn: str, tmp_path: Path
 ) -> None:

@@ -102,6 +102,14 @@ class LifecycleOperations:
         except BoxieError as error:
             if error.status != 404:
                 raise
+            if request.was_ready and not request.desired_stop:
+                # The journal was lost with its host, so nobody can take this sandbox over.
+                await self.repository.terminate(
+                    request.principal,
+                    sandbox_id,
+                    TerminationReason.SUPERVISOR_RESTART,
+                    include_jobs=True,
+                )
             return
         record = self.supervisor.records[ref.id]
         if self.supervisor._expiry(record) is not None:

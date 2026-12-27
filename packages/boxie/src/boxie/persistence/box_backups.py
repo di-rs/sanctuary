@@ -145,8 +145,6 @@ class BoxBackupRecords:
                 or box.workspace_bytes != description.workspace_bytes
             ):
                 raise BoxieError(409, "the database describes a different box")
-            if await session.scalar(select(BoxRun.sandbox_id).where(BoxRun.box_id == box.id)):
-                raise BoxieError(409, "a run is using it")
             return None
 
     async def restored(self, description: Description, *, from_copy: bool = True) -> None:

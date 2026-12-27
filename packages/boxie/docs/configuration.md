@@ -151,6 +151,9 @@ which are then copied again, and skips boxes that were deleted, so repeating it 
 it after every restore of PostgreSQL, even if no files were lost. It prints one line for each box
 and exits with status 1 if any box failed. Add `--box ID` to restore only that box.
 
+A box that was in use when the PostgreSQL backup was made is restored too. The supervisor ends
+that run once it finds that its container is gone, and the box is then free again.
+
 A box that exists in PostgreSQL with neither files nor a copy is reported as
 `failed, it has no copy`. This includes a box that was deleted after the PostgreSQL backup
 was made. Delete it through the API. Files that belong to no known box, in PostgreSQL or in

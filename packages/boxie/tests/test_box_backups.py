@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -16,13 +16,14 @@ from boxie.backup import boxes as module
 from boxie.backup.boxes import BoxBackups
 from boxie.backup.restic import Restic, ResticError
 from boxie.contracts.boxes import BoxView
-from boxie.domain.models import Principal
+from boxie.domain.models import Principal, SandboxSpec
 from boxie.persistence.box_backups import BoxBackupRecords
 from boxie.persistence.boxes import BoxRecords, PostgresBoxes
 from boxie.persistence.database import SessionFactory
 from boxie.persistence.models import Box
+from boxie.persistence.postgres import PostgresLifecycle
 from boxie.sandbox.workspace import copy_image, create_image
-from database_support import OWNER, database
+from database_support import OWNER, database, upload
 from sqlalchemy import delete, func, update
 from sqlmodel import col
 
@@ -37,6 +38,8 @@ class Host:
     sessions: SessionFactory
     data: Path
     backups: BoxBackups
+    life: PostgresLifecycle
+    spec: SandboxSpec
 
     def image(self, box: UUID) -> Path:
         return self.data / "boxes" / f"{box}.img"
@@ -89,7 +92,7 @@ async def host(dsn: str, root: Path) -> AsyncIterator[Host]:
         pytest.fail("install restic to run these tests")
     password = root / "password"
     password.write_text("a password kept elsewhere")
-    async with database(dsn, root) as (_, _, sessions, _):
+    async with database(dsn, root) as (life, artifacts, sessions, _):
         data = root / "data"
         data.mkdir()
         restic = Restic(str(root / "repository"), password, root / "cache")
@@ -99,6 +102,8 @@ async def host(dsn: str, root: Path) -> AsyncIterator[Host]:
             sessions,
             data,
             BoxBackups(BoxBackupRecords(sessions), restic, data),
+            life,
+            await upload(artifacts),
         )
 
 
@@ -269,6 +274,21 @@ def test_a_copy_that_was_never_recorded_is_still_deleted(
             await records.purge(timedelta(0))
             async with subject.sessions() as session:
                 assert await session.get(Box, box) is None
+
+    asyncio.run(exercise())
+
+
+def test_a_box_in_use_when_its_host_was_lost_is_restored(postgres_dsn: str, tmp_path: Path) -> None:
+    async def exercise() -> None:
+        async with host(postgres_dsn, tmp_path) as subject:
+            box = await subject.box("box")
+            subject.write(box, "kept")
+            await subject.backups.back_up()
+            run = await subject.life.submit(OWNER, "run", replace(subject.spec, box_id=box))
+            await subject.lose(database=False)
+            assert (await subject.restore())[box].startswith("restored")
+            assert subject.read(box) == "kept"
+            assert (await subject.boxes.get(OWNER, box)).run_id == run.id
 
     asyncio.run(exercise())
 
