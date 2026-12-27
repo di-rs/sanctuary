@@ -2,8 +2,8 @@
 
 Boxie runs Shish scripts as [durable jobs](../../boxie/docs/run-a-script.md). A
 running script survives a supervisor restart on the same host, and Boxie stores
-its output, saved files and exit status. Boxie's terminals still run Bash. An open
-terminal also survives a supervisor restart, and its client can reconnect.
+its output, saved files and exit status. Boxie's terminals also run Shish. An open
+terminal survives a supervisor restart, and its client can reconnect.
 
 This page records the design behind that integration and the work that remains,
 including Shish terminals, opt-in retries, checkpoints and recovery after losing
@@ -22,7 +22,7 @@ authenticated ownership and capacity limits. The operator selects the image,
 command, environment, and limits through a versioned
 [profile](../../boxie/src/boxie/sandbox/profiles.py); consumers cannot substitute
 an arbitrary image, command, or host path. The supervisor owns Docker access,
-terminal transport, and Temporal workers. The
+terminal transport, and dispatch. The
 [execution contract](../../boxie/docs/execution.md) defines provisioning,
 reconciliation, deadlines, and cleanup.
 
@@ -39,9 +39,8 @@ image or admitted artifact location instead.
 flowchart LR
     User[Consumer and terminal client] --> API[Boxie API: admission and ownership]
     API --> DB[(SQL: admission, jobs, results and outbox)]
-    API <--> Supervisor[Boxie supervisor and Python workers]
+    API <--> Supervisor[Boxie supervisor]
     DB <--> Supervisor
-    Supervisor <--> Temporal[Temporal: lifecycle history]
     Supervisor --> Docker[Docker and gVisor]
     User <-->|terminal through authenticated relay| Supervisor
     Supervisor <-->|PTY bytes| Shell[Shish inside sandbox]
@@ -50,7 +49,7 @@ flowchart LR
 ```
 
 The terminal path shows Shish as the proposed terminal program. Jobs have no PTY;
-the supervisor reads their output from the container's Docker log. Temporal receives lifecycle identifiers and nonsecret facts.
+the supervisor reads their output from the container's Docker log.
 Terminal bytes travel through the supervisor relay, and bounded job results
 are committed to PostgreSQL.
 
@@ -67,51 +66,47 @@ These have different requirements and must have different acceptance tests.
 | Supervisor restart | An open terminal and a running job both continue. The replacement supervisor rejoins the terminal and records the job result. | The same process keeps its shell variables and foreground commands. Output beyond the retained amount is a stream gap. | Reconcile the previous attempt before any replacement; classify unknown results and preserve resource reservations. |
 | Sandbox process/container loss | Lifecycle cleanup can converge; a lost process is not restored. | Files in tmpfs, shell memory, job table, and command progress are lost. | Restart only from durable declared inputs, or use a separately supported checkpoint protocol. |
 | Host loss | Local artifacts, journals, and running processes may be unavailable; no cross-host process recovery is promised. | No automatic migration or resumption. | Off-host durable storage, owner fencing, orphan reconciliation, image availability, and a tested host replacement policy. |
-| Temporal outage | Boxie retains committed commands and enforces local deadlines; new admission is subject to readiness rules. | Shell execution does not gain a bypass around those limits. | Reconcile submitted intent and completion after recovery; never infer execution absence from a timeout. |
+| PostgreSQL outage | Boxie retains committed commands and enforces local deadlines; new admission is subject to readiness rules. | Shell execution does not gain a bypass around those limits. | Reconcile submitted intent and completion after recovery; never infer execution absence from a timeout. |
 | Completion acknowledgement lost | Lifecycle operations reconcile physical facts. | A command may have changed files or external systems before its result was lost. | Record an uncertain outcome; query an authoritative receipt or require an explicit retry decision. |
 
 The terminal protocol provides
 [sequenced output replay](../../boxie/docs/consumer-api.md#connect-a-terminal), not
 screen snapshots, persisted stdin, or process memory. The sandbox retains recent
-output across a supervisor restart, not across its own loss. A lifecycle workflow finishing cleanup says nothing
+output across a supervisor restart, not across its own loss. A finished cleanup says nothing
 about whether a shell command completed successfully.
 
 ## Explicit durable jobs
 
-Prefer runtime-mediated submission: a trusted Boxie worker owns the job lifecycle
+Prefer runtime-mediated submission: the trusted Boxie supervisor owns the job lifecycle
 and runs the admitted workload inside a sandbox. The shell is a workload frontend,
-and Boxie runs the Temporal workers. The shipped
+and Boxie runs the lifecycle. The shipped
 [job contract](../../boxie/docs/consumer-api.md#submit-a-job-and-retrieve-its-result)
 defines submission and result retrieval.
 
 | Design | Benefit | Cost and decision |
 | --- | --- | --- |
-| Boxie-mediated jobs | Reuses admission, ownership, profile snapshots, SQL fences, supervisor isolation, and existing Python SDK workers. | Add explicit job/attempt state and durable input/output contracts. Recommended starting point. |
-| Workers embedded in shish or each sandbox | Can expose shell-specific operations directly as activities. | Requires sandbox access to control credentials/network, worker routing and versioning, and recovery after worker/sandbox loss. Conflicts with the current trust boundary; reject as the initial design. |
+| Boxie-mediated jobs | Reuses admission, ownership, profile snapshots, SQL fences, and supervisor isolation. | Add explicit job/attempt state and durable input/output contracts. Recommended starting point. |
+| Workers embedded in shish or each sandbox | Can expose shell-specific operations directly as durable steps. | Requires sandbox access to control credentials/network, routing and versioning of those workers, and recovery after worker/sandbox loss. Conflicts with the current trust boundary; reject as the initial design. |
 | Detached process manager or terminal multiplexer | Useful for client disconnects while a host and process survive. | Does not provide host-loss recovery, side-effect reconciliation, or checkpointing. May complement terminal UX, not replace durable jobs. |
 | Application checkpoints | Can resume supported long-running programs from durable progress. | Each program needs checkpoint validation and restore semantics. Do not infer support for arbitrary commands or pipelines. |
 | Process/container checkpointing | Could preserve selected process state. | Requires a separate feasibility study for gVisor, kernel/runtime compatibility, open files, sockets, and restored credentials. No current support claim. |
 
-[Temporal replay](https://docs.temporal.io/workflow-execution#replay) reconstructs
-workflow decisions from recorded events. It does not capture a subprocess's
-memory, file descriptors, or shell AST evaluation position. Run external effects
-in activities controlled by the supervisor, with workflows coordinating identifiers
-and decisions. [Activity execution](https://docs.temporal.io/activity-execution)
-can retry work; the activity must reconcile an attempt instead of blindly launching
-a second process.
+Boxie's lifecycle records describe a run's state. They do not capture a subprocess's
+memory, file descriptors, or shell AST evaluation position. A retried step must
+reconcile an earlier attempt instead of blindly launching a second process.
 
 ### Identity, ownership, and immutable inputs
 
 A durable submission needs an owner-scoped job ID and idempotency key, with a
 canonical immutable specification. Changed specifications under the same key
 must conflict. Each execution attempt needs its own ID, sandbox generation,
-owner/host fence, start intent, observed start, and completion receipt. A workflow
-run ID alone is not a command identity or evidence that a process started once.
+owner/host fence, start intent, observed start, and completion receipt. A
+container ID alone is not a command identity or evidence that a process started once.
 
 The specification must pin image digest, shish/Brush version, mode, artifact
 hashes, working directory, arguments, approved environment version, locale,
 resource limits, and retry policy. Secret references need explicit version and
-rotation rules without persisting the secret in workflow data. Recovery cannot
+rotation rules without persisting the secret in the job record. Recovery cannot
 silently use a different image, mutable `PATH`, or current shell environment.
 Do not snapshot a live interactive shell implicitly; require declared inputs.
 
@@ -147,27 +142,20 @@ not evidence that an effect never happened.
 Cancellation records desired stop durably, fences new starts, signals the owned
 process group, escalates within a bound, and confirms cleanup. Preserve an
 absolute deadline across attempts; a retry must not reset it. Keep resource,
-output, idle, attachment, and job deadlines distinct. Workflow cancellation is
-not a substitute for signalling and observing processes. Temporal's
-[Python error handling](https://docs.temporal.io/develop/python/best-practices/error-handling)
-provides retry/failure controls; product-specific retry eligibility remains ours.
+output, idle, attachment, and job deadlines distinct. Recording a
+stop is not a substitute for signalling and observing processes.
 
 ### Credentials and sensitive data
 
-Keep Temporal certificates, Docker access, SQL credentials, and consumer/control
-credentials outside the sandbox. Boxie's current
-[Temporal deployment](../../boxie/docs/temporal.md#trust-and-private-transport)
-treats admitted mTLS clients as fully trusted administrators; a namespace is not
-an authorization boundary.
+Keep Docker access, SQL credentials, and consumer/control
+credentials outside the sandbox.
 
-Persist only approved opaque IDs and bounded nonsecret facts in workflow inputs,
-results, signals, heartbeats, errors, memo, and search attributes. Resolve sensitive
-specifications inside trusted activities from an access-controlled store. Keep
+Persist only approved opaque IDs and bounded nonsecret facts in the journal, commands and
+errors. Resolve sensitive specifications inside the supervisor from an
+access-controlled store. Keep
 terminal input/output, command text containing secrets, environment values, and
-checkpoint contents out of history, logs, and metrics. Redact failures before
-crossing the activity boundary. Output/checkpoint storage needs encryption,
-owner authorization, retention, deletion, and size limits independently of
-Temporal history retention.
+checkpoint contents out of logs and metrics. Output/checkpoint storage needs encryption,
+owner authorization, retention, deletion, and size limits of its own.
 
 ## Implementation stages
 
@@ -182,13 +170,12 @@ Dependencies indicate the order in which the guarantees can be established.
 | D02 | Shish terminal transport gate; depends on D01. | PTY sizing, signals, foreground groups, disconnect/reconnect, stream gaps, deadlines, and supervisor restart showing no false resume claim. |
 | D03 | Owner-scoped durable job/attempt schema and submission contract. | Changed-key conflicts, immutable inputs, generation fences, outcome-unknown states, and migration tests; no command execution yet. |
 | D04 | Durable input/output storage and publication; depends on D03. | Owner isolation, checksums, quotas, partial publication, crash consistency, and retention. |
-| D05 | Supervisor-mediated job lifecycle; depends on D03–D04. | Lost start/completion acknowledgements reconcile without duplicate launch; workflow replay and worker-version tests. |
+| D05 | Supervisor-mediated job lifecycle; depends on D03–D04. | Lost start/completion acknowledgements reconcile without duplicate launch. |
 | D06 | Cancellation and absolute deadline enforcement; depends on D05. | Stop/start races, descendants, dependency outages, and cleanup accounting. |
-| D07 | Opt-in retry policies and external receipts; depends on D05–D06. | Non-idempotent append example remains unknown instead of rerunning; deduplicated job type survives repeated activity delivery. |
+| D07 | Opt-in retry policies and external receipts; depends on D05–D06. | Non-idempotent append example remains unknown instead of rerunning; deduplicated job type survives repeated dispatch. |
 | D08 | Host-loss recovery; depends on D04–D07. | Lost local disk, fenced former owner, off-host restore, orphan cleanup, and pinned environment recreation. |
 | D09 | One application checkpoint protocol; depends on D05. | Checkpoint integrity/version checks, interrupted publication, and measured restoration of that application only. |
 | D10 | Credential/data-flow and operational release gate; depends on the selected implementation scope. | No sandbox control credentials; sensitive payload/history audit, restore drills, operator runbooks, and retention checks. |
 
-The design reuses Boxie's [workflow payload boundary](../../boxie/src/boxie/temporal/contracts.py)
-and Python Temporal workers. Boxie's execution contract records the verified
+Boxie's [execution contract](../../boxie/docs/execution.md) records the verified
 recovery cases.

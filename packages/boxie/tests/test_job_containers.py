@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from boxie.dispatch.operations import CleanupPending, LifecycleOperations
 from boxie.domain.errors import BoxieError
 from boxie.domain.lifecycle import EnsureRequest
 from boxie.domain.models import TerminationReason
@@ -14,12 +15,9 @@ from boxie.sandbox import capture_binary
 from boxie.sandbox.execution.job import JobRunner
 from boxie.sandbox.execution.sandbox import SandboxExecution
 from boxie.sandbox.execution.supervisor import Supervisor
-from boxie.temporal.activities import LifecycleActivities
-from boxie.temporal.contracts import StopRequest
 from boxie_test_support.execution import Daemon
 from boxie_test_support.supervisor import Clock
 from lifecycle_support import setup
-from temporalio.exceptions import ApplicationError
 
 
 @pytest.mark.parametrize("limits", [{"pids": 1}, {"nofile": 8}])
@@ -276,7 +274,7 @@ def test_an_outage_at_startup_keeps_a_finished_job_past_its_deadline(
     asyncio.run(exercise())
 
 
-def test_an_expired_workflow_waits_for_the_result_of_a_finished_job(tmp_path: Path) -> None:
+def test_an_expired_job_waits_for_the_result_of_a_finished_job(tmp_path: Path) -> None:
     async def exercise() -> None:
         replacement, request, _, clock, runner = await left_running(tmp_path, running=False)
         clock.advance_wall(3601)
@@ -293,18 +291,18 @@ def test_an_expired_workflow_waits_for_the_result_of_a_finished_job(tmp_path: Pa
         repository.load_request.return_value = SimpleNamespace(
             sandbox_id=request.ref.id, principal=request.principal, spec=request.spec
         )
-        activities = LifecycleActivities(repository, replacement)
-        expired = StopRequest(sandbox_id=str(request.ref.id), reason="expired")
+        operations = LifecycleOperations(repository, replacement)
+        expired = request.ref.id, TerminationReason.EXPIRED
         await replacement.start()
         try:
             for _ in range(2):
-                with pytest.raises(ApplicationError, match="result pending"):
-                    await activities.request_stop(expired)
+                with pytest.raises(CleanupPending, match="result pending"):
+                    await operations.request_stop(*expired)
             repository.terminate.assert_not_awaited()
             runner.collect.assert_called_once()
             finished.set()
             await asyncio.sleep(0)
-            await activities.request_stop(expired)
+            await operations.request_stop(*expired)
             repository.terminate.assert_awaited_once()
         finally:
             await replacement.close()
@@ -312,7 +310,7 @@ def test_an_expired_workflow_waits_for_the_result_of_a_finished_job(tmp_path: Pa
     asyncio.run(exercise())
 
 
-def test_an_expired_workflow_stops_waiting_for_an_unreadable_result(tmp_path: Path) -> None:
+def test_an_expired_job_stops_waiting_for_an_unreadable_result(tmp_path: Path) -> None:
     async def exercise() -> None:
         replacement, request, _, clock, runner = await left_running(tmp_path, running=False)
         runner.collect.side_effect = lambda execution, _: setattr(

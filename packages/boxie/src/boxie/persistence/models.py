@@ -209,7 +209,7 @@ class JobResult(SQLModel, table=True):
 
 class CapacitySlot(SQLModel, table=True):
     __tablename__ = "capacity_slots"
-    __table_args__ = (CheckConstraint(column("slot").between(1, 8), name="capacity_range"),)
+    __table_args__ = (CheckConstraint(column("slot") > 0, name="capacity_range"),)
 
     slot: int = Field(primary_key=True)
     sandbox_id: UUID | None = Field(

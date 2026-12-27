@@ -8,18 +8,16 @@ one caller, not a runtime dependency.
 ## Request and execution ownership
 
 The API authenticates consumers and commits admission, ownership, and capacity to
-PostgreSQL. A durable outbox bridges that transaction to Temporal. The supervisor
-embeds the workflow workers and alone owns Docker access, artifact files, and PTY
-connections. Its local journal records execution intent before container creation.
+PostgreSQL. The supervisor takes committed work from there
+([dispatch decision](dispatch-decision.md)) and alone owns Docker access, artifact files,
+and PTY connections. Its local journal records execution intent before container creation.
 
 ```mermaid
 flowchart LR
     Consumer --> API[Boxie API]
     API --> SQL[(PostgreSQL and outbox)]
-    API --> Temporal
     API <--> Supervisor
-    Temporal <--> Supervisor[Supervisor and workers]
-    Supervisor --> SQL
+    Supervisor <-->|commands and observations| SQL
     Supervisor --> Files[Artifacts and journal]
     Supervisor --> Docker[Docker with gVisor]
 ```
@@ -51,8 +49,7 @@ directory, so it does not depend on any container. PostgreSQL records who owns
 the box and which sandbox may use it.
 
 Database migrations and retention belong to [database operations](database.md).
-Temporal server maintenance is a [separate operating task](temporal.md), independent
-of ordinary Boxie releases. [Deployment](deployment.md) covers installation and
+[Deployment](deployment.md) covers installation and
 [observability](observability.md) covers diagnostics.
 
 ## Source organization
@@ -64,6 +61,8 @@ API. Routes receive those interfaces directly.
 
 The supervisor implementation is grouped by responsibility:
 
+- `dispatch/`: the outbox scan, one lifecycle task per unfinished sandbox, and
+  twice-daily maintenance.
 - `sandbox/execution/`: coordination, one execution owner per sandbox, journal,
   provisioning, physical reconciliation and retention.
 - `sandbox/terminal/`: in-container PTY protocol, bounded replay and WebSocket session delivery.

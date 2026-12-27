@@ -13,7 +13,7 @@ from uuid import uuid4
 import httpx
 import pytest
 import yaml
-from run_integration import ROOT, ProductionStack, command
+from run_integration import ROOT, command
 
 
 def test_collection_observer_reaches_actual_supervisor_bootstrap(
@@ -44,7 +44,7 @@ def test_collection_observer_reaches_actual_supervisor_bootstrap(
         config.SupervisorConfig,
         "from_file",
         lambda _: SimpleNamespace(
-            lifecycle=SimpleNamespace(postgres_dsn_file="unused"),
+            postgres_dsn_file="unused",
             data_dir=tmp_path,
             artifact_quota=None,
             container_runtime="runsc",
@@ -103,10 +103,7 @@ def test_native_journal_check_requires_structured_supervisor_error() -> None:
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("service, target", [("api", 8090), ("temporal", 7233)])
-def test_native_published_endpoint_survives_process_restart(
-    tmp_path: Path, service: str, target: int
-) -> None:
+def test_native_published_endpoint_survives_process_restart() -> None:
     # Exercise the actual native fixture's publish specification against Docker.
     config = yaml.safe_load(
         (ROOT / "packages/boxie/native-test/compose.test.yml").read_text().replace("!override", "")
@@ -117,14 +114,6 @@ def test_native_published_endpoint_survives_process_restart(
     publish = Template(config["services"]["api"]["ports"][0]).substitute(
         BOXIE_TEST_API_PORT=str(port)
     )
-    if service == "temporal":
-        ProductionStack(tmp_path).write_overrides()
-        # This read extracts only the port scalar, without applying Compose merges.
-        # Keep the actual override file/tag unchanged for Docker Compose itself.
-        override = yaml.safe_load(
-            (tmp_path / "temporal-override.yml").read_text().replace("!override", "")
-        )
-        publish = override["services"]["temporal"]["ports"][0]
     name = "boxie-port-" + uuid4().hex
     script = """
 import sys
@@ -150,10 +139,10 @@ HTTPServer(('0.0.0.0', int(sys.argv[1])), Handler).serve_forever()
                 "python",
                 "-c",
                 script,
-                str(target),
+                "8090",
             ]
         )
-        endpoint = command(["docker", "port", name, f"{target}/tcp"])
+        endpoint = command(["docker", "port", name, "8090/tcp"])
         with httpx.Client(timeout=1, trust_env=False) as client:
             for _ in range(60):
                 try:
@@ -165,8 +154,8 @@ HTTPServer(('0.0.0.0', int(sys.argv[1])), Handler).serve_forever()
                 pytest.fail("fixture HTTP dependency status never became reachable")
             command(["docker", "kill", name])
             command(["docker", "start", name])
-            restarted = command(["docker", "port", name, f"{target}/tcp"])
-            print(f"published {service} endpoint: before={endpoint}, after={restarted}")
+            restarted = command(["docker", "port", name, "8090/tcp"])
+            print(f"published endpoint: before={endpoint}, after={restarted}")
             assert restarted == endpoint, "restart invalidated existing host clients"
             for _ in range(60):
                 try:
@@ -178,30 +167,6 @@ HTTPServer(('0.0.0.0', int(sys.argv[1])), Handler).serve_forever()
                 pytest.fail("restarted endpoint unreachable; this is not a dependency 503")
     finally:
         command(["docker", "rm", "--force", "--volumes", name])
-
-
-def test_temporal_publish_parser_reaches_docker_without_removing_compose_tags(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import sys
-
-    class ReachedDocker(Exception):
-        pass
-
-    calls: list[list[str]] = []
-
-    def stop_at_docker(args: list[str]) -> str:
-        calls.append(args)
-        if args[1] == "run":
-            raise ReachedDocker
-        return ""
-
-    monkeypatch.setattr(sys.modules[__name__], "command", stop_at_docker)
-    with pytest.raises(ReachedDocker):
-        test_native_published_endpoint_survives_process_restart(tmp_path, "temporal", 7233)
-    publish = calls[0][calls[0].index("--publish") + 1]
-    assert publish.startswith("127.0.0.1:") and publish.endswith(":7233")
-    assert "logging: !override" in (tmp_path / "temporal-override.yml").read_text()
 
 
 @pytest.mark.parametrize("still_exists", [False, True])
@@ -250,6 +215,7 @@ def test_readiness_probe_exports_only_allowlisted_booleans(monkeypatch: pytest.M
                         "docker": True,
                         "postgres": False,
                         "execution": False,
+                        "dispatch": True,
                         "private": secret,
                     },
                     "private": secret,
@@ -275,7 +241,7 @@ def test_readiness_probe_exports_only_allowlisted_booleans(monkeypatch: pytest.M
     data = json.loads(output.getvalue())
     assert data["supervisor"] == {
         "status": 503,
-        "dependencies": {"docker": True, "postgres": False, "execution": False},
+        "dependencies": {"docker": True, "postgres": False, "execution": False, "dispatch": True},
     }
     assert data["dependencies"]["boxie_dependency_ready"]["supervisor"] == 0
 

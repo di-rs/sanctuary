@@ -34,7 +34,7 @@ def test_services_see_only_their_own_secrets_and_stay_private() -> None:
         for volume in volumes:
             if volume["source"] == "state" and name != "setup":
                 assert volume["read_only"]
-                assert volume["volume"]["subpath"] in {"api", "supervisor", "postgres", "temporal"}
+                assert volume["volume"]["subpath"] in {"api", "supervisor", "postgres"}
         # Setup has no network. Only the API joins the network that publishes a port.
         networks = set(service.get("networks") or ())
         if name != "setup":

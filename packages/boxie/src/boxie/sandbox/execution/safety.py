@@ -1,4 +1,4 @@
-"""Local deadline and journal enforcement, independent of Temporal scheduling."""
+"""Local deadline and journal enforcement, independent of PostgreSQL."""
 
 import asyncio
 from contextvars import Context

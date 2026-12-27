@@ -1,4 +1,4 @@
-"""Sandbox ownership and observation facts shared by supervisor and orchestration."""
+"""Sandbox ownership and observation facts shared by the supervisor and PostgreSQL."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -18,7 +18,7 @@ from boxie.domain.models import (
 
 @dataclass(frozen=True)
 class SandboxRequest:
-    """Sensitive repository result. Never serialize this into workflow history."""
+    """Sensitive repository result. Never log it or send it to another service."""
 
     sandbox_id: UUID
     principal: Principal
@@ -31,6 +31,9 @@ class SandboxRequest:
     absolute_deadline: datetime
     desired_stop: bool
     reason: TerminationReason | None
+    state: SandboxState = SandboxState.ACCEPTED
+    cleaned: bool = False
+    was_ready: bool = False
 
 
 @dataclass(frozen=True)

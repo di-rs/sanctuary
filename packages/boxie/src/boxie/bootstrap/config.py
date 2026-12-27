@@ -9,9 +9,10 @@ from pathlib import Path
 from typing import Any, Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
+from boxie.application.admission import MAX_CAPACITY
 from boxie.domain.models import LifetimePolicy, SupervisorIdentity
 from boxie.domain.policy import validate_policy
 from boxie.persistence.artifacts import ArtifactQuota
@@ -83,7 +84,7 @@ class SupervisorConfig(FileOwnedSettings):
     bind_host: str = "127.0.0.1"
     bind_port: int = 8091
     postgres_dsn_file: Path | None = None
-    lifecycle: LifecycleConfig | None = None
+    capacity: int = Field(default=8, ge=1, le=MAX_CAPACITY)
     artifact_quota: ArtifactQuota = Field(default_factory=ArtifactQuota)
     box_idle_days: int = Field(default=30, ge=1, le=3650)
     # runc shares the host kernel with the workload. Only a disposable local stack may use it.
@@ -99,8 +100,6 @@ class SupervisorConfig(FileOwnedSettings):
     @classmethod
     def from_file(cls, path: Path) -> SupervisorConfig:
         data = json.loads(path.read_text())
-        if "lifecycle" in data:
-            data["lifecycle"] = LifecycleConfig.from_deployment(data["lifecycle"])
         if "artifact_quota" in data:
             data["artifact_quota"] = validate_file_model(ArtifactQuota, data["artifact_quota"])
         identity = data.pop("identity")
@@ -110,33 +109,3 @@ class SupervisorConfig(FileOwnedSettings):
         if "policy_maximum" in data:
             data["policy_maximum"] = LifetimePolicy(**data["policy_maximum"])
         return validate_file_model(cls, data)
-
-
-class LifecycleConfig(BaseModel):
-    """Explicit inputs for the coordinated lifecycle composition; no migration hook.
-
-    API and supervisor use separate Temporal client identities. The supervisor
-    remains the sole Docker and artifact filesystem owner.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid", hide_input_in_errors=True)
-
-    postgres_dsn_file: Path
-    temporal_address: str = Field(min_length=1)
-    temporal_server_name: str = Field(min_length=1)
-    temporal_ca_file: Path
-    temporal_cert_file: Path
-    temporal_key_file: Path
-    temporal_namespace: str = Field(default="boxie", min_length=1)
-
-    @classmethod
-    def from_deployment(cls, values: dict[str, Any]) -> Self:
-        external = {
-            field: os.environ["BOXIE_" + field.upper()]
-            for field in cls.model_fields
-            if field.startswith("temporal_") and "BOXIE_" + field.upper() in os.environ
-        }
-        return validate_file_model(cls, external | values)
-
-
-SupervisorConfig.model_rebuild()

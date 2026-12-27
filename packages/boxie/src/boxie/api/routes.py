@@ -1,7 +1,6 @@
 """Consumer schemas exclude all supervisor ownership and privileged configuration."""
 
 import hashlib
-from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from typing import Annotated, cast
 from uuid import UUID
@@ -14,7 +13,7 @@ from boxie.api.downloads import JobDownloads
 from boxie.application.ports import ArtifactAccess, BoxAccess, JobAccess, Lifecycle
 from boxie.contracts.boxes import BoxList, BoxView, CreateBox
 from boxie.contracts.consumer import ConsumerView, CreateSandboxWire, ViewWire
-from boxie.contracts.jobs import CreateJob, JobCancellationView, JobResultView, JobState, JobView
+from boxie.contracts.jobs import CreateJob, JobCancellationView, JobResultView, JobView
 from boxie.domain.models import Principal, TerminationReason
 
 
@@ -25,7 +24,6 @@ def principal(request: Request) -> Principal:
 def routes(
     lifecycle: Lifecycle,
     artifacts: ArtifactAccess,
-    deliver: Callable[[UUID], Awaitable[None]] | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -58,8 +56,6 @@ def routes(
         idempotency_key: Annotated[str, Header(min_length=1, max_length=200)],
     ) -> ViewWire:
         view = await lifecycle.submit(principal(request), idempotency_key, body.domain())
-        if deliver is not None:
-            await deliver(view.id)
         return ViewWire.from_domain(view)
 
     @router.get("/v1/sandboxes/{sandbox_id}")
@@ -71,16 +67,12 @@ def routes(
         view = await lifecycle.terminate(
             principal(request), sandbox_id, TerminationReason.REQUESTED
         )
-        if deliver is not None:
-            await deliver(view.id)
         return ViewWire.from_domain(view)
 
     return router
 
 
-def job_routes(
-    jobs: JobAccess, deliver: Callable[[UUID], Awaitable[None]] | None, downloads: JobDownloads
-) -> APIRouter:
+def job_routes(jobs: JobAccess, downloads: JobDownloads) -> APIRouter:
     router = APIRouter(prefix="/v1/jobs")
 
     @router.post("", status_code=202)
@@ -89,10 +81,7 @@ def job_routes(
         request: Request,
         idempotency_key: Annotated[str, Header(min_length=1, max_length=200)],
     ) -> JobView:
-        job = await jobs.submit_job(principal(request), idempotency_key, body.domain())
-        if deliver is not None and job.state == "queued":
-            await deliver(job.id)
-        return job
+        return await jobs.submit_job(principal(request), idempotency_key, body.domain())
 
     @router.get("/{job_id}")
     async def get_job(job_id: UUID, request: Request) -> JobView:
@@ -100,14 +89,7 @@ def job_routes(
 
     @router.delete("/{job_id}")
     async def cancel_job(job_id: UUID, request: Request) -> JobCancellationView:
-        job = await jobs.cancel_job(principal(request), job_id)
-        if (
-            deliver is not None
-            and job.cleanup_pending
-            and job.state not in (JobState.SUCCEEDED, JobState.FAILED)
-        ):
-            await deliver(job.id)
-        return job
+        return await jobs.cancel_job(principal(request), job_id)
 
     @router.get("/{job_id}/result")
     async def get_result(job_id: UUID, request: Request, response: Response) -> JobResultView:

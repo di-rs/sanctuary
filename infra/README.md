@@ -1,7 +1,7 @@
 # Run Boxie on a laptop, in CI or on a server
 
 [compose.yml](compose.yml) starts Boxie with everything it needs: the API, the
-supervisor, PostgreSQL and Temporal. Laptops, CI and the server all use this
+supervisor and PostgreSQL. Laptops, CI and the server all use this
 one file. They differ in where the images come from.
 
 | Where | How it starts | Images |
@@ -85,6 +85,11 @@ uv run --package boxie boxie run steps.sh
 | Apply the same release again | `rm /opt/sanctuary/.git/sanctuary-applied`, then the command above |
 | List running sandboxes | `docker ps --filter label=boxie.host=sanctuary` |
 
+Boxie runs at most eight sandboxes at once. To change that, add a line such as
+`BOXIE_CAPACITY=12` to [release.env](release.env). The
+[capacity notes](../packages/boxie/docs/configuration.md#capacity) say how much memory
+each one needs.
+
 A release does not touch Docker's settings, gVisor or the timer's own unit files.
 Run `bash /opt/sanctuary/infra/server/setup.sh` again after a release that changes
 [server/](server). Running scripts and open terminals continue through it.
@@ -119,14 +124,12 @@ saved boxes and credentials for good.
 
 ## What the services can reach
 
-A setup container creates the installation's certificates and credentials on
-the first start. Each service mounts only its own part of them, and none mounts
-the key that signs certificates.
+A setup container creates the installation's credentials on the first start. Each
+service mounts only its own part of them.
 
 - Only the API publishes a port, on loopback. The other services share an
   internal network with no route out.
-- Boxie and Temporal have separate PostgreSQL logins. Neither can open the
-  other's database.
+- Boxie's PostgreSQL login is not an administrator and can open only its own database.
 - Only the supervisor has the Docker socket, which is equivalent to root on the
   host.
 - The supervisor attaches [saved boxes](../packages/boxie/docs/boxes.md) to the
@@ -135,7 +138,7 @@ the key that signs certificates.
   the output of running scripts. Protect and dispose of it accordingly. Terminal output
   stays in the sandbox's memory.
 
-Certificates are valid for ten years and are not rotated. The
+The
 [threat model](../docs/thread-model.md) covers the boundaries in full.
 
 [Boxie documentation](../packages/boxie/README.md#documentation)

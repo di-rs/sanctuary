@@ -38,9 +38,6 @@ def main() -> None:
     )
     parser.add_argument("--profiles", default="/etc/boxie/profiles.json")
     parser.add_argument("--postgres-dsn", default="/run/secrets/postgres-dsn")
-    parser.add_argument("--temporal-address", default="temporal:7233")
-    parser.add_argument("--temporal-server-name", default="temporal")
-    parser.add_argument("--temporal-namespace", default="boxie")
     args = parser.parse_args()
     if not args.data_dir.is_absolute():
         parser.error("--data-dir must be an absolute daemon-host path")
@@ -60,20 +57,10 @@ def main() -> None:
     if args.job_profile is not None:
         job_policy.setdefault("profile_grants", {})[args.consumer_id] = args.job_profile
     identity = {"installation_id": str(args.installation_id), "host_id": args.host_id}
-    lifecycle = {
-        "postgres_dsn_file": args.postgres_dsn,
-        "temporal_address": args.temporal_address,
-        "temporal_server_name": args.temporal_server_name,
-        "temporal_namespace": args.temporal_namespace,
-        "temporal_ca_file": "/run/secrets/temporal-ca.pem",
-        "temporal_cert_file": "/run/secrets/temporal-client.pem",
-        "temporal_key_file": "/run/secrets/temporal-client.key",
-    }
     configurations = {
         "supervisor.json": {
             "data_dir": str(args.data_dir),
             "postgres_dsn_file": args.postgres_dsn,
-            "lifecycle": lifecycle,
             "profiles_file": args.profiles,
             "credential_file": args.supervisor_credential,
             "identity": {"installation_id": str(args.installation_id), "host_id": args.host_id},
@@ -82,7 +69,7 @@ def main() -> None:
         "api.json": {
             "release": "local",
             "identity": identity,
-            "lifecycle": lifecycle,
+            "postgres_dsn_file": args.postgres_dsn,
             "supervisor_url": args.supervisor_url,
             "supervisor_credential_file": args.supervisor_credential,
             "consumer_credential_files": credentials,

@@ -1,7 +1,7 @@
 """Disposable Compose UI development runtime; never part of service composition.
 
 Real CLI binaries and PTYs run inside the development container. The test network
-supplies Boxie's transport, but this is not a gVisor or Temporal lifecycle test.
+supplies Boxie's transport, but this is not a gVisor or supervisor lifecycle test.
 """
 
 import asyncio

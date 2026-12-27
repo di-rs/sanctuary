@@ -11,6 +11,8 @@ from boxie.contracts.common import ConsumerId, Positive
 
 Workspace = Annotated[int, Field(strict=True, ge=MIN_WORKSPACE_BYTES, multiple_of=4096)]
 DependencyCheck = Callable[[], Awaitable[bool]]
+# The supervisor journals at most 128 sandboxes, including recently finished ones.
+MAX_CAPACITY = 64
 
 
 class AdmissionReadiness(BaseModel):
@@ -51,8 +53,8 @@ class JobPolicy(BaseModel):
     # Small installations may reserve the first slots for a trusted consumer.
     # Other installations continue to share the complete pool.
     priority_consumers: frozenset[ConsumerId] = frozenset()
-    reserved_slots: int = Field(default=0, ge=0, le=7)
-    per_consumer_slots: int = Field(default=8, ge=1, le=8)
+    reserved_slots: int = Field(default=0, ge=0, lt=MAX_CAPACITY)
+    per_consumer_slots: int | None = Field(default=None, ge=1, le=MAX_CAPACITY)
 
     @field_validator("profile_grants")
     @classmethod

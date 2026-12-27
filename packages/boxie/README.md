@@ -40,7 +40,7 @@ choose arbitrary commands, environment settings, or isolation profiles.
 ## Run a deployment
 
 Start with the [infrastructure guide](docs/deployment.md). You need PostgreSQL,
-Temporal, private credentials, and a native Linux host with gVisor (`runsc`).
+private credentials, and a native Linux host with gVisor (`runsc`).
 Docker Desktop can build images, but it cannot validate the required isolation.
 
 The [configuration guide](docs/configuration.md) contains supervisor and API
@@ -72,6 +72,6 @@ Passing local tests does not establish production readiness.
 - [Database](docs/database.md)
 - [Observability](docs/observability.md)
 - [Deployment](docs/deployment.md)
-- [Temporal](docs/temporal.md)
+- [Dispatch decision](docs/dispatch-decision.md)
 
 [All projects](../../README.md)

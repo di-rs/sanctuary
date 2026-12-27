@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from boxie.bootstrap.config import SupervisorConfig, read_credential
-from boxie.bootstrap.dependencies import database_for, temporal_client
+from boxie.bootstrap.dependencies import database_for
 from boxie.persistence.postgres_artifacts import PostgresArtifactStore
 
 if TYPE_CHECKING:
@@ -30,6 +30,7 @@ def create_supervisor_app(
     *,
     credential: bytes,
     workers: Callable[[], AbstractAsyncContextManager[None]] | None = None,
+    dispatch_ready: Callable[[], bool] | None = None,
     request_completed: Callable[[str, str, str, float], None] | None = None,
 ) -> FastAPI:
     """Compose process services; the HTTP adapter receives only its required ports."""
@@ -51,6 +52,7 @@ def create_supervisor_app(
             "docker": docker_ready,
             "postgres": sql_ready,
             "execution": supervisor.execution_ready,
+            **({"dispatch": dispatch_ready()} if dispatch_ready is not None else {}),
         }
 
     @asynccontextmanager
@@ -75,8 +77,8 @@ def create_supervisor_app(
 def _main(metrics: Metrics, config_path: Path) -> None:
     import uvicorn
 
-    from boxie.bootstrap.workers import embedded_workers
-    from boxie.observability.activity_context import build_activity_context_resolver
+    from boxie.bootstrap.workers import create_dispatcher, dispatching
+    from boxie.observability.origins import build_origin_lookup
     from boxie.observability.process import (
         background,
         supervisor_cache,
@@ -86,6 +88,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
     from boxie.persistence.boxes import BoxRecords
     from boxie.persistence.database import database
     from boxie.persistence.jobs import JobReceipts
+    from boxie.persistence.notifications import command_notifications
     from boxie.persistence.postgres import PostgresLifecycle
     from boxie.persistence.start_guard import PostgresStartGuard
     from boxie.sandbox.docker import DockerBackend
@@ -96,14 +99,14 @@ def _main(metrics: Metrics, config_path: Path) -> None:
 
     config = SupervisorConfig.from_file(config_path)
 
-    if config.lifecycle is None:
-        raise ValueError("supervisor requires PostgreSQL and Temporal lifecycle configuration")
+    if config.postgres_dsn_file is None:
+        raise ValueError("supervisor requires a PostgreSQL credential file")
     if config.container_runtime != "runsc":
         logging.getLogger("boxie.bootstrap.supervisor").warning(
             "sandboxes run without gVisor isolation; use this only for local development"
         )
-    lifecycle = config.lifecycle
-    dsn_file = lifecycle.postgres_dsn_file
+    dsn_file = config.postgres_dsn_file
+    dsn = read_credential(dsn_file, allow_spaces=True).decode()
 
     async def run() -> None:
         install_asyncio_handler(log_dispatcher())
@@ -114,7 +117,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
         async with (
             database_for(dsn_file) as sessions,
             database(
-                read_credential(dsn_file, allow_spaces=True).decode(),
+                dsn,
                 pool_size=1,
                 max_overflow=0,
                 pool_timeout=0.1,
@@ -148,23 +151,27 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                 return supervisor.execution_ready
 
             repository = PostgresLifecycle(
-                sessions, supervisor, config.identity, local_ready, diagnostics=metrics.transition
+                sessions,
+                supervisor,
+                config.identity,
+                local_ready,
+                diagnostics=metrics.transition,
+                capacity=config.capacity,
             )
-            client = await temporal_client(lifecycle)
+            dispatcher = create_dispatcher(
+                repository,
+                supervisor,
+                listen=lambda: command_notifications(dsn),
+                origin=build_origin_lookup(telemetry_sessions),
+            )
             credential = read_credential(config.credential_file)
             app = create_supervisor_app(
                 supervisor,
                 artifacts,
                 credential=credential,
                 request_completed=metrics.http_completed,
-                workers=lambda: embedded_workers(
-                    client,
-                    repository,
-                    supervisor,
-                    artifacts,
-                    boxes,
-                    context_resolver=build_activity_context_resolver(telemetry_sessions),
-                ),
+                workers=lambda: dispatching(dispatcher, artifacts, boxes),
+                dispatch_ready=lambda: dispatcher.ready,
             )
 
             def reload_profiles() -> None:
@@ -192,7 +199,7 @@ def _main(metrics: Metrics, config_path: Path) -> None:
                     )
                 )
                 async with background(
-                    supervisor_cache(metrics, supervisor),
+                    supervisor_cache(metrics, supervisor, dispatcher),
                     supervisor_dependencies(metrics, supervisor, sessions),
                 ):
                     await server.serve()

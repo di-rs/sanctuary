@@ -68,7 +68,6 @@
       "enum": [
         "boxie",
         "uvicorn",
-        "temporalio",
         "dependency"
       ]
     },
@@ -80,24 +79,16 @@
       "type": "string",
       "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
     },
-    "run_id": {
-      "type": "string",
-      "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-    },
     "operation_id": {
       "type": "string",
       "pattern": "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
-    },
-    "workflow_id": {
-      "type": "string",
-      "pattern": "^boxie/sandbox/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$"
     },
     "consumer_id": {
       "type": "string",
       "maxLength": 64,
       "description": "Reserved for a service-owned finite configuration allowlist; current producers omit it."
     },
-    "activity_attempt": {
+    "attempt": {
       "type": "integer",
       "minimum": 0,
       "maximum": 2147483647

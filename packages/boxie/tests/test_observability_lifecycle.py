@@ -222,34 +222,21 @@ def test_rollback_and_diagnostic_failure_preserve_commit_semantics(
 
 
 @pytest.mark.integration
-def test_real_sql_http_worker_history_replay_does_not_emit(
+def test_real_sql_http_dispatch_emits_each_outcome_once(
     postgres_dsn: str,
-    temporal_stack: object,
     tmp_path: Path,
 ) -> None:
-    from typing import Any, cast
     from uuid import UUID
 
-    from boxie.bootstrap.workers import embedded_workers
-    from boxie.observability.activity_context import build_activity_context_resolver
+    from boxie.bootstrap.workers import dispatching
     from boxie.observability.metrics import Metrics
+    from boxie.observability.origins import build_origin_lookup
     from boxie.observability.snapshot import operational_snapshot
-    from boxie.temporal.workflows import SandboxLifecycle
     from boxie_test_support.api import artifact, ready
-    from temporal_support import lifecycle_stack, tls
-    from temporalio.client import Client
-    from temporalio.contrib.pydantic import pydantic_data_converter
-    from temporalio.worker import Replayer
+    from dispatch_support import lifecycle_stack
 
     async def exercise() -> None:
-        fixture = cast(Any, temporal_stack)
-        client = await Client.connect(
-            fixture.address,
-            namespace="boxie",
-            tls=tls(fixture, "boxie-supervisor"),
-            data_converter=pydantic_data_converter,
-        )
-        async with lifecycle_stack(postgres_dsn, tmp_path, client) as stack:
+        async with lifecycle_stack(postgres_dsn, tmp_path) as stack:
             metrics = Metrics("api")
             events: list[Transition] = []
 
@@ -258,13 +245,8 @@ def test_real_sql_http_worker_history_replay_does_not_emit(
                 metrics.transition(event)
 
             stack.life.diagnostics = sink
-            async with embedded_workers(
-                client,
-                stack.life,
-                stack.supervisor,
-                stack.artifacts,
-                context_resolver=build_activity_context_resolver(stack.sessions),
-            ):
+            origin = build_origin_lookup(stack.sessions)
+            async with dispatching(stack.dispatcher(origin=origin)):
                 creation, stop = uuid4(), uuid4()
                 response = await stack.http.post(
                     "/v1/sandboxes",
@@ -284,15 +266,9 @@ def test_real_sql_http_worker_history_replay_does_not_emit(
                 assert b"boxie_capacity_reserved 1.0" in metrics.render()
                 assert b"boxie_cleanup_pending 1.0" in metrics.render()
                 stack.daemon.unreachable = False
-                handle = client.get_workflow_handle("boxie/sandbox/" + identifier)
-                await asyncio.wait_for(handle.result(), 40)
-                assert not (await stack.life.get(OWNER, UUID(identifier))).cleanup_pending
-                history = await handle.fetch_history()
-                before = [(e.event, e.outcome) for e in events]
-                await Replayer(
-                    workflows=[SandboxLifecycle], data_converter=pydantic_data_converter
-                ).replay_workflow(history)
-                assert [(e.event, e.outcome) for e in events] == before
+                async with asyncio.timeout(40):
+                    while (await stack.life.get(OWNER, UUID(identifier))).cleanup_pending:
+                        await asyncio.sleep(0.05)
                 assert metrics.provisioning.labels("ready")._value.get() == 1
                 assert sum(e.event == "cleanup.completed" for e in events) == 1
                 assert all(

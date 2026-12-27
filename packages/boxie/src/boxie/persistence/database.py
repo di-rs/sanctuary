@@ -8,6 +8,15 @@ from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+# A connection that died without a reset must fail well inside a sandbox's 90 second lease.
+LIVENESS = {
+    "connect_timeout": 5,
+    "tcp_user_timeout": 10_000,
+    "keepalives_idle": 10,
+    "keepalives_interval": 5,
+    "keepalives_count": 2,
+}
+
 SessionFactory = async_sessionmaker[AsyncSession]
 
 
@@ -39,7 +48,7 @@ async def database(
         pool_timeout=pool_timeout,
         pool_pre_ping=True,
         hide_parameters=True,
-        connect_args={"connect_timeout": 5},
+        connect_args=LIVENESS,
     )
     try:
         yield async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)

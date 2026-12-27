@@ -12,7 +12,7 @@ from boxie.observability.telemetry.logging import configured_dispatcher
 EVENTS = {
     "sandbox.accepted": "Sandbox accepted",
     "provisioning.completed": "Provisioning completed",
-    "activity.failed": "Activity attempt failed",
+    "operation.failed": "Lifecycle operation attempt failed",
     "sandbox.ready": "Sandbox readiness observed",
     "terminal.attached": "Terminal attached",
     "terminal.detached": "Terminal detached",
@@ -55,7 +55,7 @@ def deliver(sink: DiagnosticSink, *events: Transition) -> None:
     for event in events:
         try:
             # Durable results explicitly carry even an unknown origin; transient
-            # events retain their connection/activity context.
+            # events retain their connection/operation context.
             with (
                 request_context(str(event.request_id) if event.request_id else None)
                 if "request_id" in event.model_fields_set

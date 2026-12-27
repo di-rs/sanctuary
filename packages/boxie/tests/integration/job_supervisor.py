@@ -4,7 +4,6 @@ import asyncio
 import socket
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -13,11 +12,12 @@ from uuid import UUID
 import uvicorn
 from boxie.bootstrap.config import SupervisorConfig
 from boxie.bootstrap.supervisor import create_supervisor_app
-from boxie.bootstrap.workers import lifecycle_worker
-from boxie.domain.lifecycle import EnsureRequest, SupervisorObservation
+from boxie.bootstrap.workers import create_dispatcher, dispatching
+from boxie.domain.lifecycle import EnsureRequest
 from boxie.persistence.database import database
 from boxie.persistence.jobs import JobReceipts
 from boxie.persistence.models import JobResult
+from boxie.persistence.notifications import command_notifications
 from boxie.persistence.postgres import PostgresLifecycle
 from boxie.persistence.postgres_artifacts import PostgresArtifactStore
 from boxie.persistence.start_guard import PostgresStartGuard
@@ -26,16 +26,11 @@ from boxie.sandbox.execution.job import JobRunner
 from boxie.sandbox.execution.ownership import acquire_owner_lock
 from boxie.sandbox.execution.sandbox import SandboxExecution
 from boxie.sandbox.execution.supervisor import Supervisor
-from boxie.temporal.activities import LifecycleActivities
-from boxie.temporal.contracts import lifecycle_queue
-from temporalio.client import Client
-from temporalio.contrib.pydantic import pydantic_data_converter
 
 
 def run_supervisor(
     config: SupervisorConfig,
     dsn: str,
-    address: str,
     listener: socket.socket,
     root: Path,
     interrupt: str | None,
@@ -102,7 +97,6 @@ def run_supervisor(
             await super().launch(execution, identifier)
 
     async def run() -> None:
-        client = await Client.connect(address, data_converter=pydantic_data_converter)
         async with database(dsn) as sessions:
             docker = Docker()
             artifacts = PostgresArtifactStore(sessions, config.data_dir / "artifacts")
@@ -116,23 +110,15 @@ def run_supervisor(
                 jobs=Runner(docker, Receipts(sessions)),
             )
             repository = PostgresLifecycle(sessions, supervisor, config.identity, docker.ready)
-
-            async def observe(observation: SupervisorObservation) -> None:
-                await repository.record_observation(observation)
-
-            supervisor.observer = observe
-
-            @asynccontextmanager
-            async def workers() -> AsyncIterator[None]:
-                async with lifecycle_worker(
-                    client,
-                    LifecycleActivities(repository, supervisor),
-                    task_queue=lifecycle_queue(config.identity),
-                ):
-                    yield
-
+            dispatcher = create_dispatcher(
+                repository, supervisor, listen=lambda: command_notifications(dsn)
+            )
             app = create_supervisor_app(
-                supervisor, artifacts, credential=b"supervisor-test-secret", workers=workers
+                supervisor,
+                artifacts,
+                credential=b"supervisor-test-secret",
+                workers=lambda: dispatching(dispatcher),
+                dispatch_ready=lambda: dispatcher.ready,
             )
             server = uvicorn.Server(uvicorn.Config(app, log_level="error", access_log=False))
             await server.serve(sockets=[listener])

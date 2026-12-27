@@ -16,40 +16,26 @@ audit](https://github.com/di-rs/sanctuary/pull/320) define the scope.
 | API transport | Resolve the consumer principal from its credential, validate the wire request, and invoke the application port. Limit result downloads in the API process. For terminal attachment, check SQL ownership before relaying the connection to the supervisor. |
 | API admission and status | Apply consumer job grants, preserve the idempotency contract, commit acceptance or stop intent, and serve consumer-scoped status and results from PostgreSQL. |
 | Supervisor | Resolve operator-owned profiles, exact job commands, limits and lifetimes. Own artifact bytes and collection, Docker, PTYs, the local journal, and the final execution fence. |
-| Supervisor workers | Recover pending outbox commands, project fenced observations into SQL, settle interrupted job receipts, and purge settled history. |
+| Supervisor dispatcher | Take pending outbox commands, project fenced observations into SQL, settle interrupted job receipts, and purge settled history. |
 
 ```mermaid
 flowchart LR
     subgraph API[Boxie API process]
         HTTP[HTTP and WebSocket routes] --> Ports[Application ports]
         Ports --> Admission[PostgresLifecycle]
-        HTTP --> Fast[Post-commit delivery attempt]
-        Admission --> Probe[Readiness checks]
     end
     Admission --> SQL[(PostgreSQL and outbox)]
-    Admission -->|Profile resolution| Supervisor[Boxie supervisor]
+    Admission -->|Profile resolution and readiness| Supervisor[Boxie supervisor]
     Ports -->|Artifacts and terminals| Supervisor
-    Probe --> Supervisor
-    Probe --> Temporal
-    Fast --> SQL
-    Fast --> Temporal
-    Supervisor --> SQL
-    Supervisor --> Workers[Embedded workers and outbox recovery]
-    Workers --> SQL
-    Workers <--> Temporal
+    SQL -.->|Notification| Supervisor
+    Supervisor -->|Commands and observations| SQL
 ```
 
-The current API bootstraps PostgreSQL sessions, an authenticated supervisor
-client, and a lazy Temporal client. It uses Temporal for readiness, diagnostics
-and an optional one-second delivery attempt after the SQL operation returns.
-The supervisor already owns durable recovery. The dispatch investigation
-keeps the API attempt until the supervisor meets the delivery latency and
-readiness gates. The admission transaction and SQL reads work with either
-delivery path. See the
-[dispatch decision](https://github.com/di-rs/sanctuary/pull/353),
-[issue #72](https://github.com/di-rs/sanctuary/issues/72),
+The API bootstraps PostgreSQL sessions and an authenticated supervisor
+client. It only commits work. The supervisor picks it up from PostgreSQL. See the
+[dispatch decision](dispatch-decision.md),
 [API wiring](../src/boxie/bootstrap/api.py) and
-[outbox dispatcher](../src/boxie/temporal/dispatcher.py).
+[dispatcher](../src/boxie/dispatch/dispatcher.py).
 
 ## Transaction boundaries
 
@@ -65,8 +51,7 @@ retention cleanup. Terminal keys live with the retained sandbox.
 For a new key, the API checks the consumer's job profile grant and admission
 readiness, then asks the supervisor to resolve the approved snapshot. The
 idempotency lock stays held across these bounded dependency calls. Readiness
-includes supervisor health, Temporal health, namespace, pollers and schedules,
-plus the database-wide count and oldest age of pending start and stop commands.
+includes supervisor health and a recent dispatch scan, plus the database-wide count and oldest age of pending start and stop commands.
 The transaction locks the artifact row shared with retirement and checks
 ownership and retirement state. For jobs, it then takes the shared job-output
 advisory lock and checks both the consumer and installation budgets. Finally
@@ -80,9 +65,9 @@ event. An outbox insert failure rolls back every write. The response view is
 read in a subsequent SQL transaction. If connection loss obscures the commit,
 or the view read fails after commit, retry with the same key and request. A
 database availability error can return 503, and the API leaves the retry to
-the caller. Outbox send and acknowledgement happen after commit. A lost
-acknowledgement can redeliver the event. Delivery uses a stable workflow ID
-with a reconcile signal, and execution rechecks the stored intent and fence.
+the caller. The supervisor reads and acknowledges the event after commit. A lost
+acknowledgement makes it read the event again, and execution rechecks the stored
+intent and fence.
 [Transaction implementation](../src/boxie/persistence/postgres.py)
 
 **Stop and read.** A terminal stop locks the consumer's sandbox row, records
@@ -90,7 +75,7 @@ the first stop reason and pending cleanup, and inserts a deduplicated stop
 event in the same commit. Repeated stops return the existing state. The final
 Docker start uses that same row lock around the bounded start call. A stop
 committed first prevents start. Sandbox and job reads are owner-scoped SQL
-projections. New admissions can return 503 during a Temporal or supervisor
+projections. New admissions can return 503 during a supervisor
 outage, while matching retries, status, retained results and terminal stop can
 still use PostgreSQL. Accepted-job cancellation is a separate
 [consumer API change](https://github.com/di-rs/sanctuary/issues/37).
@@ -118,28 +103,6 @@ retention if callers need to evolve those operations independently. Separate
 repository calls that each commit would let a partial acceptance leak capacity
 or strand work without an outbox event.
 
-The recommended dependency direction keeps SQL with the API and lets the
-supervisor supply execution and dispatch health if the dispatch investigation
-validates that change. The API would still use the Boxie application database
-credential for commands, status and results, and its supervisor credential
-for profiles, artifacts, terminals and readiness. Direct Temporal access
-stays in effect until the dispatch change is ready.
-
-```mermaid
-flowchart LR
-    subgraph API[Boxie API process]
-        HTTP[HTTP and WebSocket routes] --> Ports[Application ports]
-        Ports --> Admission[In-process admission and status]
-    end
-    Admission --> SQL[(PostgreSQL and outbox)]
-    Admission -->|Profile resolution and readiness| Supervisor[Boxie supervisor]
-    Ports -->|Artifacts and terminals| Supervisor
-    Supervisor --> SQL
-    Supervisor --> Workers[Embedded workers and outbox recovery]
-    Workers --> SQL
-    Workers <--> Temporal
-```
-
 Revisit a separate admission deployment if Boxie maintainers can identify an
 independent scaling or credential-isolation requirement that the API process
 cannot meet. A proposal would need to show that the service owns the entire
@@ -159,7 +122,7 @@ changes are present in a future refactor, check admission against retirement
 and delayed collection on the migrated schema.
 
 Use the [PostgreSQL regressions](../tests/test_postgres.py), [job receipt
-tests](../tests/test_job_receipts.py), and [outbox tests](../tests/test_outbox.py)
+tests](../tests/test_job_receipts.py), and [dispatch tests](../tests/test_dispatch.py)
 as the baseline on disposable PostgreSQL. Verify these invariants before
 changing the transaction or its callers.
 

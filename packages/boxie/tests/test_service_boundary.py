@@ -65,7 +65,37 @@ def test_private_app_bounds_post_bodies_after_authentication(service: str) -> No
     asyncio.run(exercise())
 
 
-def test_standalone_api_requires_lifecycle_configuration(tmp_path: Path) -> None:
+@pytest.mark.parametrize("dispatching", [True, False])
+def test_the_supervisor_is_ready_only_while_it_dispatches(dispatching: bool) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import httpx
+    from boxie.bootstrap.supervisor import create_supervisor_app
+
+    async def exercise() -> None:
+        supervisor = MagicMock(execution_ready=True)
+        supervisor.docker.ready = AsyncMock(return_value=True)
+        supervisor.config.identity = SimpleNamespace(installation_id=uuid4(), host_id="host")
+        app = create_supervisor_app(
+            supervisor, MagicMock(), credential=b"secret", dispatch_ready=lambda: dispatching
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://test"
+        ) as client:
+            response = await client.get("/readyz", headers={"Authorization": "Bearer secret"})
+        assert response.status_code == (200 if dispatching else 503)
+        assert response.json()["dependencies"] == {
+            "docker": True,
+            "postgres": True,
+            "execution": True,
+            "dispatch": dispatching,
+        }
+
+    asyncio.run(exercise())
+
+
+def test_standalone_api_requires_a_database(tmp_path: Path) -> None:
     from boxie.bootstrap.api import load_configuration
 
     config = configuration(tmp_path)
@@ -80,10 +110,11 @@ def test_standalone_api_requires_lifecycle_configuration(tmp_path: Path) -> None
                 "supervisor_credential_file": str(config.credential_file),
                 "consumer_credential_files": {"one": str(consumer)},
                 "release": "process-release",
+                "identity": {"installation_id": str(uuid4()), "host_id": "test"},
             }
         )
     )
-    with pytest.raises(ValueError, match="lifecycle"):
+    with pytest.raises(ValueError, match="postgres_dsn_file"):
         load_configuration(path)
 
 
@@ -124,14 +155,7 @@ def test_api_file_errors_hide_credentials_and_copy_consumers(tmp_path: Path) -> 
         "supervisor_credential_file": str(config.credential_file),
         "consumer_credential_files": {"one": str(consumer)},
         "release": "process-release",
-        "lifecycle": {
-            "postgres_dsn_file": str(tmp_path / "db"),
-            "temporal_address": "temporal:7233",
-            "temporal_server_name": "temporal",
-            "temporal_ca_file": str(tmp_path / "ca"),
-            "temporal_cert_file": str(tmp_path / "cert"),
-            "temporal_key_file": str(tmp_path / "key"),
-        },
+        "postgres_dsn_file": str(tmp_path / "db"),
         "identity": {
             "installation_id": str(config.identity.installation_id),
             "host_id": config.identity.host_id,

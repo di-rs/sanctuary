@@ -2,27 +2,12 @@
 
 import json
 import os
-import stat
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from integration.stack import LifecycleStack
-from run_integration import ProductionStack, command
-
-
-def test_temporal_client_fixture_keys_are_private(tmp_path: Path) -> None:
-    ProductionStack(tmp_path).certificates()
-    keys = list((tmp_path / "clients").glob("*.key"))
-    assert {path.name for path in keys} == {
-        "boxie-api.key",
-        "boxie-supervisor.key",
-        "untrusted.key",
-    }
-    for path in keys:
-        assert path.stat().st_uid == os.getuid()
-        assert stat.S_ISREG(path.lstat().st_mode)
-        assert path.stat().st_mode & 0o077 == 0, path.name
+from run_integration import command
 
 
 @pytest.mark.integration
@@ -51,14 +36,11 @@ def test_native_fixture_private_credentials_and_writable_storage(data_mode: str)
 import os, sys
 from pathlib import Path
 root = Path('/owned')
-for name in ('supervisor.secret', 'consumer.secret', 'postgres-dsn', 'supervisor-dsn',
-             'clients/boxie-api.key', 'clients/boxie-supervisor.key'):
+for name in ('supervisor.secret', 'consumer.secret', 'postgres-dsn', 'supervisor-dsn'):
     path = root / name
-    path.parent.mkdir(exist_ok=True)
     path.write_text('private-fixture-credential')
     path.chmod(0o600)
-for name in ('api.json', 'supervisor.json', 'profiles.json',
-             'clients/frontend-ca.pem', 'clients/boxie-api.pem', 'clients/boxie-supervisor.pem'):
+for name in ('api.json', 'supervisor.json', 'profiles.json'):
     (root / name).write_text('{}')
 for name in ('data', 'data/profiles', 'faults', 'negative'):
     (root / name).mkdir(exist_ok=True)
@@ -113,8 +95,7 @@ for name, mode, owner in (('group', 0o640, int(sys.argv[1])),
                     assert mount["type"] == "bind"
                     if target.startswith("/run/secrets/"):
                         assert mount["read_only"]
-                        if not target.endswith(".pem"):
-                            secrets.append(target)
+                        secrets.append(target)
                     args.extend(
                         [
                             "--mount",
@@ -130,7 +111,6 @@ for name, mode, owner in (('group', 0o640, int(sys.argv[1])),
             expected = {
                 "/run/secrets/supervisor",
                 "/run/secrets/postgres-dsn",
-                "/run/secrets/temporal-client.key",
             }
             if name == "api":
                 expected.add("/run/secrets/consumer")

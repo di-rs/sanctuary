@@ -61,13 +61,12 @@ def test_open_terminal_outlives_its_supervisor(
 
     async def exercise(listener: socket.socket) -> None:
         async with (
-            job_api(config, postgres_dsn, listener) as (app, env, _),
+            job_api(config, postgres_dsn, listener) as (app, _),
             serve(app) as url,
             httpx.AsyncClient(base_url=url, headers=CONSUMER_AUTH, timeout=20) as client,
         ):
-            address = env.client.service_client.config.target_host
             async with supervisor_process(
-                config, postgres_dsn, address, listener, tmp_path, None
+                config, postgres_dsn, listener, tmp_path, None
             ) as original:
                 identifier = await create(client, await artifact(client))
                 async with asyncio.timeout(30):
@@ -105,7 +104,7 @@ def test_open_terminal_outlives_its_supervisor(
             assert docker("ps", "-q", "--no-trunc", "--filter", owned) == container
             (counter / "go").touch()
             await asyncio.sleep(2)
-            async with supervisor_process(config, postgres_dsn, address, listener, tmp_path, None):
+            async with supervisor_process(config, postgres_dsn, listener, tmp_path, None):
                 if outage == "shell_exits":
                     assert await cleaned_up(client, identifier) == "exited"
                     assert not docker("ps", "-aq", "--filter", owned)

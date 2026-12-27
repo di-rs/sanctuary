@@ -74,7 +74,7 @@ class LogStats:
 def _logger_category(name: object) -> str:
     if type(name) is not str or len(name) > 128:
         return "dependency"
-    for prefix in ("boxie", "uvicorn", "temporalio"):
+    for prefix in ("boxie", "uvicorn"):
         if name == prefix or name.startswith(prefix + "."):
             return prefix
     return "dependency"

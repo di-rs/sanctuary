@@ -1,6 +1,6 @@
 """Production terminal hops with explicit in-process admission and daemon test boundaries.
 
-This fixture proves terminal transport, not PostgreSQL/Temporal orchestration.
+This fixture proves terminal transport, not PostgreSQL orchestration.
 """
 
 from collections.abc import AsyncIterator

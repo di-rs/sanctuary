@@ -19,13 +19,6 @@ migrations, within minutes of the merge. See [releases](../infra/README.md#publi
 
 ## Review related updates together
 
-Keep Temporal Server and its schema tools on the same version in both the
-production and native test stacks. When Dependabot opens separate PRs, merge
-the schema tools first, refresh the server branches and check startup before
-releasing the pair. Even a minor server update can require a newer visibility
-schema. Record the migration, existing-data checks and recovery plan in the
-[PR risk assessment](../.github/pull_request_template.md#risk-assessment).
-
 Both JavaScript projects type-check their components with TypeScript's content
 mappers: `@sveltejs/ts-content-mapper` in the playground and
 `@astrojs/ts-content-mapper` in the documentation site. When reviewing a
@@ -60,8 +53,8 @@ checksums. Update these deliberately:
   and SHA-256 together and verify the downloaded archive.
 - Tools selected through workflow inputs or environment variables, including uv,
   Gitleaks, and tools installed by `taiki-e/install-action`; minimum tool
-  versions in workspace/hook configuration; Python and Node version files; and
-  Temporal test-server pins. A package or Action update does not update these pins.
+  versions in workspace/hook configuration; and Python and Node version files.
+  A package or Action update does not update these pins.
 - Host packages and copied skill sources, using their owning maintenance process.
 
 Dependency alerts and security updates remain GitHub features. The scheduled

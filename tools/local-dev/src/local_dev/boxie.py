@@ -1,4 +1,4 @@
-"""Run a real Boxie for one worktree: API, supervisor, PostgreSQL, Temporal and sandboxes."""
+"""Run a real Boxie for one worktree: API, supervisor, PostgreSQL and sandboxes."""
 
 import json
 import os
@@ -50,7 +50,10 @@ class BoxieStack:
         if build:
             self.run("--profile", "images", "--progress", "plain", "build")
         try:
-            self.run("up", "-d", "--wait", "--wait-timeout", "240", env=self._environment())
+            self.run(
+                *("up", "-d", "--remove-orphans", "--wait", "--wait-timeout", "240"),
+                env=self._environment(),
+            )
         except subprocess.CalledProcessError:
             self.run("ps", "--all")
             self.run("logs", "--tail", "60")

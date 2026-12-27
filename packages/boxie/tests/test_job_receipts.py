@@ -11,6 +11,7 @@ import httpx
 import pytest
 from boxie.api.app import ApiConfig, create_app
 from boxie.application.admission import JobPolicy
+from boxie.dispatch.operations import LifecycleOperations
 from boxie.domain.errors import BoxieError
 from boxie.domain.lifecycle import EnsureRequest, SandboxRef, SupervisorObservation
 from boxie.domain.models import Principal, SandboxLimits, SandboxState
@@ -19,7 +20,6 @@ from boxie.persistence.models import JobResult, Outbox, Sandbox
 from boxie.persistence.postgres import PostgresLifecycle
 from boxie.persistence.start_guard import PostgresStartGuard
 from boxie.sandbox.execution.supervisor import Supervisor
-from boxie.temporal.activities import LifecycleActivities
 from boxie_test_support.api import CONSUMER_AUTH, FOREIGN_AUTH
 from boxie_test_support.execution import Daemon
 from boxie_test_support.supervisor import Clock
@@ -188,7 +188,7 @@ def test_cancel_job_before_authorization(postgres_dsn: str, tmp_path: Path) -> N
                     OWNER, config.identity, job.id, 1, None, supervisor.boot_id
                 )
                 assert not await JobReceipts(sessions).authorize(request, supervisor.boot_id)
-                await LifecycleActivities(life, supervisor).remove_sandbox(str(job.id))
+                await LifecycleOperations(life, supervisor).remove(job.id)
                 settled = await life.cancel_job(OWNER, job.id)
                 assert settled.state == "not_started" and not settled.cleanup_pending
                 async with sessions() as session:

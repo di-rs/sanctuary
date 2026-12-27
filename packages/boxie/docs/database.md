@@ -1,12 +1,11 @@
 # PostgreSQL for Boxie
 
-This Compose project stores Boxie's sandbox state and Temporal's persistence and
-visibility databases. Each service has its own database and non-superuser login.
-Only the provisioning credential is a PostgreSQL administrator.
+PostgreSQL stores Boxie's sandbox state, results and pending commands. Boxie uses a
+non-superuser login. Only the provisioning credential is a PostgreSQL administrator.
 
 ## Start a fresh database
 
-The [Compose file](../../../infra/compose.yml) runs one cluster. Boxie and Temporal each own their databases through a separate login. [databases.sh](../../../infra/stack/databases.sh) creates both logins on every start, before the application migrations run, if they are missing.
+The [Compose file](../../../infra/compose.yml) runs one cluster. [databases.sh](../../../infra/stack/databases.sh) runs on every start, before the application migrations, and creates the login and database if they are missing.
 
 ## Apply Boxie migrations
 
@@ -25,7 +24,7 @@ obsolete observation commands and dispatcher leases. Its predecessor is undeploy
 incompatible live workflows need a separately reviewed drain or versioned cutover.
 
 Run one migration job before starting updated Boxie processes. API startup does
-not migrate. Temporal owns its separate upstream schemas. See
+not migrate. See
 [schema and retention](#boxie-schema-and-retention) for development migrations, cleanup rules,
 and artifact reconciliation.
 
@@ -38,8 +37,7 @@ The cluster is stored in the `database` volume. No backup exists yet. PostgreSQL
 Application tables are mapped SQLModel records. Each operation owns an async
 session and transaction; PostgreSQL still enforces constraints, row locks and
 advisory locks. Psycopg is the SQLAlchemy driver, with no separate driver pool.
-PostgreSQL role/database provisioning and Temporal's upstream schemas are managed
-by the Compose file.
+The Compose file manages the PostgreSQL role and database.
 
 For development, review Alembic's generated Python revision before applying it:
 
@@ -96,6 +94,40 @@ Apply migrations through `0013_dry_runs` before starting an API or supervisor th
 offers dry runs. Upgrade the supervisor before the API. An older supervisor rejects a
 dry run instead of running it in the box. Downgrading past this revision drops
 the recorded changes and releases the budget they held.
+
+Apply migrations through `0014_capacity` before starting a supervisor with a `capacity`
+above 8. This is also the first release without Temporal. PostgreSQL already holds every
+unfinished sandbox, so scripts and terminals that are running during the upgrade
+continue. Going back is different: the previous release has no workflow for work accepted
+since.
+
+A configuration that you wrote yourself needs two changes: remove `lifecycle` from the API
+and supervisor files, and add `postgres_dsn_file` to the API file. The Compose setup does
+this for you. An explicit `per_consumer_slots` of 8 used to mean no limit and is now a limit
+of 8.
+
+To return to the previous release, stop the API and wait until
+`docker ps -a --filter label=boxie.host` lists no sandbox and `capacity_slots` has no
+`sandbox_id`. Stop the supervisor, then downgrade with the current image:
+
+```sh
+python -m boxie.persistence.migrate --dsn-file /etc/boxie/postgres-dsn.secret --downgrade 0013_dry_runs
+```
+
+An installation first created with this release has no Temporal certificates or databases,
+so the previous release cannot run it.
+
+An installation that ran Temporal keeps the `temporal` and `temporal_visibility`
+databases. Nothing uses them. Once you no longer plan to go back, remove them:
+
+```sql
+DROP DATABASE temporal;
+DROP DATABASE temporal_visibility;
+DROP ROLE temporal;
+```
+
+The Compose state volume also keeps the old certificates and passwords in `ca` and
+`temporal`. Remove both directories at the same time.
 
 ## Artifact storage and collection
 

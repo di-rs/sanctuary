@@ -3,7 +3,6 @@
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
 from uuid import uuid4
 
 import httpx
@@ -141,9 +140,7 @@ def test_profile_resolution_fits_the_largest_system_files(tmp_path: Path) -> Non
 
 
 @pytest.mark.integration
-def test_service_sighup_reload_is_atomic(
-    tmp_path: Path, postgres_dsn: str, temporal_stack: Any
-) -> None:
+def test_service_sighup_reload_is_atomic(tmp_path: Path, postgres_dsn: str) -> None:
     import signal
     import socket
     import sys
@@ -172,18 +169,7 @@ def test_service_sighup_reload_is_atomic(
                         "host_id": "host-1",
                     },
                     "bind_port": port,
-                    "lifecycle": {
-                        "postgres_dsn_file": str(dsn_file),
-                        "temporal_address": temporal_stack.address,
-                        "temporal_server_name": "temporal",
-                        "temporal_ca_file": str(temporal_stack.root / "clients/frontend-ca.pem"),
-                        "temporal_cert_file": str(
-                            temporal_stack.root / "clients/boxie-supervisor.pem"
-                        ),
-                        "temporal_key_file": str(
-                            temporal_stack.root / "clients/boxie-supervisor.key"
-                        ),
-                    },
+                    "postgres_dsn_file": str(dsn_file),
                 }
             )
         )

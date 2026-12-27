@@ -18,12 +18,12 @@ uv run --locked sdev boxie wait JOB_ID`
     <h2>From admission to execution</h2>
     <ol>
       <li><strong>Accept.</strong> The API authenticates the consumer and records ownership, capacity and an outbox event in PostgreSQL.</li>
-      <li><strong>Dispatch.</strong> The outbox bridges the committed request to Temporal workflows. A supervisor runs the workers and journals its intent before creating a container.</li>
+      <li><strong>Dispatch.</strong> The supervisor takes the committed request from PostgreSQL and journals its intent before creating a container.</li>
       <li><strong>Reconcile.</strong> The supervisor owns Docker, artifact files and terminal connections. It reconciles physical resources with the database after interruption. Ambiguous cleanup keeps the allocation reserved.</li>
     </ol>
     <h2>What survives</h2>
     <ul>
-      <li><strong>A supervisor restart or crash.</strong> A running job continues, and the replacement records its result. The command is never started a second time. An open terminal keeps its Bash shell, and its client can reconnect.</li>
+      <li><strong>A supervisor restart or crash.</strong> A running job continues, and the replacement records its result. The command is never started a second time. An open terminal keeps its shell, and its client can reconnect.</li>
       <li><strong>A lost client.</strong> The result waits under the job ID until its retention period ends.</li>
       <li><strong>Not a lost host.</strong> A job depends on its container, its host’s disk and the database. Recovering from their loss is <a href={repositoryFile("docs/platform-direction.md")}>the next step</a>.</li>
     </ul>

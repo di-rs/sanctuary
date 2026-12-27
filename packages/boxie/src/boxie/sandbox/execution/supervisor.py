@@ -215,7 +215,7 @@ class Supervisor:
                 async with asyncio.timeout(5):
                     await self.observer(await self.inspect(ref))
             except Exception:
-                pass  # Retried activity inspection repairs a lost live notification.
+                pass  # The next inspection repairs a lost live notification.
 
     async def inspect(self, ref: SandboxRef) -> SupervisorObservation:
         async with self._lock(ref):
@@ -298,7 +298,7 @@ class Supervisor:
                 return await self.inspect(request.ref)
             pending = execution.create
             if pending is not None and not pending.done():
-                # A timed-out/cancelled activity does not cancel a Docker create.
+                # A timed-out or cancelled call does not cancel a Docker create.
                 await asyncio.shield(pending)
             execution.activity = asyncio.current_task()
             try:
@@ -675,7 +675,7 @@ class Supervisor:
         try:
             await self.recover(identifier)
         except Exception:
-            # Workflow activities repeat this before they take over the SQL fence.
+            # The dispatcher repeats this before they take over the SQL fence.
             execution = self.executions[identifier]
             if execution.record.spec.is_job:
                 self._allow_collection(execution)

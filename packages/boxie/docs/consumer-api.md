@@ -115,7 +115,7 @@ The supervisor continues draining terminal output independently.
 
 | State | What the client can establish |
 | --- | --- |
-| `queued` | Boxie accepted the request. A worker can still claim the first start before the deadline. |
+| `queued` | Boxie accepted the request. The supervisor can still start it before the deadline. |
 | `starting` | Boxie committed start authorization. Docker's acknowledgement may still be pending. |
 | `running` | Docker acknowledged start. The command may finish before the next poll. |
 | `succeeded` / `failed` | Boxie committed the output and observed exit code. Zero means success. |
@@ -154,7 +154,7 @@ While `cleanup_pending` is `true`, Boxie has yet to confirm container absence.
 Repeat the same `DELETE` to check cleanup or retry after a lost response. Each
 retry returns the current state and preserves the original stop request. A
 foreign or unknown job ID returns `404`. Boxie can accept cancellation during
-a Temporal outage. If PostgreSQL is unavailable, retry after `503`.
+a supervisor outage. If PostgreSQL is unavailable, retry after `503`.
 
 ## Connect a terminal
 
@@ -256,8 +256,9 @@ how its browser client uses this protocol.
 ## Check service health
 
 `GET /healthz` is unauthenticated liveness. Authenticated `GET /readyz` returns
-the API release and SQL, supervisor and Temporal readiness, with 503 when unavailable.
-The supervisor's authenticated `/readyz` reports Docker, SQL and execution persistence. Access logs are disabled by both entry points.
+the API release and SQL and supervisor readiness, with 503 when unavailable.
+The supervisor's authenticated `/readyz` reports Docker, SQL, execution persistence and
+whether it recently checked for new work. Access logs are disabled by both entry points.
 
 ## Follow a request through logs
 
@@ -275,12 +276,12 @@ ownership checks or idempotency keys. Consumers can omit the header entirely.
 ### Correlate retries and later actions
 
 Creation and a later stop are separate actions. Boxie saves their first accepted
-origins with the sandbox and outbox, preserving them across retries and worker
+origins with the sandbox and outbox, preserving them across retries and supervisor
 restarts. Admission retries keep their own response IDs while the saved creation
 origin stays unchanged. Use `sandbox_id` to join the resource's whole lifetime.
-Periodic activity decisions have their own retry-stable IDs. Historical records
-and unavailable telemetry lookups can omit the originating ID; resource and
-workflow identifiers remain available.
+Periodic lifecycle steps have their own retry-stable IDs. Historical records
+and unavailable telemetry lookups can omit the originating ID; resource
+identifiers remain available.
 
 Boxie requires no consumer package or shared logging runtime. See the
 [operator logging guide](observability.md) for collection and searches.
