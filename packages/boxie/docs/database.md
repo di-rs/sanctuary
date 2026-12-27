@@ -99,8 +99,23 @@ Apply migrations through `0014_capacity` before starting a supervisor with a `ca
 above 8. This is also the first release without Temporal. PostgreSQL already holds every
 unfinished sandbox, so scripts and terminals that are running during the upgrade
 continue. Going back is different: the previous release has no workflow for work accepted
-since. Before returning to it, stop the API, wait until no sandbox is left, then
-downgrade to `0013_dry_runs` with the current image.
+since.
+
+A configuration that you wrote yourself needs two changes: remove `lifecycle` from the API
+and supervisor files, and add `postgres_dsn_file` to the API file. The Compose setup does
+this for you. An explicit `per_consumer_slots` of 8 used to mean no limit and is now a limit
+of 8.
+
+To return to the previous release, stop the API and wait until
+`docker ps -a --filter label=boxie.host` lists no sandbox and `capacity_slots` has no
+`sandbox_id`. Stop the supervisor, then downgrade with the current image:
+
+```sh
+python -m boxie.persistence.migrate --dsn-file /etc/boxie/postgres-dsn.secret --downgrade 0013_dry_runs
+```
+
+An installation first created with this release has no Temporal certificates or databases,
+so the previous release cannot run it.
 
 An installation that ran Temporal keeps the `temporal` and `temporal_visibility`
 databases. Nothing uses them. Once you no longer plan to go back, remove them:
@@ -110,6 +125,9 @@ DROP DATABASE temporal;
 DROP DATABASE temporal_visibility;
 DROP ROLE temporal;
 ```
+
+The Compose state volume also keeps the old certificates and passwords in `ca` and
+`temporal`. Remove both directories at the same time.
 
 ## Artifact storage and collection
 

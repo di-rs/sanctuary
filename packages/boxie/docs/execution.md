@@ -135,8 +135,7 @@ at each boundary and checks an append counter outside the supervisor process.
 It also stops the supervisor cleanly. A clean stop leaves a running job alone.
 It removes a container that has not started, preserving the job and its
 reservations for the replacement.
-With Docker and the checksum-pinned `BOXIE_TEST_SERVER` described under
-[verification](#verification), run it from the repository root.
+With Docker, run it from the repository root.
 
 ```sh
 uv run --locked pytest -m integration packages/boxie/tests/integration/test_job_recovery.py
@@ -303,8 +302,8 @@ Boot/generation fences and SQL's final-start lock remain mandatory.
 
 | Step | Bounds |
 | --- | --- |
-| Provision | 30 seconds for each attempt. A terminal gets five attempts within 120 seconds. A job can retry until its deadline. |
-| Inspect and renew the lease | Every 30 seconds. A failed inspection repeats after 5 seconds. |
+| Provision | 30 seconds for each attempt, eight sandboxes at a time. A terminal gets five attempts within 120 seconds, including its wait for a turn. A job can retry until its deadline. |
+| Inspect and renew the lease | Every 30 seconds, for at most 20 seconds. A failed inspection repeats after 5 seconds. |
 | Stop and remove | Repeats until it succeeds, at most ten seconds apart, across supervisor restarts. |
 
 A sandbox that was once ready is never provisioned again. Removal completes only when

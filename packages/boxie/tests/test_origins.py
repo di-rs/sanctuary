@@ -48,6 +48,27 @@ def test_a_slow_origin_lookup_does_not_delay_the_step() -> None:
     asyncio.run(exercise())
 
 
+def test_retries_of_a_periodic_step_share_an_id_that_the_next_one_does_not() -> None:
+    async def exercise() -> None:
+        seen: list[str | None] = []
+
+        async def step() -> None:
+            seen.append(current_request_id())
+            if len(seen) < 3:
+                raise OSError("SQL")
+
+        subject = driver(None)
+        for attempt in (1, 2):
+            with pytest.raises(dispatching._Failed):
+                await subject._attempt("facts", step, attempt, 5)
+        await subject._attempt("facts", step, 3, 5)
+        await subject._attempt("facts", step, 1, 5)
+        assert len(set(seen[:3])) == 1 and seen[0] is not None
+        assert seen[3] not in (None, seen[0])
+
+    asyncio.run(exercise())
+
+
 def test_a_failed_step_logs_its_origin_and_hides_its_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -90,6 +111,9 @@ def test_steps_keep_the_request_that_caused_them(postgres_dsn: str, tmp_path: Pa
             lookup = build_origin_lookup(sessions)
             assert await lookup(view.id, "ensure") == creation
             assert await lookup(view.id, "provisioning_failed") == creation
+            unrequested = await lookup(view.id, "stop")
+            assert unrequested is not None and unrequested != creation
+            assert await lookup(view.id, "stop") == unrequested
             with request_context(stop):
                 await life.terminate(OWNER, view.id, TerminationReason.REQUESTED)
             assert await lookup(view.id, "ensure") == creation

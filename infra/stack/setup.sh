@@ -13,7 +13,8 @@ dsn() {
 
 # Installations made while Boxie used Temporal kept this next to its certificates.
 if [ -e "$state/ca/installation" ] && [ ! -e "$state/installation" ]; then
-    cp "$state/ca/installation" "$state/installation"
+    cp "$state/ca/installation" "$state/installation.tmp"
+    mv "$state/installation.tmp" "$state/installation"
 fi
 if [ -e "$state/ready" ] && [ ! -e "$state/installation" ]; then
     echo 'This installation predates the current layout. Remove it first; on a laptop use: sdev boxie down' >&2

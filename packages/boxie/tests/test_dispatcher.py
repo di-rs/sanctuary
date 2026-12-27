@@ -9,7 +9,9 @@ from uuid import UUID, uuid4
 
 import pytest
 from boxie.dispatch import dispatcher as module
+from boxie.dispatch import maintenance
 from boxie.dispatch.dispatcher import Dispatcher
+from boxie.dispatch.maintenance import Maintenance
 from boxie.dispatch.operations import (
     CleanupPending,
     LifecycleFacts,
@@ -86,6 +88,7 @@ class Store:
         self.sandbox = uuid4()
         self.events: list[OutboxEvent] = []
         self.held = True
+        self.others: list[UUID] = []
         self.fault: Exception | None = None
 
     async def pending(self, _: UUID | None = None) -> list[OutboxEvent]:
@@ -97,7 +100,7 @@ class Store:
         self.events = [event for event in self.events if event not in events]
 
     async def unfinished(self) -> list[UUID]:
-        return [self.sandbox] if self.held else []
+        return [self.sandbox, *self.others] if self.held else []
 
 
 def dispatcher(operations: Operations, store: Store, **options: Any) -> Dispatcher:
@@ -207,6 +210,85 @@ def test_a_deadline_waits_for_a_job_result_and_keeps_its_lease() -> None:
     asyncio.run(exercise())
 
 
+def test_a_ready_sandbox_expires_when_its_deadline_arrives() -> None:
+    async def exercise() -> None:
+        operations, store = (
+            Operations(was_ready=True, absolute_deadline=datetime.now(UTC) + timedelta(seconds=1)),
+            Store(),
+        )
+        async with dispatcher(operations, store).running():
+            await until(lambda: operations.count("facts") == 2)
+            await asyncio.sleep(0.2)
+            assert not operations.reasons
+            await until(lambda: operations.current.cleaned)
+            assert operations.reasons[0] == TerminationReason.EXPIRED
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("job", [False, True])
+def test_provisioning_ends_with_its_budget(monkeypatch: pytest.MonkeyPatch, job: bool) -> None:
+    monkeypatch.setattr(module, "TERMINAL_PROVISION_SECONDS", 0.1)
+
+    async def exercise() -> None:
+        operations, store = Operations(is_job=job), Store()
+        operations.gates["ensure"] = asyncio.Event()
+        async with dispatcher(operations, store).running():
+            if job:
+                await until(lambda: operations.count("ensure") == 1)
+                await asyncio.sleep(0.3)
+                assert not operations.reasons
+                operations.gates["ensure"].set()
+            else:
+                await until(lambda: operations.current.cleaned)
+                assert operations.cancelled == ["ensure"]
+                assert operations.reasons == [TerminationReason.PROVISIONING_FAILED]
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("step", ["facts", "inspect"])
+def test_a_hung_step_is_cancelled_and_repeated(monkeypatch: pytest.MonkeyPatch, step: str) -> None:
+    monkeypatch.setattr(module, "STEP_SECONDS", 0.05)
+
+    async def exercise() -> None:
+        operations, store = Operations(was_ready=True), Store()
+        operations.gates[step] = asyncio.Event()
+        async with dispatcher(operations, store).running():
+            await until(lambda: len(operations.cancelled) >= 2)
+            operations.gates[step].set()
+            operations.change(desired_stop=True)
+            await until(lambda: operations.current.cleaned)
+            assert set(operations.cancelled) == {step}
+
+    asyncio.run(exercise())
+
+
+def test_a_failed_renewal_does_not_wait_for_the_next_interval() -> None:
+    async def exercise() -> None:
+        operations, store = Operations(was_ready=True), Store()
+        operations.faults["inspect"] = lambda count: OSError("SQL") if count == 1 else None
+        async with dispatcher(operations, store).running():
+            await until(lambda: operations.count("inspect") == 2)
+
+    asyncio.run(exercise())
+
+
+def test_a_burst_provisions_a_bounded_number_at_once() -> None:
+    async def exercise() -> None:
+        operations, store = Operations(), Store()
+        store.others = [uuid4() for _ in range(11)]
+        gate = operations.gates["ensure"] = asyncio.Event()
+        async with dispatcher(operations, store).running():
+            await until(lambda: operations.count("facts") >= 12)
+            await asyncio.sleep(0.1)
+            assert operations.count("ensure") == module.CONCURRENT_PROVISIONS
+            gate.set()
+            await until(lambda: operations.count("ensure") == 12)
+
+    asyncio.run(exercise())
+
+
 def test_the_control_lease_is_renewed_and_a_failed_renewal_retried(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -296,7 +378,7 @@ def test_readiness_follows_the_command_queue(caplog: pytest.LogCaptureFixture) -
 
 
 def test_a_notification_starts_a_scan_and_a_lost_connection_is_replaced(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     async def exercise() -> None:
         operations, store = Operations(), Store()
@@ -321,5 +403,31 @@ def test_a_notification_starts_a_scan_and_a_lost_connection_is_replaced(
             store.events.append(OutboxEvent(id=uuid4(), sandbox_id=store.sandbox))
             committed.set()
             await until(lambda: operations.count("ensure") == 1)
+            assert caplog.messages == ["command notifications unavailable; retry pending"]
+
+    asyncio.run(exercise())
+
+
+def test_failed_maintenance_repeats_without_stopping_the_other(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(maintenance, "RETRY_SECONDS", 0.01)
+
+    async def exercise() -> None:
+        calls: list[str] = []
+
+        class Subject(Maintenance):
+            async def collect_artifacts(self) -> None:
+                calls.append("artifacts")
+                raise OSError("disk")
+
+            async def purge_expired(self) -> None:
+                calls.append("retention")
+
+        task = asyncio.create_task(Subject(*cast(Any, (None, None, None))).run())
+        await until(lambda: calls.count("artifacts") >= 3)
+        assert calls.count("retention") == 1 and not task.done()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
     asyncio.run(exercise())

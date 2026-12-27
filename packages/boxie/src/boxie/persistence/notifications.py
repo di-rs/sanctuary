@@ -4,6 +4,9 @@ from collections.abc import AsyncIterator
 
 import psycopg
 from psycopg import sql
+from psycopg.conninfo import make_conninfo
+
+from boxie.persistence.database import LIVENESS
 
 COMMANDS_CHANNEL = "boxie_commands"
 PROBE_SECONDS = 30
@@ -11,7 +14,7 @@ PROBE_SECONDS = 30
 
 async def command_notifications(dsn: str) -> AsyncIterator[None]:
     async with await psycopg.AsyncConnection.connect(
-        dsn, autocommit=True, connect_timeout=5
+        make_conninfo(dsn, **LIVENESS), autocommit=True
     ) as connection:
         await connection.execute(
             sql.SQL("LISTEN {}").format(sql.Identifier(COMMANDS_CHANNEL)), prepare=False

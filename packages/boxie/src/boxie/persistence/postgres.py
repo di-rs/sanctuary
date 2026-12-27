@@ -248,6 +248,15 @@ class PostgresLifecycle:
                     )
                 ).one_or_none()
                 if slot is None:
+                    if (
+                        principal.consumer_id not in self.job_policy.priority_consumers
+                        and not await session.scalar(
+                            select(func.count())
+                            .select_from(CapacitySlot)
+                            .where(CapacitySlot.slot > self.job_policy.reserved_slots)
+                        )
+                    ):
+                        raise BoxieError(503, "every sandbox slot is reserved for other consumers")
                     raise BoxieError(429, "sandbox capacity reached")
                 accepted = cast(datetime, await session.scalar(select(func.clock_timestamp())))
                 row = Sandbox(

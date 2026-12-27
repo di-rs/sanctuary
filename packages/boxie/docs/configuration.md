@@ -49,7 +49,8 @@ at startup. Never use this setting on a deployed host.
 `capacity` sets how many sandboxes can exist at once, from 1 to 64. The default is 8. A
 sandbox counts from admission until Boxie confirms that its container is gone. Restart the
 supervisor to apply a change. After a lower setting, sandboxes above it finish normally
-and their slots then disappear.
+and their slots then disappear. The slots belong to the database, so give each supervisor
+its own database.
 
 A sandbox can use one CPU and 512 MiB of memory, so 8 of them can need 4 GiB. Raise the
 setting only when the host has that much memory to spare for each addition. With the
@@ -57,6 +58,7 @@ setting only when the host has that much memory to spare for each addition. With
 
 The API's `job_policy` can divide the slots between consumers. `reserved_slots` keeps that
 many for the consumers named in `priority_consumers` and must stay below `capacity`.
+Otherwise every other consumer gets a 503 response.
 `per_consumer_slots` limits how many every other consumer can hold and is not set by
 default.
 

@@ -115,7 +115,7 @@ The supervisor continues draining terminal output independently.
 
 | State | What the client can establish |
 | --- | --- |
-| `queued` | Boxie accepted the request. A worker can still claim the first start before the deadline. |
+| `queued` | Boxie accepted the request. The supervisor can still start it before the deadline. |
 | `starting` | Boxie committed start authorization. Docker's acknowledgement may still be pending. |
 | `running` | Docker acknowledged start. The command may finish before the next poll. |
 | `succeeded` / `failed` | Boxie committed the output and observed exit code. Zero means success. |

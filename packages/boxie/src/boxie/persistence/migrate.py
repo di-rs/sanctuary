@@ -1,4 +1,4 @@
-"""Explicit Alembic schema upgrades; never invoked by API startup."""
+"""Explicit Alembic schema changes; never invoked by API startup."""
 
 import argparse
 from pathlib import Path
@@ -24,11 +24,20 @@ def migrate(dsn: str, migrations: Path | None = None) -> None:
     command.upgrade(migration_config(dsn, migrations), "head")
 
 
+def downgrade(dsn: str, revision: str, migrations: Path | None = None) -> None:
+    command.downgrade(migration_config(dsn, migrations), revision)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dsn-file", type=Path, required=True)
+    parser.add_argument("--downgrade", metavar="REVISION", help="return to an earlier schema")
     args = parser.parse_args()
-    migrate(args.dsn_file.read_text().strip())
+    dsn = args.dsn_file.read_text().strip()
+    if args.downgrade is None:
+        migrate(dsn)
+    else:
+        downgrade(dsn, args.downgrade)
 
 
 if __name__ == "__main__":

@@ -86,7 +86,7 @@ defines submission and result retrieval.
 | Design | Benefit | Cost and decision |
 | --- | --- | --- |
 | Boxie-mediated jobs | Reuses admission, ownership, profile snapshots, SQL fences, and supervisor isolation. | Add explicit job/attempt state and durable input/output contracts. Recommended starting point. |
-| Workers embedded in shish or each sandbox | Can expose shell-specific operations directly as activities. | Requires sandbox access to control credentials/network, worker routing and versioning, and recovery after worker/sandbox loss. Conflicts with the current trust boundary; reject as the initial design. |
+| Workers embedded in shish or each sandbox | Can expose shell-specific operations directly as durable steps. | Requires sandbox access to control credentials/network, routing and versioning of those workers, and recovery after worker/sandbox loss. Conflicts with the current trust boundary; reject as the initial design. |
 | Detached process manager or terminal multiplexer | Useful for client disconnects while a host and process survive. | Does not provide host-loss recovery, side-effect reconciliation, or checkpointing. May complement terminal UX, not replace durable jobs. |
 | Application checkpoints | Can resume supported long-running programs from durable progress. | Each program needs checkpoint validation and restore semantics. Do not infer support for arbitrary commands or pipelines. |
 | Process/container checkpointing | Could preserve selected process state. | Requires a separate feasibility study for gVisor, kernel/runtime compatibility, open files, sockets, and restored credentials. No current support claim. |

@@ -94,7 +94,7 @@ class ProductionStack:
 
     def start(self) -> None:
         self.write_overrides()
-        # The harness owns this external bridge separately from both projects.
+        # The harness owns this external bridge separately from the Compose project.
         # Host-side SQL clients require a non-internal disposable bridge.
         self.network_id = self.command(
             ["docker", "network", "create", "--label", f"boxie.integration={self.name}", self.name]

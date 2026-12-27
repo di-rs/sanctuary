@@ -1,7 +1,7 @@
 """Best-effort lookup of the request that caused a lifecycle step."""
 
 from collections.abc import Awaitable, Callable
-from uuid import UUID, uuid4
+from uuid import UUID, uuid5
 
 from sqlmodel import select
 
@@ -29,7 +29,7 @@ def build_origin_lookup(sessions: SessionFactory) -> Callable[[UUID, str], Await
         if step == "provisioning_failed" and stop is None:
             return str(creation) if creation else None
         if step == "stop" and stop is None:
-            return str(uuid4())
+            return str(uuid5(sandbox_id, step))
         return str(stop) if stop else None
 
     return lookup

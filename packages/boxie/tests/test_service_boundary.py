@@ -65,6 +65,36 @@ def test_private_app_bounds_post_bodies_after_authentication(service: str) -> No
     asyncio.run(exercise())
 
 
+@pytest.mark.parametrize("dispatching", [True, False])
+def test_the_supervisor_is_ready_only_while_it_dispatches(dispatching: bool) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    import httpx
+    from boxie.bootstrap.supervisor import create_supervisor_app
+
+    async def exercise() -> None:
+        supervisor = MagicMock(execution_ready=True)
+        supervisor.docker.ready = AsyncMock(return_value=True)
+        supervisor.config.identity = SimpleNamespace(installation_id=uuid4(), host_id="host")
+        app = create_supervisor_app(
+            supervisor, MagicMock(), credential=b"secret", dispatch_ready=lambda: dispatching
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://test"
+        ) as client:
+            response = await client.get("/readyz", headers={"Authorization": "Bearer secret"})
+        assert response.status_code == (200 if dispatching else 503)
+        assert response.json()["dependencies"] == {
+            "docker": True,
+            "postgres": True,
+            "execution": True,
+            "dispatch": dispatching,
+        }
+
+    asyncio.run(exercise())
+
+
 def test_standalone_api_requires_a_database(tmp_path: Path) -> None:
     from boxie.bootstrap.api import load_configuration
 
