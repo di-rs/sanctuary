@@ -1,0 +1,82 @@
+---
+import DocPage from "../../components/DocPage.astro"
+import { sections } from "../../lib/navigation"
+import { commands, read, repositoryFile, tableUnder } from "../../lib/repository"
+const readme = "packages/shish/README.md"
+const example = read(readme).match(/```sh\n([\s\S]*?)```/u)?.[1]?.trimEnd()
+if (!example) throw new Error(`Missing example in ${readme}`)
+const utilities = commands.filter(({ file }) => file.startsWith("buildins/")).length
+const order = ["Verified", "Partial", "Missing", "Unverified"] as const
+const tasks = tableUnder("packages/shish/docs/compatibility.md", "Feature coverage")
+const count = (status: string) => tasks.filter((row) => row[3]?.startsWith(status)).length
+const total = tasks.length
+const meaning = { Verified: "the linked cases passed", Partial: "tested cases work, a reproduced gap remains", Missing: "attempted and did not work", Unverified: "no adequate evidence yet" }
+const groups = sections.find(({ id }) => id === "shish")?.groups ?? []
+const about: Record<string, string> = {
+  "/commands/shish/": "Invocation, options, exit status and interactive use.",
+  "/shish/compatibility/": "Every audited behavior, with its evidence.",
+  "/shish/gaps/": "Reproduced limitations, each with a workaround.",
+  "/shish/durability/": "What recovery means for a shell, and where Boxie’s job ends.",
+  "/shish/architecture/": "How Shish is built on Brush.",
+  "/shish/testing/": "How to verify a change to the shell.",
+}
+const headings = [{ id: "try", text: "Try it" }, { id: "modes", text: "Three switches" }, { id: "coverage", text: "How much is verified" }, { id: "boxie", text: "Inside Boxie" }, { id: "documentation", text: "All Shish pages" }]
+---
+<DocPage title="Shish" description="Shish is Sanctuary's Rust shell: sh by default, Bash on request, with Sanctuary's commands built in." headings={headings} source={repositoryFile(readme)} wide>
+  <article class="designed">
+    <h1>Shish</h1>
+    <p class="lead">Shish is Sanctuary’s shell for commands, scripts and interactive sessions. It is written in Rust on top of Brush, behaves like sh unless you ask for Bash, and carries {utilities} of Sanctuary’s commands inside its own binary.</p>
+
+    <h2 id="try">Try it</h2>
+    <p>From the repository root, with a Rust toolchain:</p>
+    <div class="prose block"><pre><code>{example}</code></pre></div>
+    <p>It prints <code>hello world</code>. <a class="text-link" href="/commands/shish/">Read the manual</a></p>
+
+    <h2 id="modes">Three switches decide how a script runs</h2>
+    <div class="ways">
+      <section><h3>No option</h3><p>sh and POSIX settings. Names such as <code>sort</code> and <code>head</code> run Sanctuary’s built-in versions, even with nothing on <code>PATH</code>.</p></section>
+      <section><h3><code>--bash</code></h3><p>Brush’s Bash settings and builtins such as <code>declare</code>, <code>complete</code> and <code>history</code>.</p></section>
+      <section><h3><code>--system-utilities</code></h3><p>Leaves Sanctuary’s commands out, so utilities resolve through <code>PATH</code>. Use it for scripts written against the system’s own tools.</p></section>
+    </div>
+
+    <h2 id="coverage">How much is verified</h2>
+    <p>Shish does not claim full POSIX conformance. Instead, each behavior in the audit has a test and a status, and the gaps are written down.</p>
+    <figure class="coverage">
+      <div class="meter" role="img" aria-label={order.map((status) => `${count(status)} ${status.toLowerCase()}`).join(", ")}>
+        {order.map((status) => count(status) > 0 && <span class={status.toLowerCase()} style={`flex-grow:${count(status)}`}></span>)}
+      </div>
+      <dl>{order.map((status) => <div><dt><i class={status.toLowerCase()}></i>{status}</dt><dd><b>{count(status)}</b> of {total}<small>{meaning[status]}</small></dd></div>)}</dl>
+      <figcaption>Audited shell behaviors by status, counted from the <a href="/shish/compatibility/#feature-coverage">feature coverage table</a>. A verified row covers only its named cases.</figcaption>
+    </figure>
+    <p><a class="text-link" href="/shish/gaps/">See the known gaps and their workarounds</a></p>
+
+    <h2 id="boxie">Inside Boxie</h2>
+    <p><a href="/boxie/">Boxie</a> runs script jobs with <code>shish --bash --system-utilities</code>, as an unprivileged user on Ubuntu 24.04. Shish itself runs with the caller’s privileges. Isolation and recovery belong to Boxie, which keeps the shell’s container running and records its result. <a class="text-link" href="/shish/durability/">Shish, Boxie and durable execution</a></p>
+
+    <h2 id="documentation">All Shish pages</h2>
+    <div class="pages">
+      {groups.map(({ title, links }) => <section>
+        <h3>{title}</h3>
+        <ul>{links.filter(({ href }) => href !== "/shish/").map(({ label, href }) => <li><a href={href}><strong>{label}</strong><span>{about[href]}</span></a></li>)}</ul>
+      </section>)}
+    </div>
+  </article>
+</DocPage>
+<style>
+  .designed > p :global(a:not(.text-link)) { color: var(--accent); text-decoration: underline; }
+  .coverage { margin-top: 1.5rem; padding: 1.25rem 1.4rem; border: 1px solid var(--panel-edge); border-radius: .8rem; background: var(--panel); }
+  .meter { display: flex; gap: 2px; height: 1.1rem; }
+  .meter span { min-width: .5rem; border-radius: 4px; }
+  .verified { background: var(--accent); }
+  .partial { background: repeating-linear-gradient(-45deg, var(--accent) 0 4px, var(--accent-surface) 4px 8px); }
+  .missing { background: var(--amber); }
+  .unverified { background: var(--control-edge); }
+  .coverage dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem 1.5rem; margin-top: 1.1rem; }
+  .coverage dt { display: flex; align-items: center; gap: .5rem; font-weight: 600; }
+  .coverage dt i { width: .8rem; height: .8rem; border-radius: 3px; }
+  .coverage dd { color: var(--copy); margin-top: .15rem; }
+  .coverage dd b { font: 600 1.5rem var(--font-display); color: var(--ink); margin-right: .3rem; }
+  .coverage small { display: block; color: var(--muted); font-size: .86rem; line-height: 1.4; }
+  figcaption { margin-top: 1.1rem; padding-top: .9rem; border-top: 1px solid var(--line); font-size: .9rem; color: var(--muted); }
+  figcaption a { text-decoration: underline; }
+</style>

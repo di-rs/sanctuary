@@ -1,112 +1,16 @@
 ---
-import Layout from "./Layout.astro"
+import DocPage from "./DocPage.astro"
 interface Props {
   title: string
   description: string
   sections: ReadonlyArray<readonly string[]>
 }
 const {title, description, sections} = Astro.props
-const groups = [
-  ["CLI development", [
-    ["Agent workflow", "/harness/", "M4 5h5v5H4z M15 14h5v5h-5z M9 7.5h5a3 3 0 0 1 3 3V14 M7 10v7h4"],
-    ["TOML tests", "/testing/", "M8 3H4v18h4 M16 3h4v18h-4 M8 12l3 3 5-6"],
-    ["Toolchain", "/tools/", "M4 5h16v14H4z M7 9l3 3-3 3 M13 15h4"],
-  ]],
-  ["Using the tools", [
-    ["Checks & CI", "/tools/checks/", "M3 6l2 2 4-5 M12 6h9 M3 16l2 2 4-5 M12 16h9"],
-    ["Benchmarks", "/tools/bench/", "M4 19V5 M4 19h17 M8 15v-4 M13 15V4 M18 15V8"],
-    ["Preview & record", "/tools/record/", "M3 6h13v12H3z M16 10l5-3v10l-5-3z M7 10h3v3H7z"],
-  ]],
-] as const
-const path = Astro.url.pathname.replace(/\/?$/u, "/")
-const group = groups.find(([, links]) => links.some(([, href]) => path === href))
+const headings = sections.map(([id = "", text = ""]) => ({ id, text }))
 ---
-<Layout title={title} description={description}>
-  <div class="guide">
-    <nav class="guide-menu" aria-label="Guides">
-      {groups.map(([name, links]) => <section>
-        <p>{name}</p>
-        {links.map(([label, href, icon]) => <a href={href} aria-current={path === href ? "page" : undefined}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={icon}/></svg>
-          {label}
-        </a>)}
-      </section>)}
-    </nav>
-    <nav class="guide-toc" aria-label="On this page">
-      <p>On this page</p>
-      {sections.map(([key, label]) => <a href={`#${key}`}>{label}</a>)}
-    </nav>
-    <article class="prose guide-copy">
-      <div class="guide-path"><a href="/">Sanctuary</a><span aria-hidden="true">/</span>{group?.[0]}</div>
-      <details class="guide-jump">
-        <summary>Browse guides &amp; sections</summary>
-        {groups.map(([, links]) => links.map(([label, href]) => <a href={href} aria-current={path === href ? "page" : undefined}>{label}</a>))}
-        <strong>On this page</strong>
-        {sections.map(([key, label]) => <a href={`#${key}`}>{label}</a>)}
-      </details>
-      <h1>{title}</h1>
-      <slot />
-    </article>
-  </div>
-</Layout>
-<script>
-  const jump = document.querySelector<HTMLDetailsElement>(".guide-jump")
-  jump?.addEventListener("click", event => {
-    if (event.target instanceof HTMLAnchorElement) jump.open = false
-  })
-  const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>(".guide-toc a"))
-  const headings = anchors.map(a => document.getElementById(a.hash.slice(1)))
-  let active: HTMLAnchorElement | undefined
-  function markSection() {
-    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
-    const index = atEnd ? headings.length - 1 : headings.findLastIndex(h => h && h.getBoundingClientRect().top <= 110)
-    const next = anchors[index]
-    if (next === active) return
-    active?.removeAttribute("aria-current")
-    next?.setAttribute("aria-current", "location")
-    active = next
-  }
-  window.addEventListener("scroll", markSection, {passive: true})
-  markSection()
-</script>
-<style>
-  .guide {
-    padding-top: 2.8rem;
-    display: grid;
-    grid-template-columns: 11.6rem minmax(0, 1fr) 10.75rem;
-    gap: clamp(2rem, 3.6vw, 3rem);
-    align-items: start;
-  }
-  .guide-copy { grid-area: 1 / 2; min-width: 0; width: 100%; max-width: 45rem; font-size: 1rem; line-height: 1.72; }
-  .guide-copy h1 { font-size: clamp(2.65rem, 4.65vw, 4rem); line-height: 1.08; margin: 0 0 1rem; }
-  .guide-copy :global(h2) { font: 660 clamp(1.46rem, 2.2vw, 1.85rem)/1.22 var(--font-sans); letter-spacing: -.04em; }
-  .guide-copy :global(.lead) { font-size: 1.13rem; line-height: 1.65; }
-  .guide-copy .guide-path { display: flex; gap: .75rem; align-items: center; margin: 0 0 1.1rem; color: var(--muted); font-size: .82rem; }
-  .guide-path a { text-decoration: none; }
-  .guide-menu, .guide-toc { position: sticky; top: 2rem; max-height: calc(100dvh - 4rem); overflow: auto; font-size: .865rem; }
-  .guide-menu { grid-column: 1; }
-  .guide-toc { grid-column: 3; }
-  .guide-menu p, .guide-toc p { margin: 0 0 .7rem; font-size: .79rem; font-weight: 630; color: var(--ink); }
-  .guide-menu p { padding-left: .72rem; }
-  .guide-menu section + section { margin-top: 1.8rem; }
-  .guide-menu a, .guide-toc a { display: flex; gap: .6rem; align-items: center; color: var(--muted); padding: .5rem .72rem; }
-  .guide-menu a { border-radius: .4rem; margin-block: .12rem; }
-  .guide-menu a[aria-current] { color: var(--accent-hover); background: var(--accent-surface); font-weight: 580; }
-  .guide-toc a { font-size: .82rem; border-left: 1px solid var(--line); padding: .38rem 0 .38rem .9rem; }
-  .guide-toc a[aria-current] { color: var(--accent); border-color: var(--accent); }
-  .guide-menu a:hover, .guide-toc a:hover { color: var(--ink); }
-  .guide-menu a:focus-visible, .guide-toc a:focus-visible { outline-offset: -2px; }
-  .guide-jump { display: none; }
-  @media (max-width: 71rem) {
-    .guide { grid-template-columns: 11rem minmax(0, 1fr); gap: 2rem; }
-    .guide-toc { display: none; }
-    .guide-jump { display: block; color: var(--copy); font-size: .9rem; margin-bottom: 1.6rem; border-block: 1px solid var(--line); padding-block: .55rem; }
-    .guide-jump summary { cursor: pointer; }
-    .guide-jump strong, .guide-jump a { display: block; padding-block: .32rem; }
-    .guide-jump > a[aria-current] { color: var(--ink); }
-  }
-  @media (max-width: 56rem) {
-    .guide { display: block; padding-top: 1.6rem; }
-    .guide-menu { display: none; }
-  }
-</style>
+<DocPage title={title} description={description} headings={headings}>
+  <article class="prose">
+    <h1>{title}</h1>
+    <slot />
+  </article>
+</DocPage>

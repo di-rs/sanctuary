@@ -1,0 +1,36 @@
+---
+// The order of events in packages/boxie/docs/execution.md, "Noninteractive job recovery".
+const stages = [
+  ["Accept", "Boxie API", "Checks who is asking and whether there is room. Writes the job, its reserved capacity and a command for the supervisor to PostgreSQL in one transaction."],
+  ["Dispatch", "Supervisor", "Picks the command up, writes down what it is about to create, then authorizes the start exactly once."],
+  ["Run", "Sandbox", "A gVisor container with no network runs your script in Shish. A small capture program records output, saved files and the exit status."],
+  ["Record", "Supervisor", "Reads the job’s log from the first byte, checks the completion record against Docker and commits the result. A replacement supervisor does the same."],
+  ["Collect", "Your client", "Asks for the result by job ID, now or later. The exit status, output and files are the script’s own."],
+] as const
+---
+<ol class="lifecycle">
+  {stages.map(([name, actor, text], index) => <li class:list={{ sandbox: actor === "Sandbox" }}>
+    <span class="dot" aria-hidden="true">{index + 1}</span>
+    <h3>{name}</h3>
+    <p class="actor">{actor}</p>
+    <p>{text}</p>
+  </li>)}
+</ol>
+<style>
+  .lifecycle { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 1.75rem 0; counter-reset: stage; }
+  li { position: relative; padding: 0 1.1rem 0 0; }
+  li::before { content: ""; position: absolute; top: 1rem; left: 2rem; right: 0; border-top: 2px solid var(--panel-edge); }
+  li:last-child::before { display: none; }
+  .dot { position: relative; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--panel); border: 2px solid var(--control-edge); font: 600 .95rem var(--font-display); color: var(--ink); }
+  .sandbox .dot { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+  h3 { margin-top: .8rem; }
+  .actor { font: .84rem var(--font-mono); color: var(--accent); margin-top: .15rem; }
+  p { color: var(--copy); font-size: .93rem; line-height: 1.5; margin-top: .45rem; }
+  @media (max-width: 62rem) {
+    .lifecycle { grid-template-columns: 1fr; gap: 1.4rem; }
+    li { padding-left: 3rem; }
+    li::before { top: 2rem; bottom: -1.4rem; left: 1rem; right: auto; border-top: 0; border-left: 2px solid var(--panel-edge); }
+    .dot { position: absolute; left: 0; top: 0; }
+    h3 { margin-top: .15rem; }
+  }
+</style>

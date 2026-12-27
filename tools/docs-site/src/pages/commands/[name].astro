@@ -1,13 +1,34 @@
 ---
-import Layout from "../../components/Layout.astro"
-import { commands, renderPage, repositoryFile } from "../../lib/repository"
+import DocPage from "../../components/DocPage.astro"
+import { commands, renderDocument, repositoryFile } from "../../lib/repository"
 export function getStaticPaths() {
   return commands.map((command) => ({ params: { name: command.name }, props: { command } }))
 }
 const { command } = Astro.props
+const page = renderDocument(command.file)
+const inShish = command.name === "shish"
 ---
-<Layout title={command.name} description={command.purpose}>
-  <div class="breadcrumbs"><a href="/commands/">Command reference</a> / {command.name}</div>
-  <article class="prose" set:html={renderPage(command.file)} />
-  <a class="source" href={repositoryFile(command.file)}>View the package README ↗</a>
-</Layout>
+<DocPage title={command.name} description={command.purpose} headings={page.headings} diagrams={page.diagrams} source={repositoryFile(command.file)}>
+  {!inShish && <Fragment slot="menu">
+    <p>Commands</p>
+    <input class="menu-filter" type="search" placeholder="Filter" aria-label="Filter the command list" />
+    <div class="menu-commands">
+      {commands.map(({ name }) => <a href={`/commands/${name}/`} aria-current={name === command.name ? "page" : undefined}>{name}</a>)}
+    </div>
+  </Fragment>}
+  {!inShish && <a slot="jump" href="/commands/">All commands</a>}
+  <article class="prose" set:html={page.html} />
+</DocPage>
+<script>
+  const filter = document.querySelector<HTMLInputElement>(".menu-filter")
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>(".menu-commands a"))
+  filter?.addEventListener("input", () => {
+    const term = filter.value.toLowerCase().trim()
+    for (const link of links) link.hidden = !link.textContent.toLowerCase().includes(term)
+  })
+</script>
+<style is:global>
+  .menu-filter { width: 100%; margin-bottom: .5rem; padding: .4rem .7rem; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: .4rem; position: sticky; top: 0; }
+  .menu-commands a { font-family: var(--font-mono); font-size: .9rem; padding-block: .22rem; }
+  .menu-commands a[hidden] { display: none; }
+</style>

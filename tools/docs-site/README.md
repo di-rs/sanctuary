@@ -1,20 +1,28 @@
 # Sanctuary documentation site
 
-[The site](https://sanctuary-docs.vercel.app/) introduces durable shell sandboxing with
-Boxie and Shish. [Building CLIs with agents](https://sanctuary-docs.vercel.app/harness/) follows a
-`tail` review, a TOML test for `cut` and the tools behind a CLI change. Edit
-the walkthroughs in [src/pages](src/pages/). The [tool guides](src/pages/tools/)
-read the `cut` test and benchmark catalogs, playground CSV fixture, published
-timings and GitHub ruleset at build time. Readers can compare the saved
-examples without running commands or connecting to the playground.
+[The site](https://sanctuary-docs.vercel.app/) explains durable shell sandboxing with
+Boxie and Shish. It has six sections: Start, Boxie, Shish, Commands, Building CLIs
+and Project.
+
+| Kind of page | Where it comes from |
+| --- | --- |
+| Home, Start, the Boxie and Shish overviews, Architecture | Designed pages in [src/pages](src/pages/) with diagrams from [src/components/visual](src/components/visual/). They read commands, limits and counts from the repository at build time. |
+| Reference pages for Boxie, Shish and the project | Markdown beside the code, listed in [src/lib/documents.ts](src/lib/documents.ts). |
+| Command manuals | Each command's README, found through the [generated command index](../../README.md#commands). |
+| Building CLIs guides | The walkthroughs in [src/pages](src/pages/), which read the `cut` test and benchmark catalogs, playground CSV fixture, published timings and GitHub ruleset. |
+| Measurements | [docs/cli-measurements.md](../../docs/cli-measurements.md), with a chart drawn from the CSV files in [docs/measurements](../../docs/measurements/). |
+
+To publish another Markdown file, add it to `documents.ts` and to a menu in
+[src/lib/navigation.ts](src/lib/navigation.ts). Links between published files
+become links between pages. The build fails when a page links to a page or
+section that does not exist.
 
 When an input changes, verify the illustrated results against the command
-and update the affected guide. Add new build inputs to the path filters in
+and update the affected page. Add new build inputs to the path filters in
 [the site workflow](../../.github/workflows/docs-site.yml).
 
-To correct a manual, edit the README in the command’s package. Astro reads the
-[generated command index](../../README.md#commands) and renders each linked
-README at build time.
+To correct a manual or a reference page, edit its Markdown source. Every such
+page links to it at the bottom.
 
 ## Run locally
 

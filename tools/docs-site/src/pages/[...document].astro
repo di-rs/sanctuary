@@ -1,0 +1,13 @@
+---
+import DocPage from "../components/DocPage.astro"
+import { documents } from "../lib/documents"
+import { renderDocument, repositoryFile } from "../lib/repository"
+export function getStaticPaths() {
+  return documents.map((document) => ({ params: { document: document.route.slice(1, -1) }, props: { document } }))
+}
+const { document } = Astro.props
+const page = renderDocument(document.file)
+---
+<DocPage title={page.title || document.label} description={page.summary} headings={page.headings} diagrams={page.diagrams} source={repositoryFile(document.file)}>
+  <article class="prose" set:html={page.html} />
+</DocPage>

@@ -1,8 +1,8 @@
 ---
-import Layout from "../components/Layout.astro"
-import { renderPage } from "../lib/repository"
+import DocPage from "../components/DocPage.astro"
+import { renderDocument, repositoryFile } from "../lib/repository"
+const page = renderDocument("docs/cli-roadmap.md")
 ---
-<Layout title="Command roadmap" description="Candidate Linux commands, implementation priorities, and the evidence required before a command joins the collection.">
-  <div class="breadcrumbs"><a href="/commands/">Command reference</a> / Roadmap</div>
-  <article class="prose" set:html={renderPage("docs/cli-roadmap.md")} />
-</Layout>
+<DocPage title={page.title || "Command roadmap"} description="Candidate Linux commands, implementation priorities, and the evidence required before a command joins the collection." headings={page.headings} source={repositoryFile("docs/cli-roadmap.md")}>
+  <article class="prose" set:html={page.html} />
+</DocPage>

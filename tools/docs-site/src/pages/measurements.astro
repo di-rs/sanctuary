@@ -1,8 +1,14 @@
 ---
-import Layout from "../components/Layout.astro"
-import { renderPage } from "../lib/repository"
+import DocPage from "../components/DocPage.astro"
+import SpeedChart from "../components/visual/SpeedChart.astro"
+import { renderDocument, repositoryFile } from "../lib/repository"
+const page = renderDocument("docs/cli-measurements.md")
+const [heading = "", ...rest] = page.html.split("</h1>")
 ---
-<Layout title="CLI measurements" description="Workload timings, executable sizes, and raw macOS and Linux samples for Sanctuary commands and their references.">
-  <div class="breadcrumbs"><a href="/harness/">CLI harness</a> / Measurements</div>
-  <article class="prose" set:html={renderPage("docs/cli-measurements.md")} />
-</Layout>
+<DocPage title="CLI measurements" description="Workload timings, executable sizes, and raw macOS and Linux samples for Sanctuary commands and their references." headings={page.headings} source={repositoryFile("docs/cli-measurements.md")}>
+  <article class="prose">
+    <Fragment set:html={`${heading}</h1>`} />
+    <SpeedChart />
+    <Fragment set:html={rest.join("</h1>")} />
+  </article>
+</DocPage>

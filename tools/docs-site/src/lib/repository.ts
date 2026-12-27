@@ -2,10 +2,27 @@ import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import GithubSlugger from "github-slugger"
 import MarkdownIt from "markdown-it"
+import { createHighlighter } from "shiki"
 import { parse } from "smol-toml"
+import { documents } from "./documents.ts"
 
 const root = resolve(process.cwd(), "../..")
-const markdown = new MarkdownIt()
+const languages = ["sh", "json", "toml", "rust", "python", "yaml", "sql", "markdown", "diff"]
+const highlighter = await createHighlighter({ themes: ["github-light", "github-dark-dimmed"], langs: languages })
+const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+const markdown = new MarkdownIt({
+  highlight(code, language) {
+    if (language === "mermaid") return `<pre class="mermaid">${escapeHtml(code)}</pre>`
+    if (!languages.includes(language)) return ""
+    return highlighter.codeToHtml(code.replace(/\n$/u, ""), {
+      lang: language,
+      themes: { light: "github-light", dark: "github-dark-dimmed" },
+      defaultColor: false,
+    })
+  },
+})
+markdown.renderer.rules["table_open"] = () => '<div class="table-wrap"><table>'
+markdown.renderer.rules["table_close"] = () => "</table></div>"
 const revision = process.env["VERCEL_GIT_COMMIT_SHA"] || process.env["GITHUB_SHA"] || "master"
 const ref = encodeURIComponent(revision)
 const source = new URL(`https://github.com/di-rs/sanctuary/blob/${ref}/`)
@@ -83,6 +100,9 @@ function commandIndex(): Command[] {
 
 export const commands = commandIndex()
 const routes = new Map(commands.map(({ file, name }) => [file, `/commands/${name}/`]))
+for (const { file, route } of documents) routes.set(file, route)
+routes.set("docs/architecture.md", "/architecture/")
+routes.set("packages/boxie/README.md", "/boxie/")
 routes.set("docs/cli-roadmap.md", "/roadmap/")
 routes.set("docs/cli-measurements.md", "/measurements/")
 routes.set("docs/linux-tail-method.md", "/measurements/linux-tail/")
@@ -98,15 +118,35 @@ function destination(href: string, file: string): string {
   return (routes.get(path) || repositoryFile(path)) + url.search + url.hash
 }
 
-export function renderPage(file: string): string {
+export interface Heading {
+  id: string
+  text: string
+}
+
+export interface Rendered {
+  html: string
+  title: string
+  summary: string
+  headings: Heading[]
+  diagrams: boolean
+}
+
+export function renderDocument(file: string): Rendered {
   const body = read(file).replace(/^<!-- cli-example -->$/gmu, "")
   const tokens = markdown.parse(body, {})
   const slugger = new GithubSlugger()
+  const headings: Heading[] = []
+  let title = ""
+  let summary = ""
   for (const [index, token] of tokens.entries()) {
+    const text = () => tokens[index + 1]?.children?.filter((child) => child.type === "text" || child.type === "code_inline").map((child) => child.content).join("") || ""
     if (token.type === "heading_open") {
-      const title = tokens[index + 1]?.children?.map((child) => child.content).join("") || ""
-      token.attrSet("id", slugger.slug(title))
+      const id = slugger.slug(tokens[index + 1]?.children?.map((child) => child.content).join("") || "")
+      token.attrSet("id", id)
+      if (token.tag === "h1" && !title) title = text()
+      if (token.tag === "h2") headings.push({ id, text: text() })
     }
+    if (token.type === "paragraph_open" && token.level === 0 && title && !summary) summary = text().replace(/\s+/gu, " ")
     for (const child of token.children || []) {
       if (child.type === "link_open") {
         const href = destination(String(child.attrGet("href") ?? ""), file)
@@ -119,5 +159,22 @@ export function renderPage(file: string): string {
       }
     }
   }
-  return markdown.renderer.render(tokens, markdown.options, {})
+  const html = markdown.renderer.render(tokens, markdown.options, {})
+  return { html, title, summary, headings, diagrams: html.includes('<pre class="mermaid">') }
+}
+
+export const renderPage = (file: string) => renderDocument(file).html
+
+/** Rows of the first table under a heading, so designed pages quote limits from their source. */
+export function tableUnder(file: string, heading: string): string[][] {
+  const lines = read(file).split("\n")
+  const start = lines.findIndex((line) => /^#{2,4} /u.test(line) && line.replace(/^#+ /u, "") === heading)
+  if (start < 0) throw new Error(`Missing heading "${heading}" in ${file}`)
+  const first = lines.findIndex((line, index) => index > start && line.startsWith("|"))
+  const rows: string[][] = []
+  for (let index = first + 2; first > 0 && lines[index]?.startsWith("|"); index++) {
+    rows.push((lines[index] ?? "").split("|").slice(1, -1).map((cell) => cell.trim().replaceAll("`", "")))
+  }
+  if (!rows.length) throw new Error(`No table under "${heading}" in ${file}`)
+  return rows
 }
