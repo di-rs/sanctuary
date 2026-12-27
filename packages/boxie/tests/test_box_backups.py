@@ -156,26 +156,90 @@ def test_a_lost_host_gets_its_boxes_back(
     asyncio.run(exercise())
 
 
-def test_a_restore_that_stopped_before_its_record_can_be_repeated(
-    postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("database_lost", [False, True])
+@pytest.mark.parametrize("step", ["restored", "_publish"])
+def test_an_interrupted_restore_can_be_repeated(
+    postgres_dsn: str,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    database_lost: bool,
+    step: str,
 ) -> None:
     async def exercise() -> None:
         async with host(postgres_dsn, tmp_path) as subject:
             box = await subject.box("box")
             subject.write(box, "kept")
             await subject.backups.back_up()
-            await subject.lose(database=True)
+            await subject.lose(database=database_lost)
 
-            async def crash(_: object) -> None:
-                raise OSError("SQL")
+            def crash(*_: object) -> None:
+                raise OSError("stopped")
 
+            owner = subject.backups.records if step == "restored" else subject.backups
             with monkeypatch.context() as patch:
-                patch.setattr(subject.backups.records, "restored", crash)
-                assert await subject.restore() == {box: "failed, SQL"}
-            assert subject.image(box).exists()
+                patch.setattr(owner, step, crash)
+                assert await subject.restore() == {box: "failed, stopped"}
+            assert not subject.image(box).exists()
             assert (await subject.restore())[box].startswith("restored")
             assert subject.read(box) == "kept"
-            assert (await subject.boxes.get(OWNER, box)).id == box
+            view = await subject.boxes.get(OWNER, box)
+            assert view.restored_from is not None and current(view)
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("record", ["missing", "older"])
+def test_files_that_survived_the_database_are_kept_and_copied_again(
+    postgres_dsn: str, tmp_path: Path, record: str
+) -> None:
+    async def exercise() -> None:
+        async with host(postgres_dsn, tmp_path) as subject:
+            box = await subject.box("box")
+            subject.write(box, "copied")
+            await subject.backups.back_up()
+            subject.write(box, "newer")
+            async with subject.sessions.begin() as session:
+                if record == "missing":
+                    await session.exec(delete(Box))
+                else:
+                    await session.exec(update(Box).values(initialized=False, backed_up_at=None))
+            assert await subject.restore() == {box: "kept, its files are on this host"}
+            assert subject.read(box) == "newer"
+            view = await subject.boxes.get(OWNER, box)
+            assert view.restored_from is None and not current(view)
+            assert await subject.backups.records.initialized(box)
+            await subject.backups.back_up()
+            await subject.lose(database=False)
+            await subject.restore()
+            assert subject.read(box) == "newer"
+
+    asyncio.run(exercise())
+
+
+def test_a_copy_that_was_never_recorded_is_still_deleted(
+    postgres_dsn: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async def exercise() -> None:
+        async with host(postgres_dsn, tmp_path) as subject:
+            box = await subject.box("box")
+
+            async def crash(_: Box) -> None:
+                raise OSError("stopped")
+
+            with monkeypatch.context() as patch:
+                patch.setattr(subject.backups.records, "backed_up", crash)
+                await subject.backups.back_up()
+            assert set(await subject.backups.restic.latest()) == {box}
+            records = BoxRecords(subject.sessions)
+            await subject.boxes.delete(OWNER, box)
+            await records.collected(box)
+            await records.purge(timedelta(0))
+            assert await subject.backups.records.forgotten() == [box]
+            await subject.backups.back_up()
+            assert await subject.backups.restic.latest() == {}
+            await records.purge(timedelta(0))
+            async with subject.sessions() as session:
+                assert await session.get(Box, box) is None
 
     asyncio.run(exercise())
 

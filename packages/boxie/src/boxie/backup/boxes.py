@@ -74,6 +74,7 @@ class BoxBackups:
         try:
             # A run that began meanwhile may have changed the image under the copy.
             if await self.records.untouched(box):
+                await self.records.started(box)
                 await self.restic.save(box.id, directory)
                 await self.records.backed_up(box)
         finally:
@@ -94,7 +95,7 @@ class BoxBackups:
                     logger.warning("box backup failed; retry pending: %s", box.id)
                 self._failing.add(box.id)
         if self.monotonic() >= self._prune_at:
-            # A crash between saving a copy and recording it hides the copy of a deleted box.
+            # An older database can miss that a box has copies.
             for box_id in await self.records.deleted(list(await self.restic.latest())):
                 await self.restic.forget(box_id)
             await self.restic.prune()
@@ -121,11 +122,14 @@ class BoxBackups:
         directory = await asyncio.to_thread(self._directory, f"restored-{description.id}")
         try:
             await self.restic.restore(snapshot, directory)
-            await asyncio.to_thread(self._adopt, description, directory / IMAGE)
+            await asyncio.to_thread(self._check, description, directory / IMAGE)
+            # Recorded first: a crash in between leaves files missing, which a retry repairs.
+            await self.records.restored(description)
+            await asyncio.to_thread(self._publish, description, directory / IMAGE)
         finally:
             await asyncio.to_thread(shutil.rmtree, directory, True)
 
-    def _adopt(self, description: BoxDescription, restored: Path) -> None:
+    def _check(self, description: BoxDescription, restored: Path) -> None:
         descriptor = os.open(restored, os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC)
         try:
             if os.fstat(descriptor).st_size != description.workspace_bytes:
@@ -135,6 +139,8 @@ class BoxBackups:
             os.fsync(descriptor)
         finally:
             os.close(descriptor)
+
+    def _publish(self, description: BoxDescription, restored: Path) -> None:
         self.images.mkdir(mode=0o700, parents=True, exist_ok=True)
         # Unlike a rename, a link never replaces an image that appeared meanwhile.
         os.link(restored, self._image(description.id))
@@ -150,11 +156,10 @@ class BoxBackups:
         if refusal is not None:
             return refusal
         if self._image(box_id).exists():
-            if await self.records.exists(box_id):
-                return "kept, its files are on this host"
-        else:
-            await self._place(description, snapshot)
-        await self.records.restored(description)
+            if not await self.records.initialized(box_id):
+                await self.records.restored(description, from_copy=False)
+            return "kept, its files are on this host"
+        await self._place(description, snapshot)
         return f"restored as of {description.last_used_at.isoformat(timespec='seconds')}"
 
     async def restore(self, wanted: list[UUID], report: Callable[[UUID, str], None]) -> bool:

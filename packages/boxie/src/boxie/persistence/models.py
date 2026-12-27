@@ -258,6 +258,8 @@ class Box(SQLModel, table=True):
         sa_column_kwargs={"server_default": func.clock_timestamp()},
     )
     collected_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    # Set before the first copy starts, so a deletion always knows that copies may exist.
+    copied: bool = Field(default=False, sa_column_kwargs={"server_default": false()})
     backed_up_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     restored_from: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
 

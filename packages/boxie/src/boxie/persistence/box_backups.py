@@ -68,6 +68,10 @@ class BoxBackupRecords:
                 )
             ) is not None
 
+    async def started(self, box: Box) -> None:
+        async with self.sessions.begin() as session:
+            await session.exec(update(Box).where(col(Box.id) == box.id).values(copied=True))
+
     async def backed_up(self, box: Box) -> None:
         async with self.sessions.begin() as session:
             await session.exec(
@@ -78,15 +82,13 @@ class BoxBackupRecords:
         async with self.sessions() as session:
             return list(
                 await session.exec(
-                    select(Box.id).where(
-                        col(Box.deleting).is_(True), col(Box.backed_up_at).is_not(None)
-                    )
+                    select(Box.id).where(col(Box.deleting).is_(True), col(Box.copied).is_(True))
                 )
             )
 
     async def dropped(self, box_id: UUID) -> None:
         async with self.sessions.begin() as session:
-            await session.exec(update(Box).where(col(Box.id) == box_id).values(backed_up_at=None))
+            await session.exec(update(Box).where(col(Box.id) == box_id).values(copied=False))
 
     async def deleted(self, candidates: list[UUID]) -> list[UUID]:
         """Only a recorded deletion counts: an empty database must not erase every copy."""
@@ -97,9 +99,10 @@ class BoxBackupRecords:
                 )
             )
 
-    async def exists(self, box_id: UUID) -> bool:
+    async def initialized(self, box_id: UUID) -> bool:
         async with self.sessions() as session:
-            return await session.get(Box, box_id) is not None
+            box = await session.get(Box, box_id)
+            return box is not None and box.initialized
 
     async def used(self) -> list[UUID]:
         """Boxes that must have files on this host."""
@@ -136,7 +139,8 @@ class BoxBackupRecords:
                 raise BoxieError(409, "a run is using it")
             return None
 
-    async def restored(self, description: Description) -> None:
+    async def restored(self, description: Description, *, from_copy: bool = True) -> None:
+        """Give the box its record back, for files from a copy or files still on this host."""
         async with self.sessions.begin() as session:
             now = await session.scalar(select(func.clock_timestamp()))
             assert now is not None
@@ -153,7 +157,9 @@ class BoxBackupRecords:
                     created_at=description.created_at,
                 )
                 session.add(box)
-            box.initialized = True
-            box.restored_from = description.last_used_at
-            # Unused time starts again, and the copy it came from is still current.
-            box.last_used_at = box.backed_up_at = now
+            box.initialized = box.copied = True
+            # Unused time starts again.
+            box.last_used_at = now
+            # Files still on this host can be newer than their copy, so they are copied again.
+            box.backed_up_at = now if from_copy else None
+            box.restored_from = description.last_used_at if from_copy else None

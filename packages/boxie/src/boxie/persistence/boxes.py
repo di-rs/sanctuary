@@ -266,6 +266,6 @@ class BoxRecords:
                 delete(Box).where(
                     col(Box.collected_at) < func.clock_timestamp() - retention,
                     # The backup process still has to remove the copies of this box.
-                    col(Box.backed_up_at).is_(None),
+                    col(Box.copied).is_(False),
                 )
             )
