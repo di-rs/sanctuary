@@ -165,13 +165,15 @@ jobs:
           project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$api")
           install -d -m 0700 "$RUNNER_TEMP/backup"
           printf 'smoke password\n' > "$RUNNER_TEMP/backup/password"
+          docker run --rm --volume "${project}_state:/state:ro" --entrypoint cat "${project}-boxie" \
+            /state/supervisor/dsn > "$RUNNER_TEMP/backup/dsn"
+          chmod 0600 "$RUNNER_TEMP/backup/"*
           sudo chown -R root:root "$RUNNER_TEMP/backup"
           backup() {
             docker run "$@" --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges \
               --user 0:0 --network "${project}_internal" --volume "$RUNNER_TEMP/backup:/backup" \
-              --volume "${project}_data:/data" \
-              --mount "type=volume,src=${project}_state,dst=/state,readonly,volume-subpath=supervisor" \
-              "${project}-boxie" boxie-box-backup --dsn-file /state/dsn --data-dir /data \
+              --mount "type=volume,src=${project}_data,dst=/boxes,volume-subpath=boxes" \
+              "${project}-boxie" boxie-box-backup --dsn-file /backup/dsn --boxes-dir /boxes \
               --repository /backup/boxes --password-file /backup/password "$action"
           }
           box=$(uv run --locked sdev boxie box create --megabytes 32 --key lost | tail -n 1)
@@ -180,7 +182,9 @@ jobs:
           uv run --locked sdev boxie run "$RUNNER_TEMP/write.sh" --box "$box"
           action=run backup --detach --name box-backup
           timeout 90 bash -c "until uv run --locked sdev boxie box list | grep '^$box .* backed-up$'; do sleep 2; done"
-          docker rm --force box-backup
+          action=list backup --rm | grep "^$box .* current$"
+          docker stop -t 30 box-backup
+          docker rm box-backup
           docker run --rm --volume "${project}_data:/data" --entrypoint rm "${project}-boxie" "/data/boxes/$box.img"
           supervisor=$(docker ps --quiet --filter label=com.docker.compose.service=supervisor)
           docker stop "$api" "$supervisor"

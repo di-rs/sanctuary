@@ -83,7 +83,7 @@ jobs:
           sudo systemd-tmpfiles --create --prefix /var/log/journal
           sudo journalctl --flush
       - name: 🧪 Back up and restore saved boxes
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           image=$(docker create boxie:lifecycle)
           docker cp "$image:/usr/local/bin/restic" "$RUNNER_TEMP/restic"

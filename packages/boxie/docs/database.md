@@ -116,7 +116,9 @@ python -m boxie.persistence.migrate --dsn-file /etc/boxie/postgres-dsn.secret --
 
 Apply migrations through `0015_box_backups` before starting an API, supervisor or box backup
 process of this release. Downgrading past this revision forgets which boxes have a copy. The
-copies stay in the storage, and each box is copied again after the next upgrade.
+copies stay in the storage, and each box is copied again after the next upgrade. The older
+release does not remove the copies of boxes deleted meanwhile. To remove them, run
+`restic forget --tag box=ID --unsafe-allow-remove-all` for each.
 
 An installation first created with this release has no Temporal certificates or databases,
 so the previous release cannot run it.

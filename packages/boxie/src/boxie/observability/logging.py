@@ -39,6 +39,7 @@ _ROUTES = {
         "boxie.backup.boxes",
         "box backups unavailable; retry pending: %s",
     ): "box_backups_unavailable",
+    ("boxie.backup.boxes", "box backups recovered"): "box_backups_recovered",
     ("boxie.dispatch.maintenance", "maintenance failed; retry pending"): "maintenance_pending",
 }
 _EVENTS = {
@@ -52,6 +53,7 @@ _EVENTS = {
     "maintenance_pending": "Maintenance pending",
     "box_backup_pending": "Box backup pending",
     "box_backups_unavailable": "Box backups unavailable",
+    "box_backups_recovered": "Box backups recovered",
 }
 
 

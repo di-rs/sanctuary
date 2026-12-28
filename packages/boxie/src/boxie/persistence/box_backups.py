@@ -8,9 +8,8 @@ from sqlalchemy import func, or_, update
 from sqlmodel import col, select
 
 from boxie.domain.errors import BoxieError
-from boxie.persistence.boxes import free_device
 from boxie.persistence.database import SessionFactory
-from boxie.persistence.models import Box, BoxRun
+from boxie.persistence.models import Box, BoxCopy, BoxRun
 
 
 class Description(Protocol):
@@ -22,6 +21,8 @@ class Description(Protocol):
     def idempotency_key(self) -> str: ...
     @property
     def workspace_bytes(self) -> int: ...
+    @property
+    def device(self) -> int: ...
     @property
     def created_at(self) -> datetime: ...
     @property
@@ -99,14 +100,12 @@ class BoxBackupRecords:
                 )
             )
 
-    async def used(self) -> list[UUID]:
+    async def saved(self) -> list[Box]:
         """Boxes that must have files on this host."""
         async with self.sessions() as session:
             return list(
                 await session.exec(
-                    select(Box.id).where(
-                        col(Box.initialized).is_(True), col(Box.deleting).is_(False)
-                    )
+                    select(Box).where(col(Box.initialized).is_(True), col(Box.deleting).is_(False))
                 )
             )
 
@@ -137,6 +136,17 @@ class BoxBackupRecords:
                 )
                 if taken is not None:
                     raise BoxieError(409, f"box {taken} already has its key")
+                if await session.scalar(
+                    select(
+                        or_(
+                            select(Box.id).where(Box.device == description.device).exists(),
+                            select(BoxCopy.sandbox_id)
+                            .where(BoxCopy.device == description.device)
+                            .exists(),
+                        )
+                    )
+                ):
+                    raise BoxieError(409, "another box already has its loop device")
                 return None
             if box.deleting:
                 return "skipped, it was deleted"
@@ -161,10 +171,13 @@ class BoxBackupRecords:
                     consumer_id=description.consumer_id,
                     idempotency_key=description.idempotency_key,
                     workspace_bytes=description.workspace_bytes,
-                    device=await free_device(session),
+                    # Docker can still hold a volume of this box that names its device.
+                    device=description.device,
                     created_at=description.created_at,
                 )
                 session.add(box)
+            if box.deleting:
+                raise BoxieError(409, "it was deleted meanwhile")
             box.initialized = box.copied = True
             # Unused time starts again.
             box.last_used_at = now

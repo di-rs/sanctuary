@@ -66,7 +66,8 @@ Advisory secret scans must not publish credential values and run without credent
 - **Saved boxes to backup storage:** The optional [box backup
   process](../packages/boxie/docs/configuration.md#back-up-saved-boxes) reads every
   consumer's box and holds the storage keys and the encryption password. Keep it apart from
-  the supervisor, without the Docker socket or a published port. The storage provider sees
+  the supervisor, without the Docker socket or a published port. Give it only the `boxes`
+  directory and its own database role, so that it cannot approve profiles or submit work. The storage provider sees
   only encrypted data, but its keys can delete the copies. A restored image is mounted by
   the host kernel, so restore only from storage that this installation wrote.
 - **Catalog to browser and terminal:** Render metadata as text, never HTML.

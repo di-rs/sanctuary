@@ -147,6 +147,10 @@ def _configure(device: int, config: bytes) -> int:
     return descriptor
 
 
+def is_attached(device: int) -> bool:
+    return Path(f"/sys/block/loop{device}/loop/backing_file").exists()
+
+
 def remove_device(device: int) -> None:
     """Fail while anything uses the device."""
     try:

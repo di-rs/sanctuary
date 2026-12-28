@@ -14,6 +14,8 @@ HOST = "boxie"
 TAG = "box="
 MISSING_REPOSITORY = 10
 RUN_SECONDS = 6 * 60 * 60
+# restic itself retries unreachable storage for a quarter of an hour, without a word.
+ANSWER_SECONDS = 2 * 60
 STOP_SECONDS = 20
 
 
@@ -43,6 +45,8 @@ _SNAPSHOTS = TypeAdapter(list[Snapshot])
 
 
 class Restic:
+    """Reading takes no lock, so a host that died while it held one never blocks a restore."""
+
     def __init__(
         self,
         repository: str,
@@ -62,7 +66,13 @@ class Restic:
         if credentials_file is not None:
             self.environment["AWS_SHARED_CREDENTIALS_FILE"] = str(credentials_file)
 
-    async def _run(self, action: str, *arguments: str, directory: Path | None = None) -> bytes:
+    async def _run(
+        self,
+        action: str,
+        *arguments: str,
+        directory: Path | None = None,
+        seconds: float = RUN_SECONDS,
+    ) -> bytes:
         process = await asyncio.create_subprocess_exec(
             self.program,
             action,
@@ -73,12 +83,16 @@ class Restic:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
         )
+        ending = asyncio.create_task(process.communicate())
         try:
-            async with asyncio.timeout(RUN_SECONDS):
-                output, errors = await process.communicate()
+            done, _ = await asyncio.wait({ending}, timeout=seconds)
         except BaseException:
-            await _stop(process)
+            await _stop(process, ending)
             raise
+        if not done:
+            _, errors = await _stop(process, ending)
+            raise ResticError(action, None, f"no answer in {seconds:.0f} s: {_message(errors)}")
+        output, errors = ending.result()
         if process.returncode:
             raise ResticError(action, process.returncode, _message(errors))
         return output
@@ -86,7 +100,7 @@ class Restic:
     async def prepare(self) -> None:
         """Create the repository on first use, and drop locks that a crash left behind."""
         try:
-            await self._run("cat", "config")
+            await self._run("cat", "config", "--no-lock", seconds=ANSWER_SECONDS)
         except ResticError as error:
             if error.code != MISSING_REPOSITORY:
                 raise
@@ -109,18 +123,22 @@ class Restic:
 
     async def latest(self) -> dict[UUID, Snapshot]:
         found: dict[UUID, Snapshot] = {}
-        for snapshot in _SNAPSHOTS.validate_json(await self._run("snapshots", "--json")):
+        for snapshot in _SNAPSHOTS.validate_json(
+            await self._run("snapshots", "--json", "--no-lock", seconds=ANSWER_SECONDS)
+        ):
             box_id = snapshot.box_id
             if box_id is not None and (box_id not in found or found[box_id].time < snapshot.time):
                 found[box_id] = snapshot
         return found
 
     async def read(self, snapshot: Snapshot, name: str) -> bytes:
-        return await self._run("dump", snapshot.id, name)
+        return await self._run("dump", "--no-lock", snapshot.id, name)
 
     async def restore(self, snapshot: Snapshot, target: Path) -> None:
         await self._run(
-            "restore", snapshot.id, "--quiet", "--target", str(target), "--sparse", "--verify"
+            "restore",
+            snapshot.id,
+            *("--no-lock", "--quiet", "--target", str(target), "--sparse", "--verify"),
         )
 
     async def forget(self, box_id: UUID) -> None:
@@ -133,18 +151,20 @@ class Restic:
 def _message(errors: bytes) -> str:
     lines = errors.decode(errors="replace").strip().splitlines()
     try:
-        return str(json.loads(lines[-1])["message"]).splitlines()[0]
+        message = str(json.loads(lines[-1])["message"]).splitlines()[0]
     except ValueError, LookupError, TypeError:
-        return " ".join(lines[-3:]) or "no message"
+        message = " ".join(lines[-3:]) or "no message"
+    # The storage writes part of this, and an operator's terminal shows it.
+    return "".join(letter if letter.isprintable() else "?" for letter in message[:500])
 
 
-async def _stop(process: asyncio.subprocess.Process) -> None:
+async def _stop(
+    process: asyncio.subprocess.Process, ending: asyncio.Task[tuple[bytes, bytes]]
+) -> tuple[bytes, bytes]:
     """Let restic remove its repository lock before it ends."""
-    if process.returncode is not None:
-        return
-    process.send_signal(signal.SIGINT)
-    draining = asyncio.create_task(process.communicate())
-    done, _ = await asyncio.wait({draining}, timeout=STOP_SECONDS)
-    if not done:
-        process.kill()
-        await draining
+    if process.returncode is None:
+        process.send_signal(signal.SIGINT)
+        done, _ = await asyncio.wait({ending}, timeout=STOP_SECONDS)
+        if not done:
+            process.kill()
+    return await ending
