@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import shutil
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -13,7 +14,8 @@ from uuid import uuid4
 
 import pytest
 from boxie.dispatch.operations import CleanupPending, LifecycleOperations
-from boxie.domain.lifecycle import SupervisorObservation
+from boxie.domain.errors import BoxieError
+from boxie.domain.lifecycle import EnsureRequest, SupervisorObservation
 from boxie.domain.models import SandboxState, TerminationReason
 from boxie.persistence.start_guard import PostgresStartGuard
 from boxie.sandbox.execution.supervisor import Supervisor
@@ -65,6 +67,53 @@ def test_cleanup_completion_waits_for_sessions_before_forgetting_journal(
                 assert daemon.creates == 1
             finally:
                 await supervisor.close()
+
+    asyncio.run(exercise())
+
+
+def test_a_sandbox_whose_journal_and_profiles_were_lost_with_its_host_is_ended(
+    postgres_dsn: str, tmp_path: Path
+) -> None:
+    async def exercise() -> None:
+        async with database(postgres_dsn, tmp_path) as (life, artifacts, sessions, config):
+            sandbox = await life.submit(OWNER, "lost-host", await upload(artifacts))
+
+            def supervisor() -> Supervisor:
+                return Supervisor(
+                    config,
+                    Daemon(),
+                    artifacts.path,
+                    PostgresStartGuard(sessions),
+                    lambda: datetime.now(UTC),
+                    time.monotonic,
+                )
+
+            lost = supervisor()
+            replacement = None
+            try:
+                before = LifecycleOperations(life, lost)
+                request = await life.load_request(sandbox.id)
+                await before._bind(request)
+                with pytest.raises(BoxieError, match="stop must be committed"):
+                    await lost.initialize(EnsureRequest.from_request(request), cleanup=True)
+                await before.ensure(sandbox.id)
+                shutil.rmtree(config.data_dir)
+                profiles = json.loads(config.profiles_file.read_bytes())
+                for profile in profiles.values():
+                    profile["image_digest"] = "sha256:" + "9" * 64
+                config.profiles_file.write_text(json.dumps(profiles))
+                replacement = supervisor()
+                operations = LifecycleOperations(life, replacement)
+                await operations.inspect_and_renew(sandbox.id)
+                assert (await operations.facts(sandbox.id)).desired_stop
+                view = await life.get(OWNER, sandbox.id)
+                assert view.reason == TerminationReason.SUPERVISOR_RESTART
+                await operations.remove(sandbox.id)
+                assert (await operations.facts(sandbox.id)).cleaned
+            finally:
+                await lost.close()
+                if replacement is not None:
+                    await replacement.close()
 
     asyncio.run(exercise())
 

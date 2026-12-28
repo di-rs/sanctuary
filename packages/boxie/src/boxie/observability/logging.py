@@ -34,6 +34,12 @@ _ROUTES = {
         "boxie.dispatch.dispatcher",
         "sandbox driver failed; restart pending: %s",
     ): "driver_restarted",
+    ("boxie.backup.boxes", "box backup failed; retry pending: %s"): "box_backup_pending",
+    (
+        "boxie.backup.boxes",
+        "box backups unavailable; retry pending: %s",
+    ): "box_backups_unavailable",
+    ("boxie.backup.boxes", "box backups recovered"): "box_backups_recovered",
     ("boxie.dispatch.maintenance", "maintenance failed; retry pending"): "maintenance_pending",
 }
 _EVENTS = {
@@ -45,6 +51,9 @@ _EVENTS = {
     "command_queue_unavailable": "Command queue unavailable",
     "driver_restarted": "Sandbox driver restarted",
     "maintenance_pending": "Maintenance pending",
+    "box_backup_pending": "Box backup pending",
+    "box_backups_unavailable": "Box backups unavailable",
+    "box_backups_recovered": "Box backups recovered",
 }
 
 

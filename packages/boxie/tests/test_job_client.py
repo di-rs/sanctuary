@@ -350,7 +350,8 @@ def test_box_commands_and_a_run_in_a_box(
             "run_id": None,
         }
         if request.method == "GET":
-            return httpx.Response(200, json={"boxes": [view]})
+            saved = view | {"backed_up_at": view["last_used_at"]}
+            return httpx.Response(200, json={"boxes": [view, saved]})
         return httpx.Response(204 if request.method == "DELETE" else 201, json=view)
 
     http = httpx.Client(transport=httpx.MockTransport(answer), base_url="http://boxie")
@@ -366,7 +367,8 @@ def test_box_commands_and_a_run_in_a_box(
     assert capsys.readouterr().out.splitlines() == [
         box,
         box,
-        f"{box} 32M 2026-12-25T10:00:00Z idle",
+        f"{box} 32M 2026-12-25T10:00:00Z idle not-backed-up",
+        f"{box} 32M 2026-12-25T10:00:00Z idle backed-up",
     ]
     script = tmp_path / "job.sh"
     script.write_text("true\n")

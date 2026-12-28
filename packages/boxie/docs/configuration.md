@@ -93,6 +93,117 @@ and collection behavior.
 `box_idle_days` in the supervisor configuration sets how long an unused
 [saved box](boxes.md) is kept. The default is 30.
 
+## Back up saved boxes
+
+`boxie-box-backup` copies [saved boxes](boxes.md#copies-away-from-the-host) to storage away
+from the host and restores them after a loss. It is a process of its own, because the
+supervisor holds the Docker socket and needs no way out to the internet. It uses
+[restic](https://restic.net), which encrypts the copies and uploads only what changed. The
+Boxie image includes restic 0.20.0. Elsewhere, install that version or a newer one.
+
+```sh
+boxie-box-backup --dsn-file /etc/boxie/box-backup-dsn.secret --boxes-dir /var/lib/boxie/boxes \
+  --repository s3:https://ACCOUNT.r2.cloudflarestorage.com/BUCKET \
+  --password-file /etc/boxie/box-backup-password.secret \
+  --credentials-file /etc/boxie/box-backup-storage.secret run
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--dsn-file` | A connection to Boxie's database, preferably with the role below |
+| `--boxes-dir` | The `boxes` directory in the supervisor's `data_dir`, writable |
+| `--repository` | A restic repository address without a password in it, because other processes can see it. It is created on first use |
+| `--password-file` | The password that encrypts the copies |
+| `--credentials-file` | Optional storage keys, in the format of an AWS credentials file |
+
+Only the owner may be able to read the secret files, so give them mode `0600`.
+
+This process reaches the internet, so give it less access than the supervisor has. Mount only
+`boxes`, not the rest of `data_dir`, which holds the approved profiles and the execution
+journal. Create that directory with mode `0700` if a new host does not have it yet. Give the
+process a database role of its own:
+
+```sql
+CREATE ROLE box_backup LOGIN PASSWORD '...';
+GRANT CONNECT ON DATABASE boxie TO box_backup;
+GRANT SELECT, INSERT, UPDATE ON boxes TO box_backup;
+GRANT SELECT ON box_runs, box_copies TO box_backup;
+```
+
+Set `AWS_DEFAULT_REGION` when the storage needs a region, such as `auto` for Cloudflare R2.
+
+- Keep the password somewhere other than this host too. Without it nobody can read the
+  copies.
+- Give each installation its own repository.
+- Run one `run` process, as the same user as the supervisor. In a container it needs that
+  directory, PostgreSQL and a network that reaches the storage. It needs no capabilities and
+  never the Docker socket. Let it start again after a reboot, and update it together with the
+  supervisor.
+- Leave free disk space for one more box of the largest size. Each box is copied inside
+  that directory first. A restore needs the full size of every box it brings back.
+- Boxie keeps the newest copy of each box and one from each of the last seven days that
+  have one. Until there are seven, it also keeps the first.
+- To stop using copies for good, stop the process and run `UPDATE boxes SET copied = false`.
+  Otherwise deleted boxes keep their records, because their copies still have to go.
+
+When the storage cannot be used, the process logs `box_backups_unavailable`, keeps retrying
+and repeats the message every hour. It logs `box_backups_recovered` afterwards. A box that
+cannot be copied, for example because its file is missing, is logged as `box_backup_pending`
+every hour. Logs leave out the box and the reason.
+
+Run the same command with `list` instead of `run` to see them. It prints why the storage
+cannot be used, or one line for each box with the time of its last copy, or `never`, and one
+of these states:
+
+| State | Meaning |
+| --- | --- |
+| `current` | The copy includes the last run |
+| `waiting` | The last run ended less than an hour ago, and the copy is due |
+| `in use` | A run has the box, so it is copied afterwards |
+| `overdue` | The copy is more than an hour late |
+| `failing, its files are missing` | [Restore](#restore-lost-boxes) the box |
+| `not in the database` | Only a copy exists, for example after an older database was restored |
+
+It exits with status 1 if the storage fails or any box is `overdue` or `failing`. Run it
+regularly, because it also notices that the `run` process itself has stopped.
+
+A process that was killed can leave a lock in the storage. Restoring and listing ignore it. New
+copies can fail until it expires after 30 minutes.
+
+### Restore lost boxes
+
+On the same host or a new one:
+
+1. Stop the API, the supervisor and the `run` process, or do not start them yet. Otherwise a
+   run could start in a box before its files are back, and the supervisor could delete boxes
+   that look unused in an older database.
+2. Keep the old `installation_id` and `host_id` in the supervisor configuration. Without them
+   a box that was in use stays in use forever.
+3. Restore PostgreSQL from its own backup, if you have one, and [apply the
+   migrations](database.md). Boxes come back without it too, but other records do not.
+4. Run the command above with `restore` instead of `run`.
+5. Start the supervisor and the API, then the `run` process.
+
+The command restores every box whose files are missing. It keeps files that are on the host,
+which are then copied again, and skips boxes that were deleted, so repeating it is safe. Run
+it after every restore of PostgreSQL, even if no files were lost. It prints one line for each box
+and exits with status 1 if any box failed. Add `--box ID` to restore only that box.
+
+Files on the host are kept even if they are older than the copy, for example after the disk
+was set back to a snapshot. To use the copy instead, move `ID.img` out of the `boxes` directory
+before you restore.
+
+A box that was in use when the PostgreSQL backup was made is restored too. The supervisor ends
+that run once it finds that its container is gone, and the box is then free again.
+
+A box that exists in PostgreSQL with neither files nor a copy is reported as
+`failed, it has no copy`. This includes a box that was deleted after the PostgreSQL backup
+was made. Delete it through the API. Files that belong to no known box, in PostgreSQL or in
+the copies, are reported as failed too and stay where they are.
+
+The consumer IDs in the API configuration must match the old ones, because each box belongs
+to a consumer ID.
+
 ## Start the API
 
 Run the separate consumer API without a Docker socket or artifact host mounts:

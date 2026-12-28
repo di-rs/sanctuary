@@ -67,6 +67,8 @@ The supervisor implementation is grouped by responsibility:
   provisioning, physical reconciliation and retention.
 - `sandbox/terminal/`: in-container PTY protocol, bounded replay and WebSocket session delivery.
 - `sandbox/transport/`: authenticated supervisor client/server and terminal relay.
+- `backup/`: copies of saved boxes in other storage and their restore, run by the separate
+  `boxie-box-backup` process.
 - `bootstrap/`: configuration loading, dependency construction, readiness probes
   and background service startup/shutdown.
 

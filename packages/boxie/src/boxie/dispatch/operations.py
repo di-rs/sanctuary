@@ -102,6 +102,14 @@ class LifecycleOperations:
         except BoxieError as error:
             if error.status != 404:
                 raise
+            if request.was_ready and not request.desired_stop:
+                # The journal was lost with its host, so nobody can take this sandbox over.
+                await self.repository.terminate(
+                    request.principal,
+                    sandbox_id,
+                    TerminationReason.SUPERVISOR_RESTART,
+                    include_jobs=True,
+                )
             return
         record = self.supervisor.records[ref.id]
         if self.supervisor._expiry(record) is not None:
@@ -140,7 +148,7 @@ class LifecycleOperations:
         if not request.desired_stop:
             raise BoxieError(409, "stop must be committed to SQL before removal")
         await self._bind(request)
-        await self.supervisor.initialize(EnsureRequest.from_request(request))
+        await self.supervisor.initialize(EnsureRequest.from_request(request), cleanup=True)
         observation = await self.supervisor.remove(
             SandboxRef(sandbox_id, request.generation),
             request.reason or TerminationReason.REQUESTED,
