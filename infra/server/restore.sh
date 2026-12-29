@@ -36,14 +36,21 @@ compose run --rm databases
 compose exec -T postgres pg_restore --username postgres --dbname boxie --no-privileges \
     --exit-on-error --single-transaction <"$work/dump/boxie"
 compose run --rm migrate
+# Work that had not started at the time of the dump may have run since, so it must not run again.
+# Started work without its container ends as "outcome unknown".
+sql --dbname boxie <<'SQL'
+UPDATE jobs SET state = 'starting' WHERE state = 'queued';
+UPDATE sandboxes SET provisioning_outcome = 'ready' WHERE cleaned_at IS NULL AND provisioning_outcome IS NULL;
+SQL
 compose run --rm box-backup-access
 
 echo 'Restoring saved boxes.'
 if ! compose run --rm --no-deps box-backup restore; then
-    if [[ $(<"$BACKUP_CONFIG/restore") != skip-failed-boxes ]]; then
+    if [[ ! -e $BACKUP_CONFIG/skip-failed-boxes ]]; then
         echo "Some boxes were not restored, so Boxie was not started. The next attempt tries again." >&2
-        echo "To start without them: echo skip-failed-boxes > $BACKUP_CONFIG/restore" >&2
+        echo "To start without them: touch $BACKUP_CONFIG/skip-failed-boxes" >&2
         exit 1
     fi
 fi
+rm -f "$BACKUP_CONFIG/skip-failed-boxes"
 rm "$BACKUP_CONFIG/restore"

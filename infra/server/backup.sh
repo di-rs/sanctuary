@@ -38,11 +38,22 @@ run_restic() {
 }
 
 # The execution journal describes containers on this host, so another host has no use for it.
-run_restic backup --exclude /backup/data/boxes --exclude /backup/data/execution.json \
-    --exclude /backup/data/owner.lock /backup
+for attempt in 1 2 3; do
+    status=0
+    run_restic backup --exclude /backup/data/boxes --exclude /backup/data/execution.json \
+        --exclude /backup/data/owner.lock --exclude '/backup/data/**/.upload-*' /backup || status=$?
+    case $status in
+        0) break ;;
+        3) echo 'A file changed during the copy.' >&2 ;;
+        # Only this server writes here, one copy at a time, so a killed copy left the lock.
+        11) run_restic unlock --remove-all ;;
+        *) exit "$status" ;;
+    esac
+    [[ $attempt != 3 ]] || exit "$status"
+done
 
 if [[ -z $(find "$work/pruned" -mmin -1440 2>/dev/null) ]]; then
-    run_restic unlock
+    run_restic unlock --remove-all
     run_restic forget --prune --keep-last 12 --keep-hourly 24 --keep-daily 14
     run_restic check
     touch "$work/pruned"
@@ -52,5 +63,7 @@ docker exec "$project-box-backup-1" boxie-box-backup --dsn-file=/state/dsn --box
     "--repository=$BACKUP_REPOSITORY/boxes" --password-file=/run/backup/password \
     --credentials-file=/run/backup/storage list
 if [[ ${BACKUP_HEARTBEAT_URL:-} ]]; then
-    curl --fail --silent --show-error --max-time 30 --retry 3 --output /dev/null "$BACKUP_HEARTBEAT_URL"
+    # The address is a secret, so it stays out of the process list.
+    printf 'url = "%s"\n' "$BACKUP_HEARTBEAT_URL" \
+        | curl --config - --fail --silent --show-error --max-time 30 --retry 3 --output /dev/null
 fi

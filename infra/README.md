@@ -93,8 +93,8 @@ nobody can read the backups.
 | [Saved boxes](../packages/boxie/docs/configuration.md#back-up-saved-boxes) | Usually within a minute after a run | The `box-backup` service |
 
 Losing the server therefore loses up to about five minutes of records, everything that
-scripts and terminals were doing at that moment, and changes to a box since its last run
-ended. The storage keeps an hour of five-minute copies, a day of hourly ones and two weeks
+scripts and terminals were doing at that moment, and changes to a box since its last copy.
+A box is not copied while something runs in it. The storage keeps an hour of five-minute copies, a day of hourly ones and two weeks
 of daily ones.
 
 `systemctl status sanctuary-backup` shows the last copy. It fails when the storage fails or
@@ -118,9 +118,13 @@ release, brings back the newest copy and starts Boxie. Follow it with
 `journalctl -fu sanctuary-update`. Until the restore succeeds, Boxie does not start and
 nothing is copied. The timer tries again every five minutes.
 
-A box whose first run had not ended has no copy, and the restore stops to tell you. To
-start without it, run `echo skip-failed-boxes > /etc/sanctuary/backup/restore`, and delete
-the box through the API afterwards.
+Scripts that were waiting or running at the time of the copy do not run again. They end as
+"outcome unknown", because the old server may have finished them. A script submitted after
+the copy is unknown to the new server, so submitting it again runs it again.
+
+The restore stops when a box has no copy: its first run had not ended, or it was deleted
+after the last copy of the database. To start without such boxes, run
+`touch /etc/sanctuary/backup/skip-failed-boxes`, and delete them through the API afterwards.
 
 To go back to the backup on the same server, first remove everything as described under
 [Operate the server](#operate-the-server), up to and including `down --volumes`. Then run
@@ -167,7 +171,8 @@ To retire a server, stop the timer and the services, then remove the sandboxes,
 because scripts and open terminals outlive the supervisor, and the saved boxes' volumes:
 
 ```sh
-systemctl disable --now sanctuary-update.timer sanctuary-backup.timer
+systemctl disable --now sanctuary-update.timer
+systemctl disable --now sanctuary-backup.timer  # only if backups are on
 docker compose -p sanctuary stop
 docker ps -aq --filter label=boxie.host=sanctuary | xargs -r docker rm --force
 docker volume ls -q --filter label=boxie.host=sanctuary | xargs -r docker volume rm

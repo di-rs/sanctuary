@@ -23,6 +23,7 @@ finish() {
     rm -rf "$work"
 }
 trap finish EXIT
+query() { docker exec restore-drill-postgres-1 psql -U postgres -d boxie -Atqc "$1"; }
 boxie() {
     BOXIE_URL=http://127.0.0.1:$BOXIE_PORT BOXIE_TOKEN=$(docker exec restore-drill-api-1 cat /state/consumer) \
         uv run --quiet --locked --package boxie boxie "$@"
@@ -45,16 +46,27 @@ docker run --rm --entrypoint restic --volume "$work/config:/run/backup:ro" \
 
 bash infra/server/apply.sh first
 box=$(boxie box create --megabytes 64 --key drill | tail -n 1)
-echo 'echo kept > note; echo written' >"$work/write.sh"
+echo 'echo line >> note; wc -l < note' >"$work/write.sh"
 echo 'cat note' >"$work/read.sh"
+echo 'sleep 600' >"$work/wait.sh"
 boxie run --box "$box" --key write "$work/write.sh"
-timeout 120 bash -c "until docker exec restore-drill-postgres-1 psql -U postgres -d boxie -Atc \
-    'SELECT copied FROM boxes' | grep -q t; do sleep 2; done"
+for _ in {1..60}; do
+    copied=$(query 'SELECT backed_up_at IS NOT NULL FROM boxes')
+    if [[ $copied == t ]]; then break; fi
+    sleep 2
+done
+[[ $copied == t ]]
+# Put a job back to the moment before it starts, as a copy taken then would show it.
+queued=$(boxie run --detach "$work/wait.sh" | tail -n 1)
+docker stop restore-drill-supervisor-1 >/dev/null
+query "UPDATE jobs SET state = 'queued' WHERE id = '$queued'"
+query "UPDATE sandboxes SET state = 'accepted', provisioning_outcome = NULL WHERE id = '$queued'"
 bash infra/server/backup.sh
 credential=$(docker exec restore-drill-api-1 cat /state/consumer)
 
 echo 'Losing the installation.'
 remove_installation
+if docker volume inspect restore-drill_state >/dev/null 2>&1; then echo 'The data is still here.' >&2; exit 1; fi
 rm -rf "$work/copies"
 touch "$work/config/restore"
 if bash infra/server/backup.sh; then echo 'A backup ran before the restore finished.' >&2; exit 1; fi
@@ -63,8 +75,12 @@ bash infra/server/apply.sh second
 echo "Restored in $SECONDS seconds."
 
 [[ $(docker exec restore-drill-api-1 cat /state/consumer) == "$credential" ]]
-diff -u <(echo kept) <(boxie run --box "$box" "$work/read.sh")
+diff -u <(echo line) <(boxie run --box "$box" "$work/read.sh")
 # The old submission still has its result, so it does not run again.
-diff -u <(echo written) <(boxie run --box "$box" --key write "$work/write.sh")
+diff -u <(echo 1) <(boxie run --box "$box" --key write "$work/write.sh")
+# The old server may have run this one after the copy, so it does not run here.
+status=0
+boxie wait "$queued" || status=$?
+[[ $status == 125 && $(query "SELECT state FROM jobs WHERE id = '$queued'") == outcome_unknown ]]
 [[ ! -e $work/config/restore ]]
 bash infra/server/backup.sh

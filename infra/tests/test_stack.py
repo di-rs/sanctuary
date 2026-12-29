@@ -44,6 +44,14 @@ def test_services_see_only_their_own_secrets_and_stay_private() -> None:
             # The copier reaches the internet, so it gets the boxes and nothing else of the data.
             if name == "box-backup" and volume["source"] == "data":
                 assert volume["volume"]["subpath"] == "boxes"
+        # Only the copier and nothing else sees its login, and it sees no other.
+        state = {
+            volume["volume"]["subpath"]
+            for volume in volumes
+            if volume["source"] == "state" and name != "setup"
+        }
+        assert ("backup" in state) == (name == "box-backup")
+        assert len(state) <= 1
         assert ("/etc/backup" in sources) == (name == "box-backup")
         # Setup has no network. The API publishes a port, and the box copier reaches storage.
         networks = set(service.get("networks") or ())
