@@ -14,6 +14,8 @@ on:
       - 'tools/sanctuary-dev/**'
       - 'infra/compose.yml'
       - 'infra/stack/**'
+      - 'infra/server/**'
+      - 'infra/tests/restore-drill.sh'
       - 'infra/images/App.Dockerfile'
       - 'Cargo.lock'
       - 'Cargo.toml'
@@ -142,7 +144,7 @@ jobs:
           if run second 2> "$RUNNER_TEMP/refusal"; then exit 1; fi
           grep "box is in use" "$RUNNER_TEMP/refusal"
           uv run --locked sdev boxie restart --crash
-          docker ps --quiet --filter "label=boxie.box=$box" | grep -q .
+          [[ -n $(docker ps --quiet --filter "label=boxie.box=$box") ]]
           uv run --locked sdev boxie wait "$job"
           diff -u <(printf 'kept\nsurvived\n') <(run second)
           cat > "$RUNNER_TEMP/dry.sh" <<'SCRIPT'
@@ -192,6 +194,13 @@ jobs:
           docker start "$supervisor" "$api"
           timeout 60 bash -c "until uv run --locked sdev boxie box list; do sleep 1; done"
           diff -u <(echo kept) <(uv run --locked sdev boxie run "$RUNNER_TEMP/read.sh" --box "$box")
+      - name: 🚑 Rebuild a lost server from its backup
+        timeout-minutes: 5
+        run: |
+          api=$(docker ps --quiet --filter label=com.docker.compose.service=api)
+          project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$api")
+          # The backup scripts run as root on a server.
+          sudo env "PATH=$PATH" bash infra/tests/restore-drill.sh "$project-boxie" "$project-job" "$project-terminal"
       - name: 🧾 Show service logs after a failure
         if: failure()
         run: uv run --locked sdev boxie logs --no-follow

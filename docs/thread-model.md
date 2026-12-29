@@ -153,7 +153,9 @@ token.
 
 PostgreSQL and Boxie share an internal Docker network, and traffic on it is not
 encrypted. Each service mounts only its own credentials from the installation's private
-volume, which only the setup container mounts whole. No backup exists yet.
+volume, which the setup container and the backup script mount whole. Backups are optional
+and encrypted before they leave the server. The server's storage key can also delete them,
+so a compromised server could.
 
 On a developer's machine the same file is for trusted scripts and disposable data. Without
 `runsc`, `sdev boxie` falls back to `runc`, so sandboxes share the host kernel. The server

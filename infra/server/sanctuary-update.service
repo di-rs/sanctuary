@@ -7,4 +7,5 @@ Requires=docker.service
 [Service]
 Type=oneshot
 ExecStart=/bin/bash /opt/sanctuary/infra/server/update.sh
-TimeoutStartSec=30min
+# A restore downloads every saved box.
+TimeoutStartSec=3h

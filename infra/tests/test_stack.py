@@ -14,9 +14,10 @@ def test_services_see_only_their_own_secrets_and_stay_private() -> None:
     output = subprocess.run(
         [
             *("docker", "compose", "-p", "check", "-f", str(INFRA / "compose.yml")),
-            *("config", "--format", "json"),
+            *("--profile", "backup", "config", "--format", "json"),
         ],
-        env=os.environ | {"BOXIE_DATA_DIR": "/data", "BOXIE_PORT": "8090"},
+        env=os.environ
+        | {"BOXIE_DATA_DIR": "/data", "BOXIE_PORT": "8090", "BACKUP_CONFIG": "/etc/backup"},
         check=True,
         capture_output=True,
         text=True,
@@ -34,11 +35,29 @@ def test_services_see_only_their_own_secrets_and_stay_private() -> None:
         for volume in volumes:
             if volume["source"] == "state" and name != "setup":
                 assert volume["read_only"]
-                assert volume["volume"]["subpath"] in {"api", "supervisor", "postgres"}
-        # Setup has no network. Only the API joins the network that publishes a port.
+                assert volume["volume"]["subpath"] in {
+                    "api",
+                    "supervisor",
+                    "postgres",
+                    "backup",
+                }
+            # The copier reaches the internet, so it gets the boxes and nothing else of the data.
+            if name == "box-backup" and volume["source"] == "data":
+                assert volume["volume"]["subpath"] == "boxes"
+        # Only the copier and nothing else sees its login, and it sees no other.
+        state = {
+            volume["volume"]["subpath"]
+            for volume in volumes
+            if volume["source"] == "state" and name != "setup"
+        }
+        assert ("backup" in state) == (name == "box-backup")
+        assert len(state) <= 1
+        assert ("/etc/backup" in sources) == (name == "box-backup")
+        # Setup has no network. The API publishes a port, and the box copier reaches storage.
         networks = set(service.get("networks") or ())
         if name != "setup":
-            assert networks == ({"internal", "published"} if name == "api" else {"internal"})
+            extra = {"api": {"published"}, "box-backup": {"outbound"}}.get(name, set())
+            assert networks == {"internal"} | extra
 
 
 def git(directory: Path, *args: str) -> str:
@@ -140,7 +159,7 @@ def test_apply_pulls_missing_images_and_starts_the_stack_with_their_ids(tmp_path
 "image inspect"*) exit 1 ;;
 info*) echo /docker ;;
 pull*) echo "$*" >>"$LOG" ;;
-compose*) echo "$* $BOXIE_JOB_IMAGE_ID $BOXIE_DATA_DIR $BOXIE_PORT" >>"$LOG" ;;
+compose*) echo "${COMPOSE_PROFILES:+profile=$COMPOSE_PROFILES }$* $BOXIE_JOB_IMAGE_ID $BOXIE_DATA_DIR $BOXIE_PORT" >>"$LOG" ;;
 esac
 """,
     )
@@ -150,6 +169,7 @@ esac
         "PATH": f"{tools}:{os.environ['PATH']}",
         "LOG": str(log),
         "SANCTUARY_RELEASE_FILE": str(release),
+        "SANCTUARY_BACKUP_CONFIG": str(tmp_path / "backup"),
     }
     command = ["bash", str(INFRA / "server/apply.sh"), "r1"]
     subprocess.run(command, env=environment, check=True, capture_output=True)
@@ -157,6 +177,13 @@ esac
     assert pull == "pull --quiet job"
     assert start.startswith("compose --project-name sanctuary up --detach")
     assert start.endswith("sha256:job /docker/volumes/sanctuary_data/_data 8090")
+    assert not start.startswith("profile")
+
+    (tmp_path / "backup").mkdir()
+    (tmp_path / "backup/settings").write_text("BACKUP_REPOSITORY=s3:https://storage/bucket\n")
+    subprocess.run(command, env=environment, check=True, capture_output=True)
+    assert log.read_text().splitlines()[-1].startswith("profile=backup compose")
+
     release.write_text("BOXIE_IMAGE=\n")
     result = subprocess.run(command, env=environment, check=False, capture_output=True, text=True)
     assert result.returncode
