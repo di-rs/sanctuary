@@ -30,7 +30,7 @@ and artifact reconciliation.
 
 ## Preserve data
 
-The cluster is stored in the `database` volume. No backup exists yet. PostgreSQL keeps each major version's data in its own directory, so changing the major version of the image starts an empty cluster and leaves the old data unused on disk. Take a dump and test restoring it before a major PostgreSQL upgrade, and use a fresh cluster with a tested upgrade or dump-and-restore procedure.
+The cluster is stored in the `database` volume. On a server, [turn on backups](../../../infra/README.md#back-up-the-server). PostgreSQL keeps each major version's data in its own directory, so changing the major version of the image starts an empty cluster and leaves the old data unused on disk. Take a dump and test restoring it before a major PostgreSQL upgrade, and use a fresh cluster with a tested upgrade or dump-and-restore procedure.
 
 ## Boxie schema and retention
 

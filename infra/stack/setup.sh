@@ -34,6 +34,17 @@ if [ ! -e "$state/ready" ]; then
     touch "$state/ready"
 fi
 
+# Installations made before backups existed lack these.
+if [ ! -e "$state/backup/dsn" ]; then
+    mkdir -p "$state/backup"
+    openssl rand -hex 24 >"$state/postgres/box_backup"
+    printf 'host=postgres dbname=boxie user=box_backup password=%s sslmode=disable' \
+        "$(cat "$state/postgres/box_backup")" >"$state/backup/dsn.tmp"
+    mv "$state/backup/dsn.tmp" "$state/backup/dsn"
+fi
+# The copier mounts this directory alone, so it has to exist before the first box.
+mkdir -p /data/boxes
+
 identity=$(printf '{"installation_id":"%s","host_id":"%s"}' \
     "$(cat "$state/installation")" "${BOXIE_HOST_ID:?}")
 

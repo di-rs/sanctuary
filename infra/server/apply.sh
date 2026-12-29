@@ -18,4 +18,17 @@ BOXIE_TERMINAL_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$BOXIE_TERMIN
 BOXIE_DATA_DIR=$(docker info --format '{{.DockerRootDir}}')/volumes/${project}_data/_data
 BOXIE_PORT=${BOXIE_PORT:-8090}
 export BOXIE_JOB_IMAGE_ID BOXIE_TERMINAL_IMAGE_ID BOXIE_DATA_DIR BOXIE_PORT
+
+# setup-backups.sh writes these settings. Without them the box copier stays off.
+export BACKUP_CONFIG=${SANCTUARY_BACKUP_CONFIG:-/etc/sanctuary/backup}
+if [[ -e $BACKUP_CONFIG/settings ]]; then
+    set -a
+    # shellcheck source=/dev/null
+    . "$BACKUP_CONFIG/settings"
+    set +a
+    export COMPOSE_PROFILES=backup
+fi
+if [[ -e $BACKUP_CONFIG/restore ]]; then
+    bash server/restore.sh "$project"
+fi
 docker compose --project-name "$project" up --detach --remove-orphans --wait --wait-timeout 300

@@ -55,6 +55,7 @@ services:
     volumes:
       - ./stack/setup.sh:/setup.sh:ro
       - state:/state
+      - data:/data
   postgres:
     image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     depends_on:
@@ -133,9 +134,50 @@ services:
       retries: 60
     volumes: [*api-state]
     networks: [internal, published]
+  # Copies of saved boxes. The server turns this profile on once backups are set up.
+  box-backup-access:
+    profiles: [backup]
+    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    user: "999:999"
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    entrypoint: [/bin/sh, /box-backup.sh]
+    volumes:
+      - ./stack/box-backup.sh:/box-backup.sh:ro
+      - *postgres-state
+    networks: [internal]
+  box-backup:
+    <<: *boxie
+    profiles: [backup]
+    depends_on:
+      box-backup-access: {condition: service_completed_successfully}
+    restart: unless-stopped
+    entrypoint:
+      - boxie-box-backup
+      - --dsn-file=/state/dsn
+      - --boxes-dir=/boxes
+      - --repository=${BACKUP_REPOSITORY:-unset}/boxes
+      - --password-file=/run/backup/password
+      - --credentials-file=/run/backup/storage
+    command: [run]
+    environment:
+      AWS_DEFAULT_REGION: ${BACKUP_REGION:-auto}
+    volumes:
+      - type: volume
+        source: state
+        target: /state
+        read_only: true
+        volume: {subpath: backup}
+      - type: volume
+        source: data
+        target: /boxes
+        volume: {subpath: boxes}
+      - ${BACKUP_CONFIG:-/unset}:/run/backup:ro
+    networks: [internal, outbound]
 networks:
   internal: {internal: true}
   published:
+  outbound:
 volumes:
   state:
   database:

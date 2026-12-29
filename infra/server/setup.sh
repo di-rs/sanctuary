@@ -1,5 +1,6 @@
 #!/bin/bash
 # Prepare a fresh Ubuntu 24.04 server. Run once as root. Repeating it is safe.
+# With --restore, bring back an old server's installation from its backup.
 set -euo pipefail
 # The gVisor repository keeps one distribution per release, so upgrades are deliberate.
 gvisor=20261223
@@ -43,6 +44,9 @@ grep -q gvisor <<<"$kernel" || { echo 'The sandbox did not run under gVisor.' >&
 
 if [[ ! -d $root ]]; then
     git clone --branch master https://github.com/di-rs/sanctuary.git "$root"
+fi
+if [[ ${1:-} == --restore ]]; then
+    bash "$root/infra/server/setup-backups.sh" --restore
 fi
 install -m 644 "$root"/infra/server/sanctuary-update.{service,timer} /etc/systemd/system/
 systemctl daemon-reload
