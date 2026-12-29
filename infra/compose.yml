@@ -41,7 +41,7 @@ services:
     image: ${COMPOSE_PROJECT_NAME}-boxie
     build: {context: .., dockerfile: infra/images/App.Dockerfile, target: boxie, args: {PACKAGE: boxie}}
   setup:
-    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     entrypoint: [/bin/sh, /setup.sh]
     environment:
       BOXIE_DATA_DIR: ${BOXIE_DATA_DIR:-/unset}
@@ -57,7 +57,7 @@ services:
       - state:/state
       - data:/data
   postgres:
-    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     depends_on:
       setup: {condition: service_completed_successfully}
     restart: unless-stopped
@@ -73,7 +73,7 @@ services:
     networks: [internal]
   # Runs on every start, so an interrupted first start repairs itself.
   databases:
-    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     user: "999:999"
     depends_on:
       postgres: {condition: service_healthy}
@@ -137,7 +137,7 @@ services:
   # Copies of saved boxes. The server turns this profile on once backups are set up.
   box-backup-access:
     profiles: [backup]
-    image: postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    image: postgres:19.0@sha256:a3b48114862b375a73475637947e96ac529f8833eb805f85e9b3c7257e5f03e8
     user: "999:999"
     depends_on:
       migrate: {condition: service_completed_successfully}
