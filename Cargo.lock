@@ -437,7 +437,7 @@ dependencies = [
  "procfs",
  "rlimit 0.11.0",
  "strum",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "tokio",
  "tracing",
  "utf8-chars",
@@ -474,7 +474,7 @@ dependencies = [
  "strum_macros",
  "terminal_size",
  "terminfo",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "tokio",
  "tracing",
  "uuid",
@@ -495,7 +495,7 @@ dependencies = [
  "nu-ansi-term",
  "radix_trie",
  "reedline",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "tokio",
  "tracing",
 ]
@@ -511,7 +511,7 @@ dependencies = [
  "getrandom",
  "indenter",
  "peg",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "tracing",
  "utf8-chars",
  "uuid",
@@ -567,7 +567,7 @@ dependencies = [
  "cached_proc_macro_types",
  "hashbrown 0.16.1",
  "parking_lot",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "web-time",
 ]
 
@@ -603,7 +603,7 @@ dependencies = [
  "itertools 0.16.0",
  "predicates",
  "pretty_assertions",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -626,7 +626,7 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1111,7 +1111,7 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1121,7 +1121,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f7cac61f94c3dde1a995a8819fa609572d309118648f02d166c21ed1bdfd977"
 dependencies = [
  "nix 0.32.0",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1315,7 +1315,7 @@ dependencies = [
  "predicates",
  "pretty_assertions",
  "rand 0.10.5",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1787,7 +1787,7 @@ dependencies = [
  "predicates",
  "pretty_assertions",
  "regex",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "walkdir 3.1.1",
 ]
 
@@ -1830,7 +1830,7 @@ dependencies = [
  "serde",
  "serde_derive",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1894,7 +1894,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54f0d287c53ffd184d04d8677f590f4ac5379785529e5e08b1c8083acdd5c198"
 dependencies = [
  "memchr",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2158,7 +2158,7 @@ dependencies = [
  "predicates",
  "pretty_assertions",
  "regex",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "walkdir 3.1.1",
 ]
 
@@ -2218,7 +2218,7 @@ dependencies = [
  "exitcode",
  "predicates",
  "serde_json",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2747,7 +2747,7 @@ checksum = "72f14c90e40a6133f4805b83542a7ed7364f56070b447f56e7f4e90297122209"
 dependencies = [
  "hashbrown 0.17.2",
  "portable-atomic",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2927,7 +2927,7 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tabular",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "uzers",
 ]
 
@@ -3994,7 +3994,7 @@ dependencies = [
  "palette",
  "serde",
  "strum",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "unicode-segmentation",
  "unicode-truncate",
  "unicode-width 0.2.3",
@@ -4231,15 +4231,15 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.6"
+version = "1.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
+checksum = "78fc28619c8989d5a51b5e9d2aa50debdfbb0ede0659b117f31a1bf800072f51"
 dependencies = [
  "bitflags 2.13.2",
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -5259,11 +5259,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
- "thiserror-impl 2.0.21",
+ "thiserror-impl 2.0.24",
 ]
 
 [[package]]
@@ -5279,9 +5279,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5711,7 +5711,7 @@ dependencies = [
  "predicates",
  "pretty_assertions",
  "tempfile",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -5825,7 +5825,7 @@ dependencies = [
  "num-traits",
  "os_display",
  "rustc-hash",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "unic-langid",
  "unicode-width 0.2.3",
  "unit-prefix",
@@ -5849,7 +5849,7 @@ dependencies = [
  "os_display",
  "rustc-hash",
  "rustix",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
  "unic-langid",
  "unicode-width 0.2.3",
  "uucore_procs 0.13.0",
@@ -6111,7 +6111,7 @@ dependencies = [
  "cli-testing",
  "exitcode",
  "predicates",
- "thiserror 2.0.21",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -6451,9 +6451,9 @@ dependencies = [
 
 [[package]]
 name = "winnow-args"
-version = "0.6.9"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13de10a1df1738e55b68fe5131c727d8d2b88f8a68e7d2723521a989eab43fe9"
+checksum = "2645046148520ddd682332d6a5ed9c235c5dc7d852c7c6a6d7b16c722a84a6d6"
 dependencies = [
  "terminal_size",
  "winnow",
@@ -6462,9 +6462,9 @@ dependencies = [
 
 [[package]]
 name = "winnow-args-derive"
-version = "0.6.9"
+version = "0.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d12fd79901df630d91952c221be186293ddeb62b177eefe67b28cddcb4b680d5"
+checksum = "a6208cb8c852e605059ecfbf7414c57a9ee45360e310bffada3f0968a9d04d3b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -6474,9 +6474,9 @@ dependencies = [
 
 [[package]]
 name = "winnow-syn"
-version = "0.2.1"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "305d159f13f9c173cd93ab4a410a08119f07703d8cc60e95c3026f0b97cc9727"
+checksum = "07de335ac4ff17221c0fdf4e03b250c308f2083faf607b2de39dcfae3a5125b9"
 dependencies = [
  "proc-macro2",
  "quote",
